@@ -74,7 +74,9 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
-import io.github.loadup.testify.starter.scenario.TestScenario;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.Map;
@@ -107,7 +109,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Real A2/A3, native tasks, fee and Outbox persistence. Only the cross-service payment response is
  * simulated.
  */
-@SpringBootTest(
+@TestifyTest(
         classes = AcquiringFinancialPersistenceIT.Application.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
@@ -121,7 +123,6 @@ class AcquiringFinancialPersistenceIT {
     private final PaymentInitiationService starts;
     private final PaymentProgressService progress;
     private final JdbcTemplate jdbc;
-    private final TestScenario scenario;
     private final RemotePayment remote;
 
     @Autowired
@@ -134,7 +135,6 @@ class AcquiringFinancialPersistenceIT {
             PaymentInitiationService starts,
             PaymentProgressService progress,
             JdbcTemplate jdbc,
-            TestScenario scenario,
             RemotePayment remote) {
         this.orders = orders;
         this.outcomes = outcomes;
@@ -144,7 +144,6 @@ class AcquiringFinancialPersistenceIT {
         this.starts = starts;
         this.progress = progress;
         this.jdbc = jdbc;
-        this.scenario = scenario;
         this.remote = remote;
     }
 
@@ -228,7 +227,7 @@ class AcquiringFinancialPersistenceIT {
     }
 
     @Test
-    void a3OutboxFaultRollsBackMoneyReceiptFeeAndOutboxButKeepsRemoteSuccessRecoverable() {
+    void a3OutboxFaultRollsBackMoneyReceiptFeeAndOutboxButKeepsRemoteSuccessRecoverable(FixtureSession db) {
         var fixture = seed("ORDER");
         String payment = starts.startPayment(startCommand(fixture, 10000L)).paymentId();
         remote.successful.add(payment);
@@ -258,11 +257,11 @@ class AcquiringFinancialPersistenceIT {
                 new PaymentProgressRefreshCommand(fixture.stored().order().id(), payment));
         progress.refresh(
                 new PaymentProgressRefreshCommand(fixture.stored().order().id(), payment));
-        assertPaidOnce(fixture, payment);
+        assertPaidOnce(fixture, payment, db);
     }
 
     @Test
-    void concurrentSameTerminalFactAppliesMoneyReceiptFeeAndSnapshotOnlyOnce() throws Exception {
+    void concurrentSameTerminalFactAppliesMoneyReceiptFeeAndSnapshotOnlyOnce(FixtureSession db) throws Exception {
         var fixture = seed("ORDER");
         String payment = starts.startPayment(startCommand(fixture, 10000L)).paymentId();
         remote.successful.add(payment);
@@ -285,11 +284,11 @@ class AcquiringFinancialPersistenceIT {
         } finally {
             start.countDown();
         }
-        assertPaidOnce(fixture, payment);
+        assertPaidOnce(fixture, payment, db);
     }
 
     @Test
-    void conflictingEvidenceAfterACommittedReceiptCannotChangeMoneyOrPublishAgain() {
+    void conflictingEvidenceAfterACommittedReceiptCannotChangeMoneyOrPublishAgain(FixtureSession db) {
         var fixture = seed("ORDER");
         String payment = starts.startPayment(startCommand(fixture, 10000L)).paymentId();
         remote.successful.add(payment);
@@ -300,7 +299,7 @@ class AcquiringFinancialPersistenceIT {
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, () -> progress.refresh(query))
                         .getResultCode());
-        assertPaidOnce(fixture, payment);
+        assertPaidOnce(fixture, payment, db);
     }
 
     private AcquiringPersistenceFixtures.Fixture seed(String mode) {
@@ -335,7 +334,7 @@ class AcquiringFinancialPersistenceIT {
         return orders.findOrder(fixture.stored().order().id()).orElseThrow();
     }
 
-    private void assertPaidOnce(AcquiringPersistenceFixtures.Fixture fixture, String payment) {
+    private void assertPaidOnce(AcquiringPersistenceFixtures.Fixture fixture, String payment, FixtureSession db) {
         transactions.readSnapshot(() -> {
             var order = current(fixture).order();
             assertEquals(AcquireOrderState.PAID, order.state());
@@ -357,11 +356,11 @@ class AcquiringFinancialPersistenceIT {
             assertEquals(2L, outboxCount(fixture));
             return true;
         });
-        scenario.assertDb("acquire_order")
-                .where("id", fixture.stored().order().id())
-                .has("paid_amount_minor", 10000L)
-                .has("payment_reserved_minor", 0L)
-                .has("state", "PAID");
+        var orderKey = RowKey.of("acquire_order", "id", fixture.stored().order().id());
+        var rows = db.assertNow();
+        rows.expect(orderKey, "paid_amount_minor", 10000L);
+        rows.expect(orderKey, "payment_reserved_minor", 0L);
+        rows.expect(orderKey, "state", "PAID");
     }
 
     private long allocationCount(AcquiringPersistenceFixtures.Fixture f) {

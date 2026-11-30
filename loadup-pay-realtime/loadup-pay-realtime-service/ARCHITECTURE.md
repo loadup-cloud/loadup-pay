@@ -17,3 +17,7 @@ Infrastructure 使用数据对象、Mapper、转换器和 `TradeProjectionCodec`
 Realtime 是读模型，不写回 acquire/payment，也不裁定支付或退款资金事实。读取按认证 `merchant_id` 隔离；缺订单返回 NOT_FOUND，尚无退款汇总可返回 null。金额和状态以源快照为准，跨来源暂不同步时保留各自版本并表达不一致，不以消费者时钟或到达顺序改写源事实。
 
 消息认证、HTTP 路由与部署参数见 [bootstrap](../loadup-pay-realtime-bootstrap/ARCHITECTURE.md)；客户端投影和商户查询请求见 [client](../loadup-pay-realtime-client/ARCHITECTURE.md)。跨服务数据所有权见[Pay 总体架构](../../ARCHITECTURE.md)。
+
+## 集成测试的数据边界
+
+本模块使用测试数据库初始化及用例间重置管理数据。Testify 即时断言使用所在事务读取业务行，并将异常直接交给测试方法。行键仅用于查询，数据库重置继续负责清理。

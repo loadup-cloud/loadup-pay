@@ -105,7 +105,9 @@ import io.github.loadup.payment.infrastructure.codec.PaymentAcceptanceCodecImpl;
 import io.github.loadup.payment.infrastructure.codec.PaymentResultCodecImpl;
 import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageConverter;
 import io.github.loadup.payment.infrastructure.task.PaymentRecoveryTaskHandler;
-import io.github.loadup.testify.starter.scenario.TestScenario;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -142,7 +144,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Actual Y3 and recovery handler with native claims; the original Y2 is a persisted boundary
  * precondition.
  */
-@SpringBootTest(
+@TestifyTest(
         classes = PaymentResultPersistenceIT.Application.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = {
@@ -169,7 +171,6 @@ class PaymentResultPersistenceIT {
     private final Faults faults;
     private final RemoteChannel remote;
     private final JdbcTemplate jdbc;
-    private final TestScenario scenario;
     private final PaymentRecoveryService recovery;
     private final PaymentRecoveryGateway cursors;
     private final PaymentRecoveryTaskHandler handler;
@@ -196,7 +197,6 @@ class PaymentResultPersistenceIT {
             Faults faults,
             RemoteChannel remote,
             JdbcTemplate jdbc,
-            TestScenario scenario,
             PaymentRecoveryService recovery,
             PaymentRecoveryGateway cursors,
             PaymentRecoveryTaskHandler handler,
@@ -220,7 +220,6 @@ class PaymentResultPersistenceIT {
         this.faults = faults;
         this.remote = remote;
         this.jdbc = jdbc;
-        this.scenario = scenario;
         this.recovery = recovery;
         this.cursors = cursors;
         this.handler = handler;
@@ -250,7 +249,8 @@ class PaymentResultPersistenceIT {
 
     @ParameterizedTest
     @EnumSource(FailurePoint.class)
-    void originalChannelSuccessSurvivesLocalFailureAndRecoveryOnlyQueriesTheOriginalAttempt(FailurePoint failure) {
+    void originalChannelSuccessSurvivesLocalFailureAndRecoveryOnlyQueriesTheOriginalAttempt(
+            FailurePoint failure, FixtureSession db) {
         var fixture = seedSubmitted();
         var original = remote.observations.get(fixture.attempt().attempt().id());
         faults.next.set(failure);
@@ -263,14 +263,14 @@ class PaymentResultPersistenceIT {
         assertSame(original, remote.observations.get(fixture.attempt().attempt().id()));
 
         execution.progress(fixture.command().paymentId());
-        assertSettledOnce(fixture);
+        assertSettledOnce(fixture, db);
         var committed = resultService.record(original);
         assertEquals(APPLIED, committed.disposition());
         // The original accepted ACK may be lost; replay returns the durable receipt without another
         // financial effect.
         assertEquals(committed, resultService.record(original));
         execution.progress(fixture.command().paymentId());
-        assertSettledOnce(fixture);
+        assertSettledOnce(fixture, db);
         verify(remote.channels, times(2))
                 .recover(argThat(request -> original.identity().equals(request.identity())
                         && request.executionEpoch() == 1L
@@ -280,7 +280,8 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
-    void concurrentOriginalSuccessHasOneClaimCapacityReceiptAndOneDeliveryPerTarget() throws Exception {
+    void concurrentOriginalSuccessHasOneClaimCapacityReceiptAndOneDeliveryPerTarget(FixtureSession db)
+            throws Exception {
         var fixture = seedSubmitted();
         var fact = remote.observations.get(fixture.attempt().attempt().id());
         var ready = new CyclicBarrier(2);
@@ -296,11 +297,11 @@ class PaymentResultPersistenceIT {
             assertEquals(a, b);
             assertEquals(APPLIED, a.disposition());
         }
-        assertSettledOnce(fixture);
+        assertSettledOnce(fixture, db);
     }
 
     @Test
-    void anotherReceiptForTheSameFinancialFactDoesNotCreateAnotherClaimCapacityOrOutbox() {
+    void anotherReceiptForTheSameFinancialFactDoesNotCreateAnotherClaimCapacityOrOutbox(FixtureSession db) {
         var fixture = seedSubmitted();
         var fact = remote.observations.get(fixture.attempt().attempt().id());
         var first = resultService.record(fact);
@@ -318,13 +319,13 @@ class PaymentResultPersistenceIT {
         assertNotEquals(first.receiptId(), duplicate.receiptId());
         assertEquals(first.payment(), duplicate.payment());
         assertEquals(duplicate, resultService.record(later));
-        assertSuccessfulState(fixture);
+        assertSuccessfulState(fixture, db);
         assertCounts(fixture, 1L, 1L, 2L, 0L, 4L);
         assertTargetCounts(fixture);
     }
 
     @Test
-    void changedFactsForAnExistingReceiptAreQuarantinedWithoutChangingMoneyOrRepublishing() {
+    void changedFactsForAnExistingReceiptAreQuarantinedWithoutChangingMoneyOrRepublishing(FixtureSession db) {
         var fixture = seedSubmitted();
         var fact = remote.observations.get(fixture.attempt().attempt().id());
         var applied = resultService.record(fact);
@@ -342,20 +343,21 @@ class PaymentResultPersistenceIT {
         assertEquals(applied.receiptId(), conflict.receiptId());
         assertEquals(applied.payment(), conflict.payment());
         assertEquals(conflict, resultService.record(changed));
-        assertSuccessfulState(fixture);
+        assertSuccessfulState(fixture, db);
         assertCounts(fixture, 1L, 1L, 1L, 1L, 4L);
         assertTargetCounts(fixture);
         transactions.readSnapshot(() -> {
-            scenario.assertDb("payment_result_anomaly")
-                    .where("receipt_id", applied.receiptId())
-                    .exists()
-                    .has("reason_code", "RECEIPT_FACTS_CONFLICT");
+            db.assertNow()
+                    .expect(
+                            RowKey.of("payment_result_anomaly", "receipt_id", applied.receiptId()),
+                            "reason_code",
+                            "RECEIPT_FACTS_CONFLICT");
             return true;
         });
     }
 
     @Test
-    void theSameCollectingAccountTransactionCannotSettleAnotherTenantsPayment() {
+    void theSameCollectingAccountTransactionCannotSettleAnotherTenantsPayment(FixtureSession db) {
         var winner = seedSubmitted();
         var other = seedSubmitted();
         assertNotEquals(winner.tenant(), other.tenant());
@@ -375,20 +377,21 @@ class PaymentResultPersistenceIT {
         var rejected = resultService.record(alias);
         assertEquals(CONFLICT, rejected.disposition());
         assertEquals(rejected, resultService.record(alias));
-        assertSettledOnce(winner);
+        assertSettledOnce(winner, db);
         assertUnsettled(other);
         assertCounts(other, 0L, 0L, 1L, 1L, 0L);
         transactions.readSnapshot(() -> {
-            scenario.assertDb("payment_result_anomaly")
-                    .where("receipt_id", rejected.receiptId())
-                    .exists()
-                    .has("reason_code", "CHANNEL_TRANSACTION_ALREADY_CLAIMED");
+            db.assertNow()
+                    .expect(
+                            RowKey.of("payment_result_anomaly", "receipt_id", rejected.receiptId()),
+                            "reason_code",
+                            "CHANNEL_TRANSACTION_ALREADY_CLAIMED");
             return true;
         });
     }
 
     @Test
-    void authoritativeCloseResponseCanCommitItsReceiptAndTerminalOutboxWithoutCreatingCapacity() {
+    void authoritativeCloseResponseCanCommitItsReceiptAndTerminalOutboxWithoutCreatingCapacity(FixtureSession db) {
         var fixture = seedSubmitted();
         transactions.writeLocal(() -> {
             var parent = payments.lockParent(fixture.command().orderId()).orElseThrow();
@@ -419,10 +422,14 @@ class PaymentResultPersistenceIT {
                     .orElseThrow();
             assertEquals(APPLIED, receipt.disposition());
             assertEquals(payment.terminalEvidenceId(), receipt.id());
-            scenario.assertDb("payment_gate")
-                    .where("payment_id", fixture.command().paymentId())
-                    .exists()
-                    .has("state", "FENCED");
+            db.assertNow()
+                    .expect(
+                            RowKey.of(
+                                    "payment_gate",
+                                    "payment_id",
+                                    fixture.command().paymentId()),
+                            "state",
+                            "FENCED");
             return true;
         });
         assertCounts(fixture, 0L, 0L, 1L, 0L, 5L);
@@ -502,11 +509,12 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
-    void expiredAndReclaimedTaskSnapshotsCannotSkipTheCurrentRecoveryOrObtainSubmissionRights() {
+    void expiredAndReclaimedTaskSnapshotsCannotSkipTheCurrentRecoveryOrObtainSubmissionRights(FixtureSession db) {
         var fixture = seedSubmitted(true);
         try {
             var expired = claim(fixture, 0L);
             clock.advance(Duration.ofSeconds(6));
+            expireClaim(jdbc, expired, LocalDateTime.now(clock));
             var noLease = assertThrows(CommonException.class, () -> handle(fixture, expired));
             assertEquals(INVALID_STATE, noLease.getResultCode());
             verifyNoInteractions(remote.channels);
@@ -518,7 +526,7 @@ class PaymentResultPersistenceIT {
             handle(fixture, current);
             assertTrue(taskStore.complete(current));
             assertFalse(taskStore.complete(expired));
-            assertSettledOnce(fixture);
+            assertSettledOnce(fixture, db);
             assertCursor(fixture, 0L, true);
             assertNativeCount(fixture, 0L);
             assertTrue(transactions.readSnapshot(() -> tasks.find(PaymentRecoveryService.TYPE, recoveryKey(fixture, 0L))
@@ -530,7 +538,8 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
-    void oldInflightWorkerCannotOverwriteTheNewGenerationOrAcknowledgeItsExpiredClaim() throws Exception {
+    void oldInflightWorkerCannotOverwriteTheNewGenerationOrAcknowledgeItsExpiredClaim(FixtureSession db)
+            throws Exception {
         var fixture = seedSubmitted(true);
         var original = remote.observations.get(fixture.attempt().attempt().id());
         var unknown = new PaymentObservation(
@@ -551,6 +560,7 @@ class PaymentResultPersistenceIT {
             try {
                 assertTrue(paused.entered.await(10, TimeUnit.SECONDS));
                 clock.advance(Duration.ofSeconds(6));
+                expireClaim(jdbc, oldClaim, LocalDateTime.now(clock));
                 var replacement = claim(fixture, 0L);
                 handle(fixture, replacement);
                 assertTrue(taskStore.complete(replacement));
@@ -572,7 +582,7 @@ class PaymentResultPersistenceIT {
             }
             oldWorker.get(20, TimeUnit.SECONDS);
             assertFalse(taskStore.complete(oldClaim));
-            assertSuccessfulState(fixture, 3L, 3L);
+            assertSuccessfulState(fixture, 3L, 3L, db);
             assertCounts(fixture, 1L, 1L, 2L, 0L, 5L);
             assertTargetCounts(fixture, 2L);
             assertCursor(fixture, 1L, true);
@@ -595,7 +605,7 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
-    void aFutureGenerationTaskIsRejectedWithoutPreventingTheOriginalCurrentTask() {
+    void aFutureGenerationTaskIsRejectedWithoutPreventingTheOriginalCurrentTask(FixtureSession db) {
         var fixture = seedSubmitted(true);
         try {
             transactions.writeLocal(() -> {
@@ -614,7 +624,7 @@ class PaymentResultPersistenceIT {
             var original = claim(fixture, 0L);
             handle(fixture, original);
             assertTrue(taskStore.complete(original));
-            assertSettledOnce(fixture);
+            assertSettledOnce(fixture, db);
             assertCursor(fixture, 0L, true);
             verify(remote.channels, times(1)).recover(any());
         } finally {
@@ -623,7 +633,7 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
-    void unknownStateSnapshotAndReceiptRollBackTogetherAndReplaysDoNotDuplicateTheVersion() {
+    void unknownStateSnapshotAndReceiptRollBackTogetherAndReplaysDoNotDuplicateTheVersion(FixtureSession db) {
         var fixture = seedSubmitted();
         var original = remote.observations.get(fixture.attempt().attempt().id());
         var unknown = new PaymentObservation(
@@ -663,7 +673,7 @@ class PaymentResultPersistenceIT {
             return true;
         });
         resultService.record(original);
-        assertSuccessfulState(fixture, 3L, 3L);
+        assertSuccessfulState(fixture, 3L, 3L, db);
         assertCounts(fixture, 1L, 1L, 3L, 0L, 5L);
         assertTargetCounts(fixture, 2L);
     }
@@ -946,17 +956,17 @@ class PaymentResultPersistenceIT {
         });
     }
 
-    private void assertSettledOnce(Fixture fixture) {
-        assertSuccessfulState(fixture);
+    private void assertSettledOnce(Fixture fixture, FixtureSession db) {
+        assertSuccessfulState(fixture, db);
         assertCounts(fixture, 1L, 1L, 1L, 0L, 4L);
         assertTargetCounts(fixture);
     }
 
-    private void assertSuccessfulState(Fixture fixture) {
-        assertSuccessfulState(fixture, 2L, 2L);
+    private void assertSuccessfulState(Fixture fixture, FixtureSession db) {
+        assertSuccessfulState(fixture, 2L, 2L, db);
     }
 
-    private void assertSuccessfulState(Fixture fixture, long paymentVersion, long attemptVersion) {
+    private void assertSuccessfulState(Fixture fixture, long paymentVersion, long attemptVersion, FixtureSession db) {
         transactions.readSnapshot(() -> {
             var payment = payments.find(fixture.command().paymentId()).orElseThrow();
             assertEquals(PaymentState.SUCCEEDED, payment.payment().state());
@@ -977,11 +987,10 @@ class PaymentResultPersistenceIT {
             assertEquals(0L, capacity.refundedMinor());
             assertEquals(0L, capacity.reservedMinor());
             assertEquals(0L, capacity.version());
-            scenario.assertDb("payment_order")
-                    .where("id", fixture.command().paymentId())
-                    .exists()
-                    .has("state", "SUCCEEDED")
-                    .has("row_version", paymentVersion);
+            var orderKey = RowKey.of("payment_order", "id", fixture.command().paymentId());
+            var rows = db.assertNow();
+            rows.expect(orderKey, "state", "SUCCEEDED");
+            rows.expect(orderKey, "row_version", paymentVersion);
             return true;
         });
     }
@@ -1036,6 +1045,15 @@ class PaymentResultPersistenceIT {
         });
     }
 
+    // Native task claims use the database clock, while the recovery service uses the test clock.
+    static void expireClaim(JdbcTemplate jdbc, JdbcTaskRepository.Claim claim, LocalDateTime now) {
+        assertEquals(1, jdbc.update("""
+                UPDATE loadup_task
+                SET lease_until = LEAST(?, clock_timestamp()::timestamp - INTERVAL '1 second')
+                WHERE id = ? AND claim_token = ? AND status = 'RUNNING'
+                """, now.minusSeconds(1), claim.event().id(), claim.token()));
+    }
+
     private JdbcTaskRepository.Claim claim(Fixture fixture, long generation) {
         var claimed = taskStore.claim(List.of(PaymentRecoveryService.TYPE)).orElseThrow();
         assertEquals(PaymentRecoveryService.TYPE, claimed.event().taskType());
@@ -1060,11 +1078,12 @@ class PaymentResultPersistenceIT {
             var cursor = cursors.find(fixture.command().paymentId()).orElseThrow();
             assertEquals(generation, cursor.generation());
             assertEquals(completed, cursor.completed());
-            assertEquals(
-                    cursor.dueAt(),
-                    tasks.find(PaymentRecoveryService.TYPE, recoveryKey(fixture, generation))
-                            .orElseThrow()
-                            .nextExecuteAt());
+            var task = tasks.find(PaymentRecoveryService.TYPE, recoveryKey(fixture, generation));
+            if (completed) {
+                assertTrue(task.isEmpty());
+            } else {
+                assertEquals(cursor.dueAt(), task.orElseThrow().nextExecuteAt());
+            }
             return true;
         });
     }

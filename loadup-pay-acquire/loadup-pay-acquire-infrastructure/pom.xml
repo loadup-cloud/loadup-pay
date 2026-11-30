@@ -130,7 +130,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-testify-spring-boot-starter</artifactId>
+            <artifactId>loadup-testify</artifactId>
             <scope>test</scope>
         </dependency>
 

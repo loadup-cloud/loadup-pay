@@ -35,7 +35,9 @@ import io.github.loadup.payment.domain.model.PaymentRecoveryCursor;
 import io.github.loadup.payment.domain.model.PaymentRecoveryKey;
 import io.github.loadup.payment.domain.model.PaymentRecoveryRetryReceipt;
 import io.github.loadup.payment.infrastructure.converter.PaymentRecoveryStorageConverter;
-import io.github.loadup.testify.starter.scenario.TestScenario;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -61,7 +63,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Real migration, generated Mapper, gateway and native-task boundaries; does not exercise financial
  * submission.
  */
-@SpringBootTest(classes = RecoveryPersistenceIT.Application.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@TestifyTest(classes = RecoveryPersistenceIT.Application.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @ExtendWith(DatabaseResetExtension.class)
 class RecoveryPersistenceIT {
@@ -72,7 +74,6 @@ class RecoveryPersistenceIT {
     private final TaskTemplate tasks;
     private final TaskDispatcher dispatcher;
     private final PaymentAcceptanceTransactions transactions;
-    private final TestScenario scenario;
 
     @Autowired
     RecoveryPersistenceIT(
@@ -80,14 +81,12 @@ class RecoveryPersistenceIT {
             PaymentRecoveryRetryGateway receipts,
             TaskTemplate tasks,
             TaskDispatcher dispatcher,
-            PaymentAcceptanceTransactions transactions,
-            TestScenario scenario) {
+            PaymentAcceptanceTransactions transactions) {
         this.cursors = cursors;
         this.receipts = receipts;
         this.tasks = tasks;
         this.dispatcher = dispatcher;
         this.transactions = transactions;
-        this.scenario = scenario;
     }
 
     private static String id(String prefix) {
@@ -148,7 +147,7 @@ class RecoveryPersistenceIT {
     }
 
     @Test
-    void concurrentWorkersCanCommitOnlyOneSuccessorForTheOriginalGeneration() throws Exception {
+    void concurrentWorkersCanCommitOnlyOneSuccessorForTheOriginalGeneration(FixtureSession db) throws Exception {
         String tenant = id("tenant");
         String payment = id("payment");
         seed(tenant, payment);
@@ -186,7 +185,7 @@ class RecoveryPersistenceIT {
             assertTrue(tasks.find(PaymentRecoveryService.TYPE, key(payment, 1)).isPresent());
             return true;
         });
-        scenario.assertDb("payment_recovery_cursor").where("id", payment).exists();
+        db.assertNow().expect(RowKey.of("payment_recovery_cursor", "id", payment), "generation", 1L);
     }
 
     @Test

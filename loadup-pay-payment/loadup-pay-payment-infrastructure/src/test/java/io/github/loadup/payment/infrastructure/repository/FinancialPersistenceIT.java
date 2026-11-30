@@ -94,7 +94,9 @@ import io.github.loadup.payment.infrastructure.codec.PaymentAcceptanceCodecImpl;
 import io.github.loadup.payment.infrastructure.converter.PaymentRecoveryStorageConverter;
 import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
-import io.github.loadup.testify.starter.scenario.TestScenario;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -133,7 +135,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Real local Y2/plan/capacity boundaries. Risk, limitcenter, channel IO and unused terminal events
  * are controlled test doubles.
  */
-@SpringBootTest(classes = FinancialPersistenceIT.Application.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@TestifyTest(classes = FinancialPersistenceIT.Application.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @ExtendWith(DatabaseResetExtension.class)
 class FinancialPersistenceIT {
@@ -149,7 +151,6 @@ class FinancialPersistenceIT {
     private final PaymentResultStorageConverter capacityConverter;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
-    private final TestScenario scenario;
     private final RemotePorts remote;
     private final PaymentInputService inputService;
     private final PaymentInputGateway inputStore;
@@ -168,7 +169,6 @@ class FinancialPersistenceIT {
             PaymentResultStorageConverter capacityConverter,
             JdbcTemplate jdbc,
             JsonMapper json,
-            TestScenario scenario,
             RemotePorts remote,
             PaymentInputService inputService,
             PaymentInputGateway inputStore) {
@@ -184,7 +184,6 @@ class FinancialPersistenceIT {
         this.capacityConverter = capacityConverter;
         this.jdbc = jdbc;
         this.json = json;
-        this.scenario = scenario;
         this.remote = remote;
         this.inputService = inputService;
         this.inputStore = inputStore;
@@ -375,7 +374,7 @@ class FinancialPersistenceIT {
     }
 
     @Test
-    void competingRefundPlansCannotReserveMoreThanTheRealSucceededCapacity() throws Exception {
+    void competingRefundPlansCannotReserveMoreThanTheRealSucceededCapacity(FixtureSession db) throws Exception {
         var fixture = seedCapacity();
         String firstId = id("refund-request");
         String secondId = id("refund-request");
@@ -422,9 +421,8 @@ class FinancialPersistenceIT {
             assertEquals(RefundRequestState.INIT, persisted.request().state());
             return true;
         });
-        scenario.assertDb("payment_refund_capacity")
-                .where("payment_id", fixture.command().paymentId())
-                .exists();
+        String paymentId = fixture.command().paymentId();
+        db.assertNow().expect(RowKey.of("payment_refund_capacity", "payment_id", paymentId), "payment_id", paymentId);
     }
 
     @Test

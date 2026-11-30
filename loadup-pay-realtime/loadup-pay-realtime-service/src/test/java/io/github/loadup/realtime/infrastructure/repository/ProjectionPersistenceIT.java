@@ -44,7 +44,9 @@ import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import io.github.loadup.realtime.infrastructure.codec.TradeProjectionCodecImpl;
 import io.github.loadup.realtime.infrastructure.converter.TradeStorageConverter;
-import io.github.loadup.testify.starter.scenario.TestScenario;
+import io.github.loadup.testify.fixture.FixtureSession;
+import io.github.loadup.testify.fixture.RowKey;
+import io.github.loadup.testify.starter.fixture.TestifyTest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -74,9 +76,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Actual projection and receipt persistence; no transport, storage or transaction substitutes. */
-@SpringBootTest(
-        classes = ProjectionPersistenceIT.Application.class,
-        webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@TestifyTest(classes = ProjectionPersistenceIT.Application.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @ExtendWith(DatabaseResetExtension.class)
 class ProjectionPersistenceIT {
@@ -86,7 +86,6 @@ class ProjectionPersistenceIT {
     private final Actors actors;
     private final FaultingReceipts receipts;
     private final JdbcTemplate jdbc;
-    private final TestScenario scenario;
     private final JsonMapper json;
 
     @Autowired
@@ -96,20 +95,19 @@ class ProjectionPersistenceIT {
             Actors actors,
             FaultingReceipts receipts,
             JdbcTemplate jdbc,
-            TestScenario scenario,
             JsonMapper json) {
         this.service = service;
         this.transactions = transactions;
         this.actors = actors;
         this.receipts = receipts;
         this.jdbc = jdbc;
-        this.scenario = scenario;
         this.json = json;
     }
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void concurrentOriginalDeliveryHasOneProjectionAndOneOriginalReceipt(Kind kind) throws Exception {
+    void concurrentOriginalDeliveryHasOneProjectionAndOneOriginalReceipt(Kind kind, FixtureSession db)
+            throws Exception {
         var fixture = new Fixture(kind);
         var results = race(() -> apply(fixture, "original", 1L, false), () -> apply(fixture, "original", 1L, false));
         assertNull(results.getFirst().failure());
@@ -117,7 +115,7 @@ class ProjectionPersistenceIT {
         assertEquals(results.getFirst().ack(), results.getLast().ack());
         assertEquals("APPLIED", results.getFirst().ack().disposition());
         assertCounts(fixture, 1, 1);
-        assertVersion(fixture, 1L);
+        assertVersion(fixture, 1L, db);
     }
 
     @ParameterizedTest
@@ -134,7 +132,7 @@ class ProjectionPersistenceIT {
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void conflictingConcurrentFirstSnapshotsHaveOnlyOneWinner(Kind kind) throws Exception {
+    void conflictingConcurrentFirstSnapshotsHaveOnlyOneWinner(Kind kind, FixtureSession db) throws Exception {
         var fixture = new Fixture(kind);
         var results = race(() -> apply(fixture, "first", 1L, false), () -> apply(fixture, "second", 1L, true));
         assertEquals(1L, results.stream().filter(value -> value.ack() != null).count());
@@ -144,12 +142,12 @@ class ProjectionPersistenceIT {
                         .filter(value -> SOURCE_CONFLICT.getCode().equals(value.failure()))
                         .count());
         assertCounts(fixture, 1, 1);
-        assertVersion(fixture, 1L);
+        assertVersion(fixture, 1L, db);
     }
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void outOfOrderConcurrentVersionsConvergeToTheNewestFacts(Kind kind) throws Exception {
+    void outOfOrderConcurrentVersionsConvergeToTheNewestFacts(Kind kind, FixtureSession db) throws Exception {
         var fixture = new Fixture(kind);
         apply(fixture, "base", 1L, false);
         var results = race(() -> apply(fixture, "older", 2L, false), () -> apply(fixture, "newer", 3L, true));
@@ -184,7 +182,7 @@ class ProjectionPersistenceIT {
         assertEquals(3L, stale.projectedVersion());
         assertEquals(latest, row(fixture));
         assertCounts(fixture, 1, 4);
-        assertVersion(fixture, 3L);
+        assertVersion(fixture, 3L, db);
     }
 
     @ParameterizedTest
@@ -387,12 +385,13 @@ class ProjectionPersistenceIT {
         });
     }
 
-    private void assertVersion(Fixture fixture, long version) {
+    private void assertVersion(Fixture fixture, long version, FixtureSession db) {
         transactions.readSnapshot(() -> {
-            scenario.assertDb(fixture.kind.table)
-                    .where(fixture.kind.key, fixture.aggregate)
-                    .exists()
-                    .has("source_version", version);
+            db.assertNow()
+                    .expect(
+                            RowKey.of(fixture.kind.table, fixture.kind.key, fixture.aggregate),
+                            "source_version",
+                            version);
             return true;
         });
     }
