@@ -12,7 +12,4 @@ VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
        ('oauth-client-expire', 'Set OAuth client credential expiry', 'oauth:client:expire', 3,
         '/api/oauth/clients/{registrationId}/expiry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
        ('oauth-client-rotate', 'Rotate OAuth client credentials', 'oauth:client:rotate', 3,
-        '/api/oauth/clients/{registrationId}/rotate', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
-ON CONFLICT
-    (permission_code)
-    WHERE deleted = FALSE DO NOTHING;
+        '/api/oauth/clients/{registrationId}/rotate', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE);

@@ -25,6 +25,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.error.ReconciliationResultCodeEnum;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationInputGateway;
@@ -89,8 +90,10 @@ public class ReconciliationInputGatewayImpl implements ReconciliationInputGatewa
         }
         var args = new MapSqlParameterSource().addValue("input", artifactId).addValue("limit", maxRecords + 1);
         var rows = jdbc.query(
-                "SELECT id, created_at, updated_at, input_id, record_number, match_key_hash, kind, channel_transaction_no, channel_refund_no, merchant_payment_no, amount_minor, currency, state FROM reconciliation_entry WHERE input_id = :input "
-                        + "AND deleted = FALSE ORDER BY record_number ASC LIMIT :limit",
+                "SELECT id, created_at, updated_at, input_id, record_number, match_key_hash, kind,"
+                        + " channel_transaction_no, channel_refund_no, merchant_payment_no, amount_minor, currency, state"
+                        + " FROM reconciliation_entry WHERE input_id = :input AND deleted = FALSE ORDER BY record_number"
+                        + " ASC LIMIT :limit",
                 args,
                 BeanPropertyRowMapper.newInstance(ReconciliationEntryDO.class));
         try {
@@ -133,15 +136,14 @@ public class ReconciliationInputGatewayImpl implements ReconciliationInputGatewa
         var inputNow = LocalDateTime.now(clock);
         input.setCreatedAt(inputNow);
         input.setUpdatedAt(inputNow);
-        int inputCount = jdbc.update("""
-                INSERT INTO reconciliation_input (id, created_at, updated_at, deleted, side, channel, account_scope_hash,
-                    bill_date, statement_profile, file_id, artifact_sha256, normalized_sha256, source_capture_id, parser_revision,
-                    state, payment_count, payment_amount_minor, refund_count, refund_amount_minor, rejection_code, row_version)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :side, :channel, :accountScopeHash, :billDate,
-                    :statementProfile, :fileId, :artifactSha256, :normalizedSha256, :sourceCaptureId, :parserRevision,
-                    :state, :paymentCount, :paymentAmountMinor, :refundCount, :refundAmountMinor, :rejectionCode, :rowVersion)
-                ON CONFLICT (id) DO NOTHING
-                """, new BeanPropertySqlParameterSource(input));
+        int inputCount = JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
+            INSERT INTO reconciliation_input (id, created_at, updated_at, deleted, side, channel, account_scope_hash,
+                bill_date, statement_profile, file_id, artifact_sha256, normalized_sha256, source_capture_id, parser_revision,
+                state, payment_count, payment_amount_minor, refund_count, refund_amount_minor, rejection_code, row_version)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :side, :channel, :accountScopeHash, :billDate,
+                :statementProfile, :fileId, :artifactSha256, :normalizedSha256, :sourceCaptureId, :parserRevision,
+                :state, :paymentCount, :paymentAmountMinor, :refundCount, :refundAmountMinor, :rejectionCode, :rowVersion)
+            """, new BeanPropertySqlParameterSource(input));
         if (inputCount == 0) {
             throw new ReconciliationWriteConflictException("reconciliation_input business key already exists");
         }
@@ -161,11 +163,11 @@ public class ReconciliationInputGatewayImpl implements ReconciliationInputGatewa
                     })
                     .toArray(BeanPropertySqlParameterSource[]::new);
             int[] counts = jdbc.batchUpdate("""
-                    INSERT INTO reconciliation_entry (id, created_at, updated_at, deleted, input_id, record_number,
-                        match_key_hash, kind, channel_transaction_no, channel_refund_no, merchant_payment_no, amount_minor, currency, state)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :inputId, :recordNumber, :matchKeyHash, :kind,
-                        :channelTransactionNo, :channelRefundNo, :merchantPaymentNo, :amountMinor, :currency, :state)
-                    """, rows);
+                INSERT INTO reconciliation_entry (id, created_at, updated_at, deleted, input_id, record_number,
+                    match_key_hash, kind, channel_transaction_no, channel_refund_no, merchant_payment_no, amount_minor, currency, state)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :inputId, :recordNumber, :matchKeyHash, :kind,
+                    :channelTransactionNo, :channelRefundNo, :merchantPaymentNo, :amountMinor, :currency, :state)
+                """, rows);
             if (counts.length != rows.length) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
@@ -203,7 +205,11 @@ public class ReconciliationInputGatewayImpl implements ReconciliationInputGatewa
         var args = new MapSqlParameterSource().addValue("id", id);
         return jdbc
                 .query(
-                        "SELECT id, created_at, updated_at, side, channel, account_scope_hash, bill_date, statement_profile, file_id, artifact_sha256, normalized_sha256, source_capture_id, parser_revision, state, payment_count, payment_amount_minor, refund_count, refund_amount_minor, rejection_code, row_version FROM reconciliation_input WHERE id = :id AND deleted = FALSE"
+                        "SELECT id, created_at, updated_at, side, channel, account_scope_hash, bill_date,"
+                                + " statement_profile, file_id, artifact_sha256, normalized_sha256, source_capture_id,"
+                                + " parser_revision, state, payment_count, payment_amount_minor, refund_count,"
+                                + " refund_amount_minor, rejection_code, row_version FROM reconciliation_input WHERE id ="
+                                + " :id AND deleted = FALSE"
                                 + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(ReconciliationInputDO.class))

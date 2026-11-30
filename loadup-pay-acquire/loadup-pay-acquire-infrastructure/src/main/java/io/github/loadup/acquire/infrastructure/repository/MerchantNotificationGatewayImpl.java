@@ -27,6 +27,7 @@ import io.github.loadup.acquire.infrastructure.converter.MerchantNotificationSto
 import io.github.loadup.acquire.infrastructure.dataobject.MerchantNotificationDeliveryDO;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -132,17 +133,17 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO merchant_notification_delivery (id, created_at, updated_at, deleted, event_id, order_id,
-                payee_merchant_id, event_type, aggregate_id, source_version, body, body_digest, target_ref, signing_identity_ref,
-                timeout_millis, retry_initial_seconds, retry_multiplier, retry_maximum_seconds, retry_max_attempts,
-                retry_window_seconds, occurred_at, expires_at, next_attempt_at, attempt_count, state, route_fingerprint, acknowledged_at, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :eventId, :orderId, :payeeMerchantId, :eventType, :aggregateId,
-                :sourceVersion, :body, :bodyDigest, :targetRef, :signingIdentityRef, :timeoutMillis, :retryInitialSeconds,
-                :retryMultiplier, :retryMaximumSeconds, :retryMaxAttempts, :retryWindowSeconds, :occurredAt, :expiresAt,
-                :nextAttemptAt, :attemptCount, :state, :routeFingerprint, :acknowledgedAt, :rowVersion)
-            ON CONFLICT (event_id, target_ref) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_notification_event_target", """
+                    INSERT INTO merchant_notification_delivery (id, created_at, updated_at, deleted, event_id, order_id,
+                        payee_merchant_id, event_type, aggregate_id, source_version, body, body_digest, target_ref, signing_identity_ref,
+                        timeout_millis, retry_initial_seconds, retry_multiplier, retry_maximum_seconds, retry_max_attempts,
+                        retry_window_seconds, occurred_at, expires_at, next_attempt_at, attempt_count, state, route_fingerprint, acknowledged_at, row_version)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :eventId, :orderId, :payeeMerchantId, :eventType, :aggregateId,
+                        :sourceVersion, :body, :bodyDigest, :targetRef, :signingIdentityRef, :timeoutMillis, :retryInitialSeconds,
+                        :retryMultiplier, :retryMaximumSeconds, :retryMaxAttempts, :retryWindowSeconds, :occurredAt, :expiresAt,
+                        :nextAttemptAt, :attemptCount, :state, :routeFingerprint, :acknowledgedAt, :rowVersion)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Notification event target already exists");
         }

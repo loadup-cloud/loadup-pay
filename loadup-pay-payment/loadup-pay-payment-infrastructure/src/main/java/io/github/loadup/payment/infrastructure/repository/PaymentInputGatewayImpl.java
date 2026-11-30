@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.PaymentInputGateway;
 import io.github.loadup.payment.domain.model.PaymentInput;
@@ -114,7 +115,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_input_payment", """
             INSERT INTO payment_input (id, created_at, updated_at, deleted, payment_id, order_id,
                 allocation_id, payee_merchant_id, amount_minor, currency, input_key, channel, method, caller_service_id,
                 fingerprint_key_id, input_digest, encryption_key, encryption_version, ciphertext, prepared_at, expires_at,
@@ -123,7 +124,6 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
                 :payeeMerchantId, :amountMinor, :currency, :inputKey, :channel, :method, :callerServiceId,
                 :fingerprintKeyId, :inputDigest, :encryptionKey, :encryptionVersion, :ciphertext, :preparedAt, :expiresAt,
                 :state, :boundAttemptId, :rowVersion)
-            ON CONFLICT (payment_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment input business key already exists");

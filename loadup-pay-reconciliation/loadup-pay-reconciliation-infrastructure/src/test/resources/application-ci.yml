@@ -8,8 +8,11 @@ loadup:
     enabled: true
     locations:
       - classpath:db/migration/pay/reconciliation
+      - classpath:db/{vendor}/migration/pay/reconciliation
       - classpath:db/migration/framework/file
+      - classpath:db/{vendor}/migration/framework/file
       - classpath:db/migration/framework/transfer
+      - classpath:db/{vendor}/migration/framework/transfer
   security:
     resource-server:
       enabled: false

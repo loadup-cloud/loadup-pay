@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/loadup_realtime
-    username: admin
-    password: "123456"
+    url: "${REALTIME_JDBC_URL:jdbc:postgresql://localhost:5432/loadup_realtime}"
+    username: "${REALTIME_JDBC_USERNAME:admin}"
+    password: "${REALTIME_JDBC_PASSWORD:123456}"
 
 server:
   port: 8086

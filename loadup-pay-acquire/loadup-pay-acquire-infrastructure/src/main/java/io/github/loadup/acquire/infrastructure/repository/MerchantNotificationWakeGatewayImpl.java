@@ -28,6 +28,7 @@ import io.github.loadup.acquire.infrastructure.dataobject.MerchantNotificationWa
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -82,11 +83,11 @@ public class MerchantNotificationWakeGatewayImpl implements MerchantNotification
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO merchant_notification_wake_receipt (id, created_at, updated_at, deleted, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :eventId, :requestKey, :callerScopeHash, :principalType, :principalId, :reason, :requestDigest, :result, :attemptCount, :deliveryVersion, :nativeTaskId, :acceptedAt)
-            ON CONFLICT (caller_scope_hash, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_notification_wake_request", """
+                    INSERT INTO merchant_notification_wake_receipt (id, created_at, updated_at, deleted, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :eventId, :requestKey, :callerScopeHash, :principalType, :principalId, :reason, :requestDigest, :result, :attemptCount, :deliveryVersion, :nativeTaskId, :acceptedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("merchant_notification_wake_receipt business key already exists");
         }

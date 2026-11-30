@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.model.AcquireRecoveryRetryReceipt;
 import io.github.loadup.acquire.infrastructure.converter.AcquireRecoveryRetryStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.AcquireRecoveryRetryReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -80,11 +81,11 @@ public class AcquireRecoveryRetryGatewayImpl implements AcquireRecoveryRetryGate
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO acquire_recovery_retry_receipt (id, created_at, updated_at, deleted, request_key, caller_scope_hash, caller_service_id, request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :requestKey, :callerScopeHash, :callerServiceId, :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts, :expectedNextExecuteAt, :reason, :result, :acceptedAt)
-            ON CONFLICT (caller_scope_hash, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_acquire_recovery_retry", """
+                    INSERT INTO acquire_recovery_retry_receipt (id, created_at, updated_at, deleted, request_key, caller_scope_hash, caller_service_id, request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :requestKey, :callerScopeHash, :callerServiceId, :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts, :expectedNextExecuteAt, :reason, :result, :acceptedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("acquire_recovery_retry_receipt business key already exists");
         }

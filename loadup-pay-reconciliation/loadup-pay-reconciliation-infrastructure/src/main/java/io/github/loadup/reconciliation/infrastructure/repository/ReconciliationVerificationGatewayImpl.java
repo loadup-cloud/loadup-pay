@@ -22,6 +22,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.enums.ReconciliationVerificationState;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationVerificationGateway;
@@ -90,10 +91,9 @@ public class ReconciliationVerificationGatewayImpl implements ReconciliationVeri
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_recon_verify_request", """
             INSERT INTO reconciliation_verification_request (id, created_at, updated_at, deleted, difference_id, batch_id, run_id, result_hash, match_key_hash, proposal_id, approval_event_id, review_version, caller_service_id, request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, kind, channel_transaction_no, channel_refund_no, merchant_payment_no, delivery_id, state, row_version, disposition, binding_revision_id, payment_id, attempt_id, refund_id, source_version, local_state, outcome, amount_minor, currency, observed_channel_transaction_no, observed_refund_transaction_no, succeeded_epoch_micros, source_digest, started_epoch_micros, finished_epoch_micros, accepted_epoch_micros)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :differenceId, :batchId, :runId, :resultHash, :matchKeyHash, :proposalId, :approvalEventId, :reviewVersion, :callerServiceId, :requestKey, :requestDigest, :channel, :accountScopeHash, :billDate, :statementProfile, :kind, :channelTransactionNo, :channelRefundNo, :merchantPaymentNo, :deliveryId, :state, :rowVersion, :disposition, :bindingRevisionId, :paymentId, :attemptId, :refundId, :sourceVersion, :localState, :outcome, :amountMinor, :currency, :observedChannelTransactionNo, :observedRefundTransactionNo, :succeededEpochMicros, :sourceDigest, :startedEpochMicros, :finishedEpochMicros, :acceptedEpochMicros)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new ReconciliationWriteConflictException(

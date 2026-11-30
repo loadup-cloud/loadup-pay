@@ -28,6 +28,7 @@ import io.github.loadup.acquire.infrastructure.dataobject.CheckoutSessionRevocat
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -83,11 +84,11 @@ public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevo
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO checkout_session_revocation_receipt (id, created_at, updated_at, deleted, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :sessionId, :orderId, :requestKey, :callerScopeHash, :requestDigest, :reason, :newlyRevoked, :beforeVersion, :sessionVersion, :revokedAt, :acceptedAt)
-            ON CONFLICT (caller_scope_hash, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_session_revocation_request", """
+                INSERT INTO checkout_session_revocation_receipt (id, created_at, updated_at, deleted, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :sessionId, :orderId, :requestKey, :callerScopeHash, :requestDigest, :reason, :newlyRevoked, :beforeVersion, :sessionVersion, :revokedAt, :acceptedAt)
+                """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("checkout_session_revocation_receipt business key already exists");
         }

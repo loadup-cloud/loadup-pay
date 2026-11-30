@@ -16,6 +16,7 @@
 package io.github.loadup.merchantcenter.infrastructure.repository;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.merchantcenter.client.enums.GrantState;
 import io.github.loadup.merchantcenter.client.enums.MerchantAction;
 import io.github.loadup.merchantcenter.client.enums.PrincipalType;
@@ -126,11 +127,11 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
             return Optional.empty();
         }
         return Optional.ofNullable(queries.sql("""
-                SELECT * FROM merchant_relationship
-                WHERE deleted = FALSE AND parent_merchant_id = :parent_merchant_id
-                AND child_merchant_id = :child_merchant_id AND relation_type = :relation_type
-                AND state IN (:state)
-                """)
+            SELECT * FROM merchant_relationship
+            WHERE deleted = FALSE AND parent_merchant_id = :parent_merchant_id
+            AND child_merchant_id = :child_merchant_id AND relation_type = :relation_type
+            AND state IN (:state)
+            """)
                         .param("parent_merchant_id", parent)
                         .param("child_merchant_id", child)
                         .param("relation_type", "MANAGEMENT")
@@ -175,10 +176,10 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
             return Optional.empty();
         }
         return Optional.ofNullable(queries.sql("""
-                SELECT * FROM merchant_action_grant
-                WHERE deleted = FALSE AND principal_type = :principal_type AND principal_id = :principal_id
-                AND payee_merchant_id = :payee_merchant_id AND action = :action AND state IN (:state)
-                """)
+            SELECT * FROM merchant_action_grant
+            WHERE deleted = FALSE AND principal_type = :principal_type AND principal_id = :principal_id
+            AND payee_merchant_id = :payee_merchant_id AND action = :action AND state IN (:state)
+            """)
                         .param("principal_type", type.name())
                         .param("principal_id", principal)
                         .param("payee_merchant_id", payee)
@@ -202,14 +203,14 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         LocalDateTime now = LocalDateTime.now(clock);
         int changed;
         if (expected == -1) {
-            changed = jdbc.update(
+            changed = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_merchant_relationship",
                     """
-                            INSERT INTO merchant_relationship (id, created_at, updated_at, deleted,
-                                parent_merchant_id, child_merchant_id, relation_type, state, valid_from, valid_to, row_version)
-                            VALUES (?, ?, ?, FALSE, ?, ?, 'MANAGEMENT', ?, ?, ?, ?)
-                            ON CONFLICT (parent_merchant_id, child_merchant_id, relation_type)
-                                WHERE state IN ('INIT', 'ACTIVE') DO NOTHING
-                            """,
+                    INSERT INTO merchant_relationship (id, created_at, updated_at, deleted,
+                        parent_merchant_id, child_merchant_id, relation_type, state, valid_from, valid_to, row_version)
+                    VALUES (?, ?, ?, FALSE, ?, ?, 'MANAGEMENT', ?, ?, ?, ?)
+                    """,
                     model.id(),
                     now,
                     now,
@@ -225,13 +226,13 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         } else {
             changed = jdbc.update(
                     """
-                            UPDATE merchant_relationship SET state = ?, row_version = ?, updated_at = ?
-                            WHERE id = ? AND row_version = ? AND deleted = FALSE
-                                AND parent_merchant_id = ? AND child_merchant_id = ?
-                                AND valid_from = ? AND valid_to IS NOT DISTINCT FROM ?
-                                AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))
-                                    OR (state = 'ACTIVE' AND ? = 'REVOKED'))
-                            """,
+                    UPDATE merchant_relationship SET state = ?, row_version = ?, updated_at = ?
+                    WHERE id = ? AND row_version = ? AND deleted = FALSE
+                        AND parent_merchant_id = ? AND child_merchant_id = ?
+                        AND valid_from = ? AND (CASE WHEN ? THEN valid_to IS NULL ELSE valid_to = ? END)
+                        AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))
+                            OR (state = 'ACTIVE' AND ? = 'REVOKED'))
+                    """,
                     model.state().name(),
                     model.version(),
                     now,
@@ -240,6 +241,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
                     model.parentMerchantId(),
                     model.childMerchantId(),
                     model.validFrom(),
+                    model.validTo() == null,
                     model.validTo(),
                     model.state().name(),
                     model.state().name());
@@ -264,14 +266,14 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         LocalDateTime now = LocalDateTime.now(clock);
         int changed;
         if (expected == -1) {
-            changed = jdbc.update(
+            changed = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_merchant_action",
                     """
-                            INSERT INTO merchant_action_grant (id, created_at, updated_at, deleted, principal_type,
-                                principal_id, payee_merchant_id, relationship_id, action, state, valid_from, valid_to, row_version)
-                            VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                            ON CONFLICT (principal_type, principal_id, payee_merchant_id, action)
-                                WHERE state IN ('INIT', 'ACTIVE') DO NOTHING
-                            """,
+                    INSERT INTO merchant_action_grant (id, created_at, updated_at, deleted, principal_type,
+                        principal_id, payee_merchant_id, relationship_id, action, state, valid_from, valid_to, row_version)
+                    VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
                     model.id(),
                     now,
                     now,
@@ -290,14 +292,14 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         } else {
             changed = jdbc.update(
                     """
-                            UPDATE merchant_action_grant SET state = ?, row_version = ?, updated_at = ?
-                            WHERE id = ? AND row_version = ? AND deleted = FALSE
-                                AND principal_type = ? AND principal_id = ? AND payee_merchant_id = ?
-                                AND relationship_id IS NOT DISTINCT FROM ? AND action = ?
-                                AND valid_from = ? AND valid_to IS NOT DISTINCT FROM ?
-                                AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))
-                                    OR (state = 'ACTIVE' AND ? = 'REVOKED'))
-                            """,
+                    UPDATE merchant_action_grant SET state = ?, row_version = ?, updated_at = ?
+                    WHERE id = ? AND row_version = ? AND deleted = FALSE
+                        AND principal_type = ? AND principal_id = ? AND payee_merchant_id = ?
+                        AND (CASE WHEN ? THEN relationship_id IS NULL ELSE relationship_id = ? END) AND action = ?
+                        AND valid_from = ? AND (CASE WHEN ? THEN valid_to IS NULL ELSE valid_to = ? END)
+                        AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))
+                            OR (state = 'ACTIVE' AND ? = 'REVOKED'))
+                    """,
                     model.state().name(),
                     model.version(),
                     now,
@@ -306,9 +308,11 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
                     model.principalType().name(),
                     model.principalId(),
                     model.payeeMerchantId(),
+                    model.relationshipId() == null,
                     model.relationshipId(),
                     model.action().name(),
                     model.validFrom(),
+                    model.validTo() == null,
                     model.validTo(),
                     model.state().name(),
                     model.state().name());

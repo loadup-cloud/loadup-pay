@@ -34,6 +34,7 @@ import io.github.loadup.acquire.infrastructure.dataobject.OrderContractSnapshotD
 import io.github.loadup.acquire.infrastructure.dataobject.OrderCreateIntentDO;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -105,14 +106,13 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_intent_merchant", """
             INSERT INTO order_create_intent (id, created_at, updated_at, deleted, payee_merchant_id, merchant_order_no,
                 order_id, request_digest, caller_scope_hash, entry_mode, intent_payload, state, admission_id, materialize_before,
                 result_code, row_version, initial_session_id)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :payeeMerchantId, :merchantOrderNo, :orderId,
                 :requestDigest, :callerScopeHash, :entryMode, :intentPayload, :state, :admissionId, :materializeBefore,
                 :resultCode, :rowVersion, :initialSessionId)
-            ON CONFLICT (payee_merchant_id, merchant_order_no) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Order creation request already exists");

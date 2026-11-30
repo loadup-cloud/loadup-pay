@@ -10,7 +10,9 @@ loadup:
     schema: loadup_payment
   flyway:
     enabled: true
-    locations: classpath:db/migration/pay/payment
+    locations:
+      - classpath:db/migration/pay/payment
+      - classpath:db/{vendor}/migration/pay/payment
   security:
     resource-server:
       enabled: false

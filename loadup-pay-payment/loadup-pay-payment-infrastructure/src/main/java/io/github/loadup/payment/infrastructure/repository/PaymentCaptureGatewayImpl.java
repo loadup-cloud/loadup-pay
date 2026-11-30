@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.converter.PaymentCaptureConverter;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.client.enums.PaymentCaptureState;
@@ -80,9 +81,9 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         DomainChecks.id(caller);
         DomainChecks.text(key, 128);
         return model(queries.sql("""
-                        SELECT * FROM payment_reconciliation_capture
-                        WHERE deleted = FALSE AND caller_service_id = :caller_service_id AND request_key = :request_key
-                        """)
+            SELECT * FROM payment_reconciliation_capture
+            WHERE deleted = FALSE AND caller_service_id = :caller_service_id AND request_key = :request_key
+            """)
                 .param("caller_service_id", caller)
                 .param("request_key", key)
                 .query(PaymentCaptureDO.class)
@@ -112,16 +113,16 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO payment_reconciliation_capture (id, created_at, updated_at, deleted, caller_service_id,
-                request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, system_zone,
-                state, started_at, finished_at, payment_count, payment_amount_minor, refund_count, refund_amount_minor,
-                content_hash, blocker, blocker_subject_id, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :callerServiceId, :requestKey, :requestDigest,
-                :channel, :accountScopeHash, :billDate, :statementProfile, :systemZone, :state, :startedAt, :finishedAt,
-                :paymentCount, :paymentAmountMinor, :refundCount, :refundAmountMinor, :contentHash, :blocker, :blockerSubjectId, :rowVersion)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_payment_capture_request", """
+                    INSERT INTO payment_reconciliation_capture (id, created_at, updated_at, deleted, caller_service_id,
+                        request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, system_zone,
+                        state, started_at, finished_at, payment_count, payment_amount_minor, refund_count, refund_amount_minor,
+                        content_hash, blocker, blocker_subject_id, row_version)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :callerServiceId, :requestKey, :requestDigest,
+                        :channel, :accountScopeHash, :billDate, :statementProfile, :systemZone, :state, :startedAt, :finishedAt,
+                        :paymentCount, :paymentAmountMinor, :refundCount, :refundAmountMinor, :contentHash, :blocker, :blockerSubjectId, :rowVersion)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment capture request key already exists");
         }

@@ -22,6 +22,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.enums.ReconciliationImportState;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationImportGateway;
@@ -105,10 +106,9 @@ public class ReconciliationImportGatewayImpl implements ReconciliationImportGate
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_recon_import_request", """
             INSERT INTO reconciliation_import (id, created_at, updated_at, deleted, batch_id, caller_service_id, request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, statement_merchant_id, statement_sub_merchant_id, file_id, storage_id, file_size, source_sha256, source_kind, task_id, state, artifact_id, rejection_code, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :batchId, :callerServiceId, :requestKey, :requestDigest, :channel, :accountScopeHash, :billDate, :statementProfile, :statementMerchantId, :statementSubMerchantId, :fileId, :storageId, :fileSize, :sourceSha256, :sourceKind, :taskId, :state, :artifactId, :rejectionCode, :rowVersion)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new ReconciliationWriteConflictException("reconciliation_import business key already exists");

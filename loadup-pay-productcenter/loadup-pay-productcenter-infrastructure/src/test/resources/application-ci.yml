@@ -6,7 +6,9 @@ spring:
 loadup:
   flyway:
     enabled: true
-    locations: classpath:db/migration/pay/productcenter
+    locations:
+      - classpath:db/migration/pay/productcenter
+      - classpath:db/{vendor}/migration/pay/productcenter
   security:
     resource-server:
       enabled: false

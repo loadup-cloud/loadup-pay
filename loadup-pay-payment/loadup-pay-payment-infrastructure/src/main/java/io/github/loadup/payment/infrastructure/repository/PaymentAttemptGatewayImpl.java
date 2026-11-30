@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
@@ -145,7 +146,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_attempt_action", """
             INSERT INTO payment_attempt (id, created_at, updated_at, deleted, payment_id, attempt_no,
                 amount_minor, currency, binding_revision_id, channel, access_mode, account_scope_hash, method,
                 channel_request_no, state, execution_epoch, no_collection_evidence_id, limit_operation_id,
@@ -156,7 +157,6 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
                 :executionEpoch, :noCollectionEvidenceId, :limitOperationId, :callerServiceId, :requestKey, :requestDigest,
                 :paymentRequestDigest, :preparedInputRef, :riskDecision, :riskReason, :riskConsultationRef,
                 :executionPermitHash, :preparedAt, :submissionStartedAt, :rowVersion)
-            ON CONFLICT (payment_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment attempt request key already exists");

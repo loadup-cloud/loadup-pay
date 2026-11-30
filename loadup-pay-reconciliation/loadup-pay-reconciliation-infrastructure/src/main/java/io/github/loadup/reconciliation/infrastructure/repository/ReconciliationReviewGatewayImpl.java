@@ -22,6 +22,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.enums.ReconciliationReviewOperation;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationReviewGateway;
@@ -215,13 +216,13 @@ public class ReconciliationReviewGatewayImpl implements ReconciliationReviewGate
         var now = LocalDateTime.now(clock);
         eventRow.setCreatedAt(now);
         eventRow.setUpdatedAt(now);
-        int eventCount = jdbc.update("""
-            INSERT INTO reconciliation_review_event (id, created_at, updated_at, deleted, difference_id, batch_id, run_id,
-                result_hash, match_key_hash, caller_service_id, request_key, request_digest, operation, proposal_id, state, source_version, note, occurred_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :differenceId, :batchId, :runId, :resultHash, :matchKeyHash,
-                :callerServiceId, :requestKey, :requestDigest, :operation, :proposalId, :state, :sourceVersion, :note, :occurredAt)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(eventRow));
+        int eventCount =
+                JdbcInsert.ifAbsent(jdbc, "uk_recon_review_command", """
+                    INSERT INTO reconciliation_review_event (id, created_at, updated_at, deleted, difference_id, batch_id, run_id,
+                        result_hash, match_key_hash, caller_service_id, request_key, request_digest, operation, proposal_id, state, source_version, note, occurred_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :differenceId, :batchId, :runId, :resultHash, :matchKeyHash,
+                        :callerServiceId, :requestKey, :requestDigest, :operation, :proposalId, :state, :sourceVersion, :note, :occurredAt)
+                    """, new BeanPropertySqlParameterSource(eventRow));
         if (eventCount == 0) {
             throw new ReconciliationWriteConflictException("Review request already exists");
         }
@@ -232,12 +233,11 @@ public class ReconciliationReviewGatewayImpl implements ReconciliationReviewGate
         if (previous.version() == 0L) {
             row.setCreatedAt(now);
             row.setUpdatedAt(now);
-            int headCount = jdbc.update("""
+            int headCount = JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
                 INSERT INTO reconciliation_review (id, created_at, updated_at, deleted, batch_id, run_id,
                     result_hash, match_key_hash, state, proposal_id, last_event_id, row_version)
                 VALUES (:id, :createdAt, :updatedAt, FALSE, :batchId, :runId, :resultHash, :matchKeyHash,
                     :state, :proposalId, :lastEventId, :rowVersion)
-                ON CONFLICT (id) DO NOTHING
                 """, new BeanPropertySqlParameterSource(row));
             if (headCount == 0) {
                 throw new ReconciliationWriteConflictException("Review head already exists");

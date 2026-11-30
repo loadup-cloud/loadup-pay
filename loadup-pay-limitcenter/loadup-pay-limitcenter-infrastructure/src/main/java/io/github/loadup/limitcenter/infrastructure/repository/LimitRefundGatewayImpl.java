@@ -20,6 +20,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.limitcenter.domain.gateway.LimitRefundGateway;
 import io.github.loadup.limitcenter.domain.gateway.LimitWriteRaceException;
 import io.github.loadup.limitcenter.domain.model.LimitRefundReceipt;
@@ -53,12 +54,13 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
     @Override
     public Optional<LimitRefundReceipt> find(String refundId) {
         try {
-            return Optional.ofNullable(queries.sql(
-                                    "SELECT * FROM limit_refund_receipt WHERE deleted = FALSE AND refund_id = :refund_id")
-                            .param("refund_id", refundId)
-                            .query(LimitRefundReceiptDO.class)
-                            .optional()
-                            .orElse(null))
+            return Optional.ofNullable(
+                            queries.sql("SELECT * FROM limit_refund_receipt WHERE deleted = FALSE AND refund_id ="
+                                            + " :refund_id")
+                                    .param("refund_id", refundId)
+                                    .query(LimitRefundReceiptDO.class)
+                                    .optional()
+                                    .orElse(null))
                     .map(converter::toDomain);
         } catch (RuntimeException corrupt) {
             if (corrupt instanceof DataAccessException) {
@@ -81,7 +83,8 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
         LocalDateTime now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int inserted = jdbc.update("""
+        int inserted = JdbcInsert.ifAbsent(
+                jdbc, "uk_limit_refund_receipt_refund", """
                 INSERT INTO limit_refund_receipt (id, created_at, updated_at, deleted, caller_service_id,
                     operation_id, payment_id, refund_id, refund_version, business_event_id, refund_evidence_id,
                     request_digest, cumulative_payment_refunded_minor, verified_payment_refunded_minor,
@@ -90,7 +93,6 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
                     :refundId, :refundVersion, :businessEventId, :refundEvidenceId, :requestDigest,
                     :cumulativePaymentRefundedMinor, :verifiedPaymentRefundedMinor, :verifiedPaymentRefundVersion,
                     :result, :restoredAmountMinor, :restoredPaymentCount, :acceptedAt)
-                ON CONFLICT (refund_id) DO NOTHING
                 """, new BeanPropertySqlParameterSource(row));
         if (inserted == 0) {
             throw new LimitWriteRaceException("Refund receipt business key already exists");

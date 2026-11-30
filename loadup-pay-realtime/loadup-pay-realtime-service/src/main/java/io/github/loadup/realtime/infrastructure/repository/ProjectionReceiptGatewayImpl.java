@@ -20,6 +20,7 @@ import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.INVA
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.realtime.domain.gateway.ProjectionReceiptGateway;
 import io.github.loadup.realtime.domain.gateway.ProjectionWriteRaceException;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
@@ -53,9 +54,9 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
     public Optional<ProjectionReceipt> find(String producer, String delivery) {
         try {
             return Optional.ofNullable(queries.sql("""
-                    SELECT * FROM trade_projection_receipt
-                    WHERE deleted = FALSE AND producer = :producer AND delivery_id = :delivery_id
-                    """)
+                SELECT * FROM trade_projection_receipt
+                WHERE deleted = FALSE AND producer = :producer AND delivery_id = :delivery_id
+                """)
                             .param("producer", producer)
                             .param("delivery_id", delivery)
                             .query(ProjectionReceiptDO.class)
@@ -80,14 +81,13 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-                INSERT INTO trade_projection_receipt (id, created_at, updated_at, deleted, delivery_id,
-                    business_event_id, producer, aggregate_id, source_version, projected_version, disposition,
-                    request_digest, caller_service_id, accepted_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :producer,
-                    :aggregateId, :sourceVersion, :projectedVersion, :disposition, :requestDigest, :callerServiceId, :acceptedAt)
-                ON CONFLICT (producer, delivery_id) DO NOTHING
-                """, new BeanPropertySqlParameterSource(row));
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_projection_delivery", """
+            INSERT INTO trade_projection_receipt (id, created_at, updated_at, deleted, delivery_id,
+                business_event_id, producer, aggregate_id, source_version, projected_version, disposition,
+                request_digest, caller_service_id, accepted_at)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :producer,
+                :aggregateId, :sourceVersion, :projectedVersion, :disposition, :requestDigest, :callerServiceId, :acceptedAt)
+            """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new ProjectionWriteRaceException("Projection delivery already exists");
         }

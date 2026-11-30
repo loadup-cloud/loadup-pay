@@ -243,6 +243,8 @@ def _check_repository(root: Path, environment_dir: Path | None = None) -> list[s
             allowed_locations |= {"classpath:db/migration/modules/gotone", "classpath:db/migration/modules/inbox"}
         elif app == "reconciliation":
             allowed_locations |= {"classpath:db/migration/framework/file", "classpath:db/migration/framework/transfer"}
+        allowed_locations |= {location.replace("classpath:db/", "classpath:db/{vendor}/")
+                              for location in allowed_locations}
         if not isinstance(locations, list) or set(locations) != allowed_locations or len(locations) != len(allowed_locations):
             findings.append(f"APP006 {app} Flyway locations must use the application-specific allowlist")
 

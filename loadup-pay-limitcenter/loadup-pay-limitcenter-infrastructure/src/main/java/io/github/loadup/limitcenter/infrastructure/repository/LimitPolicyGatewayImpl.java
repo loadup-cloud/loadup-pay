@@ -22,6 +22,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.limitcenter.domain.gateway.LimitPolicyGateway;
 import io.github.loadup.limitcenter.domain.gateway.LimitWriteRaceException;
 import io.github.loadup.limitcenter.domain.model.ActivatedLimitPolicy;
@@ -50,7 +51,9 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
     private static final String HEAD =
             "id, created_at, updated_at, policy_id, payee_merchant_id, latest_version, row_version";
     private static final String RULE =
-            "id, created_at, updated_at, owner_policy_id, policy_version, rule_scope_id, merchant_id, metric, currency, window_type, week_start, timezone, current_limit, enforcement_enabled, metering_enabled, row_version";
+            "id, created_at, updated_at, owner_policy_id, policy_version, rule_scope_id, merchant_id, metric,"
+                    + " currency, window_type, week_start, timezone, current_limit, enforcement_enabled, metering_enabled,"
+                    + " row_version";
     private final JdbcClient queries;
     private final NamedParameterJdbcTemplate jdbc;
     private final LimitStorageConverter converter;
@@ -104,20 +107,19 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toHeadDO(new LimitPolicyHead(policy, payee, 0, 0));
         fill(row);
-        jdbc.update("""
-                INSERT INTO limit_policy_head (id, created_at, updated_at, deleted, policy_id, payee_merchant_id, latest_version, row_version)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :policyId, :payeeMerchantId, :latestVersion, :rowVersion)
-                ON CONFLICT (policy_id) DO NOTHING
-                """, new BeanPropertySqlParameterSource(row));
+        JdbcInsert.ifAbsent(jdbc, "uk_limit_policy_head", """
+            INSERT INTO limit_policy_head (id, created_at, updated_at, deleted, policy_id, payee_merchant_id, latest_version, row_version)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :policyId, :payeeMerchantId, :latestVersion, :rowVersion)
+            """, new BeanPropertySqlParameterSource(row));
         return lockHead(policy).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
     }
 
     @Override
     public Optional<ActivatedLimitPolicy> findRevision(String policy, int revision) {
         return Optional.ofNullable(queries.sql("""
-                SELECT * FROM limit_policy_revision
-                WHERE deleted = FALSE AND policy_id = :policy_id AND policy_version = :policy_version
-                """)
+            SELECT * FROM limit_policy_revision
+            WHERE deleted = FALSE AND policy_id = :policy_id AND policy_version = :policy_version
+            """)
                         .param("policy_id", policy)
                         .param("policy_version", revision)
                         .query(LimitPolicyRevisionDO.class)
@@ -132,9 +134,9 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         var rows = jdbc.query(
                 "SELECT "
                         + RULE
-                        + " FROM limit_rule_runtime WHERE rule_scope_id = :scope "
-                        + "AND merchant_id = :merchant AND metric = :metric AND currency = :currency AND window_type = :window "
-                        + "AND deleted = FALSE FOR UPDATE",
+                        + " FROM limit_rule_runtime WHERE rule_scope_id = :scope AND merchant_id = :merchant AND"
+                        + " metric = :metric AND currency = :currency AND window_type = :window AND deleted = FALSE"
+                        + " FOR UPDATE",
                 ruleKey(rule),
                 BeanPropertyRowMapper.newInstance(LimitRuleRuntimeDO.class));
         if (rows.isEmpty()) {
@@ -152,15 +154,14 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toRuntimeDO(rule);
         fill(row);
-        int count = jdbc.update("""
-                INSERT INTO limit_rule_runtime (id, created_at, updated_at, deleted, owner_policy_id, policy_version,
-                    rule_scope_id, merchant_id, metric, currency, window_type, week_start, timezone, current_limit,
-                    enforcement_enabled, metering_enabled, row_version)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :ownerPolicyId, :policyVersion, :ruleScopeId,
-                    :merchantId, :metric, :currency, :windowType, :weekStart, :timezone, :currentLimit,
-                    :enforcementEnabled, :meteringEnabled, :rowVersion)
-                ON CONFLICT (rule_scope_id, merchant_id, metric, currency, window_type) DO NOTHING
-                """, new BeanPropertySqlParameterSource(row));
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_limit_runtime_scope", """
+            INSERT INTO limit_rule_runtime (id, created_at, updated_at, deleted, owner_policy_id, policy_version,
+                rule_scope_id, merchant_id, metric, currency, window_type, week_start, timezone, current_limit,
+                enforcement_enabled, metering_enabled, row_version)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :ownerPolicyId, :policyVersion, :ruleScopeId,
+                :merchantId, :metric, :currency, :windowType, :weekStart, :timezone, :currentLimit,
+                :enforcementEnabled, :meteringEnabled, :rowVersion)
+            """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new LimitWriteRaceException("Runtime rule business key already exists");
         }
@@ -185,12 +186,12 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
                 .addValue("expected", expectedVersion)
                 .addValue("updated", LocalDateTime.now(clock));
         int count = jdbc.update("""
-                UPDATE limit_rule_runtime SET owner_policy_id = :owner, policy_version = :policyVersion,
-                    week_start = :weekStart, timezone = :timezone, current_limit = :limit, enforcement_enabled = :enforcement,
-                    metering_enabled = :metering, row_version = :version, updated_at = :updated
-                WHERE rule_scope_id = :scope AND merchant_id = :merchant AND metric = :metric
-                    AND currency = :currency AND window_type = :window AND row_version = :expected AND deleted = FALSE
-                """, args);
+            UPDATE limit_rule_runtime SET owner_policy_id = :owner, policy_version = :policyVersion,
+                week_start = :weekStart, timezone = :timezone, current_limit = :limit, enforcement_enabled = :enforcement,
+                metering_enabled = :metering, row_version = :version, updated_at = :updated
+            WHERE rule_scope_id = :scope AND merchant_id = :merchant AND metric = :metric
+                AND currency = :currency AND window_type = :window AND row_version = :expected AND deleted = FALSE
+            """, args);
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -201,13 +202,12 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toRevisionDO(policy, codec.encode(policy));
         fill(row);
-        int count = jdbc.update("""
-                INSERT INTO limit_policy_revision (id, created_at, updated_at, deleted, policy_id,
-                    policy_version, policy_hash, payee_merchant_id, compiled_rules, activated_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :policyId, :policyVersion, :policyHash,
-                    :payeeMerchantId, :compiledRules, :activatedAt)
-                ON CONFLICT (policy_id, policy_version) DO NOTHING
-                """, new BeanPropertySqlParameterSource(row));
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_limit_policy_version", """
+            INSERT INTO limit_policy_revision (id, created_at, updated_at, deleted, policy_id,
+                policy_version, policy_hash, payee_merchant_id, compiled_rules, activated_at)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :policyId, :policyVersion, :policyHash,
+                :payeeMerchantId, :compiledRules, :activatedAt)
+            """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new LimitWriteRaceException("Policy revision business key already exists");
         }
@@ -226,10 +226,10 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
                 .addValue("expected", expectedVersion)
                 .addValue("updated", LocalDateTime.now(clock));
         int count = jdbc.update("""
-                UPDATE limit_policy_head SET payee_merchant_id = :payee, latest_version = :latest,
-                    row_version = :version, updated_at = :updated
-                WHERE policy_id = :policy AND row_version = :expected AND deleted = FALSE
-                """, args);
+            UPDATE limit_policy_head SET payee_merchant_id = :payee, latest_version = :latest,
+                row_version = :version, updated_at = :updated
+            WHERE policy_id = :policy AND row_version = :expected AND deleted = FALSE
+            """, args);
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }

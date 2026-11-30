@@ -32,6 +32,7 @@ import io.github.loadup.acquire.infrastructure.converter.PaymentInitiationStorag
 import io.github.loadup.acquire.infrastructure.dataobject.OrderCloseIntentDO;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderPaymentAllocationDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -144,12 +145,11 @@ public class OrderClosureGatewayImpl implements OrderClosureGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_order_close_order", """
             INSERT INTO order_close_intent (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
                 caller_scope_hash, request_key, request_digest, reason_code, close_epoch, requested_at, cursor_payment_id, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :callerScopeHash, :requestKey,
                 :requestDigest, :reasonCode, :closeEpoch, :requestedAt, :cursorPaymentId, :rowVersion)
-            ON CONFLICT (order_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Order close intent already exists");

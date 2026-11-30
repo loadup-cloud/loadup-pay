@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
@@ -243,15 +244,15 @@ public class RefundGatewayImpl implements RefundGateway {
         var requestNow = LocalDateTime.now(clock);
         requestRow.setCreatedAt(requestNow);
         requestRow.setUpdatedAt(requestNow);
-        int requestCount = jdbc.update("""
-            INSERT INTO refund_request (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
-                merchant_refund_no, reason_code, request_digest, caller_subject_hash, admission_id, amount_minor, currency,
-                allocation_policy, plan_version, state, succeeded_minor, failed_minor, unknown_count, refund_terms, terms_hash, planned_at, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :merchantRefundNo,
-                :reasonCode, :requestDigest, :callerSubjectHash, :admissionId, :amountMinor, :currency, :allocationPolicy,
-                :planVersion, :state, :succeededMinor, :failedMinor, :unknownCount, :refundTerms, :termsHash, :plannedAt, :rowVersion)
-            ON CONFLICT (payee_merchant_id, merchant_refund_no) DO NOTHING
-            """, new BeanPropertySqlParameterSource(requestRow));
+        int requestCount =
+                JdbcInsert.ifAbsent(jdbc, "uk_refund_merchant", """
+                    INSERT INTO refund_request (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
+                        merchant_refund_no, reason_code, request_digest, caller_subject_hash, admission_id, amount_minor, currency,
+                        allocation_policy, plan_version, state, succeeded_minor, failed_minor, unknown_count, refund_terms, terms_hash, planned_at, row_version)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :merchantRefundNo,
+                        :reasonCode, :requestDigest, :callerSubjectHash, :admissionId, :amountMinor, :currency, :allocationPolicy,
+                        :planVersion, :state, :succeededMinor, :failedMinor, :unknownCount, :refundTerms, :termsHash, :plannedAt, :rowVersion)
+                    """, new BeanPropertySqlParameterSource(requestRow));
         if (requestCount == 0) {
             throw new PaymentWriteConflictException("Merchant refund request already exists");
         }

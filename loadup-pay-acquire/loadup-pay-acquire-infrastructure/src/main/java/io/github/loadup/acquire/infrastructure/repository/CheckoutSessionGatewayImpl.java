@@ -26,6 +26,7 @@ import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
 import io.github.loadup.acquire.infrastructure.converter.CheckoutStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.CheckoutSessionDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -116,14 +117,13 @@ public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_session_request", """
             INSERT INTO checkout_session (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
                 request_key, request_digest, token_hash, token_nonce, token_key_ref, token_key_version, state, expires_at,
                 allowed_origin, scope_snapshot, row_version, revoked_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :requestKey,
                 :requestDigest, :tokenHash, :tokenNonce, :tokenKeyRef, :tokenKeyVersion, :state, :expiresAt,
                 :allowedOrigin, :scopeSnapshot, :rowVersion, :revokedAt)
-            ON CONFLICT (order_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Checkout session request already exists");

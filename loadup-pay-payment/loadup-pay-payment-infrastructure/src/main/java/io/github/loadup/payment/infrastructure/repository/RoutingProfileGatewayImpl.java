@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.app.port.RoutingProfileCodec;
 import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
@@ -124,13 +125,13 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int inserted = jdbc.update("""
-            INSERT INTO routing_profile (id, created_at, updated_at, deleted, profile_ref,
-                payee_merchant_id, spec_payload, content_hash, caller_service_id, request_key, request_digest, published_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :profileRef, :payeeMerchantId, :specPayload,
-                :contentHash, :callerServiceId, :requestKey, :requestDigest, :publishedAt)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int inserted =
+                JdbcInsert.ifAbsent(jdbc, "uk_routing_profile_request", """
+                    INSERT INTO routing_profile (id, created_at, updated_at, deleted, profile_ref,
+                        payee_merchant_id, spec_payload, content_hash, caller_service_id, request_key, request_digest, published_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :profileRef, :payeeMerchantId, :specPayload,
+                        :contentHash, :callerServiceId, :requestKey, :requestDigest, :publishedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (inserted == 0) {
             throw new PaymentWriteConflictException("Routing profile request key already exists");
         }

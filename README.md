@@ -35,7 +35,7 @@ payment 通过 `loadup-pay-payment-channel-api` 调用统一 Facade，bootstrap 
 模块位置与依赖约束见 [Pay 契约说明](loadup-pay-contracts/README.md)。
 
 1. 准备 Java 25、Maven Daemon，以及 LoadUp Framework 对应版本的制品。
-2. 为各应用准备独立 PostgreSQL 数据库或隔离 schema；admin 持有自己的 UPMS/审计数据，通过 BFF 调用两个 center。配置对应 `<SERVICE>_JDBC_URL`、`<SERVICE>_JDBC_USERNAME`、`<SERVICE>_JDBC_PASSWORD`；以当前 PostgreSQL 迁移初始化独立业务库。
+2. 为各应用准备独立的 PostgreSQL schema 或 MySQL 8 database。Admin 持有自己的 UPMS 和审计数据，通过 BFF 调用两个 center。配置对应的 JDBC 地址、账号和密码，由 Flyway 选择数据库方言并初始化空库。
 3. 按各应用的 `application.yml` 配置 JWT issuer/audience/JWK、本地部署租户、OAuth 客户端凭证及所用渠道/KMS/存储参数。内部与业务入口均为 HTTP，默认 8080；本地 profile 按核心服务配置独立端口及出站基础地址。
 4. 按各应用 README 配置启动入口；构建脚本的目录适配缺口见 [路线图](ROADMAP.md)。编译必须使用 `clean`，避免旧生成代码或已删除迁移留在构建产物中。数据库初始化、启动和真实渠道验收由开发者执行。
 
@@ -81,13 +81,13 @@ admin、notificationcenter 使用各自 `src/main/resources/application.yml` 和
 
 本地数据库与端口以各应用配置为准。`scripts/init-local-databases.sql` 仅创建数据库，不负责业务建表，且尚未包含 admin；admin 数据库须单独准备。不要把该脚本视为十应用完整初始化入口。
 
-本地配置沿用 PostgreSQL 和框架的默认 `public` schema，业务 SQL 与 Flyway 迁移均使用该 schema。
+本地配置默认连接 PostgreSQL，可用应用的 `*_JDBC_URL`、`*_JDBC_USERNAME` 和 `*_JDBC_PASSWORD` 环境变量覆盖。MySQL 模式下，`DEPLOYMENT_DATABASE_SCHEMA` 必须与 JDBC URL 中的数据库名一致。参见 [MySQL 8 空库初始化](scripts/README.md#mysql-8-空库初始化)。
 Task 等组件使用已冻结的应用级初始快照；框架业务模块的自动迁移通过显式命名空间选择。
 各应用维护自己的迁移历史，模板升级通过新增版本处理，不能覆盖旧快照。启用 local profile 后，其他 JWT、服务令牌、渠道及存储配置仍按各服务要求提供。
 
 ## 实现与验证边界
 
-仓库已有应用编排、HTTP 适配、持久化、渠道调用、可靠事件与恢复任务源码。源码存在和历史测试记录不代表当前 PostgreSQL 基线已完成业务环境验收。
+仓库已有应用编排、HTTP 适配、持久化、渠道调用、可靠事件与恢复任务源码。源码存在和历史测试记录不代表当前数据库基线已完成业务环境验收。
 
 各模块 README 记录接入方式与能力限制；协议以 client.http 标准接口/DTO、配置以 bootstrap 资源、数据结构以当前迁移文件为准。本次文档整理没有执行构建、测试、数据库迁移、部署或真实金融调用。
 

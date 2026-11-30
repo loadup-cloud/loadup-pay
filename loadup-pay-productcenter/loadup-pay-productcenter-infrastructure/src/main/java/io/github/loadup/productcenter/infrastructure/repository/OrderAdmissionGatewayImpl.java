@@ -16,6 +16,7 @@
 package io.github.loadup.productcenter.infrastructure.repository;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 import io.github.loadup.productcenter.domain.gateway.OrderAdmissionGateway;
 import io.github.loadup.productcenter.domain.model.StoredOrderAdmission;
@@ -81,17 +82,16 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
         LocalDateTime now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-                INSERT INTO order_admission (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
-                    product_scope_key, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
-                    contract_id, contract_revision, contract_generation, merchant_fact_version, authorization_version,
-                    state, reason_code, admitted_at, materialize_before, snapshot_hash, compiled_terms_hash, compiled_terms)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :productScopeKey,
-                    :requestDigest, :amountMinor, :currency, :requestedDueAt, :callerScopeHash, :contractId,
-                    :contractRevision, :contractGeneration, :merchantFactVersion, :authorizationVersion, :state,
-                    :reasonCode, :admittedAt, :materializeBefore, :snapshotHash, :compiledTermsHash, :compiledTerms)
-                ON CONFLICT (order_id) DO NOTHING
-                """, new BeanPropertySqlParameterSource(row));
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_admission_order", """
+            INSERT INTO order_admission (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
+                product_scope_key, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
+                contract_id, contract_revision, contract_generation, merchant_fact_version, authorization_version,
+                state, reason_code, admitted_at, materialize_before, snapshot_hash, compiled_terms_hash, compiled_terms)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :productScopeKey,
+                :requestDigest, :amountMinor, :currency, :requestedDueAt, :callerScopeHash, :contractId,
+                :contractRevision, :contractGeneration, :merchantFactVersion, :authorizationVersion, :state,
+                :reasonCode, :admittedAt, :materializeBefore, :snapshotHash, :compiledTermsHash, :compiledTerms)
+            """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AdmissionOrderConflictException();
         }

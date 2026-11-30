@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
 import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.PaymentState;
@@ -89,15 +90,15 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO payment_channel_receipt (id, created_at, updated_at, deleted, payment_id, attempt_id,
-                channel, binding_revision_id, account_scope_hash, channel_request_no, source, receipt_key, facts_digest,
-                source_digest, observation_payload, disposition, reason_code, received_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
-                :accountScopeHash, :channelRequestNo, :source, :receiptKey, :factsDigest, :sourceDigest, :observationPayload,
-                :disposition, :reasonCode, :receivedAt)
-            ON CONFLICT (attempt_id, source, receipt_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_payment_channel_receipt", """
+                    INSERT INTO payment_channel_receipt (id, created_at, updated_at, deleted, payment_id, attempt_id,
+                        channel, binding_revision_id, account_scope_hash, channel_request_no, source, receipt_key, facts_digest,
+                        source_digest, observation_payload, disposition, reason_code, received_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
+                        :accountScopeHash, :channelRequestNo, :source, :receiptKey, :factsDigest, :sourceDigest, :observationPayload,
+                        :disposition, :reasonCode, :receivedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment channel receipt already exists");
         }
@@ -114,12 +115,11 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_result_anomaly", """
             INSERT INTO payment_result_anomaly (id, created_at, updated_at, deleted, payment_id,
                 attempt_id, receipt_id, reason_code, facts_digest, observation_payload, received_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :receiptId,
                 :reasonCode, :factsDigest, :observationPayload, :receivedAt)
-            ON CONFLICT (receipt_id, facts_digest, reason_code) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count != 0 && count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -244,13 +244,13 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO payment_refund_capacity (id, created_at, updated_at, deleted, payment_id, order_id,
-                payee_merchant_id, succeeded_at, succeeded_minor, currency, refunded_minor, reserved_minor, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :orderId, :payeeMerchantId, :succeededAt,
-                :succeededMinor, :currency, :refundedMinor, :reservedMinor, :rowVersion)
-            ON CONFLICT (payment_id) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_refund_capacity_payment", """
+                    INSERT INTO payment_refund_capacity (id, created_at, updated_at, deleted, payment_id, order_id,
+                        payee_merchant_id, succeeded_at, succeeded_minor, currency, refunded_minor, reserved_minor, row_version)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :orderId, :payeeMerchantId, :succeededAt,
+                        :succeededMinor, :currency, :refundedMinor, :reservedMinor, :rowVersion)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment refund capacity already exists");
         }

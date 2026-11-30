@@ -22,6 +22,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.limitcenter.domain.gateway.LimitWriteRaceException;
 import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway;
 import io.github.loadup.limitcenter.domain.model.LimitBucket;
@@ -44,7 +45,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
-import org.postgresql.util.PSQLException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -89,11 +89,11 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
         requireTransaction();
         var args = new MapSqlParameterSource("operation", operation);
         return jdbc.query("""
-                SELECT id, created_at, updated_at, operation_id, payment_id, state,
-                       payment_source_version, no_collection_evidence_id, row_version
-                FROM limit_operation_gate WHERE operation_id = :operation
-                    AND deleted = FALSE FOR UPDATE
-                """, args, BeanPropertyRowMapper.newInstance(LimitOperationGateDO.class)).stream()
+            SELECT id, created_at, updated_at, operation_id, payment_id, state,
+                   payment_source_version, no_collection_evidence_id, row_version
+            FROM limit_operation_gate WHERE operation_id = :operation
+                AND deleted = FALSE FOR UPDATE
+            """, args, BeanPropertyRowMapper.newInstance(LimitOperationGateDO.class)).stream()
                 .findFirst()
                 .map(converter::toGate);
     }
@@ -122,22 +122,15 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         try {
-            jdbc.update("""
-                    INSERT INTO limit_operation_gate (id, created_at, updated_at, deleted, operation_id,
-                        payment_id, state, payment_source_version, no_collection_evidence_id, row_version)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :state,
-                        :paymentSourceVersion, :noCollectionEvidenceId, :rowVersion)
-                    ON CONFLICT (operation_id) DO NOTHING
-                    """, new BeanPropertySqlParameterSource(row));
+            JdbcInsert.ifAbsent(jdbc, "uk_limit_gate_operation", """
+                INSERT INTO limit_operation_gate (id, created_at, updated_at, deleted, operation_id,
+                    payment_id, state, payment_source_version, no_collection_evidence_id, row_version)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :state,
+                    :paymentSourceVersion, :noCollectionEvidenceId, :rowVersion)
+                """, new BeanPropertySqlParameterSource(row));
         } catch (DuplicateKeyException collision) {
-            for (Throwable cause = collision; cause != null; cause = cause.getCause()) {
-                if (cause instanceof PSQLException sql
-                        && "23505".equals(sql.getSQLState())
-                        && sql.getServerErrorMessage() != null
-                        && "uk_limit_gate_payment"
-                                .equals(sql.getServerErrorMessage().getConstraint())) {
-                    throw new LimitWriteRaceException("Payment gate was concurrently created", collision);
-                }
+            if (JdbcInsert.violates(collision, "uk_limit_gate_payment")) {
+                throw new LimitWriteRaceException("Payment gate was concurrently created", collision);
             }
             throw collision;
         }
@@ -147,12 +140,13 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
     @Override
     public Optional<StoredLimitReservation> findByOperation(String operation) {
         try {
-            return Optional.ofNullable(queries.sql(
-                                    "SELECT * FROM limit_reservation WHERE deleted = FALSE AND operation_id = :operation_id")
-                            .param("operation_id", operation)
-                            .query(LimitReservationDO.class)
-                            .optional()
-                            .orElse(null))
+            return Optional.ofNullable(
+                            queries.sql("SELECT * FROM limit_reservation WHERE deleted = FALSE AND operation_id ="
+                                            + " :operation_id")
+                                    .param("operation_id", operation)
+                                    .query(LimitReservationDO.class)
+                                    .optional()
+                                    .orElse(null))
                     .map(converter::toStored);
         } catch (IllegalArgumentException | NullPointerException invalid) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -212,14 +206,12 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
                 created.setId(ids.generate());
                 created.setCreatedAt(now);
                 created.setUpdatedAt(now);
-                jdbc.update("""
-                        INSERT INTO limit_bucket (id, created_at, updated_at, deleted, rule_scope_id,
-                            merchant_id, metric, currency, window_type, window_start, window_end, used_value, held_value, row_version)
-                        VALUES (:id, :createdAt, :updatedAt, FALSE, :ruleScopeId, :merchantId, :metric,
-                            :currency, :windowType, :windowStart, :windowEnd, :usedValue, :heldValue, :rowVersion)
-                        ON CONFLICT (rule_scope_id, merchant_id, metric, currency, window_type, window_start, window_end)
-                        DO NOTHING
-                        """, new BeanPropertySqlParameterSource(created));
+                JdbcInsert.ifAbsent(jdbc, "uk_limit_bucket", """
+                    INSERT INTO limit_bucket (id, created_at, updated_at, deleted, rule_scope_id,
+                        merchant_id, metric, currency, window_type, window_start, window_end, used_value, held_value, row_version)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :ruleScopeId, :merchantId, :metric,
+                        :currency, :windowType, :windowStart, :windowEnd, :usedValue, :heldValue, :rowVersion)
+                    """, new BeanPropertySqlParameterSource(created));
                 row = bucket(key, true).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             }
             locked.put(key, converter.toBucket(row));
@@ -235,10 +227,10 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
                 .addValue("payment", gate.paymentId())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-                UPDATE limit_operation_gate SET state = 'OPEN', row_version = 1, updated_at = :updated
-                WHERE operation_id = :operation AND payment_id = :payment
-                    AND state = 'INIT' AND row_version = 0 AND deleted = FALSE
-                """, args);
+            UPDATE limit_operation_gate SET state = 'OPEN', row_version = 1, updated_at = :updated
+            WHERE operation_id = :operation AND payment_id = :payment
+                AND state = 'INIT' AND row_version = 0 AND deleted = FALSE
+            """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -261,15 +253,15 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
         reservation.setCreatedAt(now);
         reservation.setUpdatedAt(now);
         int inserted = jdbc.update("""
-                INSERT INTO limit_reservation (id, created_at, updated_at, deleted, operation_id, payment_id,
-                    order_id, payee_merchant_id, amount_minor, currency, policy_id, policy_version, policy_hash,
-                    request_digest, caller_service_id, initiated_at, state, reserve_expires_at, active_attempt_id,
-                    execution_epoch, payment_source_version, row_version)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :orderId,
-                    :payeeMerchantId, :amountMinor, :currency, :policyId, :policyVersion, :policyHash, :requestDigest,
-                    :callerServiceId, :initiatedAt, :state, :reserveExpiresAt, :activeAttemptId, :executionEpoch,
-                    :paymentSourceVersion, :rowVersion)
-                """, new BeanPropertySqlParameterSource(reservation));
+            INSERT INTO limit_reservation (id, created_at, updated_at, deleted, operation_id, payment_id,
+                order_id, payee_merchant_id, amount_minor, currency, policy_id, policy_version, policy_hash,
+                request_digest, caller_service_id, initiated_at, state, reserve_expires_at, active_attempt_id,
+                execution_epoch, payment_source_version, row_version)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :orderId,
+                :payeeMerchantId, :amountMinor, :currency, :policyId, :policyVersion, :policyHash, :requestDigest,
+                :callerServiceId, :initiatedAt, :state, :reserveExpiresAt, :activeAttemptId, :executionEpoch,
+                :paymentSourceVersion, :rowVersion)
+            """, new BeanPropertySqlParameterSource(reservation));
         if (inserted != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -288,11 +280,11 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
             detail.setCreatedAt(now);
             detail.setUpdatedAt(now);
             int count = jdbc.update("""
-                    INSERT INTO limit_reservation_item (id, created_at, updated_at, deleted, reservation_id,
-                        bucket_id, reserved_value, consumed_value, restored_value)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :reservationId, :bucketId,
-                        :reservedValue, :consumedValue, :restoredValue)
-                    """, new BeanPropertySqlParameterSource(detail));
+                INSERT INTO limit_reservation_item (id, created_at, updated_at, deleted, reservation_id,
+                    bucket_id, reserved_value, consumed_value, restored_value)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :reservationId, :bucketId,
+                    :reservedValue, :consumedValue, :restoredValue)
+                """, new BeanPropertySqlParameterSource(detail));
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
@@ -343,11 +335,11 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
                 .addValue("expected", expectedVersion)
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-                UPDATE limit_reservation SET state = :state, active_attempt_id = :attempt, execution_epoch = :epoch,
-                    payment_source_version = :source, row_version = :version, updated_at = :updated
-                WHERE id = :id AND operation_id = :operation AND payment_id = :payment
-                    AND row_version = :expected AND deleted = FALSE
-                """, args);
+            UPDATE limit_reservation SET state = :state, active_attempt_id = :attempt, execution_epoch = :epoch,
+                payment_source_version = :source, row_version = :version, updated_at = :updated
+            WHERE id = :id AND operation_id = :operation AND payment_id = :payment
+                AND row_version = :expected AND deleted = FALSE
+            """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -379,9 +371,9 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
     public Optional<LimitExecutionGrant> findExecutionGrant(String operation, long epoch) {
         try {
             return Optional.ofNullable(queries.sql("""
-                    SELECT * FROM limit_execution_grant
-                    WHERE deleted = FALSE AND operation_id = :operation_id AND execution_epoch = :execution_epoch
-                    """)
+                SELECT * FROM limit_execution_grant
+                WHERE deleted = FALSE AND operation_id = :operation_id AND execution_epoch = :execution_epoch
+                """)
                             .param("operation_id", operation)
                             .param("execution_epoch", epoch)
                             .query(LimitExecutionGrantDO.class)
@@ -402,11 +394,11 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int inserted = jdbc.update("""
-                INSERT INTO limit_execution_grant (id, created_at, updated_at, deleted, operation_id,
-                    payment_id, attempt_id, execution_epoch, request_key, permit_key_id, permit_hash)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :attemptId,
-                    :executionEpoch, :requestKey, :permitKeyId, :permitHash)
-                """, new BeanPropertySqlParameterSource(row));
+            INSERT INTO limit_execution_grant (id, created_at, updated_at, deleted, operation_id,
+                payment_id, attempt_id, execution_epoch, request_key, permit_key_id, permit_hash)
+            VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :attemptId,
+                :executionEpoch, :requestKey, :permitKeyId, :permitHash)
+            """, new BeanPropertySqlParameterSource(row));
         if (inserted != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }

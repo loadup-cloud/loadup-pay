@@ -59,6 +59,7 @@ loadup:
     enabled: true
     locations:
       - classpath:db/migration/pay/merchantcenter
+      - classpath:db/{vendor}/migration/pay/merchantcenter
   security:
     resource-server:
       enabled: true

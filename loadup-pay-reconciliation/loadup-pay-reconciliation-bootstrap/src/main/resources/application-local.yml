@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/loadup_reconciliation
-    username: admin
-    password: "123456"
+    url: "${RECONCILIATION_JDBC_URL:jdbc:postgresql://localhost:5432/loadup_reconciliation}"
+    username: "${RECONCILIATION_JDBC_USERNAME:admin}"
+    password: "${RECONCILIATION_JDBC_PASSWORD:123456}"
 
 server:
   port: 8087

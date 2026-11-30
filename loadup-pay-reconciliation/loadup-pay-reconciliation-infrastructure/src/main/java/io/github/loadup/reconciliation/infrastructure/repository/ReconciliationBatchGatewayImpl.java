@@ -22,6 +22,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.enums.ReconciliationState;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationBatchGateway;
@@ -103,14 +104,13 @@ public class ReconciliationBatchGatewayImpl implements ReconciliationBatchGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_recon_batch_request", """
             INSERT INTO reconciliation_batch (id, created_at, updated_at, deleted, caller_service_id, request_key,
                 request_digest, channel_account_code, channel, account_scope_hash, bill_date, statement_profile, state,
                 channel_input_id, ledger_input_id, run_id, matched_count, difference_count, result_hash, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :callerServiceId, :requestKey, :requestDigest, :channelAccountCode,
                 :channel, :accountScopeHash, :billDate, :statementProfile, :state, :channelInputId, :ledgerInputId, :runId,
                 :matchedCount, :differenceCount, :resultHash, :rowVersion)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new ReconciliationWriteConflictException("reconciliation_batch business key already exists");

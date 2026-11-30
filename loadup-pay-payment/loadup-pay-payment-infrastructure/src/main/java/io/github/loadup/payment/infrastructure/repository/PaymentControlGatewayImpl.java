@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
@@ -204,9 +205,9 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
     @Override
     public Optional<PaymentControlReceipt> findReceipt(String kind, String targetId, String requestKey) {
         return receipt(queries.sql("""
-                SELECT * FROM payment_control_receipt
-                WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id AND request_key = :request_key
-                """)
+            SELECT * FROM payment_control_receipt
+            WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id AND request_key = :request_key
+            """)
                 .param("kind", kind)
                 .param("target_id", targetId)
                 .param("request_key", requestKey)
@@ -218,10 +219,10 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
     @Override
     public Optional<PaymentControlReceipt> findNoCollectionReceipt(String paymentId) {
         return receipt(queries.sql("""
-                SELECT * FROM payment_control_receipt
-                WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id
-                AND no_collection_evidence_id IS NOT NULL ORDER BY id LIMIT 1
-                """)
+            SELECT * FROM payment_control_receipt
+            WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id
+            AND no_collection_evidence_id IS NOT NULL ORDER BY id LIMIT 1
+            """)
                 .param("kind", "PAYMENT_CLOSE")
                 .param("target_id", paymentId)
                 .query(PaymentControlReceiptDO.class)
@@ -244,13 +245,12 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_control_request", """
             INSERT INTO payment_control_receipt (id, created_at, updated_at, deleted, kind, target_id,
                 order_id, payee_merchant_id, caller_service_id, request_key, request_digest, requested_epoch,
                 reason_code, no_collection_evidence_id)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :kind, :targetId, :orderId, :payeeMerchantId,
                 :callerServiceId, :requestKey, :requestDigest, :requestedEpoch, :reasonCode, :noCollectionEvidenceId)
-            ON CONFLICT (kind, target_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment control request already exists");
@@ -266,9 +266,9 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
         var args = new MapSqlParameterSource().addValue("order", orderId);
         return jdbc.queryForObject(
                 """
-                SELECT COUNT(*) FILTER (WHERE state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'CLOSING')) AS active,
-                    COUNT(*) FILTER (WHERE state IN ('SUCCEEDED', 'FAILED', 'CLOSED') AND terminal_evidence_id IS NULL) AS missing_proof,
-                    COUNT(*) FILTER (WHERE state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND active_attempt_id IS NOT NULL) AS uncertain
+                SELECT COUNT(CASE WHEN state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'CLOSING') THEN 1 END) AS active,
+                    COUNT(CASE WHEN state IN ('SUCCEEDED', 'FAILED', 'CLOSED') AND terminal_evidence_id IS NULL THEN 1 END) AS missing_proof,
+                    COUNT(CASE WHEN state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND active_attempt_id IS NOT NULL THEN 1 END) AS uncertain
                 FROM payment_order WHERE order_id = :order AND deleted = FALSE
                 """,
                 args,

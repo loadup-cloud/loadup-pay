@@ -33,8 +33,11 @@ loadup:
     enabled: true
     locations:
       - classpath:db/loadup-oauth
+      - classpath:db/{vendor}/loadup-oauth
       - classpath:db/migration/pay/oauth2-server
+      - classpath:db/{vendor}/migration/pay/oauth2-server
       - classpath:db/migration/framework/audit
+      - classpath:db/{vendor}/migration/framework/audit
   kms:
     enabled: true
     binder: local

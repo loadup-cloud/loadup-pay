@@ -71,6 +71,14 @@ PGHOST=localhost PGPORT=5432 PGUSER=admin \
 admin 选择 `framework/upms`，notificationcenter 选择 `modules/gotone` 和 `modules/inbox`，reconciliation 选择 `framework/file` 和 `framework/transfer`。
 oauth2-server 已有独立目录 `db/migration/oauth2-server`。`classpath:db/migration` 不是应用隔离范围，不应配置为扫描根。
 
+### MySQL 8 空库初始化
+
+为每个 Pay 服务创建独立的 MySQL 8.0.17+ InnoDB database，使用 `utf8mb4` 和 `utf8mb4_0900_bin`。
+将各服务的 `*_JDBC_URL` 指向其 database，且 URL 中的库名与 `DEPLOYMENT_DATABASE_SCHEMA` 一致。
+服务启动时从 JDBC 识别数据库并选择各自允许的 Flyway 目录。MySQL 默认使用 READ COMMITTED。
+OAuth 连接可附加 `preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true`
+以统一协议时间字段的 JDBC 会话转换。
+
 `python3 scripts/gen-migrations.py` 只创建缺失的组件初始快照，提交时同时包含 SQL 和 `scripts/component-migrations.lock.json`。
 `python3 scripts/gen-migrations.py --check` 只检查已登记快照的存在及哈希，不依赖 Framework checkout，也不写目录或文件。
 模板变化不会覆盖快照，移除组件依赖不会删除历史；已登记快照修改或丢失会报错，须恢复原文件。

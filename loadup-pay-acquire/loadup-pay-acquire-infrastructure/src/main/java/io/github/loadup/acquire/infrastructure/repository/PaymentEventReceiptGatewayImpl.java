@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.model.PaymentEventReceipt;
 import io.github.loadup.acquire.infrastructure.converter.PaymentEventStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.PaymentEventReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -78,14 +79,14 @@ public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO acquire_payment_event_receipt (id, created_at, updated_at, deleted, delivery_id,
-                business_event_id, payment_id, order_id, allocation_id, payment_version, evidence_id, request_digest,
-                caller_service_id, order_version, accepted_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :paymentId, :orderId,
-                :allocationId, :paymentVersion, :evidenceId, :requestDigest, :callerServiceId, :orderVersion, :acceptedAt)
-            ON CONFLICT (delivery_id) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_acquire_payment_delivery", """
+                    INSERT INTO acquire_payment_event_receipt (id, created_at, updated_at, deleted, delivery_id,
+                        business_event_id, payment_id, order_id, allocation_id, payment_version, evidence_id, request_digest,
+                        caller_service_id, order_version, accepted_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :paymentId, :orderId,
+                        :allocationId, :paymentVersion, :evidenceId, :requestDigest, :callerServiceId, :orderVersion, :acceptedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Payment delivery already exists");
         }

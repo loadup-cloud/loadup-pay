@@ -22,6 +22,7 @@ import static io.github.loadup.reconciliation.client.error.ReconciliationResultC
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.reconciliation.app.port.ReconciliationWriteConflictException;
 import io.github.loadup.reconciliation.client.enums.ReconciliationStatementState;
 import io.github.loadup.reconciliation.domain.gateway.ReconciliationStatementGateway;
@@ -107,11 +108,11 @@ public class ReconciliationStatementGatewayImpl implements ReconciliationStateme
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO reconciliation_statement_request (id, created_at, updated_at, deleted, batch_id, caller_service_id, request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, statement_merchant_id, statement_sub_merchant_id, binding_revision_id, max_bytes, task_id, state, row_version, format, request_sha256, official_hash_type, official_hash, received_epoch_micros, downloaded_epoch_micros, file_id, storage_id, file_size, source_sha256, proof_file_id, proof_storage_id, proof_file_size, proof_sha256)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :batchId, :callerServiceId, :requestKey, :requestDigest, :channel, :accountScopeHash, :billDate, :statementProfile, :statementMerchantId, :statementSubMerchantId, :bindingRevisionId, :maxBytes, :taskId, :state, :rowVersion, :format, :requestSha256, :officialHashType, :officialHash, :receivedEpochMicros, :downloadedEpochMicros, :fileId, :storageId, :fileSize, :sourceSha256, :proofFileId, :proofStorageId, :proofFileSize, :proofSha256)
-            ON CONFLICT (caller_service_id, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_recon_statement_request", """
+                    INSERT INTO reconciliation_statement_request (id, created_at, updated_at, deleted, batch_id, caller_service_id, request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, statement_merchant_id, statement_sub_merchant_id, binding_revision_id, max_bytes, task_id, state, row_version, format, request_sha256, official_hash_type, official_hash, received_epoch_micros, downloaded_epoch_micros, file_id, storage_id, file_size, source_sha256, proof_file_id, proof_storage_id, proof_file_size, proof_sha256)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :batchId, :callerServiceId, :requestKey, :requestDigest, :channel, :accountScopeHash, :billDate, :statementProfile, :statementMerchantId, :statementSubMerchantId, :bindingRevisionId, :maxBytes, :taskId, :state, :rowVersion, :format, :requestSha256, :officialHashType, :officialHash, :receivedEpochMicros, :downloadedEpochMicros, :fileId, :storageId, :fileSize, :sourceSha256, :proofFileId, :proofStorageId, :proofFileSize, :proofSha256)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new ReconciliationWriteConflictException(
                     "reconciliation_statement_request business key already exists");

@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.RefundState;
@@ -151,13 +152,13 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO refund_channel_receipt (id, created_at, updated_at, deleted, refund_id, source,
-                receipt_key, facts_digest, source_digest, observation_payload, disposition, reason_code, received_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :source, :receiptKey, :factsDigest,
-                :sourceDigest, :observationPayload, :disposition, :reasonCode, :receivedAt)
-            ON CONFLICT (refund_id, source, receipt_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_refund_channel_receipt", """
+                    INSERT INTO refund_channel_receipt (id, created_at, updated_at, deleted, refund_id, source,
+                        receipt_key, facts_digest, source_digest, observation_payload, disposition, reason_code, received_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :source, :receiptKey, :factsDigest,
+                        :sourceDigest, :observationPayload, :disposition, :reasonCode, :receivedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Refund channel receipt already exists");
         }
@@ -178,12 +179,11 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_refund_result_anomaly", """
             INSERT INTO refund_result_anomaly (id, created_at, updated_at, deleted, refund_id,
                 receipt_id, reason_code, facts_digest, observation_payload, received_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :receiptId, :reasonCode,
                 :factsDigest, :observationPayload, :receivedAt)
-            ON CONFLICT (receipt_id, facts_digest, reason_code) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count != 0 && count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -196,10 +196,10 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         // One exact immutable financial key must see aliases across tenants. Never expose this lookup
         // as an API.
         var row = queries.sql("""
-                SELECT * FROM refund_transaction_claim
-                WHERE deleted = FALSE AND channel = :channel AND account_scope_hash = :account_scope_hash
-                AND channel_refund_transaction_no = :channel_refund_transaction_no
-                """)
+            SELECT * FROM refund_transaction_claim
+            WHERE deleted = FALSE AND channel = :channel AND account_scope_hash = :account_scope_hash
+            AND channel_refund_transaction_no = :channel_refund_transaction_no
+            """)
                 .param("channel", channel.name())
                 .param("account_scope_hash", scope)
                 .param("channel_refund_transaction_no", number)
@@ -277,6 +277,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
                 .addValue("payment", before.paymentId())
                 .addValue("oldState", before.state().name())
                 .addValue("oldVersion", before.version())
+                .addValue("oldStartedMissing", change.before().submissionStartedAt() == null)
                 .addValue("oldStarted", change.before().submissionStartedAt())
                 .addValue("state", patch.getState())
                 .addValue("evidence", patch.getTerminalEvidenceId())
@@ -294,7 +295,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
                 updated_at = :updated
             WHERE id = :id AND refund_request_id = :request AND payment_id = :payment
                 AND state = :oldState AND row_version = :oldVersion
-                AND submission_started_at IS NOT DISTINCT FROM :oldStarted AND deleted = FALSE
+                AND (CASE WHEN :oldStartedMissing THEN submission_started_at IS NULL ELSE submission_started_at = :oldStarted END) AND deleted = FALSE
             """, childArgs) != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }

@@ -54,6 +54,7 @@ class OperationsCheckerTest(unittest.TestCase):
             locations += ["classpath:db/migration/modules/gotone", "classpath:db/migration/modules/inbox"]
         elif app == "reconciliation":
             locations += ["classpath:db/migration/framework/file", "classpath:db/migration/framework/transfer"]
+        locations += [location.replace("classpath:db/", "classpath:db/{vendor}/") for location in locations]
         data = {
             "spring": {"application": {"name": app}, "lifecycle": {"timeout-per-shutdown-phase": "20s"}},
             "server": {"shutdown": "graceful"},
@@ -92,7 +93,7 @@ class OperationsCheckerTest(unittest.TestCase):
                 {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": f"{app}-http-ingress", "namespace": "loadup-pay"}, "spec": render_deploy.http_ingress_spec(app)},
             ])
         path = self.root / "deploy/pay.yml"
-        path.parent.mkdir(parents=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(yaml.safe_dump_all(docs), encoding="utf-8")
 
     def _documents(self):

@@ -32,6 +32,7 @@ import io.github.loadup.acquire.infrastructure.converter.PaymentOutcomeStorageCo
 import io.github.loadup.acquire.infrastructure.dataobject.OrderPaymentAllocationDO;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderPaymentOutcomeDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -193,13 +194,13 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO order_payment_outcome (id, created_at, updated_at, deleted, allocation_id, order_id,
-                payment_id, amount_minor, currency, outcome_kind, payment_source_version, evidence_id, execution_fenced, observed_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :allocationId, :orderId, :paymentId, :amountMinor,
-                :currency, :outcomeKind, :paymentSourceVersion, :evidenceId, :executionFenced, :observedAt)
-            ON CONFLICT (allocation_id) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_order_outcome_allocation", """
+                    INSERT INTO order_payment_outcome (id, created_at, updated_at, deleted, allocation_id, order_id,
+                        payment_id, amount_minor, currency, outcome_kind, payment_source_version, evidence_id, execution_fenced, observed_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :allocationId, :orderId, :paymentId, :amountMinor,
+                        :currency, :outcomeKind, :paymentSourceVersion, :evidenceId, :executionFenced, :observedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Payment outcome allocation already exists");
         }

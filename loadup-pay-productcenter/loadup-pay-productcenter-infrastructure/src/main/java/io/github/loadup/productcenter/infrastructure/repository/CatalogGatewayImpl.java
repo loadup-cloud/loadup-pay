@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.infrastructure.repository;
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.domain.gateway.CatalogGateway;
 import io.github.loadup.productcenter.domain.model.CatalogEntry;
@@ -118,13 +119,12 @@ public class CatalogGatewayImpl implements CatalogGateway {
         var args = params(entry)
                 .addValue("createdAt", entry.createdAt() == null ? now : entry.createdAt())
                 .addValue("updatedAt", now);
-        int count = jdbc.update("""
-                INSERT INTO contract_catalog_version (id, kind, code, version, status, row_version,
-                    content, updated_by, created_at, updated_at, deleted)
-                VALUES (:id, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,
-                    :createdAt, :updatedAt, FALSE)
-                ON CONFLICT (kind, code, version) DO NOTHING
-                """, args);
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_contract_catalog_version", """
+            INSERT INTO contract_catalog_version (id, kind, code, version, status, row_version,
+                content, updated_by, created_at, updated_at, deleted)
+            VALUES (:id, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,
+                :createdAt, :updatedAt, FALSE)
+            """, args);
         if (count == 0) {
             throw new CommonException(ContractResultCodeEnum.CONFLICT);
         }
@@ -137,10 +137,10 @@ public class CatalogGatewayImpl implements CatalogGateway {
     public void update(CatalogEntry entry, long expected) {
         var args = params(entry).addValue("expected", expected).addValue("updatedAt", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-                UPDATE contract_catalog_version SET kind = :kind, code = :code, version = :version, status = :status,
-                    row_version = :rowVersion, content = :content, updated_by = :updatedBy, updated_at = :updatedAt
-                WHERE id = :id AND row_version = :expected AND deleted = FALSE
-                """, args);
+            UPDATE contract_catalog_version SET kind = :kind, code = :code, version = :version, status = :status,
+                row_version = :rowVersion, content = :content, updated_by = :updatedBy, updated_at = :updatedAt
+            WHERE id = :id AND row_version = :expected AND deleted = FALSE
+            """, args);
         if (changed != 1) {
             throw new CommonException(ContractResultCodeEnum.CATALOG_VERSION_CHANGED);
         }

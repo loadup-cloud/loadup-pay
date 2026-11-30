@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
@@ -151,12 +152,11 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_parent_gate", """
             INSERT INTO payment_parent_gate (id, created_at, updated_at, deleted, order_id,
                 payee_merchant_id, caller_service_id, state, close_epoch, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId,
                 :callerServiceId, :state, :closeEpoch, :rowVersion)
-            ON CONFLICT (order_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment parent gate already exists");
@@ -176,12 +176,11 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_gate", """
             INSERT INTO payment_gate (id, created_at, updated_at, deleted, order_id, payment_id,
                 payee_merchant_id, caller_service_id, state, fence_epoch, reason_code, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :paymentId, :payeeMerchantId,
                 :callerServiceId, :state, :fenceEpoch, :reasonCode, :rowVersion)
-            ON CONFLICT (payment_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment gate already exists");
@@ -198,7 +197,7 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_allocation", """
             INSERT INTO payment_order (id, created_at, updated_at, deleted, order_id, allocation_id,
                 admission_id, payee_merchant_id, amount_minor, currency, request_digest, caller_service_id, state,
                 active_attempt_id, successful_attempt_id, limit_operation_id, initiated_at, first_unknown_at, succeeded_at,
@@ -207,7 +206,6 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
                 :payeeMerchantId, :amountMinor, :currency, :requestDigest, :callerServiceId, :state, :activeAttemptId,
                 :successfulAttemptId, :limitOperationId, :initiatedAt, :firstUnknownAt, :succeededAt,
                 :terminalEvidenceId, :intentPayload, :payloadHash, :rowVersion)
-            ON CONFLICT (allocation_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment allocation already exists");

@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
 import io.github.loadup.components.payment.channel.contract.AccessMode;
 import io.github.loadup.components.payment.channel.contract.Channel;
@@ -219,12 +220,11 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_code", """
             INSERT INTO channel_merchant_binding (id, created_at, updated_at, deleted, payee_merchant_id,
                 binding_code, channel, access_mode, state, current_revision_id, current_revision, priority, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :payeeMerchantId, :bindingCode, :channel,
                 :accessMode, :state, :currentRevisionId, :currentRevision, :priority, :rowVersion)
-            ON CONFLICT (payee_merchant_id, binding_code) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Channel binding business key already exists");
@@ -276,14 +276,13 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_revision", """
             INSERT INTO channel_binding_revision (id, created_at, updated_at, deleted, binding_id, revision,
                 payee_merchant_id, channel, access_mode, account_scope_hash, credential_reference, credential_version,
                 identity_payload, identity_hash, payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :bindingId, :revision, :payeeMerchantId, :channel,
                 :accessMode, :accountScopeHash, :credentialReference, :credentialVersion, :identityPayload, :identityHash,
                 :paymentCodeEnabled, :jsapiEnabled, :h5Enabled, :callerServiceId, :publishedAt)
-            ON CONFLICT (binding_id, revision) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Channel binding revision already exists");
@@ -300,12 +299,11 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_change", """
             INSERT INTO channel_binding_change_receipt (id, created_at, updated_at, deleted, binding_id, kind,
                 request_key, request_digest, caller_service_id, binding_revision_id, revision, state, applied_version, applied_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :bindingId, :kind, :requestKey, :requestDigest,
                 :callerServiceId, :bindingRevisionId, :revision, :state, :appliedVersion, :appliedAt)
-            ON CONFLICT (binding_id, request_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Channel binding change already exists");

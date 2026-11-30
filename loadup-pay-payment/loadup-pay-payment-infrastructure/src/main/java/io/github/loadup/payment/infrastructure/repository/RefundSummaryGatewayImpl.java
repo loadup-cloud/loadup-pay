@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.RefundSummaryGateway;
 import io.github.loadup.payment.domain.model.OrderRefundSummary;
@@ -82,12 +83,11 @@ public class RefundSummaryGatewayImpl implements RefundSummaryGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_order_refund_summary", """
             INSERT INTO order_refund_summary (id, created_at, updated_at, deleted, order_id,
                 payee_merchant_id, order_amount_minor, currency, refunded_minor, reserved_minor, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :orderAmountMinor,
                 :currency, :refundedMinor, :reservedMinor, :rowVersion)
-            ON CONFLICT (order_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Refund summary business key already exists");

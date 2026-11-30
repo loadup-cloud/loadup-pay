@@ -20,6 +20,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.limitcenter.domain.gateway.LimitSettlementGateway;
 import io.github.loadup.limitcenter.domain.gateway.LimitWriteRaceException;
 import io.github.loadup.limitcenter.domain.model.GateState;
@@ -58,12 +59,13 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
 
     @Override
     public Optional<LimitSettlementReceipt> findReceipt(String operation) {
-        var row = Optional.ofNullable(queries.sql(
-                                "SELECT * FROM limit_settlement_receipt WHERE deleted = FALSE AND operation_id = :operation_id")
-                        .param("operation_id", operation)
-                        .query(LimitSettlementReceiptDO.class)
-                        .optional()
-                        .orElse(null))
+        var row = Optional.ofNullable(
+                        queries.sql("SELECT * FROM limit_settlement_receipt WHERE deleted = FALSE AND operation_id ="
+                                        + " :operation_id")
+                                .param("operation_id", operation)
+                                .query(LimitSettlementReceiptDO.class)
+                                .optional()
+                                .orElse(null))
                 .orElse(null);
         if (row == null) {
             return Optional.empty();
@@ -82,12 +84,12 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_limit_settlement_operation", """
                 INSERT INTO limit_settlement_receipt (id, created_at, updated_at, deleted, operation_id,
                     payment_id, kind, business_event_id, request_digest, payment_version, evidence_id)
                 VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :kind,
                     :businessEventId, :requestDigest, :paymentVersion, :evidenceId)
-                ON CONFLICT (operation_id) DO NOTHING
                 """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new LimitWriteRaceException("Settlement receipt business key already exists");
@@ -124,11 +126,11 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
                 .addValue("evidence", gate.noCollectionEvidenceId())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-                UPDATE limit_operation_gate SET state = 'FENCED', payment_source_version = :source,
-                    no_collection_evidence_id = :evidence, row_version = :next, updated_at = :updated
-                WHERE id = :id AND row_version = :version AND deleted = FALSE
-                    AND state IN ('INIT', 'OPEN')
-                """, args);
+            UPDATE limit_operation_gate SET state = 'FENCED', payment_source_version = :source,
+                no_collection_evidence_id = :evidence, row_version = :next, updated_at = :updated
+            WHERE id = :id AND row_version = :version AND deleted = FALSE
+                AND state IN ('INIT', 'OPEN')
+            """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -166,10 +168,10 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
                     .addValue("nextRestored", next.restored())
                     .addValue("updated", LocalDateTime.now(clock));
             int count = jdbc.update("""
-                    UPDATE limit_reservation_item SET consumed_value = :nextConsumed, restored_value = :nextRestored,
-                        updated_at = :updated WHERE id = :id AND reservation_id = :reservation
-                        AND reserved_value = :reserved AND consumed_value = :consumed AND restored_value = :restored AND deleted = FALSE
-                    """, args);
+                UPDATE limit_reservation_item SET consumed_value = :nextConsumed, restored_value = :nextRestored,
+                    updated_at = :updated WHERE id = :id AND reservation_id = :reservation
+                    AND reserved_value = :reserved AND consumed_value = :consumed AND restored_value = :restored AND deleted = FALSE
+                """, args);
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }

@@ -27,6 +27,7 @@ import io.github.loadup.acquire.infrastructure.converter.OrderExtensionStorageCo
 import io.github.loadup.acquire.infrastructure.dataobject.AcquireOrderDO;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderExtensionReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -123,13 +124,13 @@ public class OrderExtensionGatewayImpl implements OrderExtensionGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
-            INSERT INTO order_extension_receipt (id, created_at, updated_at, deleted, order_id, caller_scope_hash,
-                request_key, request_digest, original_due_at, previous_due_at, requested_due_at, expected_order_version, deadline_version, applied_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :callerScopeHash, :requestKey, :requestDigest,
-                :originalDueAt, :previousDueAt, :requestedDueAt, :expectedOrderVersion, :deadlineVersion, :appliedAt)
-            ON CONFLICT (order_id, request_key) DO NOTHING
-            """, new BeanPropertySqlParameterSource(row));
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_order_extension_request", """
+                    INSERT INTO order_extension_receipt (id, created_at, updated_at, deleted, order_id, caller_scope_hash,
+                        request_key, request_digest, original_due_at, previous_due_at, requested_due_at, expected_order_version, deadline_version, applied_at)
+                    VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :callerScopeHash, :requestKey, :requestDigest,
+                        :originalDueAt, :previousDueAt, :requestedDueAt, :expectedOrderVersion, :deadlineVersion, :appliedAt)
+                    """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Order extension request already exists");
         }

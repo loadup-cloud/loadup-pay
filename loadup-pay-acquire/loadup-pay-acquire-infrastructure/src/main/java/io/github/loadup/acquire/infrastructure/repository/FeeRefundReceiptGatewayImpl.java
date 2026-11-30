@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.model.FeeRefundReceipt;
 import io.github.loadup.acquire.infrastructure.converter.FeeRefundReceiptStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.FeeRefundReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -80,12 +81,11 @@ public class FeeRefundReceiptGatewayImpl implements FeeRefundReceiptGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_fee_refund_delivery", """
             INSERT INTO fee_refund_receipt (id, created_at, updated_at, deleted, delivery_id, business_event_id,
                 order_id, source_version, applied_version, request_digest, caller_service_id, accepted_at)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :orderId,
                 :sourceVersion, :appliedVersion, :requestDigest, :callerServiceId, :acceptedAt)
-            ON CONFLICT (delivery_id) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Fee refund delivery already exists");

@@ -28,6 +28,7 @@ import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.acquire.infrastructure.converter.PaymentInitiationStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderPaymentAllocationDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -164,13 +165,12 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = jdbc.update("""
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_allocation_action", """
             INSERT INTO order_payment_allocation (id, created_at, updated_at, deleted, order_id, payment_id,
                 actor_scope, action_key, request_digest, caller_scope_hash, amount_minor, currency, state, payment_source_version,
                 intent_payload, payload_hash, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :paymentId, :actorScope, :actionKey, :requestDigest,
                 :callerScopeHash, :amountMinor, :currency, :state, :paymentSourceVersion, :intentPayload, :payloadHash, :rowVersion)
-            ON CONFLICT (order_id, actor_scope, action_key) DO NOTHING
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Payment allocation action already exists");

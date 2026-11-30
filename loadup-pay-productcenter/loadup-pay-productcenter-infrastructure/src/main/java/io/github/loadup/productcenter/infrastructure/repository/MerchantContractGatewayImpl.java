@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.infrastructure.repository;
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.domain.gateway.MerchantContractGateway;
 import io.github.loadup.productcenter.domain.gateway.RequestKeyConflictException;
@@ -30,7 +31,6 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import org.postgresql.util.PSQLException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -57,19 +57,6 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
             throw new CommonException(ContractResultCodeEnum.MERCHANT_LOOKUP_ID_REQUIRED);
         }
         return value;
-    }
-
-    private static boolean scopeConflict(Throwable failure) {
-        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof PSQLException sql
-                    && "23505".equals(sql.getSQLState())
-                    && sql.getServerErrorMessage() != null
-                    && "uk_merchant_contract_scope"
-                            .equals(sql.getServerErrorMessage().getConstraint())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static ContractRecord toContract(MerchantContractRow row) {
@@ -135,9 +122,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     @Override
     public Optional<ContractRecord> findByScope(String merchant, String key) {
         return queries.sql("""
-                SELECT * FROM merchant_contract
-                WHERE deleted = FALSE AND merchant_id = :merchant_id AND scope_key = :scope_key
-                """)
+            SELECT * FROM merchant_contract
+            WHERE deleted = FALSE AND merchant_id = :merchant_id AND scope_key = :scope_key
+            """)
                 .param("merchant_id", required(merchant))
                 .param("scope_key", required(key))
                 .query(MerchantContractRow.class)
@@ -166,9 +153,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     @Override
     public Optional<ContractRevisionRecord> revision(String id, int version) {
         return Optional.ofNullable(queries.sql("""
-                SELECT * FROM merchant_contract_revision
-                WHERE deleted = FALSE AND contract_id = :contract_id AND revision = :revision
-                """)
+            SELECT * FROM merchant_contract_revision
+            WHERE deleted = FALSE AND contract_id = :contract_id AND revision = :revision
+            """)
                         .param("contract_id", required(id))
                         .param("revision", version)
                         .query(ContractRevisionRow.class)
@@ -197,14 +184,13 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("updated", now);
         int inserted;
         try {
-            inserted = jdbc.update("""
-                    INSERT INTO merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
-                        request_key, request_digest, created_by, created_at, updated_at, deleted)
-                    VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated, FALSE)
-                    ON CONFLICT (request_key) DO NOTHING
-                    """, args);
+            inserted = JdbcInsert.ifAbsent(jdbc, "uk_merchant_contract_request", """
+                INSERT INTO merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
+                    request_key, request_digest, created_by, created_at, updated_at, deleted)
+                VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated, FALSE)
+                """, args);
         } catch (DuplicateKeyException failure) {
-            if (scopeConflict(failure)) {
+            if (JdbcInsert.violates(failure, "uk_merchant_contract_scope")) {
                 throw new CommonException(ContractResultCodeEnum.CONFLICT, failure);
             }
             throw failure;
@@ -223,9 +209,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("created", revision.createdAt() == null ? now : revision.createdAt())
                 .addValue("updated", now);
         if (jdbc.update("""
-                INSERT INTO merchant_contract_revision (id, contract_id, revision, snapshot, snapshot_hash,
-                    created_at, updated_at, deleted) VALUES (:id, :contract, :revision, :snapshot, :hash, :created, :updated, FALSE)
-                """, rev) != 1) {
+            INSERT INTO merchant_contract_revision (id, contract_id, revision, snapshot, snapshot_hash,
+                created_at, updated_at, deleted) VALUES (:id, :contract, :revision, :snapshot, :hash, :created, :updated, FALSE)
+            """, rev) != 1) {
             throw new IllegalStateException("Unexpected contract revision insert count");
         }
     }
@@ -238,9 +224,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("status", status.name())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-                UPDATE merchant_contract SET status = :status, generation = :next, updated_at = :updated
-                WHERE id = :id AND generation = :generation AND status <> 'TERMINATED' AND deleted = FALSE
-                """, args);
+            UPDATE merchant_contract SET status = :status, generation = :next, updated_at = :updated
+            WHERE id = :id AND generation = :generation AND status <> 'TERMINATED' AND deleted = FALSE
+            """, args);
         if (changed != 1) {
             throw new CommonException(ContractResultCodeEnum.CONTRACT_STATE_CHANGED_OR_TERMINATED);
         }
