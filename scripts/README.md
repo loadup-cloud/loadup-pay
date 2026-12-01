@@ -41,24 +41,17 @@ up.py 按选定应用的内容计算 cfg-<环境>-<摘要> / sec-<环境>-<摘�
 
 业务应用自动获取和缓存短期 OAuth2 服务令牌，不再挂载 JWT 文件，也不需要每次部署签发令牌。签名私钥供 OAuth server 与 admin 各自使用，公钥经 JWKS 发布。旧离线签发脚本和 tokens 子命令已移除；旧 ignored 文件及运行资源没有自动删除。
 
-## Framework 初始化 SQL 手动导入
+## 工作区整库 SQL 手动导入
 
-Framework 保留组件原始 `db/schema` 模板和业务模块 Flyway 迁移，并提供生成的完整 `sql/framework-schema.sql`。
-整合版包含六份组件 SQL 和七份业务模块迁移，先组件、再按版本执行业务迁移。在 Pay 根目录执行以下命令，
-先更新 Framework 整合版，再手动引入 Pay 并导入明确指定数据库的空 schema：
+Framework 提供组件 SQL，Modules 发布业务迁移。先按 [工作区 SQL 说明](../../sql/README.md) 合成选定版本，再在 Pay 根目录将文件导入明确指定的空库。
 
 ```bash
-python3 ../loadup-framework/tools/export-schema.py
-mkdir -p scripts/sql
-cp ../loadup-framework/sql/framework-schema.sql scripts/sql/framework-schema.sql
 PGHOST=localhost PGPORT=5432 PGUSER=admin \
   psql -X --dbname=loadup_payment --set=ON_ERROR_STOP=1 --single-transaction \
-  --file=scripts/sql/framework-schema.sql
+  --file=../sql/loadup-schema.sql
 ```
 
-密码通过 `.pgpass` 或交互输入提供。也可直接在数据库工具中导入 Framework 的整合文件，无需复制。
-使用制品而没有 Framework 源码时，可取得与制品版本匹配的 `sql/framework-schema.sql` 后执行同一条 psql 命令。
-该文件没有 psql 专有命令，可用于 PostgreSQL 数据库工具的 SQL 编辑器。
+密码通过 `.pgpass` 或交互输入提供。也可使用数据库工具直接导入整库文件。
 
 这是手动操作入口，build/deploy/up 不会执行它。每次只导入指定的数据库，不会遍历 Pay 的数据库。
 合并 SQL 使用连接的 `search_path`，自定义 schema 时需事先创建并选择与应用相同的 schema。
@@ -85,7 +78,7 @@ OAuth 连接可附加 `preserveInstants=true&connectionTimeZone=UTC&forceConnect
 
 本次目录调整保留了已有 SQL 的文件名、版本与字节内容。重新构建时须使用 clean 清除旧路径资源；不对数据库自动执行 clean、repair 或 baseline。
 先构建或发布包含新迁移目录的 Framework 制品，再构建 Pay；旧 Framework JAR 不包含新的模块命名空间，不能与本次 locations 配置混用。
-完整说明见 [Framework SQL](../../loadup-framework/sql/README.md)。
+组件导出见 [Framework SQL](../../loadup-framework/sql/README.md)。
 
 ## 开发用商户 JWT
 

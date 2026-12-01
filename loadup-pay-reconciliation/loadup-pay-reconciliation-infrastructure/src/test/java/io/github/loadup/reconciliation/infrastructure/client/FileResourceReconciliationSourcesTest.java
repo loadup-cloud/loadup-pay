@@ -28,8 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.dfs.model.FileDownloadResponse;
-import io.github.loadup.components.dfs.model.FileMetadata;
+import io.github.loadup.modules.file.client.dto.FileDownload;
 import io.github.loadup.modules.file.client.dto.FileResourceDTO;
 import io.github.loadup.modules.file.client.facade.FileResourceFacade;
 import java.io.ByteArrayInputStream;
@@ -46,8 +45,6 @@ class FileResourceReconciliationSourcesTest {
     void inspectHashesActualOwnedBytesAndClosesTheDownloadedStream() {
         var closed = new AtomicBoolean();
         when(files.get("file", "ops", false)).thenReturn(metadata("ops", 3));
-        var object = mock(FileMetadata.class);
-        when(object.fileId()).thenReturn("storage");
         var stream = new ByteArrayInputStream(new byte[] {'a', 'b', 'c'}) {
             @Override
             public void close() throws IOException {
@@ -55,7 +52,7 @@ class FileResourceReconciliationSourcesTest {
                 super.close();
             }
         };
-        when(files.download("file", "ops", false)).thenReturn(new FileDownloadResponse(object, stream, 3));
+        when(files.download("file", "ops", false)).thenReturn(new FileDownload("storage", stream, 3));
         var inspected = source.inspect("ops", "file");
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", inspected.sha256());
         assertEquals("storage", inspected.storageId());
@@ -74,10 +71,8 @@ class FileResourceReconciliationSourcesTest {
         when(files.get("file", "ops", false)).thenReturn(metadata("ops", 1025));
         assertThrows(CommonException.class, () -> source.inspect("ops", "file"));
         when(files.get("file", "ops", false)).thenReturn(metadata("ops", 3));
-        var object = mock(FileMetadata.class);
-        when(object.fileId()).thenReturn("storage");
         when(files.download("file", "ops", false))
-                .thenReturn(new FileDownloadResponse(object, new ByteArrayInputStream(new byte[] {'a'}), 3));
+                .thenReturn(new FileDownload("storage", new ByteArrayInputStream(new byte[] {'a'}), 3));
         assertEquals(
                 INPUT_INVALID,
                 assertThrows(CommonException.class, () -> source.inspect("ops", "file"))

@@ -88,7 +88,7 @@ public class FileResourceReconciliationSources implements ReconciliationSourceFi
             metadata(stored, owner, fileId);
             try (var response = files.download(fileId, owner, false)) {
                 if (response.contentLength() != stored.size()
-                        || !stored.storageId().equals(response.metadata().fileId())) {
+                        || !stored.storageId().equals(response.storageId())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 byte[] bytes = read(response.content());
