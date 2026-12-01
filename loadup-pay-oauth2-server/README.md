@@ -15,13 +15,14 @@
 ## 数据库和配置
 
 开启 `loadup.security.auth-server.enabled` 与 `loadup.security.oauth.persistence.enabled`。
-应用显式加载框架 `classpath:db/loadup-oauth` 与自身 `classpath:db/migration/pay/oauth2-server` 两处迁移。
+应用按数据库方言加载框架 OAuth、审计和应用自身的 Flyway 迁移。应用迁移负责创建审计主键所需的号段表。
 已有注册通过一次数据迁移保留密钥散列、scope、有效期，并移除旧 tenant 设置；新数据库需先显式创建客户端。
 
 客户端管理通过 `OAuthClientManager`，以标准 `RegisteredClient` 作为授权字段模板。以下代码由受控的管理进程或管理适配器调用，**不要注册成应用启动回调或未经保护的 HTTP API**：
 
 ```java
-var client = RegisteredClient.withId(UUID.randomUUID().toString())
+// ids 是注入的 Database 组件 IdGenerator。
+var client = RegisteredClient.withId(ids.generate())
         .clientId("acquire.default.payment")
         .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
         .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)

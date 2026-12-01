@@ -63,7 +63,7 @@ merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分�
 
 Pay 的 `loadup-pay-payment-channel` 聚合独立 contracts、API、core 及厂商适配器。跨服务共享渠道词汇使用 contracts，
 payment 的各层使用 API，bootstrap 以 runtime 依赖装配 core 和厂商 binder。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
-service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/<app>`。
+service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/<方言>/<app>`。
 
 ## 金额、状态与执行边界
 
@@ -138,7 +138,7 @@ HTTP NetworkPolicy 与 Envoy Gateway 配置已补，CNI/控制器/流量验收�
 
 acquire、payment、merchantcenter、productcenter、limitcenter、realtime、reconciliation、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema；一个服务不得依赖另一个服务的表或事务。各服务使用对应的 `<SERVICE>_JDBC_URL`、
-`<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 应为 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/<app>` 及获准的 `classpath:db/migration/framework/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；
+`<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 应为 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/{vendor}/<app>` 及获准的 `classpath:db/migration/modules/{vendor}/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行
 Flyway clean、repair 或数据搬迁。
 

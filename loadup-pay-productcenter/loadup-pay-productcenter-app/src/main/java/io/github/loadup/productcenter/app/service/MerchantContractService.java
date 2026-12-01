@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.app.service;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.productcenter.app.converter.ContractConverter;
 import io.github.loadup.productcenter.app.support.CatalogAssembler;
 import io.github.loadup.productcenter.app.support.ContractCodec;
@@ -49,7 +50,6 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -65,6 +65,7 @@ public class MerchantContractService implements MerchantContractFacade {
     private final ContractConverter converter;
     private final MerchantFacts facts;
     private final Clock clock;
+    private final IdGenerator ids;
     private final TransactionTemplate transactions;
 
     public MerchantContractService(
@@ -75,7 +76,8 @@ public class MerchantContractService implements MerchantContractFacade {
             ContractConverter converter,
             MerchantFacts facts,
             Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            IdGenerator ids) {
         this.catalog = catalog;
         this.gateway = gateway;
         this.assembler = assembler;
@@ -83,6 +85,7 @@ public class MerchantContractService implements MerchantContractFacade {
         this.converter = converter;
         this.facts = facts;
         this.clock = clock;
+        this.ids = ids;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -94,7 +97,7 @@ public class MerchantContractService implements MerchantContractFacade {
                 .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
         requirePlan(entry);
         Instant now = clock.instant();
-        String id = UUID.randomUUID().toString();
+        String id = ids.generate();
         var snapshot = sign(id, entry, command, profile, now);
         return converter.toContract(header(id, command, "preview", actor, now), snapshot);
     }
@@ -119,11 +122,11 @@ public class MerchantContractService implements MerchantContractFacade {
                 }
                 requirePlan(entry);
                 Instant now = clock.instant();
-                String id = UUID.randomUUID().toString();
+                String id = ids.generate();
                 var snapshot = sign(id, entry, command, profile, now);
                 var header = header(id, command, digest, actor, now);
                 var revision = new ContractRevisionRecord(
-                        UUID.randomUUID().toString(),
+                        ids.generate(),
                         id,
                         1,
                         codec.write(snapshot),

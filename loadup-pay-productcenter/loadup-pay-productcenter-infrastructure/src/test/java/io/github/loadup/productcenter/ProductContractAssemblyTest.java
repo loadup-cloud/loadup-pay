@@ -18,6 +18,7 @@ package io.github.loadup.productcenter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
 import io.github.loadup.productcenter.app.service.CatalogService;
 import io.github.loadup.productcenter.app.service.ContractPersistenceService;
@@ -44,6 +45,7 @@ class ProductContractAssemblyTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ContractComponents.class)
             .withBean(Clock.class, Clock::systemDefaultZone)
+            .withBean(IdGenerator.class, () -> () -> "generated-id")
             .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(NamedParameterJdbcTemplate.class, () -> mock(NamedParameterJdbcTemplate.class))

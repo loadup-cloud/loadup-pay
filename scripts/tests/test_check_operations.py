@@ -45,23 +45,40 @@ class OperationsCheckerTest(unittest.TestCase):
     def _application(self, app):
         path = self._app_path(app)
         path.parent.mkdir(parents=True)
-        locations = [f"classpath:db/migration/pay/{app}"]
+        locations = {f"classpath:db/migration/pay/{{vendor}}/{app}"}
         if app == "oauth2-server":
-            locations = ["classpath:db/loadup-oauth", "classpath:db/migration/pay/oauth2-server", "classpath:db/migration/framework/audit"]
+            locations |= {
+                "classpath:db/migration/framework/common/oauth2-server",
+                "classpath:db/migration/framework/{vendor}/oauth2-server",
+                "classpath:db/migration/modules/{vendor}/audit",
+            }
         elif app == "admin":
-            locations += ["classpath:db/migration/framework/upms", "classpath:db/migration/framework/audit"]
+            locations |= {
+                "classpath:db/migration/pay/common/admin",
+                "classpath:db/migration/modules/{vendor}/upms",
+                "classpath:db/migration/modules/{vendor}/audit",
+            }
         elif app == "notificationcenter":
-            locations += ["classpath:db/migration/modules/gotone", "classpath:db/migration/modules/inbox"]
+            locations |= {
+                "classpath:db/migration/modules/{vendor}/gotone",
+                "classpath:db/migration/modules/{vendor}/inbox",
+            }
         elif app == "reconciliation":
-            locations += ["classpath:db/migration/framework/file", "classpath:db/migration/framework/transfer"]
-        locations += [location.replace("classpath:db/", "classpath:db/{vendor}/") for location in locations]
+            locations |= {
+                "classpath:db/migration/modules/{vendor}/file",
+                "classpath:db/migration/modules/{vendor}/transfer",
+            }
+        locations = sorted(locations)
         data = {
-            "spring": {"application": {"name": app}, "lifecycle": {"timeout-per-shutdown-phase": "20s"}},
+            "spring": {
+                "application": {"name": app},
+                "lifecycle": {"timeout-per-shutdown-phase": "20s"},
+                "flyway": {"locations": locations},
+            },
             "server": {"shutdown": "graceful"},
             "loadup": {
                 "deployment": {"code": "${DEPLOYMENT_CODE:}"},
                 "database": {"schema": "${DEPLOYMENT_DATABASE_SCHEMA:}"},
-                "flyway": {"locations": locations},
             },
         }
         if app == "payment":
@@ -148,7 +165,7 @@ class OperationsCheckerTest(unittest.TestCase):
     def test_foreign_flyway_path_and_missing_probe_are_rejected(self):
         path = self._app_path("payment")
         data = yaml.safe_load(path.read_text())
-        data["loadup"]["flyway"]["locations"] = ["classpath:db/migration/pay/merchantcenter"]
+        data["spring"]["flyway"]["locations"] = ["classpath:db/migration/pay/{vendor}/merchantcenter"]
         path.write_text(yaml.safe_dump(data, sort_keys=False))
         manifest, docs = self._documents()
         del self._deployment(docs, "payment")["spec"]["template"]["spec"]["containers"][0]["readinessProbe"]

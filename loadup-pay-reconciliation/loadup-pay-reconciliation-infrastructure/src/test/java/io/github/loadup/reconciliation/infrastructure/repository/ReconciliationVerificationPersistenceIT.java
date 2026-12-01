@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.components.database.id.RandomIdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.task.JdbcTaskRepository;
@@ -322,7 +323,10 @@ class ReconciliationVerificationPersistenceIT {
         properties.setBatchSize(1);
         properties.setMaxAttempts(3);
         var secondWorker = new TaskDispatcher(
-                new JdbcTaskRepository(dataSource, transactionManager, properties), properties, List.of(handler), null);
+                new JdbcTaskRepository(dataSource, transactionManager, properties, new RandomIdGenerator(32)),
+                properties,
+                List.of(handler),
+                null);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var oldWorker = executor.submit(dispatcher::execute);
             try {

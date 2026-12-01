@@ -1,4 +1,8 @@
 spring:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration/pay/{vendor}/realtime
   threads:
     virtual:
       enabled: false
@@ -57,11 +61,6 @@ loadup:
       acquire-service-id: ${REALTIME_ACQUIRE_SERVICE_ID:acquire}
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
-  flyway:
-    enabled: true
-    locations:
-      - classpath:db/migration/pay/realtime
-      - classpath:db/{vendor}/migration/pay/realtime
   security:
     resource-server:
       enabled: true

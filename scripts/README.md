@@ -64,12 +64,10 @@ PGHOST=localhost PGPORT=5432 PGUSER=admin \
 合并 SQL 使用连接的 `search_path`，自定义 schema 时需事先创建并选择与应用相同的 schema。
 整合版会创建 Framework 全部组件和业务模块的表，Pay 自己的业务表仍需应用迁移。
 它不登记 Flyway 历史，部分业务表和索引没有 `IF NOT EXISTS`，因此仅能用于空 schema 的一次性初始化，不能重复导入。
-手动管理迁移的环境可配置 `loadup.flyway.migrate-at-start=false`，并自行执行 Pay 应用所需的其他迁移。
+手动管理迁移的环境可配置 `spring.flyway.enabled=false`，并自行执行 Pay 应用所需的其他迁移。
 若后续使用自动迁移，需先按实际导入范围建立匹配的 Flyway 基线，不能直接从头重跑同一批迁移。
 
-现有自动方式继续保留：应用显式扫描 `classpath:db/migration/pay/<app>`，并选择获准的 Framework 模块命名空间。
-admin 选择 `framework/upms`，notificationcenter 选择 `modules/gotone` 和 `modules/inbox`，reconciliation 选择 `framework/file` 和 `framework/transfer`。
-oauth2-server 已有独立目录 `db/migration/oauth2-server`。`classpath:db/migration` 不是应用隔离范围，不应配置为扫描根。
+应用扫描 `classpath:db/migration/pay/{vendor}/<app>` 及显式配置的 Framework 和 Modules 依赖。各项依赖的位置以应用的 `spring.flyway.locations` 为准。跨数据库共享脚本通过同一归属下的 `common` 路径单独加载。
 
 ### MySQL 8 空库初始化
 
@@ -81,7 +79,7 @@ OAuth 连接可附加 `preserveInstants=true&connectionTimeZone=UTC&forceConnect
 
 `python3 scripts/gen-migrations.py` 只创建缺失的组件初始快照，提交时同时包含 SQL 和 `scripts/component-migrations.lock.json`。
 `python3 scripts/gen-migrations.py --check` 只检查已登记快照的存在及哈希，不依赖 Framework checkout，也不写目录或文件。
-模板变化不会覆盖快照，移除组件依赖不会删除历史；已登记快照修改或丢失会报错，须恢复原文件。
+开发期变更模板时，同步更新受影响的初始快照与锁文件 SHA-256，再用 `--check` 验证。
 组件结构升级要编写新的、经过审核的 `V<timestamp>__<change>.sql`，版本高于应用当前历史；新增组件也需审核首次执行顺序。
 新版本可能需要 ALTER，不能用重新复制当前 CREATE 模板代替升级。手动整合版也不能替代增量迁移。
 

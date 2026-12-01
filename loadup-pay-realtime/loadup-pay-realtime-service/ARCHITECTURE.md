@@ -10,7 +10,7 @@
 
 Domain 模型包括四种投影、退款汇总、来源版本、投影推进状态及处理回执。每种来源独立比较 aggregate/source version：高版本通过条件更新推进，同版本同内容幂等，旧版本不覆盖新事实，同版本冲突拒绝。领域层不依赖 Spring 或 ORM 注解。
 
-Infrastructure 使用数据对象、Mapper、转换器和 `TradeProjectionCodec` 实现存储。投影记录与 `ProjectionReceipt` 在同一数据库事务内更新，保证重复投递返回可复用的处理 ACK。迁移在 `src/main/resources/db/migration/pay/realtime`，只由 bootstrap 启动时执行。
+Infrastructure 使用数据对象、Mapper、转换器和 `TradeProjectionCodec` 实现存储。投影记录与 `ProjectionReceipt` 在同一数据库事务内更新，保证重复投递返回可复用的处理 ACK。迁移在 `src/main/resources/db/migration/pay/{vendor}/realtime`，只由 bootstrap 启动时执行。
 
 ## 不变量与边界
 

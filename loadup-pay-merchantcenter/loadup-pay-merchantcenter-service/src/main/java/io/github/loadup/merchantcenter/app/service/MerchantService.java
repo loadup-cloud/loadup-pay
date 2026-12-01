@@ -17,6 +17,7 @@ package io.github.loadup.merchantcenter.app.service;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.merchantcenter.app.converter.MerchantConverter;
 import io.github.loadup.merchantcenter.client.command.MerchantCreateCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantStatusCommand;
@@ -30,7 +31,6 @@ import io.github.loadup.merchantcenter.domain.model.Merchant;
 import io.github.loadup.merchantcenter.domain.model.MerchantStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,11 +39,13 @@ public class MerchantService implements MerchantFacade {
     private final MerchantGateway gateway;
     private final MerchantConverter converter;
     private final Clock clock;
+    private final IdGenerator ids;
 
-    public MerchantService(MerchantGateway gateway, MerchantConverter converter, Clock clock) {
+    public MerchantService(MerchantGateway gateway, MerchantConverter converter, Clock clock, IdGenerator ids) {
         this.gateway = gateway;
         this.converter = converter;
         this.clock = clock;
+        this.ids = ids;
     }
 
     private LocalDateTime now() {
@@ -54,15 +56,8 @@ public class MerchantService implements MerchantFacade {
     public MerchantDTO create(MerchantCreateCommand command, String actor) {
         MerchantIdentity.actor(actor);
         var at = now();
-        var merchant = new Merchant(
-                UUID.randomUUID().toString(),
-                converter.toInfo(command),
-                MerchantStatus.ACTIVE,
-                1,
-                actor,
-                actor,
-                at,
-                at);
+        var merchant =
+                new Merchant(ids.generate(), converter.toInfo(command), MerchantStatus.ACTIVE, 1, actor, actor, at, at);
         gateway.insert(merchant);
         return converter.toDTO(merchant);
     }

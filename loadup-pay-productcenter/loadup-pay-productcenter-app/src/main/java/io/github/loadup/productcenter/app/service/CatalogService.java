@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.app.service;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.productcenter.app.converter.ContractConverter;
 import io.github.loadup.productcenter.app.support.CatalogAssembler;
 import io.github.loadup.productcenter.app.support.ContractCodec;
@@ -33,7 +34,6 @@ import io.github.loadup.productcenter.domain.model.CatalogKind;
 import io.github.loadup.productcenter.domain.model.CatalogStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,18 +44,21 @@ public class CatalogService implements CatalogFacade {
     private final CatalogAssembler assembler;
     private final ContractConverter converter;
     private final Clock clock;
+    private final IdGenerator ids;
 
     public CatalogService(
             CatalogGateway gateway,
             ContractCodec codec,
             CatalogAssembler assembler,
             ContractConverter converter,
-            Clock clock) {
+            Clock clock,
+            IdGenerator ids) {
         this.gateway = gateway;
         this.codec = codec;
         this.assembler = assembler;
         this.converter = converter;
         this.clock = clock;
+        this.ids = ids;
     }
 
     @Transactional
@@ -80,7 +83,7 @@ public class CatalogService implements CatalogFacade {
             throw new CommonException(ContractResultCodeEnum.DRAFT_NOT_EDITABLE);
         }
         CatalogEntry entry = new CatalogEntry(
-                previous == null ? UUID.randomUUID().toString() : previous.id(),
+                previous == null ? ids.generate() : previous.id(),
                 kind,
                 code,
                 command.version(),

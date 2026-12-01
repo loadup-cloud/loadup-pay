@@ -1,4 +1,11 @@
 spring:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration/framework/common/oauth2-server
+      - classpath:db/migration/framework/{vendor}/oauth2-server
+      - classpath:db/migration/pay/{vendor}/oauth2-server
+      - classpath:db/migration/modules/{vendor}/audit
   application:
     name: oauth2-server
   datasource:
@@ -29,15 +36,6 @@ loadup:
     code: ${DEPLOYMENT_CODE:}
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
-  flyway:
-    enabled: true
-    locations:
-      - classpath:db/loadup-oauth
-      - classpath:db/{vendor}/loadup-oauth
-      - classpath:db/migration/pay/oauth2-server
-      - classpath:db/{vendor}/migration/pay/oauth2-server
-      - classpath:db/migration/framework/audit
-      - classpath:db/{vendor}/migration/framework/audit
   kms:
     enabled: true
     binder: local

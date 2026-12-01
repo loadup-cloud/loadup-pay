@@ -1,4 +1,11 @@
 spring:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration/pay/common/admin
+      - classpath:db/migration/pay/{vendor}/admin
+      - classpath:db/migration/modules/{vendor}/upms
+      - classpath:db/migration/modules/{vendor}/audit
   application:
     name: admin
   datasource:
@@ -44,15 +51,6 @@ management:
 loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}
-  flyway:
-    enabled: true
-    locations:
-      - classpath:db/migration/pay/admin
-      - classpath:db/{vendor}/migration/pay/admin
-      - classpath:db/migration/framework/upms
-      - classpath:db/{vendor}/migration/framework/upms
-      - classpath:db/migration/framework/audit
-      - classpath:db/{vendor}/migration/framework/audit
   webmvc:
     request-body:
       path-prefix: /api/

@@ -30,12 +30,12 @@ class FrozenSnapshotsTest(unittest.TestCase):
         self.lock.write_text(json.dumps({"format": 1, "files": {}}))
         self.patch = patch.multiple(
             migrations, PAY_ROOT=self.root, FRAMEWORK_ROOT=self.source.parent, LOCK_PATH=self.lock,
-            APP_DIRS={"sample": "resources/db/migration/pay/sample"}, APP_SCHEMAS={"sample": ["sample"]},
+            APP_RESOURCES={"sample": "resources"}, APP_SCHEMAS={"sample": ["sample"]},
             SCHEMAS={"sample": ("20260101000001", "schema.sql")},
         )
         self.patch.start()
         self.addCleanup(self.patch.stop)
-        self.target = self.root / "resources/db/migration/pay/sample/V20260101000001__sample.sql"
+        self.target = self.root / "resources/db/migration/pay/common/sample/V20260101000001__sample.sql"
 
     def run_generator(self, *args):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -92,22 +92,20 @@ class FrozenSnapshotsTest(unittest.TestCase):
 
 class ApplicationLocationsTest(unittest.TestCase):
     def test_each_bootstrap_selects_only_its_approved_migration_namespaces(self):
-        shared = {
-            "admin": ["framework/upms", "framework/audit"],
-            "notificationcenter": ["modules/gotone", "modules/inbox"],
-            "oauth2-server": ["framework/audit"],
-            "reconciliation": ["framework/file", "framework/transfer"],
+        dependencies = {
+            "admin": ["pay/common/admin", "modules/{vendor}/upms", "modules/{vendor}/audit"],
+            "notificationcenter": ["modules/{vendor}/gotone", "modules/{vendor}/inbox"],
+            "oauth2-server": ["framework/common/oauth2-server", "framework/{vendor}/oauth2-server", "modules/{vendor}/audit"],
+            "reconciliation": ["modules/{vendor}/file", "modules/{vendor}/transfer"],
         }
         for path in ROOT.glob("loadup-pay-*/**/src/main/resources/application.yml"):
             app = path.relative_to(ROOT).parts[0].removeprefix("loadup-pay-")
             document = yaml.safe_load(path.read_text())
-            config = document.get("loadup", {}).get("flyway")
+            config = document.get("spring", {}).get("flyway")
             if not config:
                 continue
-            namespaces = [f"migration/pay/{app}", *[f"migration/{name}" for name in shared.get(app, [])]]
-            if app == "oauth2-server":
-                namespaces.append("loadup-oauth")
-            expected = [f"classpath:db/{prefix}{name}" for name in namespaces for prefix in ("", "{vendor}/")]
+            namespaces = [f"pay/{{vendor}}/{app}", *dependencies.get(app, [])]
+            expected = [f"classpath:db/migration/{name}" for name in namespaces]
             actual = config.get("locations", [])
             if isinstance(actual, str):
                 actual = actual.split(",")

@@ -1,14 +1,13 @@
 spring:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration/pay/{vendor}/realtime
   main:
     web-application-type: none
 loadup:
   database:
     schema: loadup_realtime
-  flyway:
-    enabled: true
-    locations:
-      - classpath:db/migration/pay/realtime
-      - classpath:db/{vendor}/migration/pay/realtime
   security:
     resource-server:
       enabled: false

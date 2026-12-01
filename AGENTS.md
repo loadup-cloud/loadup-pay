@@ -7,7 +7,7 @@
 
 - 当前阶段不要求向后兼容；不合理的设计或代码可直接重构或删除，包括 API、领域模型和数据库结构。
 - 统一使用当前模型并同步调用方、测试和设计文档；无需为旧版本保留兼容重载、适配分支或混合版本发布方案。
-- 后续只有用户明确提出兼容要求时，才按其指定范围设计兼容方案。本规则优先于本文其他兼容性约定。
+- 数据库以空 schema 初始化为基准。结构变化直接更新初始迁移，同步各应用快照及校验锁。只有用户明确提出兼容要求时，才保留历史数据、Flyway 历史或按其指定范围设计兼容方案。
 
 ## Selected-model lead and Luna delegation policy
 
@@ -183,7 +183,7 @@ updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
 deleted    BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
-- Pay 迁移按 `db/migration/pay/<app>` 分应用维护；组件冻结快照、框架业务模块及 OAuth 专用迁移按应用配置显式选择。已登记历史只追加，不覆盖，不将共享根路径当作隔离。
+- Pay 迁移按 `db/migration/pay/<方言>/<app>` 分应用维护，方言使用 `postgresql`、`mysql` 或 `common`。应用显式选择组件快照、框架业务模块及 OAuth 专用迁移位置。开发期按前期开发规则直接更新相应版本。
 - Flyway 版本统一使用 14 位时间戳，文件命名为 `V<yyyyMMddHHmmss>__desc.sql`，例如
   `V20261020153000__create_user_table.sql`。
 

@@ -1,4 +1,10 @@
 spring:
+  flyway:
+    enabled: true
+    locations:
+      - classpath:db/migration/pay/{vendor}/notificationcenter
+      - classpath:db/migration/modules/{vendor}/gotone
+      - classpath:db/migration/modules/{vendor}/inbox
   threads:
     virtual:
       enabled: false
@@ -49,15 +55,6 @@ loadup:
       max-size: 32MB
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
-  flyway:
-    enabled: true
-    locations:
-      - classpath:db/migration/pay/notificationcenter
-      - classpath:db/{vendor}/migration/pay/notificationcenter
-      - classpath:db/migration/modules/gotone
-      - classpath:db/{vendor}/migration/modules/gotone
-      - classpath:db/migration/modules/inbox
-      - classpath:db/{vendor}/migration/modules/inbox
   security:
     resource-server:
       enabled: true

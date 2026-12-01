@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Create missing component snapshots without rewriting application migration history.
 
-Applications explicitly select db/migration/pay/<app> and approved Framework or Modules
-migration locations. Existing snapshots are frozen by component-migrations.lock.json;
-template changes require new, reviewed versioned migrations instead of regeneration.
+Applications explicitly select db/migration/pay/<dialect>/<app> and approved Framework or Modules
+migration locations. component-migrations.lock.json verifies registered snapshots.
+During development, update the affected initial snapshots and their locked hashes together.
 
 Usage:
     python3 scripts/gen-migrations.py          # create missing initial snapshots
@@ -25,16 +25,16 @@ LOCK_PATH = PAY_ROOT / "scripts/component-migrations.lock.json"
 
 # Application migration directories. The versions below stay before every
 # application-owned migration so shared infrastructure tables exist first.
-APP_DIRS = {
-    "acquire": "loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/acquire",
-    "payment": "loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/payment",
-    "reconciliation": "loadup-pay-reconciliation/loadup-pay-reconciliation-infrastructure/src/main/resources/db/migration/pay/reconciliation",
-    "merchantcenter": "loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/merchantcenter",
-    "productcenter": "loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/productcenter",
-    "notificationcenter": "loadup-pay-notificationcenter/src/main/resources/db/migration/pay/notificationcenter",
-    "limitcenter": "loadup-pay-limitcenter/loadup-pay-limitcenter-infrastructure/src/main/resources/db/migration/pay/limitcenter",
-    "realtime": "loadup-pay-realtime/loadup-pay-realtime-service/src/main/resources/db/migration/pay/realtime",
-    "admin": "loadup-pay-admin/src/main/resources/db/migration/pay/admin",
+APP_RESOURCES = {
+    "acquire": "loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources",
+    "payment": "loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources",
+    "reconciliation": "loadup-pay-reconciliation/loadup-pay-reconciliation-infrastructure/src/main/resources",
+    "merchantcenter": "loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources",
+    "productcenter": "loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources",
+    "notificationcenter": "loadup-pay-notificationcenter/src/main/resources",
+    "limitcenter": "loadup-pay-limitcenter/loadup-pay-limitcenter-infrastructure/src/main/resources",
+    "realtime": "loadup-pay-realtime/loadup-pay-realtime-service/src/main/resources",
+    "admin": "loadup-pay-admin/src/main/resources",
 }
 
 SCHEMAS = {
@@ -48,7 +48,7 @@ SCHEMAS = {
     ),
     "sequence_allocation": (
         "20260101000005",
-        "loadup-components/data/loadup-components-database/src/main/resources/db/schema/sequence_allocation.sql",
+        "loadup-components/data/loadup-components-database/src/main/resources/db/sequence/pg/schema.sql",
     ),
     "file_storage": (
         "20260101000006",
@@ -56,12 +56,11 @@ SCHEMAS = {
     ),
 }
 
-# A shared snapshot uses no vendor directory. Dialect DDL is selected by Flyway's
-# classpath:db/{vendor}/migration/... locations.
+# Shared snapshots use common. Dialect DDL is selected by an application-scoped Flyway location.
 MYSQL_SCHEMAS = {
     "task": "loadup-components/reliability/loadup-components-task/src/main/resources/db/task/mysql/schema.sql",
     "global_unique": "loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/globalunique/mysql/schema.sql",
-    "sequence_allocation": "loadup-components/data/loadup-components-database/src/main/resources/db/schema/mysql/V1__sequence_allocation.sql",
+    "sequence_allocation": "loadup-components/data/loadup-components-database/src/main/resources/db/sequence/mysql/schema.sql",
     "file_storage": "loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/mysql/file_storage.sql",
 }
 
@@ -109,7 +108,7 @@ def main(argv: list[str]) -> int:
             if not path.is_relative_to(PAY_ROOT.resolve()):
                 raise ValueError(f"Snapshot is outside the repository: {relative}")
             if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
-                raise ValueError(f"Frozen migration changed or missing: {relative}. Restore it and add a new version for upgrades.")
+                raise ValueError(f"Frozen migration changed or missing: {relative}. Update the snapshot and its locked hash together for intentional development changes.")
 
         missing = []
         for app, schemas in APP_SCHEMAS.items():
@@ -120,16 +119,16 @@ def main(argv: list[str]) -> int:
                 else:
                     variants = [(None, source)]
                 for vendor, source in variants:
-                    directory = APP_DIRS[app]
-                    if vendor:
-                        directory = directory.replace("/db/migration/", f"/db/{vendor}/migration/")
+                    migration_root = f"{APP_RESOURCES[app]}/db/migration/pay"
+                    common_directory = f"{migration_root}/common/{app}"
+                    directory = f"{migration_root}/{vendor}/{app}" if vendor else common_directory
                     relative = f"{directory}/{target_name(schema)}"
                     if relative in frozen:
                         continue
                     if (PAY_ROOT / relative).exists():
                         raise ValueError(f"Unregistered snapshot already exists: {relative}; refusing to overwrite or silently freeze it")
                     versions = [int(path.name[1:].split("__", 1)[0])
-                                for location in {directory, APP_DIRS[app]}
+                                for location in {directory, common_directory}
                                 for path in (PAY_ROOT / location).glob("V*.sql")]
                     if versions and int(SCHEMAS[schema][0]) <= max(versions):
                         raise ValueError(f"Snapshot version precedes existing history: {relative}. Add a reviewed migration with a newer version.")
@@ -139,7 +138,7 @@ def main(argv: list[str]) -> int:
                 print(f"Missing component snapshot: {relative}", file=sys.stderr)
             if missing:
                 return 1
-            print(f"Verified {len(frozen)} frozen component snapshots. Template upgrades require new migrations.")
+            print(f"Verified {len(frozen)} registered component snapshots.")
             return 0
 
         pending = [(relative, source, target_text(source).encode("utf-8")) for relative, source in missing]

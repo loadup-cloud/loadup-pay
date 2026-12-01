@@ -18,6 +18,7 @@ package io.github.loadup.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.modules.upms.app.autoconfigure.UpmsAutoConfiguration;
 import io.github.loadup.modules.upms.authserver.UpmsAuthServerAutoConfiguration;
 import io.github.loadup.modules.upms.authserver.UpmsAuthenticationProvider;
@@ -94,6 +95,7 @@ class UpmsAssemblyTest {
                 .withConfiguration(AutoConfigurations.of(configurations.toArray(Class<?>[]::new)))
                 .withPropertyValues("loadup.security.auth-server.protocol-endpoints-enabled=false")
                 .withBean(Clock.class, Clock::systemUTC)
+                .withBean(IdGenerator.class, () -> () -> "generated-id")
                 .withBean(NamedParameterJdbcTemplate.class, () -> mock(NamedParameterJdbcTemplate.class))
                 .withBean(JdbcClient.class, () -> mock(JdbcClient.class));
     }

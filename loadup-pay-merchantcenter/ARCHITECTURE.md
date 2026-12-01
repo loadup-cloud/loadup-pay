@@ -14,7 +14,7 @@
 
 - `merchant_profile`、`merchant_relationship`、`merchant_action_grant` 及其迁移均归 merchantcenter。GlobalUnique、ID 与序列分配复用 Framework 组件；组件初始快照由本应用维护。
 - 关系与授权迁移：
-  `loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/merchantcenter/V20261021160000__create_customer_authorization.sql`
+  `loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/{vendor}/merchantcenter/V20261021160000__create_customer_authorization.sql`
   ；设计草案同步更新，不能重复执行草案。
 - 创建、授权、撤销、资格判断均使用主库 READ_COMMITTED 事务。以收款商户主档行锁串行化该商户的授权变更和资格判断；撤销另校验原资源版本。数据库唯一索引作为最终约束。
 - 撤销保留原ID和版本历史。PostgreSQL 部分唯一索引限制每个业务键最多存在一个 INIT 或 ACTIVE

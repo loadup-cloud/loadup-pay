@@ -233,18 +233,30 @@ def _check_repository(root: Path, environment_dir: Path | None = None) -> list[s
             findings.append(f"APP005 {app} must source its fixed database schema from DEPLOYMENT_DATABASE_SCHEMA")
         if config.get("server.shutdown") != "graceful":
             findings.append(f"APP009 {app} must enable graceful server shutdown")
-        locations = config.get("loadup.flyway.locations", [])
-        allowed_locations = {f"classpath:db/migration/pay/{app}"}
+        locations = config.get("spring.flyway.locations", [])
+        allowed_locations = {f"classpath:db/migration/pay/{{vendor}}/{app}"}
         if app == "oauth2-server":
-            allowed_locations |= {"classpath:db/loadup-oauth", "classpath:db/migration/framework/audit"}
+            allowed_locations |= {
+                "classpath:db/migration/framework/common/oauth2-server",
+                "classpath:db/migration/framework/{vendor}/oauth2-server",
+                "classpath:db/migration/modules/{vendor}/audit",
+            }
         elif app == "admin":
-            allowed_locations |= {"classpath:db/migration/framework/upms", "classpath:db/migration/framework/audit"}
+            allowed_locations |= {
+                "classpath:db/migration/pay/common/admin",
+                "classpath:db/migration/modules/{vendor}/upms",
+                "classpath:db/migration/modules/{vendor}/audit",
+            }
         elif app == "notificationcenter":
-            allowed_locations |= {"classpath:db/migration/modules/gotone", "classpath:db/migration/modules/inbox"}
+            allowed_locations |= {
+                "classpath:db/migration/modules/{vendor}/gotone",
+                "classpath:db/migration/modules/{vendor}/inbox",
+            }
         elif app == "reconciliation":
-            allowed_locations |= {"classpath:db/migration/framework/file", "classpath:db/migration/framework/transfer"}
-        allowed_locations |= {location.replace("classpath:db/", "classpath:db/{vendor}/")
-                              for location in allowed_locations}
+            allowed_locations |= {
+                "classpath:db/migration/modules/{vendor}/file",
+                "classpath:db/migration/modules/{vendor}/transfer",
+            }
         if not isinstance(locations, list) or set(locations) != allowed_locations or len(locations) != len(allowed_locations):
             findings.append(f"APP006 {app} Flyway locations must use the application-specific allowlist")
 
