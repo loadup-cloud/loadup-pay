@@ -35,9 +35,7 @@ import io.github.loadup.payment.client.dto.PaymentSettlementFactsDTO;
 import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
@@ -58,60 +56,41 @@ public interface PaymentHttpService {
     String REFUND_FACTS_PATH = "/api/internal/v1/payment/operations/refund-facts";
 
     @PostExchange(INPUT_PREPARE_PATH)
-    SuccessResponse<PaymentInputDTO> inputPrepare(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody PaymentInputPrepareCommand request);
+    SuccessResponse<PaymentInputDTO> inputPrepare(@RequestBody PaymentInputPrepareCommand request);
 
     @PostExchange(INPUT_LOOKUP_PATH)
-    SuccessResponse<PaymentInputLookupDTO> inputLookup(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody PaymentInputLookupQuery request);
+    SuccessResponse<PaymentInputLookupDTO> inputLookup(@RequestBody PaymentInputLookupQuery request);
 
     @PostExchange(INPUT_EXPIRE_PATH)
-    SuccessResponse<PaymentInputExpiryDTO> inputExpire(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody PaymentInputExpireCommand request);
+    SuccessResponse<PaymentInputExpiryDTO> inputExpire(@RequestBody PaymentInputExpireCommand request);
 
     @PostExchange(ACCEPT_PATH)
-    SuccessResponse<PaymentExecutionDTO> accept(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody PaymentExecuteCommand request);
+    SuccessResponse<PaymentExecutionDTO> accept(@RequestBody PaymentExecuteCommand request);
 
     @PostExchange(DETAIL_PATH)
-    SuccessResponse<PaymentExecutionDTO> detail(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
+    SuccessResponse<PaymentExecutionDTO> detail(@RequestBody IdQuery request);
 
     @PostExchange(OUTCOME_PATH)
-    SuccessResponse<PaymentOutcomeDTO> outcome(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
+    SuccessResponse<PaymentOutcomeDTO> outcome(@RequestBody IdQuery request);
 
     @PostExchange(FACTS_PATH)
-    SuccessResponse<PaymentSettlementFactsDTO> facts(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
+    SuccessResponse<PaymentSettlementFactsDTO> facts(@RequestBody IdQuery request);
 
     @PostExchange(CLOSE_PATH)
-    SuccessResponse<PaymentCloseDTO> close(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody PaymentCloseCommand request);
+    SuccessResponse<PaymentCloseDTO> close(@RequestBody PaymentCloseCommand request);
 
     @PostExchange(FENCE_PARENT_PATH)
-    SuccessResponse<ParentFenceDTO> fenceParent(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody ParentPaymentFenceCommand request);
+    SuccessResponse<ParentFenceDTO> fenceParent(@RequestBody ParentPaymentFenceCommand request);
 
     @PostExchange(PARENT_FENCE_STATUS_PATH)
-    SuccessResponse<ParentFenceDTO> parentFenceStatus(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody ParentFenceStatusQuery request);
+    SuccessResponse<ParentFenceDTO> parentFenceStatus(@RequestBody ParentFenceStatusQuery request);
 
     @PostExchange(START_ATTEMPT_PATH)
-    SuccessResponse<PaymentExecutionDTO> startAttempt(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody PaymentAttemptStartCommand request);
+    SuccessResponse<PaymentExecutionDTO> startAttempt(@RequestBody PaymentAttemptStartCommand request);
 
     @PostExchange(REFUND_SUMMARY_PATH)
-    SuccessResponse<OrderRefundSummaryEventDTO> refundSummary(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
+    SuccessResponse<OrderRefundSummaryEventDTO> refundSummary(@RequestBody IdQuery request);
 
     @PostExchange(REFUND_FACTS_PATH)
-    SuccessResponse<RefundSettlementFactsDTO> refundFacts(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
+    SuccessResponse<RefundSettlementFactsDTO> refundFacts(@RequestBody IdQuery request);
 }

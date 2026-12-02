@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -28,7 +27,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.commons.time.BusinessTime;
@@ -40,16 +38,11 @@ import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.model.realtime.dto.ProjectionAckDTO;
-import io.github.loadup.payment.infrastructure.config.PaymentRealtimeProperties;
 import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,13 +50,10 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import tools.jackson.databind.json.JsonMapper;
 
 class PaymentRealtimeHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), BusinessTime.zone());
-    final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
     final RealtimeHttpService realtimeHttp = mock(RealtimeHttpService.class);
-    final List<String> attachments = new ArrayList<>();
     final EventEnvelope<PaymentSnapshotEventDTO> event = new EventEnvelope<>(
             "delivery",
             "proof",
@@ -87,43 +77,17 @@ class PaymentRealtimeHttpClientTest {
                     2));
 
     PaymentRealtimeHttpClient client;
-    String credential;
-
-    void credential(String audience) throws Exception {
-        var encoder = Base64.getUrlEncoder().withoutPadding();
-        var claims = Map.of(
-                "sub",
-                "payment",
-                "service_id",
-                "payment",
-                "principal_type",
-                "SERVICE",
-                "aud",
-                audience,
-                "exp",
-                clock.instant().getEpochSecond() + 300);
-        credential = encoder.encodeToString(mapper.writeValueAsBytes(Map.of("alg", "RS256")))
-                + "."
-                + encoder.encodeToString(mapper.writeValueAsBytes(claims))
-                + ".c3ludGhldGlj";
-    }
 
     @BeforeEach
-    void setup() throws Exception {
-        credential("realtime");
+    void setup() {
         var contracts = remoteContracts();
-        client = new PaymentRealtimeHttpClient(
-                realtimeHttp,
-                (service, audience) -> credential,
-                new PaymentRealtimeProperties("payment", "realtime"),
-                contracts);
+        client = new PaymentRealtimeHttpClient(realtimeHttp, contracts);
         doAnswer(invocation -> {
-                    attachments.add(invocation.getArgument(0, String.class));
                     return SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
                             "delivery", "proof", "payment", "payment", 2, 2, "APPLIED", true));
                 })
                 .when(realtimeHttp)
-                .payment(anyString(), any());
+                .payment(any());
     }
 
     private RemoteContractConverter remoteContracts() {
@@ -150,9 +114,7 @@ class PaymentRealtimeHttpClientTest {
     @Test
     void usesTheNamedProjectionOperationAndTypedAck() {
         assertTrue(client.apply(event).accepted());
-        verify(realtimeHttp).payment(anyString(), any());
-        assertEquals(1, attachments.size());
-        assertTrue(attachments.getFirst().startsWith("Bearer "));
+        verify(realtimeHttp).payment(any());
     }
 
     @Test
@@ -196,15 +158,15 @@ class PaymentRealtimeHttpClientTest {
         doAnswer(invocation -> SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
                         "refund-delivery", "refund-change", "payment", "refund", 0, 0, "APPLIED", true)))
                 .when(realtimeHttp)
-                .refund(anyString(), any());
+                .refund(any());
         doAnswer(invocation -> SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
                         "summary-delivery", "summary-change", "payment", "order", 1, 1, "APPLIED", true)))
                 .when(realtimeHttp)
-                .refundSummary(anyString(), any());
+                .refundSummary(any());
         assertEquals(refundAck, client.applyRefund(refund));
         assertEquals(summaryAck, client.applyRefundSummary(summary));
-        verify(realtimeHttp).refund(anyString(), any());
-        verify(realtimeHttp).refundSummary(anyString(), any());
+        verify(realtimeHttp).refund(any());
+        verify(realtimeHttp).refundSummary(any());
     }
 
     @Test
@@ -222,7 +184,7 @@ class PaymentRealtimeHttpClientTest {
     void businessFailureIsNotProjectedAsSuccess() {
         doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.CONFLICT), null))
                 .when(realtimeHttp)
-                .payment(anyString(), any());
+                .payment(any());
         assertThrows(CommonException.class, () -> client.apply(event));
     }
 }

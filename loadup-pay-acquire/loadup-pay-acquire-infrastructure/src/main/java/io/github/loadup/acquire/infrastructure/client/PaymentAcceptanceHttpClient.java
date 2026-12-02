@@ -39,16 +39,14 @@ import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
 import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
-import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties;
 import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.payment.client.http.PaymentHttpService;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -56,112 +54,104 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PaymentAcceptanceHttpClient
         implements PaymentAcceptanceClient, PaymentOutcomeClient, PaymentClosureClient {
     private final RemoteContractConverter contracts;
-    private final PaymentTransportProperties properties;
-    private final ServiceAccessTokens tokens;
     private final PaymentHttpService paymentHttp;
 
-    public PaymentAcceptanceHttpClient(
-            PaymentHttpService paymentHttp,
-            ServiceAccessTokens tokens,
-            PaymentTransportProperties properties,
-            RemoteContractConverter contracts) {
+    public PaymentAcceptanceHttpClient(PaymentHttpService paymentHttp, RemoteContractConverter contracts) {
         this.contracts = contracts;
         this.paymentHttp = paymentHttp;
-        this.properties = properties;
-        this.tokens = tokens;
     }
 
     @Override
     public PaymentInputDTO prepareInput(PaymentInputPrepareCommand command) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentInputDTOSuccessResponse(
-                        paymentHttp.inputPrepare(authorization, contracts.toRemote(command))),
+                () -> contracts.fromPaymentPaymentInputDTOSuccessResponse(
+                        paymentHttp.inputPrepare(contracts.toRemote(command))),
                 true);
     }
 
     @Override
     public PaymentInputLookupDTO lookupInput(PaymentInputLookupQuery query) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentInputLookupDTOSuccessResponse(
-                        paymentHttp.inputLookup(authorization, contracts.toRemote(query))),
+                () -> contracts.fromPaymentPaymentInputLookupDTOSuccessResponse(
+                        paymentHttp.inputLookup(contracts.toRemote(query))),
                 true);
     }
 
     @Override
     public PaymentInputExpiryDTO expireInput(PaymentInputExpireCommand command) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentInputExpiryDTOSuccessResponse(
-                        paymentHttp.inputExpire(authorization, contracts.toRemote(command))),
+                () -> contracts.fromPaymentPaymentInputExpiryDTOSuccessResponse(
+                        paymentHttp.inputExpire(contracts.toRemote(command))),
                 true);
     }
 
     @Override
     public PaymentExecutionDTO accept(PaymentExecuteCommand command) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentExecutionDTOSuccessResponse(
-                        paymentHttp.accept(authorization, contracts.toRemote(command))),
+                () -> contracts.fromPaymentPaymentExecutionDTOSuccessResponse(
+                        paymentHttp.accept(contracts.toRemote(command))),
                 true);
     }
 
     @Override
     public PaymentExecutionDTO detail(String paymentId) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentExecutionDTOSuccessResponse(
-                        paymentHttp.detail(authorization, new IdQuery(paymentId))),
+                () -> contracts.fromPaymentPaymentExecutionDTOSuccessResponse(
+                        paymentHttp.detail(new IdQuery(paymentId))),
                 false);
     }
 
     @Override
     public PaymentOutcomeDTO outcome(String paymentId) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentOutcomeDTOSuccessResponse(
-                        paymentHttp.outcome(authorization, new IdQuery(paymentId))),
+                () -> contracts.fromPaymentPaymentOutcomeDTOSuccessResponse(
+                        paymentHttp.outcome(new IdQuery(paymentId))),
                 false);
     }
 
     @Override
     public PaymentSettlementFactsDTO facts(String paymentId) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentSettlementFactsDTOSuccessResponse(
-                        paymentHttp.facts(authorization, new IdQuery(paymentId))),
+                () -> contracts.fromPaymentPaymentSettlementFactsDTOSuccessResponse(
+                        paymentHttp.facts(new IdQuery(paymentId))),
                 false);
     }
 
     @Override
     public OrderRefundSummaryEventDTO refundSummary(String orderId) {
-        return exchange(authorization -> paymentHttp.refundSummary(authorization, new IdQuery(orderId)), false);
+        return exchange(() -> paymentHttp.refundSummary(new IdQuery(orderId)), false);
     }
 
     @Override
     public ParentFenceDTO fenceParent(ParentPaymentFenceCommand command) {
         return exchange(
-                authorization -> contracts.fromPaymentParentFenceDTOSuccessResponse(
-                        paymentHttp.fenceParent(authorization, contracts.toRemote(command))),
+                () -> contracts.fromPaymentParentFenceDTOSuccessResponse(
+                        paymentHttp.fenceParent(contracts.toRemote(command))),
                 false);
     }
 
     @Override
     public PaymentCloseDTO close(PaymentCloseCommand command) {
         return exchange(
-                authorization -> contracts.fromPaymentPaymentCloseDTOSuccessResponse(
-                        paymentHttp.close(authorization, contracts.toRemote(command))),
+                () -> contracts.fromPaymentPaymentCloseDTOSuccessResponse(
+                        paymentHttp.close(contracts.toRemote(command))),
                 false);
     }
 
     @Override
     public ParentFenceDTO parentFenceStatus(ParentFenceStatusQuery query) {
         return exchange(
-                authorization -> contracts.fromPaymentParentFenceDTOSuccessResponse(
-                        paymentHttp.parentFenceStatus(authorization, contracts.toRemote(query))),
+                () -> contracts.fromPaymentParentFenceDTOSuccessResponse(
+                        paymentHttp.parentFenceStatus(contracts.toRemote(query))),
                 false);
     }
 
-    private <R> R exchange(Function<String, SuccessResponse<R>> call, boolean guarded) {
+    private <R> R exchange(Supplier<SuccessResponse<R>> call, boolean guarded) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.apply("Bearer " + credential()));
+            return HttpServiceResponses.requiredData(call.get());
         } catch (RuntimeException failure) {
             if (guarded) {
                 var code = switch (HttpServiceResponses.resultCode(failure)) {
@@ -174,9 +164,5 @@ public class PaymentAcceptanceHttpClient
             }
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
-    }
-
-    private String credential() {
-        return tokens.token(properties.serviceId(), properties.audience());
     }
 }

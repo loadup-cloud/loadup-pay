@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -33,24 +32,17 @@ import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.payment.app.model.acquire.dto.FeeRefundAckDTO;
-import io.github.loadup.payment.infrastructure.config.PaymentAcquireProperties;
 import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,13 +50,10 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import tools.jackson.databind.json.JsonMapper;
 
 class PaymentAcquireHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), ZoneId.systemDefault());
-    final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
     final AcquireHttpService acquireHttp = mock(AcquireHttpService.class);
-    final List<String> attachments = new ArrayList<>();
     final EventEnvelope<PaymentOutcomeEventDTO> event = new EventEnvelope<>(
             "delivery",
             "proof",
@@ -88,49 +77,18 @@ class PaymentAcquireHttpClientTest {
                     false,
                     null));
 
-    String credential;
     PaymentAcquireHttpClient client;
 
-    Map<String, Object> claims() {
-        return new HashMap<>(Map.of(
-                "sub",
-                "payment",
-                "service_id",
-                "payment",
-                "principal_type",
-                "SERVICE",
-                "aud",
-                List.of("acquire"),
-                "exp",
-                clock.instant().getEpochSecond() + 300));
-    }
-
-    String token(Map<String, Object> claims) throws Exception {
-        var encoder = Base64.getUrlEncoder().withoutPadding();
-        var value = encoder.encodeToString(mapper.writeValueAsBytes(Map.of("alg", "RS256")))
-                + "."
-                + encoder.encodeToString(mapper.writeValueAsBytes(claims))
-                + ".c3ludGhldGlj";
-        credential = value;
-        return value;
-    }
-
     @BeforeEach
-    void setup() throws Exception {
-        token(claims());
+    void setup() {
         var contracts = remoteContracts();
-        client = new PaymentAcquireHttpClient(
-                acquireHttp,
-                (service, audience) -> credential,
-                new PaymentAcquireProperties("payment", "acquire"),
-                contracts);
+        client = new PaymentAcquireHttpClient(acquireHttp, contracts);
         doAnswer(invocation -> {
-                    attachments.add(invocation.getArgument(0, String.class));
                     return SuccessResponse.of(
                             new PaymentOutcomeAckDTO("delivery", "proof", "payment", 2, "proof", 3, true));
                 })
                 .when(acquireHttp)
-                .paymentOutcome(anyString(), any());
+                .paymentOutcome(any());
     }
 
     private RemoteContractConverter remoteContracts() {
@@ -155,15 +113,13 @@ class PaymentAcquireHttpClientTest {
     }
 
     @Test
-    void sendsTheOriginalEnvelopeWithADedicatedServiceCredential() {
+    void sendsTheOriginalEnvelope() {
         assertTrue(client.accept(event).accepted());
-        verify(acquireHttp).paymentOutcome(anyString(), any());
-        assertEquals(1, attachments.size());
-        assertTrue(attachments.getFirst().split("[.]").length == 3);
+        verify(acquireHttp).paymentOutcome(any());
     }
 
     @Test
-    void feeTargetUsesItsOwnTypedOperationAndTheSameRotatableServiceCredential() {
+    void feeTargetUsesItsOwnTypedOperation() {
         var fee = new EventEnvelope<>(
                 "fee-delivery",
                 "fee-business",
@@ -178,27 +134,16 @@ class PaymentAcquireHttpClientTest {
         doAnswer(invocation -> SuccessResponse.of(new io.github.loadup.acquire.client.dto.FeeRefundAckDTO(
                         "fee-delivery", "fee-business", "order", 3, 4, true)))
                 .when(acquireHttp)
-                .feeRefund(anyString(), any());
+                .feeRefund(any());
         assertEquals(ack, client.acceptFeeRefund(fee));
-        verify(acquireHttp).feeRefund(anyString(), any());
-    }
-
-    @Test
-    void newServiceTokenIsUsedOnTheNextDelivery() throws Exception {
-        var first = credential;
-        client.accept(event);
-        var next = claims();
-        next.put("exp", clock.instant().getEpochSecond() + 600);
-        var second = token(next);
-        client.accept(event);
-        assertEquals(List.of("Bearer " + first, "Bearer " + second), attachments);
+        verify(acquireHttp).feeRefund(any());
     }
 
     @Test
     void transportFailureDoesNotBecomeAValidSemanticAck() {
         doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.ACCESS_DENIED), null))
                 .when(acquireHttp)
-                .paymentOutcome(anyString(), any());
+                .paymentOutcome(any());
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> client.accept(event)).getResultCode());

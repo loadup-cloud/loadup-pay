@@ -23,9 +23,7 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
@@ -36,17 +34,12 @@ public interface AcquireHttpService {
     String REFUND_NOTIFICATION_PATH = "/api/internal/v1/acquire/events/refund-notification";
 
     @PostExchange(PAYMENT_OUTCOME_PATH)
-    SuccessResponse<PaymentOutcomeAckDTO> paymentOutcome(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody EventEnvelope<PaymentOutcomeEventDTO> request);
+    SuccessResponse<PaymentOutcomeAckDTO> paymentOutcome(@RequestBody EventEnvelope<PaymentOutcomeEventDTO> request);
 
     @PostExchange(FEE_REFUND_PATH)
-    SuccessResponse<FeeRefundAckDTO> feeRefund(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request);
+    SuccessResponse<FeeRefundAckDTO> feeRefund(@RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request);
 
     @PostExchange(REFUND_NOTIFICATION_PATH)
     SuccessResponse<RefundNotificationAckDTO> refundNotification(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody EventEnvelope<RefundMerchantEventDTO> request);
 }

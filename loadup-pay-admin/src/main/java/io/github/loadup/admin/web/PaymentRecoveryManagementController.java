@@ -40,15 +40,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PaymentRecoveryManagementController {
     private final PaymentRecoveryOperationsHttpService payment;
     private final ManagementResponses responses;
-    private final ManagementAuthorization authorization;
 
     public PaymentRecoveryManagementController(
-            PaymentRecoveryOperationsHttpService payment,
-            ManagementResponses responses,
-            ManagementAuthorization authorization) {
+            PaymentRecoveryOperationsHttpService payment, ManagementResponses responses) {
         this.payment = payment;
         this.responses = responses;
-        this.authorization = authorization;
     }
 
     @PostMapping("/failed")
@@ -56,7 +52,7 @@ public class PaymentRecoveryManagementController {
     @Operation(summary = "List current failed payment or refund recovery tasks")
     public ResponseEntity<SuccessResponse<PaymentFailedRecoveryPageDTO>> failed(
             @Valid @RequestBody PaymentFailedRecoveryQuery query) {
-        var result = responses.required(() -> payment.failed(authorization.bearer("payment"), query));
+        var result = responses.required(() -> payment.failed(query));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -65,7 +61,7 @@ public class PaymentRecoveryManagementController {
     @Operation(summary = "Inspect one payment or refund recovery task")
     public ResponseEntity<SuccessResponse<PaymentRecoveryTaskDTO>> detail(
             @Valid @RequestBody PaymentRecoveryTaskQuery query) {
-        var result = responses.required(() -> payment.detail(authorization.bearer("payment"), query));
+        var result = responses.required(() -> payment.detail(query));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -74,7 +70,7 @@ public class PaymentRecoveryManagementController {
     @Operation(summary = "Retry a failed task using its observed task identity and scheduling state")
     public ResponseEntity<SuccessResponse<PaymentRecoveryRetryDTO>> retry(
             @Valid @RequestBody PaymentRecoveryRetryCommand command) {
-        var result = responses.required(() -> payment.retry(authorization.bearer("payment"), command));
+        var result = responses.required(() -> payment.retry(command));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 }

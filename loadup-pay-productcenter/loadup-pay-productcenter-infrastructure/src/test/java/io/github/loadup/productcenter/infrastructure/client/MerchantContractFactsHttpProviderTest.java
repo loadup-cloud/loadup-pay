@@ -18,7 +18,6 @@ package io.github.loadup.productcenter.infrastructure.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -27,7 +26,6 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.merchantcenter.client.http.MerchantProfileHttpService;
 import org.junit.jupiter.api.AfterEach;
@@ -36,9 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class MerchantContractFactsHttpProviderTest {
     private final MerchantProfileHttpService remote = mock(MerchantProfileHttpService.class);
-    private final ServiceAccessTokens tokens = mock(ServiceAccessTokens.class);
-    private final MerchantContractFactsHttpProvider provider =
-            new MerchantContractFactsHttpProvider(remote, tokens, "merchantcenter");
+    private final MerchantContractFactsHttpProvider provider = new MerchantContractFactsHttpProvider(remote);
 
     @AfterEach
     void clear() {
@@ -46,26 +42,24 @@ class MerchantContractFactsHttpProviderTest {
     }
 
     @Test
-    void usesDedicatedServiceCredentialAndOnlyReturnsVerifiedFacts() {
-        when(tokens.token("productcenter", "merchantcenter")).thenReturn("service-token");
-        when(remote.profile("Bearer service-token", new IdQuery("merchant")))
+    void onlyReturnsVerifiedFacts() {
+        when(remote.profile(new IdQuery("merchant")))
                 .thenReturn(SuccessResponse.of(
                         new MerchantProfileDTO("merchant", "M001", "ENTERPRISE", "RETAIL", "CN", null, "", true)));
         var facts = provider.load("merchant");
         assertThat(facts.active()).isTrue();
         assertThat(facts.facts())
                 .containsOnlyKeys("merchant.code", "merchant.type", "merchant.industry", "merchant.country");
-        verify(remote).profile("Bearer service-token", new IdQuery("merchant"));
+        verify(remote).profile(new IdQuery("merchant"));
     }
 
     @Test
     void rejectsMismatchedMerchantAndNeverPromotesInactiveMerchant() {
-        when(tokens.token("productcenter", "merchantcenter")).thenReturn("service-token");
-        when(remote.profile(anyString(), any()))
+        when(remote.profile(any()))
                 .thenReturn(SuccessResponse.of(
                         new MerchantProfileDTO("other", "M001", "ENTERPRISE", "RETAIL", "CN", null, null, true)));
         assertThatThrownBy(() -> provider.load("merchant")).isInstanceOf(CommonException.class);
-        when(remote.profile(anyString(), any()))
+        when(remote.profile(any()))
                 .thenReturn(SuccessResponse.of(
                         new MerchantProfileDTO("merchant", "M001", "ENTERPRISE", "RETAIL", "CN", null, null, false)));
         assertThat(provider.load("merchant").active()).isFalse();
@@ -75,6 +69,6 @@ class MerchantContractFactsHttpProviderTest {
     void neverCallsRemoteInsideTheContractTransaction() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         assertThatThrownBy(() -> provider.load("merchant")).isInstanceOf(CommonException.class);
-        verifyNoInteractions(remote, tokens);
+        verifyNoInteractions(remote);
     }
 }

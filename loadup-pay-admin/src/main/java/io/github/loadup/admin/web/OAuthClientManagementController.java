@@ -38,15 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class OAuthClientManagementController {
     private final OAuthClientManagementHttpService clients;
     private final ManagementResponses responses;
-    private final ManagementAuthorization authorization;
 
-    public OAuthClientManagementController(
-            OAuthClientManagementHttpService clients,
-            ManagementResponses responses,
-            ManagementAuthorization authorization) {
+    public OAuthClientManagementController(OAuthClientManagementHttpService clients, ManagementResponses responses) {
         this.clients = clients;
         this.responses = responses;
-        this.authorization = authorization;
     }
 
     @PostMapping("/{registrationId}/create")
@@ -55,8 +50,7 @@ public class OAuthClientManagementController {
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientCreateRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(
-                () -> clients.create(authorization.bearer("oauth2-server"), registrationId, request));
+        var result = responses.required(() -> clients.create(registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -65,7 +59,7 @@ public class OAuthClientManagementController {
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> detail(
             @PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.detail(authorization.bearer("oauth2-server"), registrationId));
+        var result = responses.required(() -> clients.detail(registrationId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -75,8 +69,7 @@ public class OAuthClientManagementController {
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientAuthorization request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(
-                () -> clients.authorize(authorization.bearer("oauth2-server"), registrationId, request));
+        var result = responses.required(() -> clients.authorize(registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -85,7 +78,7 @@ public class OAuthClientManagementController {
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> disable(
             @PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.disable(authorization.bearer("oauth2-server"), registrationId));
+        var result = responses.required(() -> clients.disable(registrationId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -95,8 +88,7 @@ public class OAuthClientManagementController {
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(
-                () -> clients.expire(authorization.bearer("oauth2-server"), registrationId, request));
+        var result = responses.required(() -> clients.expire(registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
@@ -106,8 +98,7 @@ public class OAuthClientManagementController {
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(
-                () -> clients.rotate(authorization.bearer("oauth2-server"), registrationId, request));
+        var result = responses.required(() -> clients.rotate(registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 }

@@ -16,6 +16,7 @@
 package io.github.loadup.admin.config;
 
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
@@ -25,22 +26,28 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ManagementHttpConfiguration {
     @Bean
-    public OAuthClientManagementHttpService oauthClientManagementHttp(HttpTemplate http) {
-        return http.serviceClient("oauth-management", OAuthClientManagementHttpService.class);
+    public OAuthClientManagementHttpService oauthClientManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "oauth-management",
+                OAuthClientManagementHttpService.class,
+                () -> tokens.token("admin", "oauth2-server"));
     }
 
     @Bean
-    public MerchantManagementHttpService merchantcenterManagementHttp(HttpTemplate http) {
-        return http.serviceClient("merchantcenter", MerchantManagementHttpService.class);
+    public MerchantManagementHttpService merchantcenterManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "merchantcenter", MerchantManagementHttpService.class, () -> tokens.token("admin", "merchantcenter"));
     }
 
     @Bean
-    public PaymentRecoveryOperationsHttpService paymentRecoveryHttp(HttpTemplate http) {
-        return http.serviceClient("payment", PaymentRecoveryOperationsHttpService.class);
+    public PaymentRecoveryOperationsHttpService paymentRecoveryHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "payment", PaymentRecoveryOperationsHttpService.class, () -> tokens.token("admin", "payment"));
     }
 
     @Bean
-    public ProductManagementHttpService productcenterManagementHttp(HttpTemplate http) {
-        return http.serviceClient("productcenter", ProductManagementHttpService.class);
+    public ProductManagementHttpService productcenterManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "productcenter", ProductManagementHttpService.class, () -> tokens.token("admin", "productcenter"));
     }
 }

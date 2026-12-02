@@ -31,9 +31,7 @@ import io.github.loadup.limitcenter.client.dto.LimitReleaseDTO;
 import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.dto.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.query.LimitOperationQuery;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
@@ -50,42 +48,29 @@ public interface LimitCenterHttpService {
     String RESTORE_REFUND_PATH = "/api/internal/v1/limitcenter/operations/restore-refund";
 
     @PostExchange(ACTIVATE_PATH)
-    SuccessResponse<LimitPolicyActivationDTO> activate(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody LimitPolicyActivateCommand request);
+    SuccessResponse<LimitPolicyActivationDTO> activate(@RequestBody LimitPolicyActivateCommand request);
 
     @PostExchange(RESERVE_PATH)
-    SuccessResponse<LimitReservationDTO> reserve(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody LimitReserveCommand request);
+    SuccessResponse<LimitReservationDTO> reserve(@RequestBody LimitReserveCommand request);
 
     @PostExchange(DETAIL_PATH)
-    SuccessResponse<LimitReservationDTO> detail(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody LimitOperationQuery request);
+    SuccessResponse<LimitReservationDTO> detail(@RequestBody LimitOperationQuery request);
 
     @PostExchange(BEGIN_PATH)
-    SuccessResponse<LimitExecutionPermitDTO> begin(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody LimitBeginExecutionCommand request);
+    SuccessResponse<LimitExecutionPermitDTO> begin(@RequestBody LimitBeginExecutionCommand request);
 
     @PostExchange(VERIFY_PATH)
-    SuccessResponse<LimitExecutionVerificationDTO> verify(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody LimitExecutionVerifyCommand request);
+    SuccessResponse<LimitExecutionVerificationDTO> verify(@RequestBody LimitExecutionVerifyCommand request);
 
     @PostExchange(EXPIRE_PATH)
-    SuccessResponse<LimitReservationDTO> expire(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody LimitExpireCommand request);
+    SuccessResponse<LimitReservationDTO> expire(@RequestBody LimitExpireCommand request);
 
     @PostExchange(CONFIRM_PATH)
-    SuccessResponse<LimitReservationDTO> confirm(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody LimitConfirmCommand request);
+    SuccessResponse<LimitReservationDTO> confirm(@RequestBody LimitConfirmCommand request);
 
     @PostExchange(RELEASE_PATH)
-    SuccessResponse<LimitReleaseDTO> release(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody LimitReleaseCommand request);
+    SuccessResponse<LimitReleaseDTO> release(@RequestBody LimitReleaseCommand request);
 
     @PostExchange(RESTORE_REFUND_PATH)
-    SuccessResponse<LimitRestoreDTO> restoreRefund(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @RequestBody LimitRefundRestoreCommand request);
+    SuccessResponse<LimitRestoreDTO> restoreRefund(@RequestBody LimitRefundRestoreCommand request);
 }

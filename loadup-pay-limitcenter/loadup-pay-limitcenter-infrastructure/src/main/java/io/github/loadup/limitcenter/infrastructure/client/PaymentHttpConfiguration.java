@@ -16,6 +16,8 @@
 package io.github.loadup.limitcenter.infrastructure.client;
 
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
+import io.github.loadup.limitcenter.infrastructure.config.PaymentEvidenceProperties;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +25,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class PaymentHttpConfiguration {
     @Bean
-    public PaymentHttpService paymentHttpService(HttpTemplate http) {
-        return http.serviceClient("payment", PaymentHttpService.class);
+    public PaymentHttpService paymentHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PaymentEvidenceProperties properties) {
+        return http.authenticatedServiceClient(
+                "payment", PaymentHttpService.class, () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }

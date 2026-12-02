@@ -19,7 +19,6 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
@@ -28,6 +27,5 @@ public interface MerchantProfileHttpService {
     String PROFILE_PATH = "/api/internal/v1/merchantcenter/profiles/detail";
 
     @PostExchange(PROFILE_PATH)
-    SuccessResponse<MerchantProfileDTO> profile(
-            @RequestHeader("Authorization") String authorization, @RequestBody IdQuery request);
+    SuccessResponse<MerchantProfileDTO> profile(@RequestBody IdQuery request);
 }

@@ -17,13 +17,17 @@ package io.github.loadup.payment.infrastructure.client;
 
 import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
+import io.github.loadup.payment.infrastructure.config.PaymentAcquireProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class AcquireHttpConfiguration {
     @Bean
-    public AcquireHttpService acquireHttpService(HttpTemplate http) {
-        return http.serviceClient("acquire", AcquireHttpService.class);
+    public AcquireHttpService acquireHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PaymentAcquireProperties properties) {
+        return http.authenticatedServiceClient(
+                "acquire", AcquireHttpService.class, () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }

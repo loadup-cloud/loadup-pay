@@ -30,7 +30,6 @@ import io.github.loadup.merchantcenter.client.dto.MerchantManagementPage;
 import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
@@ -39,41 +38,29 @@ public interface MerchantManagementHttpService {
     String BASE_PATH = "/api/internal/v1/merchantcenter/management";
 
     @PostExchange(BASE_PATH + "/merchants/create")
-    SuccessResponse<MerchantDTO> create(
-            @RequestHeader("Authorization") String authorization, @RequestBody MerchantCreateCommand request);
+    SuccessResponse<MerchantDTO> create(@RequestBody MerchantCreateCommand request);
 
     @PostExchange(BASE_PATH + "/merchants/update")
-    SuccessResponse<MerchantDTO> update(
-            @RequestHeader("Authorization") String authorization, @RequestBody MerchantUpdateCommand request);
+    SuccessResponse<MerchantDTO> update(@RequestBody MerchantUpdateCommand request);
 
     @PostExchange(BASE_PATH + "/merchants/page")
-    MerchantManagementPage<MerchantDTO> page(
-            @RequestHeader("Authorization") String authorization, @RequestBody MerchantPageQuery request);
+    MerchantManagementPage<MerchantDTO> page(@RequestBody MerchantPageQuery request);
 
     @PostExchange(BASE_PATH + "/merchants/detail")
-    SuccessResponse<MerchantDTO> detail(
-            @RequestHeader("Authorization") String authorization, @RequestBody IdQuery request);
+    SuccessResponse<MerchantDTO> detail(@RequestBody IdQuery request);
 
     @PostExchange(BASE_PATH + "/merchants/status")
-    SuccessResponse<MerchantDTO> status(
-            @RequestHeader("Authorization") String authorization, @RequestBody MerchantStatusCommand request);
+    SuccessResponse<MerchantDTO> status(@RequestBody MerchantStatusCommand request);
 
     @PostExchange(BASE_PATH + "/relationships/create")
-    SuccessResponse<MerchantRelationshipDTO> createRelationship(
-            @RequestHeader("Authorization") String authorization,
-            @RequestBody MerchantRelationshipCreateCommand request);
+    SuccessResponse<MerchantRelationshipDTO> createRelationship(@RequestBody MerchantRelationshipCreateCommand request);
 
     @PostExchange(BASE_PATH + "/relationships/revoke")
-    SuccessResponse<MerchantRelationshipDTO> revokeRelationship(
-            @RequestHeader("Authorization") String authorization,
-            @RequestBody MerchantRelationshipRevokeCommand request);
+    SuccessResponse<MerchantRelationshipDTO> revokeRelationship(@RequestBody MerchantRelationshipRevokeCommand request);
 
     @PostExchange(BASE_PATH + "/grants/create")
-    SuccessResponse<MerchantActionGrantDTO> grant(
-            @RequestHeader("Authorization") String authorization, @RequestBody MerchantActionGrantCommand request);
+    SuccessResponse<MerchantActionGrantDTO> grant(@RequestBody MerchantActionGrantCommand request);
 
     @PostExchange(BASE_PATH + "/grants/revoke")
-    SuccessResponse<MerchantActionGrantDTO> revokeGrant(
-            @RequestHeader("Authorization") String authorization,
-            @RequestBody MerchantActionGrantRevokeCommand request);
+    SuccessResponse<MerchantActionGrantDTO> revokeGrant(@RequestBody MerchantActionGrantRevokeCommand request);
 }

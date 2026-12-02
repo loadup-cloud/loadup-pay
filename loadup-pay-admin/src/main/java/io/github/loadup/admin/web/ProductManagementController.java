@@ -36,55 +36,46 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductManagementController {
     private final ProductManagementHttpService center;
     private final ManagementResponses responses;
-    private final ManagementAuthorization authorization;
 
-    public ProductManagementController(
-            ProductManagementHttpService center, ManagementResponses responses, ManagementAuthorization authorization) {
+    public ProductManagementController(ProductManagementHttpService center, ManagementResponses responses) {
         this.center = center;
         this.responses = responses;
-        this.authorization = authorization;
     }
 
     @PostMapping("/catalog/detail")
     @PreAuthorize("hasAuthority('contract:catalog:read')")
     public SuccessResponse<CatalogVersionDTO> catalogDetail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.catalogDetail(authorization.bearer("productcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.catalogDetail(request)));
     }
 
     @PostMapping("/merchant-contracts/preview")
     @PreAuthorize("hasAuthority('contract:merchant:sign')")
     public SuccessResponse<MerchantContractDTO> preview(@Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.preview(authorization.bearer("productcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.preview(request)));
     }
 
     @PostMapping("/merchant-contracts/sign")
     @PreAuthorize("hasAuthority('contract:merchant:sign')")
     public SuccessResponse<MerchantContractDTO> sign(@Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.sign(authorization.bearer("productcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.sign(request)));
     }
 
     @PostMapping("/merchant-contracts/page")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
         return PageResponse.of(
-                responses.required(() -> center.contractPage(authorization.bearer("productcenter"), request)
-                        .asResponse()));
+                responses.required(() -> center.contractPage(request).asResponse()));
     }
 
     @PostMapping("/merchant-contracts/detail")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public SuccessResponse<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.contractDetail(authorization.bearer("productcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.contractDetail(request)));
     }
 
     @PostMapping("/merchant-contracts/status")
     @PreAuthorize("hasAuthority('contract:merchant:manage')")
     public SuccessResponse<MerchantContractDTO> status(@Valid @RequestBody ContractStatusCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.status(authorization.bearer("productcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.status(request)));
     }
 }

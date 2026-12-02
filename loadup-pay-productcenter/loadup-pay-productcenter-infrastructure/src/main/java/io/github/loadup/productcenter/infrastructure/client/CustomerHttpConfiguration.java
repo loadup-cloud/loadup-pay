@@ -16,16 +16,22 @@
 package io.github.loadup.productcenter.infrastructure.client;
 
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.http.CustomerHttpService;
 import io.github.loadup.merchantcenter.client.http.MerchantProfileHttpService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class CustomerHttpConfiguration {
     @Bean
-    public MerchantProfileHttpService merchantProfileHttpService(HttpTemplate http) {
-        return http.serviceClient("merchantcenter", MerchantProfileHttpService.class);
+    public MerchantProfileHttpService merchantProfileHttpService(
+            HttpTemplate http,
+            ServiceAccessTokens tokens,
+            @Value("${loadup.modules.productcenter.merchantcenter-audience}") String audience) {
+        return http.authenticatedServiceClient(
+                "merchantcenter", MerchantProfileHttpService.class, () -> tokens.token("productcenter", audience));
     }
 
     @Bean

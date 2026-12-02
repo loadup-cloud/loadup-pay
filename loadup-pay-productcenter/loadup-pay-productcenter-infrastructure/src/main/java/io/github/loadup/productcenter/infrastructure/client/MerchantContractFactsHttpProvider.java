@@ -18,7 +18,6 @@ package io.github.loadup.productcenter.infrastructure.client;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.http.MerchantProfileHttpService;
 import io.github.loadup.productcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.productcenter.client.dto.ValueDTO;
@@ -26,23 +25,15 @@ import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.client.spi.MerchantFactsProvider;
 import java.util.HashMap;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class MerchantContractFactsHttpProvider implements MerchantFactsProvider {
     private final MerchantProfileHttpService merchants;
-    private final ServiceAccessTokens tokens;
-    private final String audience;
 
-    public MerchantContractFactsHttpProvider(
-            MerchantProfileHttpService merchants,
-            ServiceAccessTokens tokens,
-            @Value("${loadup.modules.productcenter.merchantcenter-audience}") String audience) {
+    public MerchantContractFactsHttpProvider(MerchantProfileHttpService merchants) {
         this.merchants = merchants;
-        this.tokens = tokens;
-        this.audience = audience;
     }
 
     @Override
@@ -51,8 +42,7 @@ public class MerchantContractFactsHttpProvider implements MerchantFactsProvider 
             throw new CommonException(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
         }
         try {
-            var profile = HttpServiceResponses.requiredData(
-                    merchants.profile("Bearer " + tokens.token("productcenter", audience), new IdQuery(id)));
+            var profile = HttpServiceResponses.requiredData(merchants.profile(new IdQuery(id)));
             if (!id.equals(profile.id())) {
                 throw new CommonException(ContractResultCodeEnum.MERCHANT_UNVERIFIED);
             }

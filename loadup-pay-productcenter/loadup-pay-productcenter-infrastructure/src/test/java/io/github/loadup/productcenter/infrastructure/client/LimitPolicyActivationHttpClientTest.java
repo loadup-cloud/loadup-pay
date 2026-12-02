@@ -15,27 +15,20 @@
  */
 package io.github.loadup.productcenter.infrastructure.client;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
-import io.github.loadup.productcenter.app.model.limitcenter.dto.LimitPolicyActivationDTO;
-import io.github.loadup.productcenter.infrastructure.config.PolicyPublicationTransportProperties;
 import io.github.loadup.productcenter.infrastructure.converter.RemoteContractConverter;
-import java.time.OffsetDateTime;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
@@ -44,10 +37,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class LimitPolicyActivationHttpClientTest {
     final LimitCenterHttpService remote = mock(LimitCenterHttpService.class);
-    final ServiceAccessTokens tokens = mock(ServiceAccessTokens.class);
     final RemoteContractConverter contracts = remoteContracts();
-    final LimitPolicyActivationHttpClient client = new LimitPolicyActivationHttpClient(
-            remote, new PolicyPublicationTransportProperties("product", "limitcenter"), tokens, contracts);
+    final LimitPolicyActivationHttpClient client = new LimitPolicyActivationHttpClient(remote, contracts);
 
     private static RemoteContractConverter remoteContracts() {
         var reference = new AtomicReference<RemoteContractConverter>();
@@ -71,31 +62,17 @@ class LimitPolicyActivationHttpClientTest {
     }
 
     @Test
-    void eachAttemptUsesTheSharedCredentialSource() {
-        when(tokens.token("product", "limitcenter")).thenReturn("first", "second");
-        var ack = new LimitPolicyActivationDTO("policy", 1, "a".repeat(64), OffsetDateTime.now());
-        when(remote.activate(anyString(), isNull()))
-                .thenReturn(SuccessResponse.of(new io.github.loadup.limitcenter.client.dto.LimitPolicyActivationDTO(
-                        "policy", 1, "a".repeat(64), ack.activatedAt())));
-        assertEquals(ack, client.activate(null));
-        assertEquals(ack, client.activate(null));
-        verify(remote).activate("Bearer first", null);
-        verify(remote).activate("Bearer second", null);
-    }
-
-    @Test
-    void authorizationFailureDoesNotReachTheBusinessProviderOrLeakCredentials() {
-        when(tokens.token(anyString(), anyString())).thenThrow(new IllegalStateException("synthetic-secret"));
+    void transportFailureDoesNotLeakCredentials() {
+        when(remote.activate(isNull())).thenThrow(new IllegalStateException("synthetic-secret"));
         var failure = assertThrows(CommonException.class, () -> client.activate(null));
         assertNull(failure.getCause());
         assertFalse(failure.toString().contains("synthetic-secret"));
-        verifyNoInteractions(remote);
+        verify(remote).activate(isNull());
     }
 
     @Test
     void remoteBusinessFailureIsNotAnActivationAck() {
-        when(tokens.token(anyString(), anyString())).thenReturn("token");
-        when(remote.activate(anyString(), isNull()))
+        when(remote.activate(isNull()))
                 .thenReturn(
                         new SuccessResponse<>(Result.buildFailure(LimitCenterResultCodeEnum.POLICY_CONFLICT), null));
         assertThrows(CommonException.class, () -> client.activate(null));

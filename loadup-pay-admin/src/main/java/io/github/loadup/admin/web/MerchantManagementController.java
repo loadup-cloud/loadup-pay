@@ -42,80 +42,66 @@ import org.springframework.web.bind.annotation.RestController;
 public class MerchantManagementController {
     private final MerchantManagementHttpService center;
     private final ManagementResponses responses;
-    private final ManagementAuthorization authorization;
 
-    public MerchantManagementController(
-            MerchantManagementHttpService center,
-            ManagementResponses responses,
-            ManagementAuthorization authorization) {
+    public MerchantManagementController(MerchantManagementHttpService center, ManagementResponses responses) {
         this.center = center;
         this.responses = responses;
-        this.authorization = authorization;
     }
 
     @PostMapping("/merchants/create")
     @PreAuthorize("hasAuthority('merchant:write')")
     public SuccessResponse<MerchantDTO> create(@Valid @RequestBody MerchantCreateCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.create(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.create(request)));
     }
 
     @PostMapping("/merchants/update")
     @PreAuthorize("hasAuthority('merchant:write')")
     public SuccessResponse<MerchantDTO> update(@Valid @RequestBody MerchantUpdateCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.update(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.update(request)));
     }
 
     @PostMapping("/merchants/page")
     @PreAuthorize("hasAuthority('merchant:read')")
     public PageResponse<MerchantDTO> page(@Valid @RequestBody MerchantPageQuery request) {
-        return PageResponse.of(responses.required(() ->
-                center.page(authorization.bearer("merchantcenter"), request).asResponse()));
+        return PageResponse.of(responses.required(() -> center.page(request).asResponse()));
     }
 
     @PostMapping("/merchants/detail")
     @PreAuthorize("hasAuthority('merchant:read')")
     public SuccessResponse<MerchantDTO> detail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.detail(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.detail(request)));
     }
 
     @PostMapping("/merchants/status")
     @PreAuthorize("hasAuthority('merchant:manage')")
     public SuccessResponse<MerchantDTO> status(@Valid @RequestBody MerchantStatusCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.status(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.status(request)));
     }
 
     @PostMapping("/relationships/create")
     @PreAuthorize("hasAuthority('pay:customer:manage')")
     public SuccessResponse<MerchantRelationshipDTO> createRelationship(
             @Valid @RequestBody MerchantRelationshipCreateCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.createRelationship(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.createRelationship(request)));
     }
 
     @PostMapping("/relationships/revoke")
     @PreAuthorize("hasAuthority('pay:customer:manage')")
     public SuccessResponse<MerchantRelationshipDTO> revokeRelationship(
             @Valid @RequestBody MerchantRelationshipRevokeCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.revokeRelationship(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.revokeRelationship(request)));
     }
 
     @PostMapping("/grants/create")
     @PreAuthorize("hasAuthority('pay:customer:manage')")
     public SuccessResponse<MerchantActionGrantDTO> grant(@Valid @RequestBody MerchantActionGrantCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.grant(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.grant(request)));
     }
 
     @PostMapping("/grants/revoke")
     @PreAuthorize("hasAuthority('pay:customer:manage')")
     public SuccessResponse<MerchantActionGrantDTO> revokeGrant(
             @Valid @RequestBody MerchantActionGrantRevokeCommand request) {
-        return SuccessResponse.of(
-                responses.required(() -> center.revokeGrant(authorization.bearer("merchantcenter"), request)));
+        return SuccessResponse.of(responses.required(() -> center.revokeGrant(request)));
     }
 }

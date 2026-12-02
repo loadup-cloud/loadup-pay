@@ -33,7 +33,6 @@ import io.github.loadup.components.oauth.management.OAuthClientAuthorization;
 import io.github.loadup.components.oauth.management.OAuthClientCreateRequest;
 import io.github.loadup.components.oauth.management.OAuthClientCredentialResponse;
 import io.github.loadup.components.oauth.management.OAuthClientExpiryRequest;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -54,7 +53,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 class OAuthClientManagementControllerTest {
     private static final String REGISTRATION_ID = "acquire-payment";
-    private static final String AUTHORIZATION = "Bearer admin-service-token";
     private static final Instant EXPIRY = Instant.parse("2030-01-01T00:00:00Z");
 
     private AnnotationConfigApplicationContext context;
@@ -76,12 +74,11 @@ class OAuthClientManagementControllerTest {
     }
 
     @Test
-    void createUsesManagedServiceCredentialAndRequestAndReturnsNoStoreRedactedCredential() {
+    void createPassesTheRequestAndReturnsNoStoreRedactedCredential() {
         authenticate("oauth:client:create");
         var request = createRequest();
         var credential = credential("new-client-secret");
-        when(clients.create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
-                .thenReturn(SuccessResponse.of(credential));
+        when(clients.create(eq(REGISTRATION_ID), same(request))).thenReturn(SuccessResponse.of(credential));
 
         ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
                 controller.create(REGISTRATION_ID, request);
@@ -90,16 +87,15 @@ class OAuthClientManagementControllerTest {
         assertThat(response.getBody().data()).isSameAs(credential);
         assertThat(response.getBody().data().secret()).isEqualTo("new-client-secret");
         assertThat(response.getBody().data().toString()).doesNotContain("new-client-secret");
-        verify(clients).create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request));
+        verify(clients).create(eq(REGISTRATION_ID), same(request));
     }
 
     @Test
-    void rotateUsesServiceCredentialOnceAndReturnsNoStoreCredential() {
+    void rotateCallsBackendOnceAndReturnsNoStoreCredential() {
         authenticate("oauth:client:rotate");
         var request = new OAuthClientExpiryRequest(EXPIRY);
         var credential = credential("rotated-client-secret");
-        when(clients.rotate(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
-                .thenReturn(SuccessResponse.of(credential));
+        when(clients.rotate(eq(REGISTRATION_ID), same(request))).thenReturn(SuccessResponse.of(credential));
 
         ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
                 controller.rotate(REGISTRATION_ID, request);
@@ -107,7 +103,7 @@ class OAuthClientManagementControllerTest {
         assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getBody().data().secret()).isEqualTo("rotated-client-secret");
         assertThat(response.getBody().data().toString()).doesNotContain("rotated-client-secret");
-        verify(clients).rotate(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request));
+        verify(clients).rotate(eq(REGISTRATION_ID), same(request));
     }
 
     @Test
@@ -123,7 +119,7 @@ class OAuthClientManagementControllerTest {
     void conflictEnvelopeMapsToKnownCommonException() {
         authenticate("oauth:client:create");
         var request = createRequest();
-        when(clients.create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
+        when(clients.create(eq(REGISTRATION_ID), same(request)))
                 .thenReturn(new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.CONFLICT), null));
 
         assertThatThrownBy(() -> controller.create(REGISTRATION_ID, request))
@@ -131,7 +127,7 @@ class OAuthClientManagementControllerTest {
                 .satisfies(failure -> assertThat(
                                 ((CommonException) failure).getResultCode().getCode())
                         .isEqualTo(CommonResultCodeEnum.CONFLICT.getCode()));
-        verify(clients).create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request));
+        verify(clients).create(eq(REGISTRATION_ID), same(request));
     }
 
     private static OAuthClientCreateRequest createRequest() {
@@ -169,18 +165,9 @@ class OAuthClientManagementControllerTest {
         }
 
         @Bean
-        ManagementAuthorization managementAuthorization() {
-            var tokens = mock(ServiceAccessTokens.class);
-            when(tokens.token("admin", "oauth2-server")).thenReturn("admin-service-token");
-            return new ManagementAuthorization(tokens);
-        }
-
-        @Bean
         OAuthClientManagementController oauthClientManagementController(
-                OAuthClientManagementHttpService clients,
-                ManagementResponses responses,
-                ManagementAuthorization authorization) {
-            return new OAuthClientManagementController(clients, responses, authorization);
+                OAuthClientManagementHttpService clients, ManagementResponses responses) {
+            return new OAuthClientManagementController(clients, responses);
         }
     }
 }

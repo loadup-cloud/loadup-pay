@@ -25,16 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.sun.net.httpserver.HttpServer;
 import io.github.loadup.acquire.app.model.payment.command.PaymentExecuteCommand;
 import io.github.loadup.acquire.app.model.payment.command.PaymentInputExpireCommand;
 import io.github.loadup.acquire.app.model.payment.dto.PaymentInputExpiryDTO;
@@ -49,7 +47,9 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -59,16 +59,15 @@ import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
 import io.github.loadup.payment.client.dto.PaymentSettlementFactsDTO;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.client.http.PaymentHttpService;
+import java.net.InetSocketAddress;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -77,6 +76,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(SpringExtension.class)
@@ -99,12 +99,10 @@ class PaymentAcceptanceHttpClientTest {
             "subject",
             OffsetDateTime.now(Clock.systemUTC()));
     final PaymentHttpService paymentHttp = mock(PaymentHttpService.class);
-    final List<String> attachments = new ArrayList<>();
 
     @Autowired
     RemoteContractConverter contracts;
 
-    String credential;
     PaymentAcceptanceHttpClient client;
 
     private static RuntimeException remoteFailure(String code) {
@@ -118,14 +116,13 @@ class PaymentAcceptanceHttpClientTest {
     }
 
     @BeforeEach
-    void setup() throws Exception {
-        client = new PaymentAcceptanceHttpClient(
-                paymentHttp,
-                (service, audience) -> credential,
-                new PaymentTransportProperties("acquire", "payment"),
-                contracts);
-        writeToken(claims());
-        var result = new PaymentExecutionDTO(
+    void setup() {
+        client = new PaymentAcceptanceHttpClient(paymentHttp, contracts);
+        doReturn(SuccessResponse.of(acceptedPayment())).when(paymentHttp).accept(any());
+    }
+
+    private PaymentExecutionDTO acceptedPayment() {
+        return new PaymentExecutionDTO(
                 "payment",
                 "order",
                 "allocation",
@@ -137,48 +134,60 @@ class PaymentAcceptanceHttpClientTest {
                 null,
                 0,
                 OffsetDateTime.now(clock));
-        doAnswer(invocation -> {
-                    attachments.add(invocation.getArgument(0, String.class));
-                    return SuccessResponse.of(result);
-                })
-                .when(paymentHttp)
-                .accept(anyString(), any());
-    }
-
-    Map<String, Object> claims() {
-        var value = new HashMap<String, Object>();
-        value.put("tenant_id", "tenant");
-        value.put("sub", "acquire");
-        value.put("service_id", "acquire");
-        value.put("principal_type", "SERVICE");
-        value.put("aud", List.of("payment"));
-        value.put("exp", clock.instant().getEpochSecond() + 300);
-        return value;
-    }
-
-    String writeToken(Map<String, Object> claims) throws Exception {
-        var encoder = Base64.getUrlEncoder().withoutPadding();
-        String value = encoder.encodeToString(mapper.writeValueAsBytes(Map.of("alg", "RS256")))
-                + "."
-                + encoder.encodeToString(mapper.writeValueAsBytes(claims))
-                + ".c3ludGhldGlj";
-        credential = value;
-        return value;
     }
 
     @Test
-    void fetchesTheCurrentServiceTokenForEachAttempt() throws Exception {
-        String first = credential;
-        assertEquals("payment", client.accept(command).paymentId());
-        var next = claims();
-        next.put("exp", clock.instant().getEpochSecond() + 600);
-        String second = writeToken(next);
-        client.accept(command);
-        assertEquals(List.of("Bearer " + first, "Bearer " + second), attachments);
-        var requests = ArgumentCaptor.forClass(io.github.loadup.payment.client.command.PaymentExecuteCommand.class);
-        verify(paymentHttp, times(2)).accept(anyString(), requests.capture());
-        assertEquals("payment", requests.getAllValues().get(0).paymentId());
-        assertEquals("order", requests.getAllValues().get(0).orderId());
+    void namedPaymentClientAuthenticatesTheAcceptanceRequest() throws Exception {
+        var authorization = new AtomicReference<String>();
+        var paymentId = new AtomicReference<String>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        server.createContext(PaymentHttpService.ACCEPT_PATH, request -> {
+            try (request) {
+                authorization.set(request.getRequestHeaders().getFirst("Authorization"));
+                paymentId.set(mapper.readTree(request.getRequestBody())
+                        .path("paymentId")
+                        .asText());
+                request.getResponseHeaders().set("Content-Type", "application/json");
+                request.sendResponseHeaders(200, response.length);
+                request.getResponseBody().write(response);
+            }
+        });
+        server.start();
+        var target = new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                null,
+                null,
+                null);
+        var routes = new HttpProperties(Map.of("payment", target));
+        try (var http = new HttpTemplate(routes, RestClient::builder, mapper, null, null, null)) {
+            var proxy = new PaymentHttpConfiguration()
+                    .paymentHttpService(
+                            http,
+                            (service, audience) -> {
+                                assertEquals("acquire", service);
+                                assertEquals("payment", audience);
+                                return "synthetic-service-token";
+                            },
+                            new PaymentTransportProperties("acquire", "payment"));
+            var remote = new PaymentAcceptanceHttpClient(proxy, contracts);
+            assertEquals("payment", remote.accept(command).paymentId());
+            assertEquals("Bearer synthetic-service-token", authorization.get());
+            assertEquals("payment", paymentId.get());
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test
@@ -195,17 +204,17 @@ class PaymentAcceptanceHttpClientTest {
                 null,
                 0,
                 OffsetDateTime.now(clock));
-        doReturn(SuccessResponse.of(execution)).when(paymentHttp).detail(anyString(), any());
+        doReturn(SuccessResponse.of(execution)).when(paymentHttp).detail(any());
         assertEquals("payment", client.detail("payment").paymentId());
-        verify(paymentHttp).detail(anyString(), eq(new IdQuery("payment")));
+        verify(paymentHttp).detail(eq(new IdQuery("payment")));
     }
 
     @Test
     void refundAuthorityReadsTheOrderSummaryThroughItsDedicatedOperation() {
         var summary = new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 1000, 500, 3);
-        doReturn(SuccessResponse.of(summary)).when(paymentHttp).refundSummary(anyString(), any());
+        doReturn(SuccessResponse.of(summary)).when(paymentHttp).refundSummary(any());
         assertEquals(summary, client.refundSummary("order"));
-        verify(paymentHttp).refundSummary(anyString(), eq(new IdQuery("order")));
+        verify(paymentHttp).refundSummary(eq(new IdQuery("order")));
     }
 
     @Test
@@ -224,7 +233,7 @@ class PaymentAcceptanceHttpClientTest {
                 OffsetDateTime.now(clock));
         doReturn(SuccessResponse.of(new PaymentSettlementFactsDTO(payment, "operation", "merchant", false)))
                 .when(paymentHttp)
-                .facts(anyString(), any());
+                .facts(any());
         var facts = client.facts("payment");
         assertEquals("operation", facts.limitOperationId());
         assertEquals("merchant", facts.payeeMerchantId());
@@ -235,7 +244,7 @@ class PaymentAcceptanceHttpClientTest {
         doThrow(remoteFailure(ACTION_FORBIDDEN.getCode()))
                 .doThrow(new IllegalArgumentException("synthetic-secret"))
                 .when(paymentHttp)
-                .accept(anyString(), any());
+                .accept(any());
         for (int i = 0; i < 2; i++) {
             var failure = assertThrows(CommonException.class, () -> client.accept(command));
             assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
@@ -272,18 +281,18 @@ class PaymentAcceptanceHttpClientTest {
         var absent = new PaymentInputLookupDTO(false, null);
         doReturn(SuccessResponse.of(new io.github.loadup.payment.client.dto.PaymentInputLookupDTO(false, null)))
                 .when(paymentHttp)
-                .inputLookup(anyString(), any());
+                .inputLookup(any());
         assertEquals(absent, client.lookupInput(query));
         var remoteQuery = ArgumentCaptor.forClass(io.github.loadup.payment.client.query.PaymentInputLookupQuery.class);
-        verify(paymentHttp).inputLookup(anyString(), remoteQuery.capture());
+        verify(paymentHttp).inputLookup(remoteQuery.capture());
         assertEquals(query.paymentId(), remoteQuery.getValue().paymentId());
         assertEquals(query.allocationId(), remoteQuery.getValue().allocationId());
-        doThrow(remoteFailure("PAYMENT_NOT_FOUND")).when(paymentHttp).inputLookup(anyString(), any());
+        doThrow(remoteFailure("PAYMENT_NOT_FOUND")).when(paymentHttp).inputLookup(any());
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> client.lookupInput(query))
                         .getResultCode());
-        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputLookup(anyString(), any());
+        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputLookup(any());
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> client.lookupInput(query))
@@ -309,19 +318,19 @@ class PaymentAcceptanceHttpClientTest {
                         io.github.loadup.payment.client.enums.PaymentInputExpiryDisposition.INPUT_ACTIVE,
                         null)))
                 .when(paymentHttp)
-                .inputExpire(anyString(), any());
+                .inputExpire(any());
         assertEquals(active, client.expireInput(expire));
         var remoteExpire =
                 ArgumentCaptor.forClass(io.github.loadup.payment.client.command.PaymentInputExpireCommand.class);
-        verify(paymentHttp).inputExpire(anyString(), remoteExpire.capture());
+        verify(paymentHttp).inputExpire(remoteExpire.capture());
         assertEquals("input-ref", remoteExpire.getValue().inputRef());
         assertEquals("payment", remoteExpire.getValue().paymentId());
-        doThrow(remoteFailure("PAYMENT_NOT_FOUND")).when(paymentHttp).inputExpire(anyString(), any());
+        doThrow(remoteFailure("PAYMENT_NOT_FOUND")).when(paymentHttp).inputExpire(any());
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> client.expireInput(expire))
                         .getResultCode());
-        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputExpire(anyString(), any());
+        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputExpire(any());
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> client.expireInput(expire))

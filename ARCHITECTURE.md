@@ -97,7 +97,7 @@ Pay 已删除内部 proto、Wire mapper、Dubbo 生成/自动装配、运行 bin
 
 内部业务入口使用 POST /api/internal/v1/，Resource Server 校验 JWT 签名、issuer、audience、有效期与 token_use。
 主体来自验证后的 claims，producer、请求体和普通 Header 不是可信身份；部署租户由本地配置绑定。商户委托保留原主体和受众，不能替换成更高权限 SERVICE token。
-SERVICE 凭证通过 loadup-components-service-auth 的标准 OAuth2 客户端获取，按 service/audience 隔离缓存与续取，再显式传入 Authorization；资源端经 JWKS 本地验签及授权。
+消费方在装配 Framework 具名 HTTP 客户端时绑定 SERVICE 凭证。loadup-components-service-auth 按 service/audience 缓存和续取 token，HTTP 客户端自动写入 Authorization，资源端经 JWKS 本地验签及授权。Admin 入口由 UPMS 权限控制，出站客户端绑定 admin 服务身份。Acquire → ProductCenter 和 ProductCenter → MerchantCenter 的商户委托调用通过普通具名客户端显式传递原凭证。
 不采用原内部 Triple 的 exp-only 解析方式。网络调用位于本地事务外，未知受理结果、幂等身份和 Task 工作流保持原语义。
 
 普通成功/业务失败使用 HTTP 200 的 SuccessResponse/FailureResponse，capture 明细为平面 PageResponse。
@@ -112,7 +112,7 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 未来网关也不得叠加隐式重试。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
-目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。helper 不负责认证，也不缓存 token。旧 loadup.rpc.client 配置不再读取。
+目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。token 缓存由 service-auth 管理。旧 loadup.rpc.client 配置不再读取。
 入站资源服务器 audience 取 `spring.application.name`，ConfigMap 不再维护 `<APP>_JWT_AUDIENCE` 和 `*_BASE_URL`。
 
 当前 reactor 包含八个业务/管理应用和独立 oauth2-server；部署清单仍需按当前目录与签名材料复核。版本化 ConfigMap/环境 Secret 与 AuthServer KeyStore 文件 Secret 已接入发布渲染；

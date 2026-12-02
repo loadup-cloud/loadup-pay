@@ -20,12 +20,10 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 
 import io.github.loadup.acquire.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
-import io.github.loadup.acquire.infrastructure.config.AcquireRealtimeProperties;
 import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import org.springframework.stereotype.Component;
@@ -34,19 +32,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
     private final RemoteContractConverter contracts;
-    private final AcquireRealtimeProperties properties;
-    private final ServiceAccessTokens tokens;
     private final RealtimeHttpService realtimeHttp;
 
-    public AcquireRealtimeHttpClient(
-            RealtimeHttpService realtimeHttp,
-            ServiceAccessTokens tokens,
-            AcquireRealtimeProperties properties,
-            RemoteContractConverter contracts) {
+    public AcquireRealtimeHttpClient(RealtimeHttpService realtimeHttp, RemoteContractConverter contracts) {
         this.contracts = contracts;
         this.realtimeHttp = realtimeHttp;
-        this.properties = properties;
-        this.tokens = tokens;
     }
 
     @Override
@@ -55,9 +45,8 @@ public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            var token = tokens.token(properties.serviceId(), properties.audience());
-            return HttpServiceResponses.requiredData(contracts.fromRealtimeProjectionAckDTOSuccessResponse(
-                    realtimeHttp.order("Bearer " + token, event)));
+            return HttpServiceResponses.requiredData(
+                    contracts.fromRealtimeProjectionAckDTOSuccessResponse(realtimeHttp.order(event)));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

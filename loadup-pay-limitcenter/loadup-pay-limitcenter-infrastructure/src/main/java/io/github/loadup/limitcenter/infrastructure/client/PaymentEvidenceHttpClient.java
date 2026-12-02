@@ -22,59 +22,45 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.limitcenter.app.model.payment.dto.PaymentSettlementFactsDTO;
 import io.github.loadup.limitcenter.app.model.payment.dto.RefundSettlementFactsDTO;
 import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
-import io.github.loadup.limitcenter.infrastructure.config.PaymentEvidenceProperties;
 import io.github.loadup.limitcenter.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.payment.client.http.PaymentHttpService;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class PaymentEvidenceHttpClient implements PaymentEvidenceClient {
     private final RemoteContractConverter contracts;
-    private final ServiceAccessTokens tokens;
-    private final PaymentEvidenceProperties properties;
     private final PaymentHttpService paymentHttp;
 
-    public PaymentEvidenceHttpClient(
-            PaymentHttpService paymentHttp,
-            ServiceAccessTokens tokens,
-            PaymentEvidenceProperties properties,
-            RemoteContractConverter contracts) {
+    public PaymentEvidenceHttpClient(PaymentHttpService paymentHttp, RemoteContractConverter contracts) {
         this.contracts = contracts;
         this.paymentHttp = paymentHttp;
-        this.tokens = tokens;
-        this.properties = properties;
     }
 
     @Override
     public PaymentSettlementFactsDTO paymentFacts(String paymentId) {
-        return exchange(authorization -> contracts.fromPaymentPaymentSettlementFactsDTOSuccessResponse(
-                paymentHttp.facts(authorization, new IdQuery(paymentId))));
+        return exchange(() -> contracts.fromPaymentPaymentSettlementFactsDTOSuccessResponse(
+                paymentHttp.facts(new IdQuery(paymentId))));
     }
 
     @Override
     public RefundSettlementFactsDTO refundFacts(String refundId) {
-        return exchange(authorization -> contracts.fromPaymentRefundSettlementFactsDTOSuccessResponse(
-                paymentHttp.refundFacts(authorization, new IdQuery(refundId))));
+        return exchange(() -> contracts.fromPaymentRefundSettlementFactsDTOSuccessResponse(
+                paymentHttp.refundFacts(new IdQuery(refundId))));
     }
 
-    private <R> R exchange(Function<String, SuccessResponse<R>> call) {
+    private <R> R exchange(Supplier<SuccessResponse<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.apply("Bearer " + credential()));
+            return HttpServiceResponses.requiredData(call.get());
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
-    }
-
-    private String credential() {
-        return tokens.token(properties.serviceId(), properties.audience());
     }
 }

@@ -23,7 +23,6 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
@@ -31,55 +30,44 @@ import io.github.loadup.payment.app.model.acquire.dto.FeeRefundAckDTO;
 import io.github.loadup.payment.app.model.acquire.dto.PaymentOutcomeAckDTO;
 import io.github.loadup.payment.app.model.acquire.dto.RefundNotificationAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
-import io.github.loadup.payment.infrastructure.config.PaymentAcquireProperties;
 import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
-import java.util.function.Function;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class PaymentAcquireHttpClient implements PaymentAcquireClient {
     private final RemoteContractConverter contracts;
-    private final PaymentAcquireProperties properties;
-    private final ServiceAccessTokens tokens;
     private final AcquireHttpService acquireHttp;
 
-    public PaymentAcquireHttpClient(
-            AcquireHttpService acquireHttp,
-            ServiceAccessTokens tokens,
-            PaymentAcquireProperties properties,
-            RemoteContractConverter contracts) {
+    public PaymentAcquireHttpClient(AcquireHttpService acquireHttp, RemoteContractConverter contracts) {
         this.contracts = contracts;
         this.acquireHttp = acquireHttp;
-        this.properties = properties;
-        this.tokens = tokens;
     }
 
     @Override
     public PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event) {
-        return exchange(authorization -> contracts.fromAcquirePaymentOutcomeAckDTOSuccessResponse(
-                acquireHttp.paymentOutcome(authorization, event)));
+        return exchange(
+                () -> contracts.fromAcquirePaymentOutcomeAckDTOSuccessResponse(acquireHttp.paymentOutcome(event)));
     }
 
     @Override
     public FeeRefundAckDTO acceptFeeRefund(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        return exchange(authorization ->
-                contracts.fromAcquireFeeRefundAckDTOSuccessResponse(acquireHttp.feeRefund(authorization, event)));
+        return exchange(() -> contracts.fromAcquireFeeRefundAckDTOSuccessResponse(acquireHttp.feeRefund(event)));
     }
 
     @Override
     public RefundNotificationAckDTO acceptRefundNotification(EventEnvelope<RefundMerchantEventDTO> event) {
-        return exchange(authorization -> contracts.fromAcquireRefundNotificationAckDTOSuccessResponse(
-                acquireHttp.refundNotification(authorization, event)));
+        return exchange(() ->
+                contracts.fromAcquireRefundNotificationAckDTOSuccessResponse(acquireHttp.refundNotification(event)));
     }
 
-    private <R> R exchange(Function<String, SuccessResponse<R>> call) {
+    private <R> R exchange(Supplier<SuccessResponse<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            var token = tokens.token(properties.serviceId(), properties.audience());
-            return HttpServiceResponses.requiredData(call.apply("Bearer " + token));
+            return HttpServiceResponses.requiredData(call.get());
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

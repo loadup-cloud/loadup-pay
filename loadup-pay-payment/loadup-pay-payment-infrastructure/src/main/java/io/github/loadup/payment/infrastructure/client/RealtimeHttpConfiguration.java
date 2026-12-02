@@ -16,6 +16,8 @@
 package io.github.loadup.payment.infrastructure.client;
 
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
+import io.github.loadup.payment.infrastructure.config.PaymentRealtimeProperties;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +25,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class RealtimeHttpConfiguration {
     @Bean
-    public RealtimeHttpService realtimeHttpService(HttpTemplate http) {
-        return http.serviceClient("realtime", RealtimeHttpService.class);
+    public RealtimeHttpService realtimeHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PaymentRealtimeProperties properties) {
+        return http.authenticatedServiceClient(
+                "realtime",
+                RealtimeHttpService.class,
+                () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }

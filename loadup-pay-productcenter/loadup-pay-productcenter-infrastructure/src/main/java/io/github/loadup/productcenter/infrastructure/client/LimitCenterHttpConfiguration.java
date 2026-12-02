@@ -16,14 +16,20 @@
 package io.github.loadup.productcenter.infrastructure.client;
 
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
+import io.github.loadup.productcenter.infrastructure.config.PolicyPublicationTransportProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class LimitCenterHttpConfiguration {
     @Bean
-    public LimitCenterHttpService limitCenterHttpService(HttpTemplate http) {
-        return http.serviceClient("limitcenter", LimitCenterHttpService.class);
+    public LimitCenterHttpService limitCenterHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PolicyPublicationTransportProperties properties) {
+        return http.authenticatedServiceClient(
+                "limitcenter",
+                LimitCenterHttpService.class,
+                () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }
