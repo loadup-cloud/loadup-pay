@@ -18,9 +18,9 @@ package io.github.loadup.realtime.domain;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.realtime.domain.model.ProjectionFacts;
 import io.github.loadup.realtime.domain.model.SourceVersion;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
@@ -36,9 +36,9 @@ class ProjectionFactsTest {
                 "payment",
                 "order",
                 merchant,
-                ChannelAmounts.cnyAmount(1000, "CNY"),
+                PaymentAmounts.cnyAmount(1000, "CNY"),
                 state,
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 at,
                 state.equals("SUCCEEDED") ? at.plusSeconds(1) : null,
@@ -72,9 +72,9 @@ class ProjectionFactsTest {
                 "payment",
                 "order",
                 "merchant",
-                ChannelAmounts.cnyAmount(999, "CNY"),
+                PaymentAmounts.cnyAmount(999, "CNY"),
                 "PROCESSING",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 at,
                 null,

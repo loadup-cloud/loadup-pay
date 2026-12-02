@@ -22,8 +22,8 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -41,7 +41,7 @@ public record PaymentCloseEvidence(
         LocalDateTime recordedAt) {
     public PaymentCloseEvidence {
         Objects.requireNonNull(identity);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         require(amount.getCent() > 0 && executionEpoch > 0, INVALID_ARGUMENT);
         if (channelTransactionNo != null) {
             DomainChecks.text(channelTransactionNo, 128);

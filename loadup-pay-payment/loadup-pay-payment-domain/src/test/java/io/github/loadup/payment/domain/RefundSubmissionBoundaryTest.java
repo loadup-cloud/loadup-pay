@@ -21,17 +21,17 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.DomainViolation;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.StoredRefundChild;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -39,13 +39,13 @@ import org.junit.jupiter.api.Test;
 class RefundSubmissionBoundaryTest {
     final LocalDateTime now = LocalDateTime.of(2026, 10, 23, 12, 0);
     final RefundOrder initial =
-            RefundOrder.init("refund", "request", "payment", ChannelAmounts.cnyAmount(300, "CNY"), "refund-request");
+            RefundOrder.init("refund", "request", "payment", PaymentAmounts.cnyAmount(300, "CNY"), "refund-request");
     final RefundRequest request =
             RefundRequest.init("request", "order", "merchant", "R001", initial.amount(), List.of(initial));
     final ChannelPaymentIdentity original = new ChannelPaymentIdentity(
-            "payment", "attempt", Channel.WECHAT, "revision", "a".repeat(64), "payment-request");
+            "payment", "attempt", PaymentBrand.WECHAT, "revision", "a".repeat(64), "payment-request");
     final PaymentRefundCapacity capacity = new PaymentRefundCapacity(
-            "payment", "order", "merchant", now.minusHours(1), ChannelAmounts.cnyAmount(1000, "CNY"), 0, 300, 1);
+            "payment", "order", "merchant", now.minusHours(1), PaymentAmounts.cnyAmount(1000, "CNY"), 0, 300, 1);
 
     StoredRefundChild stored(RefundOrder refund) {
         return new StoredRefundChild(refund, 1, original, "original-transaction", now.minusHours(1));

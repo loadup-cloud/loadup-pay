@@ -36,9 +36,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.limitcenter.app.converter.LimitSettlementConverter;
 import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
 import io.github.loadup.limitcenter.app.security.LimitActor;
@@ -87,7 +87,7 @@ class LimitSettlementServiceTest {
                             "payment-id",
                             "order",
                             "merchant",
-                            ChannelAmounts.cnyAmount(1000, "CNY"),
+                            PaymentAmounts.cnyAmount(1000, "CNY"),
                             "policy",
                             1,
                             initiated,

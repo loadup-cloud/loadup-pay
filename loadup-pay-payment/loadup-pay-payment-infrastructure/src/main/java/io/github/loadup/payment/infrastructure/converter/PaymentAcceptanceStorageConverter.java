@@ -31,9 +31,8 @@ import org.mapstruct.Mapping;
 public interface PaymentAcceptanceStorageConverter {
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "version", source = "rowVersion")
     // A domain transition is not a fluent setter.
     @Mapping(target = "applyAttempt", ignore = true)

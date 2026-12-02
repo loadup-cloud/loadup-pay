@@ -38,12 +38,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.limitcenter.app.converter.LimitRefundConverter;
 import io.github.loadup.limitcenter.app.model.payment.dto.RefundSettlementFactsDTO;
 import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
@@ -162,14 +162,14 @@ class LimitRefundServiceTest {
                     "payment",
                     "order",
                     "merchant",
-                    ChannelAmounts.cnyAmount(10000, "CNY"),
+                    PaymentAmounts.cnyAmount(10000, "CNY"),
                     "policy",
                     1,
                     initiated,
                     initiated.plusMinutes(2))
             .reserve()
             .beginExecution("attempt", initiated.plusSeconds(1))
-            .confirm("payment", ChannelAmounts.cnyAmount(10000, "CNY"), 3);
+            .confirm("payment", PaymentAmounts.cnyAmount(10000, "CNY"), 3);
     final AtomicReference<StoredLimitReservation> stored =
             new AtomicReference<>(new StoredLimitReservation(confirmed, "a".repeat(64), "b".repeat(64), "payment"));
     final AtomicReference<List<LimitReservationItem>> items = new AtomicReference<>();
@@ -337,7 +337,7 @@ class LimitRefundServiceTest {
                         "payment",
                         "order",
                         "merchant",
-                        ChannelAmounts.cnyAmount(10000, "CNY"),
+                        PaymentAmounts.cnyAmount(10000, "CNY"),
                         "policy",
                         1,
                         initiated,

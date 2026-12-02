@@ -22,9 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.RoutingProfileConverter;
 import io.github.loadup.payment.domain.model.RoutingProfileSpec;
 import io.github.loadup.payment.domain.model.RoutingRule;
@@ -44,7 +44,7 @@ class RoutingProfileCodecImplTest {
             JsonMapper.builder().build(), context.getBean(RoutingProfileConverter.class), validation.getValidator());
 
     RoutingRule rule(String code) {
-        return new RoutingRule(code, Channel.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
+        return new RoutingRule(code, PaymentBrand.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
     }
 
     RoutingProfileSpec spec(List<RoutingRule> rules) {

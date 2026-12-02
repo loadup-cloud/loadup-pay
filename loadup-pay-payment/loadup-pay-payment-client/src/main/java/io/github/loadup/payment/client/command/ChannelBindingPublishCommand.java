@@ -17,9 +17,9 @@ package io.github.loadup.payment.client.command;
 
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.dto.ChannelAccountIdentityDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -41,7 +41,7 @@ public record ChannelBindingPublishCommand(
 
         @Schema(description = "Stable merchant-local binding code") @NotBlank @Size(max = 64) String bindingCode,
 
-        @Schema(description = "Channel") @NotNull Channel channel,
+        @Schema(description = "Channel") @NotNull PaymentBrand channel,
 
         @Schema(description = "Direct or service-provider mode") @NotNull AccessMode accessMode,
 

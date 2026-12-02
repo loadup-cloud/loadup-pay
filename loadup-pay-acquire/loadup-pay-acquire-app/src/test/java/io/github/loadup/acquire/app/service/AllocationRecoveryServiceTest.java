@@ -46,7 +46,6 @@ import io.github.loadup.acquire.app.model.payment.command.PaymentExecuteCommand;
 import io.github.loadup.acquire.app.model.payment.dto.PaymentCloseDTO;
 import io.github.loadup.acquire.app.model.productcenter.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.gateway.AllocationRecoveryGateway;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -62,13 +61,14 @@ import io.github.loadup.acquire.domain.model.VerifiedPaymentOutcome;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -94,7 +94,7 @@ class AllocationRecoveryServiceTest {
     final AtomicReference<StoredAcquireOrder> order = new AtomicReference<>();
     final AtomicReference<StoredPaymentAllocation> allocation = new AtomicReference<>();
     final AtomicReference<PaymentOutcomeReceipt> receipt = new AtomicReference<>();
-    final PaymentChoiceDTO choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+    final PaymentChoiceDTO choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     final PaymentExecuteCommand command = new PaymentExecuteCommand(
             "payment",
             "order",

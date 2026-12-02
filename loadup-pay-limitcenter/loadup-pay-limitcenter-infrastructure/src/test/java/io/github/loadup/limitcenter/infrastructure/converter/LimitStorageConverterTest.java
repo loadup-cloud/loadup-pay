@@ -17,7 +17,7 @@ package io.github.loadup.limitcenter.infrastructure.converter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.limitcenter.client.enums.LimitMetric;
 import io.github.loadup.limitcenter.client.enums.LimitReservationState;
 import io.github.loadup.limitcenter.client.enums.LimitWindowType;
@@ -71,7 +71,7 @@ class LimitStorageConverterTest {
                 "payment",
                 "order",
                 "merchant",
-                ChannelAmounts.cnyAmount(400, "CNY"),
+                PaymentAmounts.cnyAmount(400, "CNY"),
                 "policy",
                 3,
                 initiated,

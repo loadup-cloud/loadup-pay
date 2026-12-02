@@ -22,9 +22,9 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** Complete monetary snapshot, bounded independently of historical refund-request count. */
@@ -50,7 +50,7 @@ public record OrderRefundSummaryEventDTO(
     public OrderRefundSummaryEventDTO {
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(refundedMinor, currency);
+        PaymentAmounts.cnyAmount(refundedMinor, currency);
         require(
                 refundedMinor >= 0
                         && refundReservedMinor >= 0

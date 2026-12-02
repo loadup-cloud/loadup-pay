@@ -39,11 +39,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.RoutingProfileConverter;
 import io.github.loadup.payment.app.port.RoutingProfileCodec;
 import io.github.loadup.payment.app.security.PaymentActor;
@@ -57,6 +55,8 @@ import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
 import io.github.loadup.payment.domain.model.RoutingProfile;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
@@ -101,7 +101,7 @@ class RoutingProfileServiceTest {
             "pay-ops");
 
     RoutingRuleDTO rule(String code) {
-        return new RoutingRuleDTO(code, Channel.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
+        return new RoutingRuleDTO(code, PaymentBrand.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
     }
 
     RoutingProfilePublishCommand command(String ref, String key, List<RoutingRuleDTO> rules) {
@@ -113,7 +113,7 @@ class RoutingProfileServiceTest {
                 id,
                 "merchant",
                 code,
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 ChannelBindingState.ACTIVE,
                 "revision-" + code,
@@ -126,7 +126,7 @@ class RoutingProfileServiceTest {
         var binding = new ChannelBindingRevision(
                 head.currentRevisionId(),
                 "merchant",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 "a".repeat(64),
                 "credential",
@@ -255,7 +255,7 @@ class RoutingProfileServiceTest {
 
     @Test
     void undeclaredMethodOrModeIsRejectedBeforePublication() {
-        var unsupported = new RoutingRuleDTO("primary", Channel.WECHAT, AccessMode.DIRECT, PaymentMethod.JSAPI);
+        var unsupported = new RoutingRuleDTO("primary", PaymentBrand.WECHAT, AccessMode.DIRECT, PaymentMethod.JSAPI);
         assertSame(
                 UNSUPPORTED_CAPABILITY,
                 assertThrows(

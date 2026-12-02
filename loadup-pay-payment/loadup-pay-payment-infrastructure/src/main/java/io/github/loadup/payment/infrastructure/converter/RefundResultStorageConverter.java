@@ -15,7 +15,6 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
@@ -25,6 +24,7 @@ import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.domain.model.StoredRefundChild;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundChannelReceiptDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
@@ -53,9 +53,8 @@ public interface RefundResultStorageConverter {
     @Mapping(target = "original", source = "original")
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     RefundTransactionClaim toClaim(RefundTransactionClaimDO row, ChannelPaymentIdentity original);
 
     @Mapping(target = "paymentId", source = "original.paymentId")

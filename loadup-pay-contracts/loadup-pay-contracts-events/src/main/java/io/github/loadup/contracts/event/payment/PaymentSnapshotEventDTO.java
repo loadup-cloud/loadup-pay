@@ -24,11 +24,11 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -46,7 +46,7 @@ public record PaymentSnapshotEventDTO(
         @Schema(description = "Payment lifecycle state") PaymentState state,
 
         @Schema(description = "Active or successful channel")
-        Channel channel,
+        PaymentBrand channel,
 
         @Schema(description = "Channel access mode") AccessMode accessMode,
 
@@ -62,7 +62,7 @@ public record PaymentSnapshotEventDTO(
         DomainChecks.id(paymentId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amountMinor, currency);
+        PaymentAmounts.cnyAmount(amountMinor, currency);
         require(amountMinor > 0 && sourceVersion >= 0 && state != null, INVALID_ARGUMENT);
         require((channel == null) == (accessMode == null), INVALID_ARGUMENT);
         require((state == PaymentState.SUCCEEDED) == (succeededAt != null), INVALID_STATE);

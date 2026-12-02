@@ -23,7 +23,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 
 /**
  * Order monetary aggregate, independent of order/payment lifecycle and individual request versions.
@@ -38,7 +38,7 @@ public record OrderRefundSummary(
     public OrderRefundSummary {
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(orderAmount);
+        PaymentAmounts.cnyAmount(orderAmount);
         require(
                 orderAmount.getCent() > 0
                         && refundedMinor >= 0

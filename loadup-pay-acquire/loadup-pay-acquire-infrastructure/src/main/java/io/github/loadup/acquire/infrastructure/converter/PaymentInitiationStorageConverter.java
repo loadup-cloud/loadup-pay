@@ -30,7 +30,7 @@ public interface PaymentInitiationStorageConverter {
     @Mapping(
             target = "amount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),row.getCurrency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),row.getCurrency()))")
     OrderPaymentAllocation toAllocation(OrderPaymentAllocationDO row);
 
     @Mapping(target = "allocation", source = "allocation")

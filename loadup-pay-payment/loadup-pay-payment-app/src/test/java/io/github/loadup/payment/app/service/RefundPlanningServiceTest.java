@@ -43,9 +43,8 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.RefundPlanningConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.security.RefundActor;
@@ -69,6 +68,7 @@ import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.nio.charset.StandardCharsets;
@@ -187,7 +187,7 @@ class RefundPlanningServiceTest {
                 "attempt-" + id,
                 id,
                 1,
-                ChannelAmounts.cnyAmount(amount, "CNY"),
+                PaymentAmounts.cnyAmount(amount, "CNY"),
                 AttemptFixtures.binding(),
                 PaymentMethod.H5,
                 "request-" + id);

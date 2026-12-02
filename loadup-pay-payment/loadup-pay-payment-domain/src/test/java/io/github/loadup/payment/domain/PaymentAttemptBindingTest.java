@@ -26,20 +26,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.AlipayAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentAttemptBinding;
 import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import java.time.LocalDateTime;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -156,12 +156,15 @@ class PaymentAttemptBindingTest {
     @Test
     void frozenRouteIsDistinctFromTheAttemptsOwnRequestDigest() {
         var binding = new PaymentAttemptBinding(accepted, prepared);
-        assertSame(binding, binding.requireRoute(Channel.ALIPAY, PaymentMethod.H5, "input-ref"));
-        assertThrows(DomainViolation.class, () -> binding.requireRoute(Channel.WECHAT, PaymentMethod.H5, "input-ref"));
+        assertSame(binding, binding.requireRoute(PaymentBrand.ALIPAY, PaymentMethod.H5, "input-ref"));
         assertThrows(
-                DomainViolation.class, () -> binding.requireRoute(Channel.ALIPAY, PaymentMethod.JSAPI, "input-ref"));
+                DomainViolation.class, () -> binding.requireRoute(PaymentBrand.WECHAT, PaymentMethod.H5, "input-ref"));
         assertThrows(
-                DomainViolation.class, () -> binding.requireRoute(Channel.ALIPAY, PaymentMethod.H5, "other-input"));
+                DomainViolation.class,
+                () -> binding.requireRoute(PaymentBrand.ALIPAY, PaymentMethod.JSAPI, "input-ref"));
+        assertThrows(
+                DomainViolation.class,
+                () -> binding.requireRoute(PaymentBrand.ALIPAY, PaymentMethod.H5, "other-input"));
         // An attempt's own idempotency digest is a different scope from the payment request digest.
         assertNotEquals(accepted.requestDigest(), prepared.requestDigest());
     }
@@ -170,7 +173,7 @@ class PaymentAttemptBindingTest {
         return new ChannelBindingRevision(
                 "revision",
                 merchant,
-                Channel.ALIPAY,
+                PaymentBrand.ALIPAY,
                 AccessMode.DIRECT,
                 "a".repeat(64),
                 "credential",

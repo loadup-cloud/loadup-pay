@@ -19,7 +19,7 @@ import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGU
 import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -30,12 +30,12 @@ import java.time.ZoneOffset;
  * override.
  */
 public record PaymentCaptureScope(
-        Channel channel, String accountScopeHash, LocalDate billDate, String statementProfile, String systemZone) {
+        PaymentBrand channel, String accountScopeHash, LocalDate billDate, String statementProfile, String systemZone) {
     public static final String WECHAT_ALL = "wechat-trade-all-20260116";
 
     public PaymentCaptureScope {
         require(
-                channel == Channel.WECHAT && accountScopeHash != null && accountScopeHash.matches("[0-9a-f]{64}"),
+                channel == PaymentBrand.WECHAT && accountScopeHash != null && accountScopeHash.matches("[0-9a-f]{64}"),
                 INVALID_ARGUMENT);
         require(
                 billDate != null

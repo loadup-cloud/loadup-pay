@@ -22,10 +22,10 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.util.Objects;
 
 /** Mutable route head; immutable revisions remain available to existing attempts and refunds. */
@@ -33,7 +33,7 @@ public record ChannelMerchantBinding(
         String id,
         String payeeMerchantId,
         String bindingCode,
-        Channel channel,
+        PaymentBrand channel,
         AccessMode accessMode,
         ChannelBindingState state,
         String currentRevisionId,

@@ -37,8 +37,6 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
@@ -46,6 +44,7 @@ import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.converter.RefundProjectionConverter;
 import io.github.loadup.payment.app.converter.RefundSettlementConverter;
@@ -62,6 +61,7 @@ import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Map;
@@ -210,7 +210,7 @@ class RefundProjectionEventsTest {
 
     void plan() {
         transactions.writeLocal(() -> {
-            events.planned(RefundResultFixtures.initial(), ChannelAmounts.cnyAmount(10000, "CNY"));
+            events.planned(RefundResultFixtures.initial(), PaymentAmounts.cnyAmount(10000, "CNY"));
             return true;
         });
     }
@@ -369,7 +369,7 @@ class RefundProjectionEventsTest {
                 "order",
                 "merchant",
                 second.originalSucceededAt(),
-                ChannelAmounts.cnyAmount(4000, "CNY"),
+                PaymentAmounts.cnyAmount(4000, "CNY"),
                 0,
                 500,
                 1);
@@ -460,7 +460,7 @@ class RefundProjectionEventsTest {
                 assertThrows(
                                 CommonException.class,
                                 () -> events.planned(
-                                        RefundResultFixtures.initial(), ChannelAmounts.cnyAmount(10000, "CNY")))
+                                        RefundResultFixtures.initial(), PaymentAmounts.cnyAmount(10000, "CNY")))
                         .getResultCode());
         verifyNoInteractions(summaries, outbox);
     }

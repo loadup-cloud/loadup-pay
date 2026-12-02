@@ -18,15 +18,13 @@ package io.github.loadup.payment.infrastructure.repository;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.terms.AcquiringTermsDTO;
 import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.payment.client.dto.terms.ChannelCapabilityDTO;
@@ -48,6 +46,8 @@ import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -92,7 +92,7 @@ final class FinancialPersistenceFixtures {
                 10000L,
                 "CNY",
                 "a".repeat(64),
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 null,
                 terms,
                 "Synthetic acquiring order",
@@ -101,9 +101,9 @@ final class FinancialPersistenceFixtures {
         var binding = new ChannelBindingRevision(
                 id("revision"),
                 merchant,
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
-                bindings.accountScopeHash(Channel.WECHAT, identity),
+                bindings.accountScopeHash(PaymentBrand.WECHAT, identity),
                 "synthetic-credential",
                 "v1",
                 identity,
@@ -113,7 +113,7 @@ final class FinancialPersistenceFixtures {
                         headId,
                         merchant,
                         "primary",
-                        Channel.WECHAT,
+                        PaymentBrand.WECHAT,
                         AccessMode.DIRECT,
                         ChannelBindingState.INIT,
                         null,
@@ -181,7 +181,7 @@ final class FinancialPersistenceFixtures {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }

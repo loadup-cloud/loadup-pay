@@ -15,8 +15,8 @@
  */
 package io.github.loadup.payment.app.converter;
 
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

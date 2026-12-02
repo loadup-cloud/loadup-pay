@@ -16,7 +16,6 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
@@ -25,6 +24,7 @@ import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;

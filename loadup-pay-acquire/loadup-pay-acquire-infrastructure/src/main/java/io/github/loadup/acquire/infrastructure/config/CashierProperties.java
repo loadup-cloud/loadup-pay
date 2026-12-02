@@ -15,13 +15,13 @@
  */
 package io.github.loadup.acquire.infrastructure.config;
 
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Hosted H5 channels must be explicitly enabled after their payment providers are deployed. */
 @ConfigurationProperties("loadup.modules.acquire.cashier")
-public record CashierProperties(Set<Channel> h5Channels) {
+public record CashierProperties(Set<PaymentBrand> h5Channels) {
     public CashierProperties {
         h5Channels = h5Channels == null ? Set.of() : Set.copyOf(h5Channels);
     }

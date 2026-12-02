@@ -15,11 +15,11 @@
  */
 package io.github.loadup.payment.adapter.web;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationAcknowledgement;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationInput;
 import io.github.loadup.components.webmvc.ProtocolResponse;
-import io.github.loadup.payment.client.facade.PaymentChannelCallbackFacade;
-import io.github.loadup.payment.client.facade.RefundChannelCallbackFacade;
+import io.github.loadup.payment.app.port.PaymentChannelCallbackFacade;
+import io.github.loadup.payment.app.port.RefundChannelCallbackFacade;
+import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
+import io.github.loadup.payment.execution.model.ChannelNotificationInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;

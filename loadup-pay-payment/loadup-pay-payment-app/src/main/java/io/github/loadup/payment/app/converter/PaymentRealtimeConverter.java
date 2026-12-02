@@ -16,10 +16,10 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -37,7 +37,7 @@ public interface PaymentRealtimeConverter {
     @Mapping(target = "initiatedAt", source = "value.payment.initiatedAt")
     @Mapping(target = "sourceVersion", source = "value.payment.version")
     PaymentSnapshotEventDTO toSnapshot(
-            StoredPaymentAcceptance value, Channel channel, AccessMode accessMode, LocalDateTime succeededAt);
+            StoredPaymentAcceptance value, PaymentBrand channel, AccessMode accessMode, LocalDateTime succeededAt);
 
     default OffsetDateTime external(LocalDateTime value) {
         return value == null ? null : BusinessTime.external(value);

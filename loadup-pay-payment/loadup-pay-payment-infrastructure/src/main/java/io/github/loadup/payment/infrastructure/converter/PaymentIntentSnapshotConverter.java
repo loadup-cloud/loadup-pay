@@ -16,8 +16,8 @@
 package io.github.loadup.payment.infrastructure.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.terms.AcquiringTermsDTO;
 import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.payment.client.dto.terms.ChannelCapabilityDTO;

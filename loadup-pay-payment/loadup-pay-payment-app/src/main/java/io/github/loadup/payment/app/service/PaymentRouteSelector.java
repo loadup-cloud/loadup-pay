@@ -22,12 +22,12 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
+import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
 import io.github.loadup.payment.domain.model.RoutingRule;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.util.EnumSet;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;

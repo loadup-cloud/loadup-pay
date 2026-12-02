@@ -16,9 +16,9 @@
 package io.github.loadup.payment.client.dto;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +27,7 @@ import jakarta.validation.constraints.Size;
 public record RoutingRuleDTO(
         @Schema(description = "Merchant-local binding code") @NotBlank @Size(max = 64) String bindingCode,
 
-        @Schema(description = "Channel") @NotNull Channel channel,
+        @Schema(description = "Channel") @NotNull PaymentBrand channel,
 
         @Schema(description = "Direct or service-provider mode") @NotNull AccessMode accessMode,
 

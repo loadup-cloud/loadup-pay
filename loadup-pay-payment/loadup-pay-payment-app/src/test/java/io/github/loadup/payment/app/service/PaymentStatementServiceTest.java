@@ -38,22 +38,21 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.error.ChannelResultCodeEnum;
-import io.github.loadup.components.payment.channel.api.facade.ChannelStatementFacade;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelStatementReceipt;
-import io.github.loadup.components.payment.channel.api.model.ChannelStatementRequest;
-import io.github.loadup.components.payment.channel.api.model.ChannelStatementScope;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelStatement;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentStatementConverter;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.query.PaymentStatementQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
+import io.github.loadup.payment.domain.gateway.PaymentStatementGateway;
+import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelStatementReceipt;
+import io.github.loadup.payment.execution.model.ChannelStatementRequest;
+import io.github.loadup.payment.execution.model.ChannelStatementScope;
+import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.nio.charset.StandardCharsets;
@@ -77,7 +76,7 @@ class PaymentStatementServiceTest {
             new AnnotationConfigApplicationContext(PaymentStatementConverter.class.getPackageName());
     final ValidatorFactory validation = Validation.buildDefaultValidatorFactory();
     final ChannelBindingGateway bindings = mock(ChannelBindingGateway.class);
-    final ChannelStatementFacade channels = mock(ChannelStatementFacade.class);
+    final PaymentStatementGateway channels = mock(PaymentStatementGateway.class);
     final AtomicReference<PaymentActor> actor = new AtomicReference<>(
             new PaymentActor("reconciliation", Set.of("pay:payment:reconciliation:statement:read")));
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(new Tx());
@@ -90,11 +89,16 @@ class PaymentStatementServiceTest {
             validation.getValidator(),
             "reconciliation");
     final PaymentStatementQuery query = new PaymentStatementQuery(
-            "revision", Channel.WECHAT, "a".repeat(64), LocalDate.of(2026, 10, 27), "wechat-trade-all-20260116", 1024);
+            "revision",
+            PaymentBrand.WECHAT,
+            "a".repeat(64),
+            LocalDate.of(2026, 10, 27),
+            "wechat-trade-all-20260116",
+            1024);
     final ChannelBindingRevision binding = new ChannelBindingRevision(
             "revision",
             "merchant",
-            Channel.WECHAT,
+            PaymentBrand.WECHAT,
             AccessMode.DIRECT,
             query.accountScopeHash(),
             "credential",
@@ -124,8 +128,7 @@ class PaymentStatementServiceTest {
         });
         when(channels.download(any(), any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-            ChannelExecutionContext context = call.getArgument(0);
-            assertSame(binding, context.binding());
+            assertSame(binding, call.getArgument(0));
             ChannelStatementRequest request = call.getArgument(1);
             assertEquals(query.maxBytes(), request.maxBytes());
             return source(query.accountScopeHash());

@@ -16,9 +16,9 @@
 package io.github.loadup.payment.client.dto;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Set;
@@ -27,7 +27,7 @@ public record ChannelBindingDTO(
         @Schema(description = "Binding id") String bindingId,
         @Schema(description = "Collecting merchant id") String payeeMerchantId,
         @Schema(description = "Merchant-local code") String bindingCode,
-        @Schema(description = "Channel") Channel channel,
+        @Schema(description = "Channel") PaymentBrand channel,
         @Schema(description = "Access mode") AccessMode accessMode,
         @Schema(description = "Current routing state") ChannelBindingState state,
 

@@ -16,9 +16,9 @@
 package io.github.loadup.acquire.app.model.productcenter.dto.terms;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -26,7 +26,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.Set;
 
 public record ChannelCapabilityDTO(
-        @Schema(description = "Channel") @NotNull Channel channel,
+        @Schema(description = "Channel") @NotNull PaymentBrand channel,
         @Schema(description = "Access mode") @NotNull AccessMode accessMode,
         @Schema(description = "Methods") @Valid @NotEmpty Set<PaymentMethod> methods) {
     public ChannelCapabilityDTO {

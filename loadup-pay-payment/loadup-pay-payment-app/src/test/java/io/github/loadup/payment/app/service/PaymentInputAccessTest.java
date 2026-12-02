@@ -36,10 +36,10 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentInputCipher;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
@@ -101,9 +101,9 @@ class PaymentInputAccessTest {
                 command.orderId(),
                 command.allocationId(),
                 command.payeeMerchantId(),
-                ChannelAmounts.cnyAmount(command.amountMinor(), command.currency()),
+                PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
                 "action",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 PaymentMethod.H5,
                 accepted.callerServiceId(),
                 "v1",

@@ -32,9 +32,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.converter.RefundAcceptanceStorageConverter;
 import io.github.loadup.payment.infrastructure.converter.RefundStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAcceptanceDO;
@@ -69,7 +69,7 @@ class RefundAcceptanceGatewayImplTest {
             receipts, converter, context.getBean(RefundStorageConverter.class), Clock.systemDefaultZone());
     private final LocalDateTime at = LocalDateTime.of(2026, 10, 26, 23, 59);
     private final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
-            "payment", "attempt", Channel.WECHAT, "revision", "a".repeat(64), "payment-request");
+            "payment", "attempt", PaymentBrand.WECHAT, "revision", "a".repeat(64), "payment-request");
     private final RefundAcceptanceEvidence first = evidence(at, "receipt");
 
     @BeforeEach

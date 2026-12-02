@@ -44,7 +44,6 @@ import io.github.loadup.acquire.app.security.AcquireActor;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.command.PaymentRecoverCommand;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
@@ -52,10 +51,11 @@ import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.List;
@@ -81,7 +81,7 @@ class PaymentRecoveryServiceTest {
             outcomes,
             context.getBean(PaymentRecoveryConverter.class),
             validation.getValidator());
-    final PaymentChoiceDTO choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+    final PaymentChoiceDTO choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     final PaymentRecoverCommand command = new PaymentRecoverCommand("order", "action", 1000L, choice);
     final StoredAcquireOrder original = order(AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10));
     final PaymentExecutionDTO payment = new PaymentExecutionDTO(

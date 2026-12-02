@@ -45,16 +45,16 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
@@ -317,7 +317,7 @@ class PaymentAcceptanceServiceTest {
                                 "order",
                                 "allocation",
                                 "merchant",
-                                ChannelAmounts.cnyAmount(4000, "CNY"),
+                                PaymentAmounts.cnyAmount(4000, "CNY"),
                                 "operation",
                                 LocalDateTime.now(clock)),
                         "admission",
@@ -397,7 +397,7 @@ class PaymentAcceptanceServiceTest {
                                     "order",
                                     "allocation",
                                     "merchant",
-                                    ChannelAmounts.cnyAmount(4000, "CNY"),
+                                    PaymentAmounts.cnyAmount(4000, "CNY"),
                                     "winning-operation",
                                     LocalDateTime.now(clock)),
                             "admission",
@@ -452,7 +452,7 @@ class PaymentAcceptanceServiceTest {
                 command.amountMinor(),
                 command.currency(),
                 command.requestDigest(),
-                new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5),
                 null,
                 command.admittedTerms(),
                 command.subject(),

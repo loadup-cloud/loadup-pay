@@ -22,9 +22,8 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.model.LockedPayment;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.model.PaymentAttemptBinding;
@@ -33,6 +32,7 @@ import io.github.loadup.payment.domain.model.PaymentGateBinding;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.util.function.Supplier;
 
 /**
@@ -104,7 +104,7 @@ public final class PaymentExecutionBindings {
     }
 
     public static PaymentAttemptBinding route(
-            PaymentAttemptBinding binding, Channel channel, PaymentMethod method, String preparedInputRef) {
+            PaymentAttemptBinding binding, PaymentBrand channel, PaymentMethod method, String preparedInputRef) {
         return checked(() -> binding.requireRoute(channel, method, preparedInputRef), SNAPSHOT_INVALID);
     }
 

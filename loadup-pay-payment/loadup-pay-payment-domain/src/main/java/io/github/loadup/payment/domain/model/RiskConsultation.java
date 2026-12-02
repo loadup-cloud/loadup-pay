@@ -18,8 +18,8 @@ package io.github.loadup.payment.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Objects;
 
 public record RiskConsultation(
@@ -29,14 +29,14 @@ public record RiskConsultation(
         String attemptId,
         String payeeMerchantId,
         Money amount,
-        Channel channel) {
+        PaymentBrand channel) {
     public RiskConsultation {
         DomainChecks.id(operationId);
         DomainChecks.id(orderId);
         DomainChecks.id(paymentId);
         DomainChecks.id(attemptId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         Objects.requireNonNull(channel);
     }
 

@@ -18,14 +18,14 @@ package io.github.loadup.payment.infrastructure.codec;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.ChannelAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.ChannelBindingConverter;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
 import io.github.loadup.payment.client.command.ChannelBindingPublishCommand;
 import io.github.loadup.payment.client.command.ChannelBindingRevokeCommand;
 import io.github.loadup.payment.client.command.ChannelBindingSuspendCommand;
 import io.github.loadup.payment.client.dto.ChannelAccountIdentityDTO;
+import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -129,7 +129,7 @@ public class ChannelBindingCodecImpl implements ChannelBindingCodec {
     }
 
     @Override
-    public String accountScopeHash(Channel channel, ChannelAccountIdentity identity) {
+    public String accountScopeHash(PaymentBrand channel, ChannelAccountIdentity identity) {
         // Financial uniqueness follows the real collecting account, across tenant/app/credential
         // aliases.
         if (channel == null || identity == null || channel != identity.channel()) {

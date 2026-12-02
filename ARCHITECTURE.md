@@ -24,7 +24,7 @@
 
 merchantmng/productmng 已合并进 admin，不再作为独立部署单元。admin 不直接访问两个 center 或 OAuth server 的数据库。
 签约前的商户事实查询在 productcenter 本地事务外完成，合约写入与状态锁由 productcenter 负责。
-realtime 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Pay Payment Channel](loadup-pay-payment-channel/README.md) 提供。
+realtime 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Payment 内部渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md) 提供。
 网关仅发布显式列出的公开路由，内部接口和 Actuator 不公开，具体以 [网关配置](deploy/gateway/README.md) 为准。
 
 ## 交易主链路与后置观察
@@ -59,8 +59,9 @@ flowchart LR
 
 merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 承载启动类与 HTTP adapter。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
 
-Pay 的 `loadup-pay-payment-channel` 聚合独立 contracts、API、core 及厂商适配器。跨服务共享渠道词汇使用 contracts，
-payment 的各层使用 API，bootstrap 以 runtime 依赖装配 core 和厂商 binder。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
+Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝和微信。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
+跨服务共用的支付类型归 `loadup-pay-contracts-payment`。Payment 的 domain/app 使用 `loadup-pay-payment-execution` 和自己的执行端口，
+基础设施桥接内部渠道 JAR，bootstrap 随基础设施加载渠道自动配置。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
 service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/<方言>/<app>`。
 
 ## 金额、状态与执行边界

@@ -21,13 +21,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.AlipayAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
@@ -38,7 +38,7 @@ class DiagnosticOutputTest {
         return new ChannelBindingRevision(
                 "binding",
                 "merchant",
-                Channel.ALIPAY,
+                PaymentBrand.ALIPAY,
                 AccessMode.DIRECT,
                 "a".repeat(64),
                 "credential-reference-must-stay-hidden",
@@ -50,8 +50,8 @@ class DiagnosticOutputTest {
     @Test
     void domainRecordsUseBoundedJsonAndRedactNestedSensitiveReferences() {
         var binding = binding();
-        var identity =
-                new ChannelPaymentIdentity("payment", "attempt", Channel.ALIPAY, "binding", "account-hash", "request");
+        var identity = new ChannelPaymentIdentity(
+                "payment", "attempt", PaymentBrand.ALIPAY, "binding", "account-hash", "request");
         var prepared = new PreparedChannelPayment(
                 identity, Money.ofMinor(100, "CNY"), PaymentMethod.H5, 1, "prepared-input-must-stay-hidden");
         assertTrue(binding.toString().startsWith("{"));

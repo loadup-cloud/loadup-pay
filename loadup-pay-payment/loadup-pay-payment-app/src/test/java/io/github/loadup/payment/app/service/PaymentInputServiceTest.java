@@ -40,10 +40,11 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.api.model.PayerIdentityType;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentChannelInputConverter;
 import io.github.loadup.payment.app.converter.PaymentInputConverter;
 import io.github.loadup.payment.app.port.PaymentInputCipher;
@@ -53,7 +54,6 @@ import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.dto.ChannelIdentityInteractionDTO;
 import io.github.loadup.payment.client.dto.H5SceneInteractionDTO;
 import io.github.loadup.payment.client.dto.NoInteractionDTO;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.PaymentCodeInteractionDTO;
 import io.github.loadup.payment.client.dto.PaymentInteractionDTO;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
@@ -115,7 +115,7 @@ class PaymentInputServiceTest {
                 100,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, method),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, method),
                 input);
     }
 
@@ -244,7 +244,7 @@ class PaymentInputServiceTest {
         var invalid = command(
                 PaymentMethod.JSAPI,
                 new ChannelIdentityInteractionDTO(
-                        Channel.ALIPAY, "synthetic-open-id", "application", PayerIdentityType.OPEN_ID));
+                        PaymentBrand.ALIPAY, "synthetic-open-id", "application", PayerIdentityType.OPEN_ID));
         assertSame(
                 INVALID_ARGUMENT,
                 assertThrows(CommonException.class, () -> service.prepare(invalid))
@@ -477,7 +477,7 @@ class PaymentInputServiceTest {
                         q.amountMinor(),
                         q.currency(),
                         q.inputKey(),
-                        new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.PAYMENT_CODE)))) {
+                        new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.PAYMENT_CODE)))) {
             assertSame(
                     IDEMPOTENCY_CONFLICT,
                     assertThrows(CommonException.class, () -> service.lookup(changed))

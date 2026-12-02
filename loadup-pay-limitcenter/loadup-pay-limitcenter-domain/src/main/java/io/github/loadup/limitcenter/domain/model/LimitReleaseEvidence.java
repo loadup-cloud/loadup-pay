@@ -21,7 +21,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 
 /** A trusted final payment outcome, not a timeout or a caller's claim. */
 public record LimitReleaseEvidence(
@@ -29,7 +29,7 @@ public record LimitReleaseEvidence(
     public LimitReleaseEvidence {
         DomainChecks.id(paymentId);
         DomainChecks.id(evidenceId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         require(paymentVersion > 0 && executionFenced, INVALID_ARGUMENT);
     }
 

@@ -21,9 +21,8 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.PaymentResultGateway;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
@@ -31,6 +30,7 @@ import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelTransactionClaimDO;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentChannelReceiptDO;
@@ -127,7 +127,7 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
     }
 
     @Override
-    public Optional<ChannelTransactionClaim> transaction(Channel channel, String scope, String number) {
+    public Optional<ChannelTransactionClaim> transaction(PaymentBrand channel, String scope, String number) {
         // This one exact-key immutable lookup must see financial aliases in other tenants.
         // No collection/list query or outward-facing API bypasses tenant isolation.
         var args = new MapSqlParameterSource("channel", channel.name())

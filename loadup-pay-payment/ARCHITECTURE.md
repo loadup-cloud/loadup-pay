@@ -65,8 +65,9 @@ flowchart TD
 
 统一 ChannelPaymentFacade 在原路由/租户/绑定/能力检查后，以标准 Bulkhead 保护
 query/recover/close/queryRefund/recoverRefund。
-LoadUp ResilienceRegistries 由 payment 业务服务的 runtime core binder 提供，
-`loadup-pay-payment-channel-core` 仅依赖 `loadup-pay-payment-channel-api`。
+`loadup-pay-payment-channel` 引入 LoadUp ResilienceRegistries。Payment 基础设施调用渠道 SPI，
+bootstrap 随基础设施加载同一个 JAR 中的公共策略、支付宝和微信自动配置。
+应用层和领域层使用 `loadup-pay-payment-execution` 中的执行类型与 Payment 自己的 Gateway。
 每个 Channel 共用一个 payment-channel-recovery-<channel> 实例，部署配置默认各 16、等待 0ms；非零等待在装配时拒绝。
 使用原生许可/释放，满额在 Provider 前抛 CHANNEL_RECOVERY_BUSY，finally 归还名额，不创建线程池或任何新的金融请求。
 

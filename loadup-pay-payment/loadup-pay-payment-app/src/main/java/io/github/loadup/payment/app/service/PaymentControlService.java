@@ -23,8 +23,8 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
@@ -335,7 +335,7 @@ public class PaymentControlService implements PaymentControlFacade {
             DomainChecks.id(command.payeeMerchantId());
             DomainChecks.text(command.inputKey(), 128);
             DomainChecks.positive(command.amountMinor());
-            ChannelAmounts.cnyAmount(command.amountMinor(), command.currency());
+            PaymentAmounts.cnyAmount(command.amountMinor(), command.currency());
             var close = converter.toInputExpiryClose(command);
             var observedReceipt = store.findReceipt("PAYMENT_CLOSE", command.paymentId(), close.requestKey());
             // Coordinate with acceptance/Y2: parent -> child gate -> payment -> input.

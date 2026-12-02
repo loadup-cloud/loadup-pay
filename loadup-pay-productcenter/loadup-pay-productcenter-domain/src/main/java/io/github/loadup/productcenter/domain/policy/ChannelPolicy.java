@@ -15,9 +15,9 @@
  */
 package io.github.loadup.productcenter.domain.policy;
 
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,7 +30,7 @@ public record ChannelPolicy(List<Capability> capabilities, String routingProfile
         capabilities = List.copyOf(capabilities);
     }
 
-    public record Capability(Channel channel, AccessMode accessMode, Set<PaymentMethod> methods) {
+    public record Capability(PaymentBrand channel, AccessMode accessMode, Set<PaymentMethod> methods) {
         public Capability {
             PolicyChecks.require(channel != null && accessMode != null && methods != null && !methods.isEmpty());
             methods = Collections.unmodifiableSet(EnumSet.copyOf(methods));

@@ -15,13 +15,13 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelTransactionClaimDO;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentChannelReceiptDO;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentOrderDO;
@@ -67,9 +67,8 @@ public interface PaymentResultStorageConverter {
     @Mapping(target = "identity", source = "identity")
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     ChannelTransactionClaim toClaim(ChannelTransactionClaimDO row, ChannelPaymentIdentity identity);
 
     @Mapping(target = "paymentId", source = "identity.paymentId")
@@ -86,9 +85,8 @@ public interface PaymentResultStorageConverter {
 
     @Mapping(
             target = "succeededAmount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getSucceededMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getSucceededMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "version", source = "rowVersion")
     @Mapping(target = "reserve", ignore = true)
     PaymentRefundCapacity toCapacity(PaymentRefundCapacityDO row);

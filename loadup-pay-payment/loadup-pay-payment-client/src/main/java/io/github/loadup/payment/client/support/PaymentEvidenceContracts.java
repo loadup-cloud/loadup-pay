@@ -15,7 +15,7 @@
  */
 package io.github.loadup.payment.client.support;
 
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 
@@ -24,7 +24,7 @@ public final class PaymentEvidenceContracts {
 
     public static PaymentStatementDTO statement(PaymentStatementDTO value) {
         PaymentCaptureContracts.require(value != null
-                && value.channel() == Channel.WECHAT
+                && value.channel() == PaymentBrand.WECHAT
                 && value.billDate() != null
                 && value.billDate().getYear() >= 1970
                 && value.billDate().getYear() <= 9998

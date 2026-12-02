@@ -13,6 +13,7 @@
     <description>Neutral cross-service contracts shared by Pay producers and consumers.</description>
     <modules>
         <module>loadup-pay-contracts-commercial</module>
+        <module>loadup-pay-contracts-payment</module>
         <module>loadup-pay-contracts-events</module>
     </modules>
 </project>

@@ -15,13 +15,13 @@
  */
 package io.github.loadup.payment.domain.gateway;
 
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -34,7 +34,7 @@ public interface PaymentResultGateway {
     void recordAnomaly(PaymentResultAnomaly anomaly);
 
     /** Exact global immutable financial key. Internal only; never expose another tenant's claim. */
-    Optional<ChannelTransactionClaim> transaction(Channel channel, String accountScopeHash, String transactionNo);
+    Optional<ChannelTransactionClaim> transaction(PaymentBrand channel, String accountScopeHash, String transactionNo);
 
     Optional<ChannelTransactionClaim> attemptClaim(String attemptId);
 

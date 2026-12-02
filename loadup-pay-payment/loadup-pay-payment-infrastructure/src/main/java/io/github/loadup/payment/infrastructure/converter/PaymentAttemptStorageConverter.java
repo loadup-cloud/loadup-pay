@@ -15,11 +15,11 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentAttemptDO;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -30,9 +30,8 @@ public interface PaymentAttemptStorageConverter {
     @Mapping(target = "binding", source = "binding")
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "beginSubmission", ignore = true)
     @Mapping(target = "closeBeforeSubmission", ignore = true)
     @Mapping(target = "id", source = "row.id")

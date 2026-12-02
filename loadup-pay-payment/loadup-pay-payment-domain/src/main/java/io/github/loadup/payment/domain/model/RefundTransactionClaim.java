@@ -18,8 +18,8 @@ package io.github.loadup.payment.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -39,7 +39,7 @@ public record RefundTransactionClaim(
         Objects.requireNonNull(original);
         DomainChecks.text(channelRefundNo, 64);
         DomainChecks.text(originalChannelTransactionNo, 128);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         DomainChecks.positive(amount.getCent());
         DomainChecks.text(channelRefundTransactionNo, 128);
         Objects.requireNonNull(succeededAt);

@@ -25,9 +25,9 @@ import io.github.loadup.acquire.app.model.productcenter.dto.terms.NotificationTe
 import io.github.loadup.acquire.app.model.productcenter.dto.terms.OrderTermsDTO;
 import io.github.loadup.acquire.app.model.productcenter.dto.terms.PaymentTermsDTO;
 import io.github.loadup.acquire.app.model.productcenter.dto.terms.RefundTermsDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.infrastructure.model.PaymentIntentSnapshot;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import java.time.OffsetDateTime;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;

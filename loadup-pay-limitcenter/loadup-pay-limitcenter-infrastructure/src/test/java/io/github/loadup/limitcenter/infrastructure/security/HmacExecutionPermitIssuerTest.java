@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
 import io.github.loadup.limitcenter.domain.model.LimitReservation;
 import io.github.loadup.limitcenter.domain.model.StoredLimitReservation;
@@ -43,7 +43,7 @@ class HmacExecutionPermitIssuerTest {
                         "payment",
                         "order",
                         "merchant",
-                        ChannelAmounts.cnyAmount(amount, "CNY"),
+                        PaymentAmounts.cnyAmount(amount, "CNY"),
                         "policy",
                         1,
                         now.minusHours(1),

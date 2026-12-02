@@ -24,8 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
@@ -35,6 +33,8 @@ import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.realtime.app.converter.TradeProjectionConverter;
 import io.github.loadup.realtime.app.security.RealtimeActor;
 import io.github.loadup.realtime.app.security.RealtimeActorProvider;
@@ -229,7 +229,7 @@ class ProjectionPersistenceIT {
                 assertNull(data.channel());
                 assertNull(data.accessMode());
             } else {
-                assertEquals(Channel.WECHAT, data.channel());
+                assertEquals(PaymentBrand.WECHAT, data.channel());
                 assertEquals(AccessMode.DIRECT, data.accessMode());
             }
         }
@@ -265,7 +265,7 @@ class ProjectionPersistenceIT {
                 1000L,
                 "CNY",
                 state,
-                state == PaymentState.INIT ? null : Channel.WECHAT,
+                state == PaymentState.INIT ? null : PaymentBrand.WECHAT,
                 state == PaymentState.INIT ? null : AccessMode.DIRECT,
                 BusinessTime.external(AT.minusMinutes(1)),
                 state == PaymentState.SUCCEEDED ? BusinessTime.external(AT) : null,
@@ -309,7 +309,7 @@ class ProjectionPersistenceIT {
                                 1000,
                                 "CNY",
                                 changed ? PaymentState.UNKNOWN : PaymentState.PROCESSING,
-                                Channel.WECHAT,
+                                PaymentBrand.WECHAT,
                                 AccessMode.DIRECT,
                                 BusinessTime.external(AT.minusMinutes(1)),
                                 null,

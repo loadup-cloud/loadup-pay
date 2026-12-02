@@ -22,9 +22,8 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.RefundResultGateway;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
@@ -32,6 +31,7 @@ import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import io.github.loadup.payment.infrastructure.converter.RefundResultStorageConverter;
 import io.github.loadup.payment.infrastructure.converter.RefundStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAllocationPlanDO;
@@ -191,7 +191,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
     }
 
     @Override
-    public Optional<RefundTransactionClaim> transaction(Channel channel, String scope, String number) {
+    public Optional<RefundTransactionClaim> transaction(PaymentBrand channel, String scope, String number) {
         writable();
         // One exact immutable financial key must see aliases across tenants. Never expose this lookup
         // as an API.

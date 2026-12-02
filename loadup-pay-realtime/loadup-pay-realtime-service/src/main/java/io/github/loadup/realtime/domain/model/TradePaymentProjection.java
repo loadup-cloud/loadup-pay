@@ -22,9 +22,9 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
@@ -35,7 +35,7 @@ public record TradePaymentProjection(
         String payeeMerchantId,
         Money amount,
         String state,
-        Channel channel,
+        PaymentBrand channel,
         AccessMode accessMode,
         LocalDateTime initiatedAt,
         LocalDateTime succeededAt,
@@ -45,7 +45,7 @@ public record TradePaymentProjection(
         DomainChecks.id(paymentId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         Objects.requireNonNull(source);
         Objects.requireNonNull(snapshotAt);
         Objects.requireNonNull(initiatedAt);

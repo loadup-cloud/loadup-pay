@@ -22,7 +22,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.LocalDateTime;
 
 /** Every accepted command field is frozen independently of a caller-supplied digest. */
@@ -40,7 +40,7 @@ public record AdmissionIntent(
         DomainChecks.text(productScopeKey, 128);
         require(requestDigest != null && requestDigest.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
         require(callerScopeHash != null && callerScopeHash.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         require(amount.getCent() > 0, INVALID_ARGUMENT);
         require(requestedDueAt == null || requestedDueAt.getNano() % 1000 == 0, INVALID_ARGUMENT);
     }

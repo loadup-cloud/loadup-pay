@@ -24,7 +24,6 @@ import io.github.loadup.acquire.app.model.productcenter.dto.OrderAdmissionDTO;
 import io.github.loadup.acquire.app.model.productcenter.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.acquire.domain.model.OrderPaymentAllocation;
@@ -32,6 +31,7 @@ import io.github.loadup.acquire.domain.model.PaymentIntent;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -43,9 +43,8 @@ public interface PaymentInitiationConverter {
 
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(command.amountMinor(),"
-                            + " currency))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(command.amountMinor(),"
+                    + " currency))")
     PaymentIntent toIntent(
             PaymentStartCommand command,
             String allocationId,

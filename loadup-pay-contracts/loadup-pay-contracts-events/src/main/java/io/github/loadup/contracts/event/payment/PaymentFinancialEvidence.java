@@ -21,7 +21,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -58,7 +58,7 @@ public record PaymentFinancialEvidence(
             DomainChecks.id(activeAttemptId);
         }
         Objects.requireNonNull(initiatedAt);
-        ChannelAmounts.cnyAmount(amountMinor, currency);
+        PaymentAmounts.cnyAmount(amountMinor, currency);
         require(
                 schemaVersion == 1
                         && paymentVersion > 0

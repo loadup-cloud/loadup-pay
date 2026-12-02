@@ -15,7 +15,6 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundOrder;
@@ -23,6 +22,7 @@ import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.RefundRequestReference;
 import io.github.loadup.payment.domain.model.StoredRefundChild;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAllocationPlanDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
@@ -38,9 +38,8 @@ public interface RefundStorageConverter {
 
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "version", source = "row.rowVersion")
     @Mapping(target = "apply", ignore = true)
     RefundRequest toRequest(RefundRequestDO row, List<RefundOrder> children);
@@ -51,9 +50,8 @@ public interface RefundStorageConverter {
 
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "version", source = "rowVersion")
     @Mapping(target = "recordOutcome", ignore = true)
     RefundOrder toRefund(RefundOrderDO row);

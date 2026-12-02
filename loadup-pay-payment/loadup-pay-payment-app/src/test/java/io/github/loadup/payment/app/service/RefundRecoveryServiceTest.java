@@ -36,7 +36,6 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
@@ -47,6 +46,7 @@ import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.model.StoredRefundChild;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;

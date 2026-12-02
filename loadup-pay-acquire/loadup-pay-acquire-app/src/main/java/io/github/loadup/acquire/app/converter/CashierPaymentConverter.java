@@ -24,13 +24,11 @@ import io.github.loadup.acquire.client.dto.CashierPaymentDTO;
 import io.github.loadup.acquire.client.dto.CashierPaymentRecoveryDTO;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
-import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
-import io.github.loadup.components.payment.channel.api.model.ChannelH5Input;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -47,9 +45,7 @@ public interface CashierPaymentConverter {
 
     @Mapping(target = "channel", source = "channel")
     @Mapping(target = "method", constant = "H5")
-    PaymentChoiceDTO toH5Choice(Channel channel);
-
-    H5SceneInteractionDTO toInteraction(ChannelH5Input value);
+    PaymentChoiceDTO toH5Choice(PaymentBrand channel);
 
     @Mapping(target = "interaction", source = "interaction")
     PaymentStartCommand toStart(CashierPaymentStartCommand command, PaymentInteractionDTO interaction);

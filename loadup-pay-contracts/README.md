@@ -11,6 +11,7 @@
 | 消费方 `client.dto.<provider>` | 消费方公开接口自身需要的表示，不向上游暴露远端 Java 类型 |
 | 消费方 `app.model.<provider>` | 应用端口、持久化快照、业务编排所需的本地模型 |
 | `pay-contracts-commercial` | 产品与收单共享的不可变商业合约引用 |
+| `loadup-pay-contracts-payment` | 支付品牌、支付方式、接入模式、支付选择、付款交互词汇和 CNY 金额约束 |
 | `pay-contracts-events` | 按发布方组织的集成事件和事件生命周期枚举 |
 
 `pay-contracts-events` 只保留七个事件记录及三个公开事件状态枚举，包名为
@@ -21,7 +22,7 @@
 
 - client 不依赖 domain、应用实现或其他 Pay 服务 client。
 - app/domain 不导入其他 Pay 服务 client；消费方基础设施负责处理远端协议。
-- 事件工件不依赖服务的 client/domain，也不依赖渠道 API；渠道枚举与金额策略直接引用 `loadup-pay-payment-channel-contracts`。
+- 事件工件引用 `loadup-pay-contracts-payment` 中的支付类型与金额规则。渠道执行、凭据和协议归 Payment 内部。
 - 使用同一个 reactor 发布版本；包名、类型和调用方按当前模型同步维护，不保留兼容别名或历史适配层。
 
 本地模型与远端模型的字段可以独立演进；调整远端协议时，更新对应基础设施 Converter 以及请求/响应测试。

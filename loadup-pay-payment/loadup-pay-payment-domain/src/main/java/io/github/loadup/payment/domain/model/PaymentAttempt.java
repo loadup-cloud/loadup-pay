@@ -25,11 +25,11 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import java.util.Objects;
 import java.util.Set;
 
@@ -48,7 +48,7 @@ public record PaymentAttempt(
         DomainChecks.id(id);
         DomainChecks.id(paymentId);
         DomainChecks.text(channelRequestNo, 64);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         Objects.requireNonNull(binding);
         Objects.requireNonNull(method);
         Objects.requireNonNull(state);

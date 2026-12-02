@@ -17,7 +17,7 @@ package io.github.loadup.payment.client.support;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
 import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import io.github.loadup.payment.client.enums.PaymentCaptureState;
@@ -36,7 +36,7 @@ public final class PaymentCaptureContracts {
     public static PaymentCaptureDTO capture(PaymentCaptureDTO value) {
         require(value != null);
         text(value.captureId(), 64);
-        require(value.channel() == Channel.WECHAT
+        require(value.channel() == PaymentBrand.WECHAT
                 && value.billDate() != null
                 && value.billDate().getYear() >= 1970
                 && value.billDate().getYear() <= 9998

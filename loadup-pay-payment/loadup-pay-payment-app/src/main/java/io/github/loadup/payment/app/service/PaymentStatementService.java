@@ -27,18 +27,17 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPP
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.error.ChannelResultCodeEnum;
-import io.github.loadup.components.payment.channel.api.facade.ChannelStatementFacade;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelStatementRequest;
-import io.github.loadup.components.payment.channel.api.model.ChannelStatementScope;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelStatement;
 import io.github.loadup.payment.app.converter.PaymentStatementConverter;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.facade.PaymentStatementFacade;
 import io.github.loadup.payment.client.query.PaymentStatementQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
+import io.github.loadup.payment.domain.gateway.PaymentStatementGateway;
+import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.model.ChannelStatementRequest;
+import io.github.loadup.payment.execution.model.ChannelStatementScope;
+import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -48,7 +47,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PaymentStatementService implements PaymentStatementFacade {
     private final PaymentActorProvider actors;
     private final ChannelBindingGateway bindings;
-    private final ChannelStatementFacade channels;
+    private final PaymentStatementGateway channels;
     private final PaymentAcceptanceTransactions transactions;
     private final PaymentStatementConverter converter;
     private final Validator validator;
@@ -57,7 +56,7 @@ public class PaymentStatementService implements PaymentStatementFacade {
     public PaymentStatementService(
             PaymentActorProvider actors,
             ChannelBindingGateway bindings,
-            ChannelStatementFacade channels,
+            PaymentStatementGateway channels,
             PaymentAcceptanceTransactions transactions,
             PaymentStatementConverter converter,
             Validator validator,
@@ -101,7 +100,7 @@ public class PaymentStatementService implements PaymentStatementFacade {
                     query.maxBytes());
             final VerifiedChannelStatement source;
             try {
-                source = channels.download(new ChannelExecutionContext(binding), request);
+                source = channels.download(binding, request);
             } catch (CommonException failure) {
                 throw translate(failure);
             }

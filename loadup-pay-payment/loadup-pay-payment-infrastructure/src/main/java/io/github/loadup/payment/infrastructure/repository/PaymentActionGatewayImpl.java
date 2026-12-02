@@ -22,11 +22,11 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.codec.ChannelActionCodec;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentAction;
 import io.github.loadup.payment.domain.gateway.PaymentActionGateway;
 import io.github.loadup.payment.domain.model.PaymentActionSource;
 import io.github.loadup.payment.domain.model.StoredPaymentAction;
+import io.github.loadup.payment.execution.codec.ChannelActionCodec;
+import io.github.loadup.payment.execution.model.ChannelPaymentAction;
 import io.github.loadup.payment.infrastructure.converter.PaymentActionStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentActionDO;
 import java.time.Clock;

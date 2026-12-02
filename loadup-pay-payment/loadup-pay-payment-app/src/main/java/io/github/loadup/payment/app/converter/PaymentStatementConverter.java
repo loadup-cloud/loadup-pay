@@ -15,9 +15,9 @@
  */
 package io.github.loadup.payment.app.converter;
 
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelStatement;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
+import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

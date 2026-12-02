@@ -15,11 +15,11 @@
  */
 package io.github.loadup.payment.domain.gateway;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.domain.model.RoutableChannelBinding;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,7 +30,7 @@ import java.util.Set;
 public interface ChannelBindingGateway {
     /** Lock route heads in a stable order before selecting a new attempt's immutable binding. */
     List<RoutableChannelBinding> lockActive(
-            String payeeMerchantId, Channel channel, Set<AccessMode> allowedModes, PaymentMethod method);
+            String payeeMerchantId, PaymentBrand channel, Set<AccessMode> allowedModes, PaymentMethod method);
 
     Optional<ChannelBindingRevision> findRevision(String bindingRevisionId);
 }

@@ -15,9 +15,9 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAcceptanceDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -30,9 +30,8 @@ public interface RefundAcceptanceStorageConverter {
     @Mapping(target = "original", source = "row")
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     RefundAcceptanceEvidence toModel(RefundAcceptanceDO row);
 
     @Mapping(target = "id", source = "value.refundId")

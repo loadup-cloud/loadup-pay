@@ -20,9 +20,6 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentCloseEvidenceConverter;
 import io.github.loadup.payment.app.model.PaymentResultApplication;
@@ -32,6 +29,9 @@ import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentCloseEvidenceGateway;
 import io.github.loadup.payment.domain.model.PaymentCloseEvidence;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

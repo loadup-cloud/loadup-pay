@@ -16,8 +16,6 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRecovery;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.app.model.limitcenter.command.LimitBeginExecutionCommand;
 import io.github.loadup.payment.app.model.limitcenter.command.LimitExecutionVerifyCommand;
@@ -27,6 +25,8 @@ import io.github.loadup.payment.client.dto.terms.LimitPolicyRefDTO;
 import io.github.loadup.payment.domain.model.RiskConsultation;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;

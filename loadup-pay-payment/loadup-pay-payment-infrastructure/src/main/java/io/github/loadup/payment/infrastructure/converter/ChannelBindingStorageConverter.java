@@ -15,13 +15,13 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelBindingChangeReceiptDO;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelBindingRevisionDO;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelMerchantBindingDO;
@@ -65,15 +65,15 @@ public interface ChannelBindingStorageConverter {
     @Mapping(
             target = "paymentCodeEnabled",
             expression =
-                    "java(value.binding().capabilities().contains(io.github.loadup.components.payment.channel.contract.PaymentMethod.PAYMENT_CODE))")
+                    "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.PAYMENT_CODE))")
     @Mapping(
             target = "jsapiEnabled",
             expression =
-                    "java(value.binding().capabilities().contains(io.github.loadup.components.payment.channel.contract.PaymentMethod.JSAPI))")
+                    "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.JSAPI))")
     @Mapping(
             target = "h5Enabled",
             expression =
-                    "java(value.binding().capabilities().contains(io.github.loadup.components.payment.channel.contract.PaymentMethod.H5))")
+                    "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.H5))")
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     ChannelBindingRevisionDO toRevisionDO(StoredChannelBindingRevision value, String identityPayload);

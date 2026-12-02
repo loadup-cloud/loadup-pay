@@ -45,7 +45,6 @@ import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.dto.PaymentRecoveryDTO;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
 import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.client.enums.PaymentInteractionKind;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
@@ -56,11 +55,12 @@ import io.github.loadup.acquire.client.facade.PaymentRecoveryFacade;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.Set;
@@ -92,7 +92,7 @@ class DirectPaymentServiceTest {
             recovery,
             context.getBean(DirectPaymentConverter.class),
             validation.getValidator());
-    final PaymentChoiceDTO choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+    final PaymentChoiceDTO choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     final DirectPayCommand command = new DirectPayCommand(
             "merchant",
             "M001",

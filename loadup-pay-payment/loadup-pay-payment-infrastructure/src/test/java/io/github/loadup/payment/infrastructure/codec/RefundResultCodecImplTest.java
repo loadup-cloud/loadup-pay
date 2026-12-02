@@ -24,12 +24,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
@@ -55,11 +55,11 @@ class RefundResultCodecImplTest {
         return new RefundObservation(
                 "refund",
                 new ChannelPaymentIdentity(
-                        "payment", "attempt", Channel.WECHAT, "revision", "a".repeat(64), "payment-request"),
+                        "payment", "attempt", PaymentBrand.WECHAT, "revision", "a".repeat(64), "payment-request"),
                 "refund-request",
                 originalTransaction,
                 ChannelRefundOutcome.Kind.SUCCEEDED,
-                ChannelAmounts.cnyAmount(amount, "CNY"),
+                PaymentAmounts.cnyAmount(amount, "CNY"),
                 refundTransaction,
                 LocalDateTime.of(2026, 10, 23, 12, 0, 0, 123456789),
                 RefundObservation.Source.CALLBACK,

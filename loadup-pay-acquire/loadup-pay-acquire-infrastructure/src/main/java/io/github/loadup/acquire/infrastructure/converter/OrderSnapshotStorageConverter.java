@@ -26,9 +26,8 @@ public interface OrderSnapshotStorageConverter {
     @Mapping(target = "orderId", source = "id")
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     @Mapping(target = "paidMinor", source = "paidAmountMinor")
     @Mapping(target = "reservedMinor", source = "paymentReservedMinor")
     @Mapping(target = "orderCreatedAt", source = "createdAt")

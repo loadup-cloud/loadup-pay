@@ -20,9 +20,9 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
 import io.github.loadup.payment.client.enums.PaymentVerificationDisposition;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 
 /**
  * Local snapshot only. At most one target is present; missing coverage has no invented amounts or

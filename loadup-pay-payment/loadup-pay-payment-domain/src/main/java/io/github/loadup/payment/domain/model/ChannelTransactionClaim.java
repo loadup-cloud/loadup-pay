@@ -18,8 +18,8 @@ package io.github.loadup.payment.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -34,7 +34,7 @@ public record ChannelTransactionClaim(
     public ChannelTransactionClaim {
         DomainChecks.id(id);
         Objects.requireNonNull(identity);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         DomainChecks.positive(amount.getCent());
         DomainChecks.text(channelTransactionNo, 128);
         Objects.requireNonNull(succeededAt);

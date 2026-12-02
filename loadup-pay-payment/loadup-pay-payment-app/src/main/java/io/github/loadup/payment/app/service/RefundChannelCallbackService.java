@@ -22,17 +22,17 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationAcknowledgement;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationInput;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.payment.app.converter.RefundCallbackObservationConverter;
 import io.github.loadup.payment.app.port.ChannelCallbackEndpointResolver;
+import io.github.loadup.payment.app.port.RefundChannelCallbackFacade;
 import io.github.loadup.payment.app.port.RefundResultCodec;
-import io.github.loadup.payment.client.facade.RefundChannelCallbackFacade;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelNotificationGateway;
 import io.github.loadup.payment.domain.gateway.RefundCallbackTargetGateway;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
+import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
+import io.github.loadup.payment.execution.model.ChannelNotificationInput;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;

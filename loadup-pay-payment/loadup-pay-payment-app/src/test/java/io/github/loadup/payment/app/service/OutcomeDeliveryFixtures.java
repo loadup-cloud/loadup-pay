@@ -17,7 +17,6 @@ package io.github.loadup.payment.app.service;
 
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
@@ -27,6 +26,7 @@ import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.RiskDecisionType;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 
 final class OutcomeDeliveryFixtures {
     static PaymentDeliverySnapshot snapshot(boolean succeeded, boolean consulted, String type) {

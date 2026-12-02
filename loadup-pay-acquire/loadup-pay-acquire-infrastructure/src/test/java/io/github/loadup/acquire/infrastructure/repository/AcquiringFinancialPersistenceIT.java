@@ -55,7 +55,6 @@ import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
 import io.github.loadup.acquire.client.dto.payment.NoInteractionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.PaymentOutcomeGateway;
@@ -67,13 +66,14 @@ import io.github.loadup.acquire.infrastructure.converter.OrderCreationStorageCon
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
 import io.github.loadup.testify.starter.fixture.TestifyTest;
@@ -326,7 +326,7 @@ class AcquiringFinancialPersistenceIT {
                 fixture.stored().order().id(),
                 "original-action",
                 minor,
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 new NoInteractionDTO());
     }
 

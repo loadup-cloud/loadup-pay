@@ -21,11 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.commercial.ContractReference;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.productcenter.app.model.CompiledAcquiringTerms;
 import io.github.loadup.productcenter.app.model.EncodedAcquiringTerms;
 import io.github.loadup.productcenter.app.support.ContractCodec;
@@ -95,8 +95,8 @@ class CompiledTermsCodecImplTest {
     private List<ChannelCapabilityDTO> capabilities() {
         return List.of(
                 new ChannelCapabilityDTO(
-                        Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5, PaymentMethod.JSAPI)),
-                new ChannelCapabilityDTO(Channel.ALIPAY, AccessMode.SERVICE_PROVIDER, Set.of(PaymentMethod.H5)));
+                        PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5, PaymentMethod.JSAPI)),
+                new ChannelCapabilityDTO(PaymentBrand.ALIPAY, AccessMode.SERVICE_PROVIDER, Set.of(PaymentMethod.H5)));
     }
 
     private CompiledAcquiringTerms compiled(AcquiringTermsDTO terms, String contract) {
@@ -116,7 +116,7 @@ class CompiledTermsCodecImplTest {
                 "merchant",
                 "scope",
                 "a".repeat(64),
-                ChannelAmounts.cnyAmount(100, "CNY"),
+                PaymentAmounts.cnyAmount(100, "CNY"),
                 null,
                 "b".repeat(64));
         var admission = new OrderAdmission(

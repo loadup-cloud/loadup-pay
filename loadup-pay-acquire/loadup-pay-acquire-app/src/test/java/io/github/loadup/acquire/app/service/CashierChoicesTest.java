@@ -26,11 +26,11 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.acquire.app.port.CashierCapabilities;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -39,8 +39,8 @@ class CashierChoicesTest {
     void hostedCatalogIsIntersectedWithTheFrozenContractAndTerminalOrdersHaveNoChoices() {
         var hosted = mock(CashierCapabilities.class);
         var codec = mock(OrderCreationCodec.class);
-        var wechat = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
-        var alipay = new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.H5);
+        var wechat = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
+        var alipay = new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5);
         when(hosted.choices()).thenReturn(Set.of(wechat, alipay));
         when(codec.decodeAdmission(anyString(), anyString())).thenReturn(admission());
         var choices = new CashierChoices(hosted, codec);

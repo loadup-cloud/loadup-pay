@@ -23,9 +23,9 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
@@ -38,7 +38,7 @@ public record PaymentInput(
         String payeeMerchantId,
         Money amount,
         String inputKey,
-        Channel channel,
+        PaymentBrand channel,
         PaymentMethod method,
         String callerServiceId,
         String fingerprintKeyId,
@@ -62,7 +62,7 @@ public record PaymentInput(
         DomainChecks.id(fingerprintKeyId);
         DomainChecks.text(encryptionKey, 128);
         DomainChecks.text(ciphertext, 65536);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         DomainChecks.positive(amount.getCent());
         Objects.requireNonNull(channel);
         Objects.requireNonNull(method);

@@ -34,14 +34,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.PaymentVerificationConverter;
 import io.github.loadup.payment.app.model.PaymentVerificationTarget;
 import io.github.loadup.payment.app.port.PaymentVerificationTargetReader;
@@ -51,6 +44,13 @@ import io.github.loadup.payment.client.enums.PaymentVerificationDisposition;
 import io.github.loadup.payment.client.enums.PaymentVerificationOutcome;
 import io.github.loadup.payment.client.query.PaymentVerificationQuery;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
@@ -87,7 +87,7 @@ class PaymentVerificationServiceTest {
             clock,
             "reconciliation");
     final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
-            "payment", "attempt", Channel.WECHAT, "old-revision", "a".repeat(64), "original-request");
+            "payment", "attempt", PaymentBrand.WECHAT, "old-revision", "a".repeat(64), "original-request");
     final Money amount = Money.ofMinor(100L, "CNY");
     final ChannelPaymentTarget target = new ChannelPaymentTarget(identity, amount);
     final PaymentVerificationQuery query = query(PaymentLedgerKind.PAYMENT);
@@ -220,7 +220,7 @@ class PaymentVerificationServiceTest {
     PaymentVerificationQuery query(PaymentLedgerKind kind) {
         return new PaymentVerificationQuery(
                 "source-request",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 "a".repeat(64),
                 kind,
                 "original-request",

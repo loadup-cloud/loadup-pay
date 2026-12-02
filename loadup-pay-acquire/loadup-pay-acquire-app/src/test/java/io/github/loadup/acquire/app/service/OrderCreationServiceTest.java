@@ -73,7 +73,6 @@ import io.github.loadup.acquire.app.security.AcquireActor;
 import io.github.loadup.acquire.client.command.AcquireOrderCreateCommand;
 import io.github.loadup.acquire.client.command.CheckoutCreateCommand;
 import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.CheckoutSessionState;
 import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
 import io.github.loadup.acquire.client.enums.PaymentInteractionKind;
@@ -89,9 +88,10 @@ import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
@@ -171,7 +171,7 @@ class OrderCreationServiceTest {
                 null,
                 "first-action",
                 4000L,
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 PaymentInteractionKind.H5_SCENE);
     }
 
@@ -368,7 +368,7 @@ class OrderCreationServiceTest {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }

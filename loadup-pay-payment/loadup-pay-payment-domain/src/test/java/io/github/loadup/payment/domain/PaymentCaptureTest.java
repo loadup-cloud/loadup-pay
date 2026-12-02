@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.enums.PaymentCaptureBlocker;
 import io.github.loadup.payment.client.enums.PaymentCaptureState;
 import io.github.loadup.payment.client.enums.PaymentLedgerKind;
@@ -40,7 +40,7 @@ import org.junit.jupiter.api.Test;
 class PaymentCaptureTest {
     final LocalDate day = LocalDate.of(2026, 10, 26);
     final PaymentCaptureScope scope = new PaymentCaptureScope(
-            Channel.WECHAT, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai");
+            PaymentBrand.WECHAT, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai");
     final LocalDateTime readAt = day.plusDays(1).atTime(10, 0);
 
     @Test
@@ -98,7 +98,7 @@ class PaymentCaptureTest {
     @Test
     void dateBoundariesAreChannelProtocolInstantsInTheFrozenSystemZone() {
         var other = new PaymentCaptureScope(
-                Channel.WECHAT, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "America/New_York");
+                PaymentBrand.WECHAT, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "America/New_York");
         assertEquals(day.minusDays(1).atTime(12, 0), other.windowStart());
         assertEquals(day.atTime(12, 0), other.windowEnd());
         assertEquals(day.atStartOfDay(), scope.windowStart());
@@ -125,9 +125,9 @@ class PaymentCaptureTest {
         assertThrows(
                 DomainViolation.class,
                 () -> new PaymentCaptureScope(
-                        Channel.ALIPAY, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai"));
+                        PaymentBrand.ALIPAY, "a".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai"));
         var other = new PaymentCaptureScope(
-                Channel.WECHAT, "b".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai");
+                PaymentBrand.WECHAT, "b".repeat(64), day, PaymentCaptureScope.WECHAT_ALL, "Asia/Shanghai");
         assertThrows(
                 DomainViolation.class,
                 () -> initial()

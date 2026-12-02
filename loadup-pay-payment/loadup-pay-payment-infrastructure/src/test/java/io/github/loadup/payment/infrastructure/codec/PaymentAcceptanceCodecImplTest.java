@@ -23,12 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.terms.AcquiringTermsDTO;
 import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.payment.client.dto.terms.ChannelCapabilityDTO;
@@ -88,7 +88,7 @@ class PaymentAcceptanceCodecImplTest {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }
@@ -109,7 +109,7 @@ class PaymentAcceptanceCodecImplTest {
                 9007199254740993L,
                 "CNY",
                 "a".repeat(64),
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 "prepared-input",
                 new AdmittedOrderTermsDTO(
                         "admission",
@@ -134,7 +134,7 @@ class PaymentAcceptanceCodecImplTest {
                         command.orderId(),
                         command.allocationId(),
                         command.payeeMerchantId(),
-                        ChannelAmounts.cnyAmount(command.amountMinor(), command.currency()),
+                        PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
                         "operation",
                         LocalDateTime.of(2026, 10, 22, 12, 0)),
                 "admission",

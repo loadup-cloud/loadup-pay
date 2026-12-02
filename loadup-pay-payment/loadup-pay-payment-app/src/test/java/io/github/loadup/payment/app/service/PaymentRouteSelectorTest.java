@@ -31,11 +31,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
@@ -45,6 +43,8 @@ import io.github.loadup.payment.domain.model.RoutingProfile;
 import io.github.loadup.payment.domain.model.RoutingProfileSpec;
 import io.github.loadup.payment.domain.model.RoutingRule;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -60,7 +60,7 @@ class PaymentRouteSelectorTest {
     final PaymentRouteSelector selector = new PaymentRouteSelector(bindings, profiles);
 
     RoutingRule rule(String code) {
-        return new RoutingRule(code, Channel.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
+        return new RoutingRule(code, PaymentBrand.WECHAT, AccessMode.DIRECT, PaymentMethod.H5);
     }
 
     RoutingProfile profile(String merchant, List<RoutingRule> rules) {
@@ -78,7 +78,7 @@ class PaymentRouteSelectorTest {
         var binding = new ChannelBindingRevision(
                 "revision-" + code,
                 "merchant",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 "a".repeat(64),
                 "credential",
@@ -240,7 +240,7 @@ class PaymentRouteSelectorTest {
 
     @Test
     void profileCannotExpandTheFrozenContractAccessMode() {
-        var rule = new RoutingRule("provider", Channel.WECHAT, AccessMode.SERVICE_PROVIDER, PaymentMethod.H5);
+        var rule = new RoutingRule("provider", PaymentBrand.WECHAT, AccessMode.SERVICE_PROVIDER, PaymentMethod.H5);
         when(profiles.find("routing-v1")).thenReturn(Optional.of(profile("merchant", List.of(rule))));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         assertSame(

@@ -40,9 +40,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.ChannelBindingConverter;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
 import io.github.loadup.payment.app.security.PaymentActor;
@@ -106,7 +106,7 @@ class ChannelBindingServiceTest {
         return new ChannelBindingPublishCommand(
                 "merchant",
                 "primary",
-                Channel.ALIPAY,
+                PaymentBrand.ALIPAY,
                 AccessMode.DIRECT,
                 new AlipayAccountIdentityDTO("app", "seller", null, null, null),
                 "signing-reference",
@@ -257,7 +257,7 @@ class ChannelBindingServiceTest {
         var invalid = new ChannelBindingPublishCommand(
                 "merchant",
                 "primary",
-                Channel.ALIPAY,
+                PaymentBrand.ALIPAY,
                 AccessMode.DIRECT,
                 new AlipayAccountIdentityDTO("app", "seller", null, "merchant-authorization", "v1"),
                 "signing-reference",
@@ -278,7 +278,7 @@ class ChannelBindingServiceTest {
         var invalid = new ChannelBindingPublishCommand(
                 "merchant",
                 "primary",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 AccessMode.DIRECT,
                 new AlipayAccountIdentityDTO("app", "seller", null, null, null),
                 "signing-reference",

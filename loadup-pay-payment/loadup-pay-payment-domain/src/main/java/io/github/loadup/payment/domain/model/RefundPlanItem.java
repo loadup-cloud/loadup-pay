@@ -21,12 +21,12 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 
 public record RefundPlanItem(int sequenceNo, String paymentId, Money amount) {
     public RefundPlanItem {
         DomainChecks.id(paymentId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         require(sequenceNo > 0 && amount.getCent() > 0, INVALID_ARGUMENT);
     }
 

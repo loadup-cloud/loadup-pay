@@ -22,16 +22,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import io.github.loadup.acquire.client.command.AcquireOrderCreateCommand;
 import io.github.loadup.acquire.client.command.CheckoutCreateCommand;
 import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
 import io.github.loadup.acquire.client.enums.PaymentInteractionKind;
 import io.github.loadup.acquire.domain.model.OrderCreateIntent;
 import io.github.loadup.acquire.domain.model.OrderFeePolicy;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
@@ -81,7 +81,7 @@ class OrderCreationCodecImplTest {
 
     @Test
     void directPayMetadataRoundTripBindsFirstActionAndRejectsOtherEntryModes() {
-        var choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+        var choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
         var value = direct("first", 4000L, PaymentInteractionKind.H5_SCENE, choice);
         var payload = codec.encodeDirectPay(value);
         var record = new OrderCreateIntent(
@@ -119,7 +119,7 @@ class OrderCreationCodecImplTest {
                                 "first",
                                 4000L,
                                 value.interactionKind(),
-                                new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.H5))));
+                                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5))));
         var unknown = payload.replace("H5_SCENE", "UNKNOWN_INPUT");
         var corrupt = new OrderCreateIntent(
                 "intent",
@@ -232,7 +232,7 @@ class OrderCreationCodecImplTest {
         var restored = mapper.readValue(payload, OrderFeePolicy.class);
         assertEquals(policy, restored);
         assertEquals(
-                policy.calculate(ChannelAmounts.cnyAmount(9007199254740993L, "CNY")),
-                restored.calculate(ChannelAmounts.cnyAmount(9007199254740993L, "CNY")));
+                policy.calculate(PaymentAmounts.cnyAmount(9007199254740993L, "CNY")),
+                restored.calculate(PaymentAmounts.cnyAmount(9007199254740993L, "CNY")));
     }
 }

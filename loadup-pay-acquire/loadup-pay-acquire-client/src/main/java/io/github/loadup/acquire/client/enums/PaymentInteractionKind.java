@@ -15,7 +15,7 @@
  */
 package io.github.loadup.acquire.client.enums;
 
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentMethod;
 
 /**
  * The input type is immutable metadata; sensitive input values remain in the payment input vault.

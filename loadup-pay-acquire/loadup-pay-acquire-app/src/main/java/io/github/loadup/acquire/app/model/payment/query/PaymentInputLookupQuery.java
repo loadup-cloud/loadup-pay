@@ -15,8 +15,8 @@
  */
 package io.github.loadup.acquire.app.model.payment.query;
 
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

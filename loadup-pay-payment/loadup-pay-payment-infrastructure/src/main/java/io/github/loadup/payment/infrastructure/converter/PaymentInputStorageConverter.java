@@ -26,9 +26,8 @@ import org.mapstruct.Mapping;
 public interface PaymentInputStorageConverter {
     @Mapping(
             target = "amount",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),"
-                            + " row.getCurrency()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
+                    + " row.getCurrency()))")
     PaymentInput toInput(PaymentInputDO row);
 
     @Mapping(target = "amountMinor", source = "value.amount.cent")

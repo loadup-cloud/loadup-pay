@@ -17,15 +17,15 @@ package io.github.loadup.acquire.client.dto.payment;
 
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.api.model.PayerIdentityType;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record ChannelIdentityInteractionDTO(
-        @Schema(description = "Channel") @NotNull Channel channel,
+        @Schema(description = "Channel") @NotNull PaymentBrand channel,
 
         @Schema(
                 description = "Resolved channel payer identifier; never an OAuth authorization code",

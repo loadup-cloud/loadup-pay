@@ -18,16 +18,15 @@ package io.github.loadup.acquire.adapter.security;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
-import io.github.loadup.acquire.app.converter.CashierPaymentConverter;
 import io.github.loadup.acquire.app.port.CashierInteractionProvider;
 import io.github.loadup.acquire.app.security.CashierActor;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
+import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.error.DomainViolation;
-import io.github.loadup.components.payment.channel.api.model.ChannelH5Input;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PayerClientIp;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
 
@@ -35,11 +34,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class RequestCashierInteractionProvider implements CashierInteractionProvider {
     private final HttpServletRequest request;
-    private final CashierPaymentConverter converter;
 
-    public RequestCashierInteractionProvider(HttpServletRequest request, CashierPaymentConverter converter) {
+    public RequestCashierInteractionProvider(HttpServletRequest request) {
         this.request = request;
-        this.converter = converter;
     }
 
     @Override
@@ -47,10 +44,10 @@ public class RequestCashierInteractionProvider implements CashierInteractionProv
         if (choice.method() != PaymentMethod.H5) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        try {
-            return converter.toInteraction(new ChannelH5Input(request.getRemoteAddr(), H5SceneType.WAP));
-        } catch (DomainViolation invalid) {
+        String payerIp = request.getRemoteAddr();
+        if (!PayerClientIp.isValid(payerIp)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
+        return new H5SceneInteractionDTO(payerIp, H5SceneType.WAP);
     }
 }

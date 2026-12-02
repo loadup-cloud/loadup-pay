@@ -16,7 +16,7 @@
 package io.github.loadup.payment.client.query;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -30,7 +30,7 @@ import java.time.LocalDate;
  */
 public record PaymentStatementQuery(
         @NotBlank @Size(max = 64) String bindingRevisionId,
-        @NotNull Channel channel,
+        @NotNull PaymentBrand channel,
         @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String accountScopeHash,
         @NotNull LocalDate billDate,
         @NotBlank @Size(max = 64) String statementProfile,

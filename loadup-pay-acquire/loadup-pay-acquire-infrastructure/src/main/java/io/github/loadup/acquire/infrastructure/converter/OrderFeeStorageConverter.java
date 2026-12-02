@@ -29,11 +29,11 @@ public interface OrderFeeStorageConverter {
     @Mapping(
             target = "baseAmount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getBaseAmountMinor(),row.getCurrency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getBaseAmountMinor(),row.getCurrency()))")
     @Mapping(
             target = "feeAmount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getFeeAmountMinor(),row.getCurrency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getFeeAmountMinor(),row.getCurrency()))")
     @Mapping(target = "policy", source = "policy")
     @Mapping(target = "adjustedMinor", source = "row.adjustedAmountMinor")
     OrderFee toFee(OrderFeeDO row, OrderFeePolicy policy);

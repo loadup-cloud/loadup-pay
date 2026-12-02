@@ -15,13 +15,9 @@
  */
 package io.github.loadup.payment.app.service;
 
-import io.github.loadup.components.payment.channel.api.model.AlipayAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentExecutionGate;
@@ -29,6 +25,10 @@ import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.time.LocalDateTime;
 import java.util.Set;
 
@@ -47,7 +47,7 @@ final class AttemptFixtures {
                 .findFirst()
                 .orElseThrow()
                 .accessMode();
-        ChannelAccountIdentity identity = value.choice().channel() == Channel.WECHAT
+        ChannelAccountIdentity identity = value.choice().channel() == PaymentBrand.WECHAT
                 ? new WechatAccountIdentity("app", "mchid", null, mode == AccessMode.DIRECT ? null : "sub-mchid")
                 : new AlipayAccountIdentity(
                         "app",
@@ -73,7 +73,7 @@ final class AttemptFixtures {
                 "attempt",
                 command.paymentId(),
                 1,
-                ChannelAmounts.cnyAmount(command.amountMinor(), command.currency()),
+                PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
                 binding(),
                 command.choice().method(),
                 "a".repeat(32));
@@ -99,7 +99,7 @@ final class AttemptFixtures {
                 command.orderId(),
                 command.allocationId(),
                 command.payeeMerchantId(),
-                ChannelAmounts.cnyAmount(command.amountMinor(), command.currency()),
+                PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
                 "operation",
                 NOW);
         if (attempted) {

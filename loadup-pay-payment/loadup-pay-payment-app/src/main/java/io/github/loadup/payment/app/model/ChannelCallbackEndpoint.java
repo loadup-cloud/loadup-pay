@@ -17,11 +17,11 @@ package io.github.loadup.payment.app.model;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Objects;
 
 /** Trusted configuration selects the immutable binding; request metadata cannot override it. */
-public record ChannelCallbackEndpoint(Channel channel, String bindingRevisionId) {
+public record ChannelCallbackEndpoint(PaymentBrand channel, String bindingRevisionId) {
     public ChannelCallbackEndpoint {
         Objects.requireNonNull(channel);
         DomainChecks.id(bindingRevisionId);

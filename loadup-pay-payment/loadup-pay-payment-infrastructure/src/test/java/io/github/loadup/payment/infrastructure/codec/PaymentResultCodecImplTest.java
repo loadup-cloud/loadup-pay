@@ -18,11 +18,11 @@ package io.github.loadup.payment.infrastructure.codec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,14 +31,14 @@ class PaymentResultCodecImplTest {
     final PaymentResultCodecImpl codec =
             new PaymentResultCodecImpl(JsonMapper.builder().build());
     final ChannelPaymentIdentity identity =
-            new ChannelPaymentIdentity("payment", "attempt", Channel.WECHAT, "binding", "a".repeat(64), "request");
+            new ChannelPaymentIdentity("payment", "attempt", PaymentBrand.WECHAT, "binding", "a".repeat(64), "request");
     final LocalDateTime at = LocalDateTime.of(2026, 10, 22, 12, 0);
 
     PaymentObservation success(String transaction, long amount, LocalDateTime paidAt) {
         return new PaymentObservation(
                 identity,
                 ChannelPaymentOutcome.Kind.SUCCEEDED,
-                ChannelAmounts.cnyAmount(amount, "CNY"),
+                PaymentAmounts.cnyAmount(amount, "CNY"),
                 transaction,
                 paidAt,
                 PaymentObservation.Source.CALLBACK,
@@ -72,8 +72,8 @@ class PaymentResultCodecImplTest {
     @Test
     void actualAccountAndStableRequestIdentityAreProtected() {
         var value = success("transaction", 1000, at);
-        var different =
-                new ChannelPaymentIdentity("payment", "attempt", Channel.WECHAT, "binding", "c".repeat(64), "request");
+        var different = new ChannelPaymentIdentity(
+                "payment", "attempt", PaymentBrand.WECHAT, "binding", "c".repeat(64), "request");
         var changed = new PaymentObservation(
                 different,
                 value.kind(),
@@ -91,7 +91,7 @@ class PaymentResultCodecImplTest {
         var unknown = new PaymentObservation(
                 identity,
                 ChannelPaymentOutcome.Kind.UNKNOWN,
-                ChannelAmounts.cnyAmount(1000, "CNY"),
+                PaymentAmounts.cnyAmount(1000, "CNY"),
                 null,
                 null,
                 PaymentObservation.Source.QUERY_RESPONSE,

@@ -15,11 +15,11 @@
  */
 package io.github.loadup.payment.app.service;
 
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.terms.AcquiringTermsDTO;
 import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.payment.client.dto.terms.ChannelCapabilityDTO;
@@ -54,7 +54,7 @@ final class PaymentFixtures {
                 4000,
                 "CNY",
                 "a".repeat(64),
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 null,
                 new AdmittedOrderTermsDTO(
                         "admission",
@@ -88,7 +88,7 @@ final class PaymentFixtures {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }

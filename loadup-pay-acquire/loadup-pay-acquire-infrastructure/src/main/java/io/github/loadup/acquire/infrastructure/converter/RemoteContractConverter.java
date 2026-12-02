@@ -131,12 +131,6 @@ public interface RemoteContractConverter {
     io.github.loadup.acquire.client.dto.payment.PaymentActionDataDTO toLocal(
             io.github.loadup.payment.client.dto.PaymentActionDataDTO value);
 
-    io.github.loadup.payment.client.dto.PaymentChoiceDTO toRemote(
-            io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO value);
-
-    io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO toLocal(
-            io.github.loadup.payment.client.dto.PaymentChoiceDTO value);
-
     io.github.loadup.payment.client.dto.PaymentCloseDTO toRemote(
             io.github.loadup.acquire.app.model.payment.dto.PaymentCloseDTO value);
 

@@ -13,6 +13,8 @@
     <description>COLA modules for payment.</description>
     <modules>
         <module>loadup-pay-payment-client</module>
+        <module>loadup-pay-payment-execution</module>
+        <module>loadup-pay-payment-channel</module>
         <module>loadup-pay-payment-domain</module>
         <module>loadup-pay-payment-app</module>
         <module>loadup-pay-payment-infrastructure</module>

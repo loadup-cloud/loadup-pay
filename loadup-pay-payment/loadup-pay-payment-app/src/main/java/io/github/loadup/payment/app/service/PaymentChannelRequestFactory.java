@@ -21,13 +21,13 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.PAYMENT_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRequest;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
 import io.github.loadup.payment.app.converter.PaymentChannelInputConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
+import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.stereotype.Component;

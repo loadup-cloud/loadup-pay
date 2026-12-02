@@ -22,7 +22,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
@@ -45,7 +45,7 @@ public record TradeRefundProjection(
         DomainChecks.id(paymentId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         Objects.requireNonNull(source);
         Objects.requireNonNull(snapshotAt);
         Objects.requireNonNull(refundCreatedAt);

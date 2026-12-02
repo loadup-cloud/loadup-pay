@@ -32,13 +32,13 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.payment.infrastructure.config.PaymentRealtimeProperties;
 import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
@@ -80,7 +80,7 @@ class PaymentRealtimeHttpClientTest {
                     1000,
                     "CNY",
                     PaymentState.SUCCEEDED,
-                    Channel.WECHAT,
+                    PaymentBrand.WECHAT,
                     AccessMode.DIRECT,
                     OffsetDateTime.now(clock),
                     OffsetDateTime.now(clock),

@@ -20,7 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
@@ -33,7 +33,7 @@ import java.util.HexFormat;
  */
 public record PaymentStatementDTO(
         String bindingRevisionId,
-        Channel channel,
+        PaymentBrand channel,
         String accountScopeHash,
         LocalDate billDate,
         String statementProfile,

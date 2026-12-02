@@ -56,9 +56,9 @@ import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -131,7 +131,7 @@ class RefundNotificationServiceTest {
                         "merchant:merchant",
                         "action",
                         "a".repeat(64),
-                        ChannelAmounts.cnyAmount(2000, "CNY"),
+                        PaymentAmounts.cnyAmount(2000, "CNY"),
                         state,
                         5),
                 "b".repeat(64),

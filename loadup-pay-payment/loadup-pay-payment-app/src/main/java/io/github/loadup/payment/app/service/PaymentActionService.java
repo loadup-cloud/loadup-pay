@@ -21,12 +21,6 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.codec.ChannelActionCodec;
-import io.github.loadup.components.payment.channel.api.model.AlipayH5ChannelAction;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentExecution;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentSubmission;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
 import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentChannelInputConverter;
@@ -40,6 +34,12 @@ import io.github.loadup.payment.domain.model.PaymentActionSource;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.StoredPaymentAction;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.codec.ChannelActionCodec;
+import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
+import io.github.loadup.payment.execution.model.ChannelPaymentExecution;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;

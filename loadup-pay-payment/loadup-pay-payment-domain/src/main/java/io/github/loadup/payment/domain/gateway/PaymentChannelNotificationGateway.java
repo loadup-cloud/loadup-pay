@@ -15,25 +15,25 @@
  */
 package io.github.loadup.payment.domain.gateway;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationAcknowledgement;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationHint;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundNotificationHint;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelNotification;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelRefundNotification;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
+import io.github.loadup.payment.execution.model.ChannelNotificationHint;
+import io.github.loadup.payment.execution.model.ChannelNotificationInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.ChannelRefundNotificationHint;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
+import io.github.loadup.payment.execution.model.VerifiedChannelNotification;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 
 public interface PaymentChannelNotificationGateway {
-    ChannelNotificationHint identify(Channel channel, String bindingRevisionId, ChannelNotificationInput input);
+    ChannelNotificationHint identify(PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input);
 
     VerifiedChannelNotification verify(ChannelPaymentTarget target, ChannelNotificationInput input);
 
     ChannelRefundNotificationHint identifyRefund(
-            Channel channel, String bindingRevisionId, ChannelNotificationInput input);
+            PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input);
 
     VerifiedChannelRefundNotification verifyRefund(PreparedChannelRefund target, ChannelNotificationInput input);
 
-    ChannelNotificationAcknowledgement acknowledgement(Channel channel, boolean accepted);
+    ChannelNotificationAcknowledgement acknowledgement(PaymentBrand channel, boolean accepted);
 }

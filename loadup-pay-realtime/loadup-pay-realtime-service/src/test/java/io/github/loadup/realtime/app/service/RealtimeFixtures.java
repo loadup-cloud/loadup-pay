@@ -17,10 +17,10 @@ package io.github.loadup.realtime.app.service;
 
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.transaction.TransactionDefinition;
@@ -51,7 +51,7 @@ final class RealtimeFixtures {
                         1000,
                         "CNY",
                         state,
-                        Channel.WECHAT,
+                        PaymentBrand.WECHAT,
                         AccessMode.DIRECT,
                         BusinessTime.external(NOW.minusMinutes(1)),
                         state == PaymentState.SUCCEEDED ? BusinessTime.external(NOW) : null,

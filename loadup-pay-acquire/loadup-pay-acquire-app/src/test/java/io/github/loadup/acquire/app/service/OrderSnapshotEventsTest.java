@@ -37,10 +37,10 @@ import io.github.loadup.acquire.app.model.OrderSnapshotFacts;
 import io.github.loadup.acquire.app.port.OrderSnapshotReader;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -71,7 +71,7 @@ class OrderSnapshotEventsTest {
             "order",
             "merchant",
             "M001",
-            ChannelAmounts.cnyAmount(10000, "CNY"),
+            PaymentAmounts.cnyAmount(10000, "CNY"),
             4000,
             2000,
             "PENDING",

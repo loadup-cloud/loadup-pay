@@ -23,9 +23,6 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.payment.app.converter.PaymentVerificationConverter;
 import io.github.loadup.payment.app.port.PaymentVerificationTargetReader;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
@@ -35,6 +32,9 @@ import io.github.loadup.payment.client.enums.PaymentVerificationDisposition;
 import io.github.loadup.payment.client.facade.PaymentVerificationFacade;
 import io.github.loadup.payment.client.query.PaymentVerificationQuery;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.OffsetDateTime;

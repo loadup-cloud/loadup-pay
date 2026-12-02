@@ -21,7 +21,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -44,7 +44,7 @@ public record UnknownRecoveryEntry(
         DomainChecks.id(subjectId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amount);
+        PaymentAmounts.cnyAmount(amount);
         Objects.requireNonNull(firstUnknownAt);
         Objects.requireNonNull(rowVersion);
         require(

@@ -16,7 +16,7 @@
 package io.github.loadup.payment.client.command;
 
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,7 +27,7 @@ import java.time.LocalDate;
 public record PaymentCaptureCreateCommand(
         @Schema(description = "Stable source capture request key") @NotBlank @Size(max = 128) String requestKey,
 
-        @Schema(description = "Statement channel") @NotNull Channel channel,
+        @Schema(description = "Statement channel") @NotNull PaymentBrand channel,
 
         @Schema(description = "Actual collecting-account SHA-256") @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String accountScopeHash,
 

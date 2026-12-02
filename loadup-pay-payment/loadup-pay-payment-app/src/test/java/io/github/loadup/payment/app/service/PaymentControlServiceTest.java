@@ -48,10 +48,11 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
@@ -60,7 +61,6 @@ import io.github.loadup.payment.client.command.ParentPaymentFenceCommand;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.enums.PaymentInputExpiryDisposition;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
@@ -246,7 +246,7 @@ class PaymentControlServiceTest {
                 "order",
                 "allocation",
                 "merchant",
-                ChannelAmounts.cnyAmount(4000, "CNY"),
+                PaymentAmounts.cnyAmount(4000, "CNY"),
                 "operation",
                 now,
                 state,
@@ -301,7 +301,7 @@ class PaymentControlServiceTest {
                 4000,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
     }
 
     PaymentInput input(LocalDateTime expiresAt) {
@@ -311,9 +311,9 @@ class PaymentControlServiceTest {
                 "order",
                 "allocation",
                 "merchant",
-                ChannelAmounts.cnyAmount(4000, "CNY"),
+                PaymentAmounts.cnyAmount(4000, "CNY"),
                 "action",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 PaymentMethod.H5,
                 "acquire",
                 "v1",
@@ -434,7 +434,7 @@ class PaymentControlServiceTest {
                 4001,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.expireInput(altered))

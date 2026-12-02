@@ -15,13 +15,13 @@
  */
 package io.github.loadup.payment.app.converter;
 
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.app.model.PaymentVerificationTarget;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 import io.github.loadup.payment.client.enums.PaymentVerificationDisposition;
 import io.github.loadup.payment.client.query.PaymentVerificationQuery;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;

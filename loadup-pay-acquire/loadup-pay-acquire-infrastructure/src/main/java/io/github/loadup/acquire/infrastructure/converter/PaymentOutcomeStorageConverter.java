@@ -35,7 +35,7 @@ public interface PaymentOutcomeStorageConverter {
     @Mapping(
             target = "amount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(),row.getCurrency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),row.getCurrency()))")
     VerifiedPaymentOutcome toOutcome(OrderPaymentOutcomeDO row);
 
     @Mapping(target = "outcome", source = "outcome")

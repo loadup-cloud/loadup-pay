@@ -15,19 +15,6 @@
  */
 package io.github.loadup.payment.app.converter;
 
-import io.github.loadup.components.payment.channel.api.model.AlipayH5ChannelAction;
-import io.github.loadup.components.payment.channel.api.model.AlipayJsapiChannelAction;
-import io.github.loadup.components.payment.channel.api.model.ChannelH5Input;
-import io.github.loadup.components.payment.channel.api.model.ChannelPayerIdentityInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentAction;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentCodeInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRequest;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentValidation;
-import io.github.loadup.components.payment.channel.api.model.NoChannelInput;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
-import io.github.loadup.components.payment.channel.api.model.WechatH5ChannelAction;
-import io.github.loadup.components.payment.channel.api.model.WechatJsapiChannelAction;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.dto.AlipayJsapiActionDTO;
@@ -40,6 +27,19 @@ import io.github.loadup.payment.client.dto.PaymentInteractionDTO;
 import io.github.loadup.payment.client.dto.RedirectActionDTO;
 import io.github.loadup.payment.client.dto.WechatJsapiActionDTO;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
+import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
+import io.github.loadup.payment.execution.model.ChannelH5Input;
+import io.github.loadup.payment.execution.model.ChannelPayerIdentityInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentAction;
+import io.github.loadup.payment.execution.model.ChannelPaymentCodeInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
+import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
+import io.github.loadup.payment.execution.model.NoChannelInput;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
+import io.github.loadup.payment.execution.model.WechatJsapiChannelAction;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

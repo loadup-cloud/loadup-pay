@@ -1,7 +1,7 @@
 # LoadUp Pay
 
 面向商户和子商户的外部渠道收单平台。当前 reactor 包含九个应用；支付宝和微信渠道协议由
-`loadup-pay-payment-channel` 提供。项目采用 Java 25、Spring Boot 4.1.2、LoadUp Framework
+Payment 的内部渠道适配器提供。项目采用 Java 25、Spring Boot 4.1.2、LoadUp Framework
 0.0.1-SNAPSHOT、Spring HTTP Service Clients；Pay 自身版本为 0.0.1-SNAPSHOT。
 
 ## 模块导航
@@ -18,9 +18,8 @@
 | [limitcenter](loadup-pay-limitcenter/README.md) | 限额预占、执行门禁、确认与释放 |
 | [realtime](loadup-pay-realtime/README.md) | 商户查询投影和重放 |
 
-渠道 SPI、路由引擎和支付宝/微信协议 binder 位于
-[Pay Payment Channel](loadup-pay-payment-channel/README.md)；
-payment 通过 `loadup-pay-payment-channel-api` 调用统一 Facade，bootstrap 以 runtime 依赖装配 core 和厂商 binder。
+Payment 基础设施通过一个内部 JAR 调用支付宝和微信。JAR 内按包组织渠道接口、策略分派和厂商协议。
+跨服务共用的支付类型位于 `loadup-pay-contracts-payment`。详见 [Payment 渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md)。
 
 通知体系设计及实施状态见 [Notification Center](loadup-pay-notificationcenter/ARCHITECTURE.md)。
 

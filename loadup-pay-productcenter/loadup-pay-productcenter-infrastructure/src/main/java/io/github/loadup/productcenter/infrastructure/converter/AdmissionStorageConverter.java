@@ -35,7 +35,7 @@ public interface AdmissionStorageConverter {
     @Mapping(
             target = "amount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(row.getAmountMinor(), row.getCurrency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(), row.getCurrency()))")
     AdmissionIntent toIntent(OrderAdmissionDO row);
 
     @Mapping(target = "decision", source = "state")

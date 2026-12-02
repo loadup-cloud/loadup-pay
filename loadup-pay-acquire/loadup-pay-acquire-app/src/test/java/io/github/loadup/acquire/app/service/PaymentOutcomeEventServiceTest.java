@@ -58,7 +58,6 @@ import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -77,14 +76,15 @@ import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.HashMap;
@@ -163,7 +163,7 @@ class PaymentOutcomeEventServiceTest {
                 "merchant/" + OWNER,
                 "action",
                 "f".repeat(64),
-                ChannelAmounts.cnyAmount(amount, "CNY"));
+                PaymentAmounts.cnyAmount(amount, "CNY"));
         var held = original.order().reservePayment(intent, NOW);
         order.set(context.getBean(PaymentProgressConverter.class).withOrder(original, held.order()));
         allocation.set(new StoredPaymentAllocation(held.allocation(), OWNER, "intent", "d".repeat(64), 0));
@@ -176,7 +176,7 @@ class PaymentOutcomeEventServiceTest {
                 amount,
                 "CNY",
                 "f".repeat(64),
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 null,
                 context.getBean(PaymentInitiationConverter.class).toAdmitted(original, admission()),
                 original.subject(),

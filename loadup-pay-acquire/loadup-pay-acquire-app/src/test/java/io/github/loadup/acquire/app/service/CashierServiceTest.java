@@ -50,7 +50,6 @@ import io.github.loadup.acquire.client.dto.CashierOrderDTO;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
 import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -62,12 +61,13 @@ import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.List;
@@ -107,7 +107,7 @@ class CashierServiceTest {
             validation.getValidator(),
             clock(NOW));
     final StoredAcquireOrder stored = order(AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10));
-    final PaymentChoiceDTO choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+    final PaymentChoiceDTO choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     final CashierOrderDTO summary = new CashierOrderDTO(
             "order",
             null,
@@ -151,7 +151,7 @@ class CashierServiceTest {
                         scope,
                         "action",
                         "a".repeat(64),
-                        ChannelAmounts.cnyAmount(1000, "CNY"),
+                        PaymentAmounts.cnyAmount(1000, "CNY"),
                         AllocationState.HELD,
                         0),
                 OWNER,

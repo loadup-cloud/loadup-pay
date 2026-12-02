@@ -17,12 +17,12 @@ package io.github.loadup.payment.domain.model;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.util.Objects;
 
-public record RoutingRule(String bindingCode, Channel channel, AccessMode accessMode, PaymentMethod method) {
+public record RoutingRule(String bindingCode, PaymentBrand channel, AccessMode accessMode, PaymentMethod method) {
     public RoutingRule {
         DomainChecks.id(bindingCode);
         Objects.requireNonNull(channel);

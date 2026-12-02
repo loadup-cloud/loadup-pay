@@ -23,11 +23,11 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.result.PageResponse;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.PaymentCodeInteractionDTO;
 import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
@@ -61,7 +61,7 @@ class PaymentHttpEvidenceContractTest {
         boolean initial = state == PaymentCaptureState.INIT;
         return new PaymentCaptureDTO(
                 "capture",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 "a".repeat(64),
                 LocalDate.of(2026, 11, 2),
                 "wechat-trade-all-20260116",
@@ -151,7 +151,7 @@ class PaymentHttpEvidenceContractTest {
         byte[] evidence = "original-provider-evidence".getBytes(StandardCharsets.UTF_8);
         var dto = new PaymentStatementDTO(
                 "binding",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 "a".repeat(64),
                 LocalDate.of(2026, 11, 2),
                 "wechat-trade-all-20260116",
@@ -185,7 +185,7 @@ class PaymentHttpEvidenceContractTest {
     void verificationRetainsExactMinorUnitsAndItsOriginalQueryWithoutCreatingAnExecutionReceipt() {
         var request = new PaymentVerificationQuery(
                 "source-request",
-                Channel.WECHAT,
+                PaymentBrand.WECHAT,
                 "a".repeat(64),
                 PaymentLedgerKind.PAYMENT,
                 "merchant-payment",
@@ -227,7 +227,7 @@ class PaymentHttpEvidenceContractTest {
                 100,
                 "CNY",
                 "input-key",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.PAYMENT_CODE),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.PAYMENT_CODE),
                 new PaymentCodeInteractionDTO("synthetic-short-lived-code"));
         var decoded = json.readValue(json.writeValueAsBytes(command), PaymentInputPrepareCommand.class);
         assertThat(decoded.interaction()).isEqualTo(command.interaction());

@@ -21,10 +21,9 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
@@ -34,6 +33,7 @@ import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
 import io.github.loadup.payment.domain.model.RoutableChannelBinding;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.infrastructure.converter.ChannelBindingStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelBindingChangeReceiptDO;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelBindingRevisionDO;
@@ -156,7 +156,7 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
 
     @Override
     public List<RoutableChannelBinding> lockActive(
-            String payee, Channel channel, Set<AccessMode> allowedModes, PaymentMethod method) {
+            String payee, PaymentBrand channel, Set<AccessMode> allowedModes, PaymentMethod method) {
         requireTransaction();
         if (allowedModes.isEmpty()) {
             return List.of();

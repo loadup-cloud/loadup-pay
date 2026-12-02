@@ -31,27 +31,27 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.facade.ChannelPaymentFacade;
-import io.github.loadup.components.payment.channel.api.model.AlipayAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentCodeInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentOutcome;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRecovery;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRequest;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentSubmission;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundOutcome;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.service.PaymentChannelRequestFactory;
+import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelExecutionContext;
+import io.github.loadup.payment.execution.model.ChannelPaymentCodeInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
+import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
+import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -66,13 +66,13 @@ class PaymentChannelGatewayImplTest {
     private final ChannelBindingGateway bindings = mock(ChannelBindingGateway.class);
     private final PaymentChannelRequestFactory requests = mock(PaymentChannelRequestFactory.class);
     private final PaymentChannelGatewayImpl gateway = new PaymentChannelGatewayImpl(channels, bindings, requests);
-    private final ChannelPaymentIdentity identity =
-            new ChannelPaymentIdentity("payment-1", "attempt-1", Channel.ALIPAY, "frozen-revision", HASH, "request-1");
+    private final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
+            "payment-1", "attempt-1", PaymentBrand.ALIPAY, "frozen-revision", HASH, "request-1");
     private final ChannelPaymentTarget target = new ChannelPaymentTarget(identity, AMOUNT);
     private final ChannelBindingRevision frozenRevision = new ChannelBindingRevision(
             "frozen-revision",
             "merchant-1",
-            Channel.ALIPAY,
+            PaymentBrand.ALIPAY,
             AccessMode.DIRECT,
             HASH,
             "credential-ref",

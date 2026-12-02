@@ -37,11 +37,11 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.PaymentCaptureConverter;
 import io.github.loadup.payment.app.port.PaymentCaptureReader;
 import io.github.loadup.payment.app.security.PaymentActor;
@@ -96,7 +96,11 @@ class PaymentCaptureServiceTest {
     final AtomicReference<PaymentCapture> stored = new AtomicReference<>();
     final AtomicReference<TaskExecution> nativeTask = new AtomicReference<>();
     final PaymentCaptureCreateCommand command = new PaymentCaptureCreateCommand(
-            "request", Channel.WECHAT, "a".repeat(64), at.toLocalDate().minusDays(1), PaymentCaptureScope.WECHAT_ALL);
+            "request",
+            PaymentBrand.WECHAT,
+            "a".repeat(64),
+            at.toLocalDate().minusDays(1),
+            PaymentCaptureScope.WECHAT_ALL);
     final PaymentCaptureService service = new PaymentCaptureService(
             actor::get,
             captures,

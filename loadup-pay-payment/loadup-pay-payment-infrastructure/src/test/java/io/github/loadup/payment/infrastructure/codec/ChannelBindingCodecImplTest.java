@@ -20,14 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.model.AlipayAccountIdentity;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.ChannelBindingConverter;
 import io.github.loadup.payment.client.command.ChannelBindingPublishCommand;
 import io.github.loadup.payment.client.dto.AlipayAccountIdentityDTO;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.LinkedHashSet;
@@ -68,33 +68,41 @@ class ChannelBindingCodecImplTest {
     void credentialAuthorizationRotationDoesNotChangeTheReceivingAccountScope() {
         var first = new AlipayAccountIdentity("app", "seller", "operating-app", "authorization", "v1");
         var rotated = new AlipayAccountIdentity("app", "seller", "operating-app", "authorization", "v2");
-        assertEquals(codec.accountScopeHash(Channel.ALIPAY, first), codec.accountScopeHash(Channel.ALIPAY, rotated));
+        assertEquals(
+                codec.accountScopeHash(PaymentBrand.ALIPAY, first),
+                codec.accountScopeHash(PaymentBrand.ALIPAY, rotated));
         var directAlias = new AlipayAccountIdentity("another-app", "seller", null, null, null);
         assertEquals(
-                codec.accountScopeHash(Channel.ALIPAY, first), codec.accountScopeHash(Channel.ALIPAY, directAlias));
+                codec.accountScopeHash(PaymentBrand.ALIPAY, first),
+                codec.accountScopeHash(PaymentBrand.ALIPAY, directAlias));
     }
 
     @Test
     void providerSubMerchantIdentityIsPartOfTheScope() {
         var first = new WechatAccountIdentity("provider-app", "provider", null, "sub-one");
         var second = new WechatAccountIdentity("provider-app", "provider", null, "sub-two");
-        assertNotEquals(codec.accountScopeHash(Channel.WECHAT, first), codec.accountScopeHash(Channel.WECHAT, second));
+        assertNotEquals(
+                codec.accountScopeHash(PaymentBrand.WECHAT, first),
+                codec.accountScopeHash(PaymentBrand.WECHAT, second));
         var direct = new WechatAccountIdentity("merchant-app", "sub-one", null, null);
         var anotherProvider =
                 new WechatAccountIdentity("another-provider-app", "another-provider", "sub-app", "sub-one");
-        assertEquals(codec.accountScopeHash(Channel.WECHAT, first), codec.accountScopeHash(Channel.WECHAT, direct));
         assertEquals(
-                codec.accountScopeHash(Channel.WECHAT, first), codec.accountScopeHash(Channel.WECHAT, anotherProvider));
+                codec.accountScopeHash(PaymentBrand.WECHAT, first),
+                codec.accountScopeHash(PaymentBrand.WECHAT, direct));
+        assertEquals(
+                codec.accountScopeHash(PaymentBrand.WECHAT, first),
+                codec.accountScopeHash(PaymentBrand.WECHAT, anotherProvider));
     }
 
     @Test
     void rejectsChannelAndAccountTypeMismatchBeforeCalculatingFinancialScope() {
         var alipay = new AlipayAccountIdentity("app", "seller", null, null, null);
         var wechat = new WechatAccountIdentity("app", "merchant", null, null);
-        assertThrows(CommonException.class, () -> codec.accountScopeHash(Channel.WECHAT, alipay));
-        assertThrows(CommonException.class, () -> codec.accountScopeHash(Channel.ALIPAY, wechat));
+        assertThrows(CommonException.class, () -> codec.accountScopeHash(PaymentBrand.WECHAT, alipay));
+        assertThrows(CommonException.class, () -> codec.accountScopeHash(PaymentBrand.ALIPAY, wechat));
         assertThrows(CommonException.class, () -> codec.accountScopeHash(null, wechat));
-        assertThrows(CommonException.class, () -> codec.accountScopeHash(Channel.WECHAT, null));
+        assertThrows(CommonException.class, () -> codec.accountScopeHash(PaymentBrand.WECHAT, null));
     }
 
     @Test
@@ -110,7 +118,7 @@ class ChannelBindingCodecImplTest {
         return new ChannelBindingPublishCommand(
                 "merchant",
                 "binding",
-                Channel.ALIPAY,
+                PaymentBrand.ALIPAY,
                 AccessMode.DIRECT,
                 new AlipayAccountIdentityDTO("app", "seller", null, null, null),
                 "credential",

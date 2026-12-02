@@ -18,14 +18,14 @@ package io.github.loadup.payment.infrastructure.converter;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.StoredRefundChild;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -40,9 +40,9 @@ class RefundStorageConverterTest {
 
     StoredRefundRequest stored() {
         var child =
-                RefundOrder.init("refund", "request", "payment", ChannelAmounts.cnyAmount(4000, "CNY"), "a".repeat(32));
+                RefundOrder.init("refund", "request", "payment", PaymentAmounts.cnyAmount(4000, "CNY"), "a".repeat(32));
         var original = new ChannelPaymentIdentity(
-                "payment", "attempt", Channel.WECHAT, "revision", "b".repeat(64), "original-request");
+                "payment", "attempt", PaymentBrand.WECHAT, "revision", "b".repeat(64), "original-request");
         var allocation = new StoredRefundChild(child, 1, original, "original-transaction", now.minusHours(1));
         var request = RefundRequest.init("request", "order", "merchant", "R001", child.amount(), List.of(child));
         return new StoredRefundRequest(
@@ -91,7 +91,7 @@ class RefundStorageConverterTest {
     @Test
     void reservationPatchChangesOnlyHeldCapacityAndVersion() {
         var before = new PaymentRefundCapacity(
-                "payment", "order", "merchant", now, ChannelAmounts.cnyAmount(10000, "CNY"), 2000, 1000, 3);
+                "payment", "order", "merchant", now, PaymentAmounts.cnyAmount(10000, "CNY"), 2000, 1000, 3);
         var patch = converter.toReservationPatch(before.reserve(4000));
         assertEquals(5000, patch.getReservedMinor().longValue());
         assertEquals(4, patch.getRowVersion().longValue());

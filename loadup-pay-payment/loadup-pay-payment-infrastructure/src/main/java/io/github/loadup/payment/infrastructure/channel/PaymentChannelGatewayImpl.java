@@ -19,20 +19,20 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.CHANNE
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.facade.ChannelPaymentFacade;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentRecovery;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentSubmission;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentValidation;
-import io.github.loadup.components.payment.channel.api.model.PaymentObservation;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelPayment;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
 import io.github.loadup.payment.app.service.PaymentChannelRequestFactory;
+import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
+import io.github.loadup.payment.execution.model.ChannelExecutionContext;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
+import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 

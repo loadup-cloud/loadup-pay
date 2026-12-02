@@ -37,10 +37,11 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.model.PaymentSubmissionTicket;
 import io.github.loadup.payment.app.model.limitcenter.command.LimitBeginExecutionCommand;
@@ -63,7 +64,6 @@ import io.github.loadup.payment.app.service.PaymentInputPublication;
 import io.github.loadup.payment.app.service.PaymentInputService;
 import io.github.loadup.payment.app.service.PaymentSubmissionPreparation;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.PaymentCodeInteractionDTO;
 import io.github.loadup.payment.client.dto.PaymentInputDTO;
 import io.github.loadup.payment.client.enums.RefundRequestState;
@@ -282,7 +282,7 @@ class FinancialPersistenceIT {
                 100L,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.PAYMENT_CODE),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.PAYMENT_CODE),
                 new PaymentCodeInteractionDTO("synthetic-only-code"));
     }
 

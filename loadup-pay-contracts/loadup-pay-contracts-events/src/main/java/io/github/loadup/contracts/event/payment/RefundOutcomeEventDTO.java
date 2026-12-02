@@ -20,9 +20,9 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
@@ -69,7 +69,7 @@ public record RefundOutcomeEventDTO(
         DomainViolation.require(
                 amountMinor > 0 && refundVersion > 0 && state != null && cumulativePaymentRefundedMinor >= 0,
                 DomainViolation.Reason.INVALID_ARGUMENT);
-        ChannelAmounts.cnyAmount(amountMinor, currency);
+        PaymentAmounts.cnyAmount(amountMinor, currency);
         if (state == RefundState.SUCCEEDED || state == RefundState.FAILED) {
             DomainChecks.id(evidenceId);
         }

@@ -20,19 +20,19 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.facade.ChannelNotificationFacade;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationAcknowledgement;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationHint;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationInput;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentTarget;
-import io.github.loadup.components.payment.channel.api.model.ChannelRefundNotificationHint;
-import io.github.loadup.components.payment.channel.api.model.PreparedChannelRefund;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelNotification;
-import io.github.loadup.components.payment.channel.api.model.VerifiedChannelRefundNotification;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.payment.channel.api.facade.ChannelNotificationFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelNotificationGateway;
+import io.github.loadup.payment.execution.model.ChannelExecutionContext;
+import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
+import io.github.loadup.payment.execution.model.ChannelNotificationHint;
+import io.github.loadup.payment.execution.model.ChannelNotificationInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.ChannelRefundNotificationHint;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
+import io.github.loadup.payment.execution.model.VerifiedChannelNotification;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -48,7 +48,8 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
     }
 
     @Override
-    public ChannelNotificationHint identify(Channel channel, String bindingRevisionId, ChannelNotificationInput input) {
+    public ChannelNotificationHint identify(
+            PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -78,7 +79,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
 
     @Override
     public ChannelRefundNotificationHint identifyRefund(
-            Channel channel, String bindingRevisionId, ChannelNotificationInput input) {
+            PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input) {
         return notifications.identifyRefund(context(channel, bindingRevisionId), input);
     }
 
@@ -92,7 +93,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
                 context(target.original().channel(), target.original().bindingRevisionId()), target, input);
     }
 
-    private ChannelExecutionContext context(Channel channel, String revision) {
+    private ChannelExecutionContext context(PaymentBrand channel, String revision) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -108,7 +109,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
     }
 
     @Override
-    public ChannelNotificationAcknowledgement acknowledgement(Channel channel, boolean accepted) {
+    public ChannelNotificationAcknowledgement acknowledgement(PaymentBrand channel, boolean accepted) {
         return notifications.acknowledgement(channel, accepted);
     }
 }

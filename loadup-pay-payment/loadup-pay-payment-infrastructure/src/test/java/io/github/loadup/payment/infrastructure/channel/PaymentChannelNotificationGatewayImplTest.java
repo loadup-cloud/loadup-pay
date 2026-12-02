@@ -24,16 +24,16 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.api.facade.ChannelNotificationFacade;
-import io.github.loadup.components.payment.channel.api.model.ChannelBindingRevision;
-import io.github.loadup.components.payment.channel.api.model.ChannelExecutionContext;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationHint;
-import io.github.loadup.components.payment.channel.api.model.ChannelNotificationInput;
-import io.github.loadup.components.payment.channel.api.model.WechatAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.channel.api.facade.ChannelNotificationFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.ChannelExecutionContext;
+import io.github.loadup.payment.execution.model.ChannelNotificationHint;
+import io.github.loadup.payment.execution.model.ChannelNotificationInput;
+import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
@@ -51,7 +51,7 @@ class PaymentChannelNotificationGatewayImplTest {
     private final ChannelBindingRevision original = new ChannelBindingRevision(
             "old-revision",
             "merchant",
-            Channel.WECHAT,
+            PaymentBrand.WECHAT,
             AccessMode.DIRECT,
             "a".repeat(64),
             "credential",
@@ -64,7 +64,7 @@ class PaymentChannelNotificationGatewayImplTest {
         when(bindings.findRevision("old-revision")).thenReturn(Optional.of(original));
         var expected = new ChannelNotificationHint("original-order");
         when(facade.identify(new ChannelExecutionContext(original), input)).thenReturn(expected);
-        assertEquals(expected, gateway.identify(Channel.WECHAT, "old-revision", input));
+        assertEquals(expected, gateway.identify(PaymentBrand.WECHAT, "old-revision", input));
         verify(bindings).findRevision("old-revision");
         verify(facade).identify(new ChannelExecutionContext(original), input);
         verifyNoMoreInteractions(bindings, facade);
@@ -74,8 +74,8 @@ class PaymentChannelNotificationGatewayImplTest {
     void refusesMissingOrWrongChannelBindingBeforeDecryptingOrCallingProvider() {
         when(bindings.findRevision("missing")).thenReturn(Optional.empty());
         when(bindings.findRevision("old-revision")).thenReturn(Optional.of(original));
-        assertThrows(CommonException.class, () -> gateway.identify(Channel.WECHAT, "missing", input));
-        assertThrows(CommonException.class, () -> gateway.identify(Channel.ALIPAY, "old-revision", input));
+        assertThrows(CommonException.class, () -> gateway.identify(PaymentBrand.WECHAT, "missing", input));
+        assertThrows(CommonException.class, () -> gateway.identify(PaymentBrand.ALIPAY, "old-revision", input));
         verifyNoInteractions(facade);
     }
 
@@ -83,7 +83,7 @@ class PaymentChannelNotificationGatewayImplTest {
     void refusesLocalTransactionBeforeAnyCredentialOrBindingAccess() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
-            assertThrows(CommonException.class, () -> gateway.identify(Channel.WECHAT, "old-revision", input));
+            assertThrows(CommonException.class, () -> gateway.identify(PaymentBrand.WECHAT, "old-revision", input));
         } finally {
             TransactionSynchronizationManager.clear();
         }

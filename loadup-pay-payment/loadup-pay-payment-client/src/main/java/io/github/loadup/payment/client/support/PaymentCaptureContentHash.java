@@ -18,7 +18,7 @@ package io.github.loadup.payment.client.support;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
 import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import io.github.loadup.payment.client.enums.PaymentCaptureState;
@@ -42,7 +42,7 @@ public final class PaymentCaptureContentHash {
 
     public static String compute(
             String captureId,
-            Channel channel,
+            PaymentBrand channel,
             String accountScopeHash,
             LocalDate billDate,
             String profile,
@@ -91,7 +91,7 @@ public final class PaymentCaptureContentHash {
 
     private static Frame frame(
             String captureId,
-            Channel channel,
+            PaymentBrand channel,
             String accountScopeHash,
             LocalDate billDate,
             String profile,

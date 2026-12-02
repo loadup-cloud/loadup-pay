@@ -21,10 +21,10 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.enums.FeeRefundPolicy;
 import io.github.loadup.payment.client.enums.RefundAllocationPolicy;
 import io.github.loadup.payment.client.enums.RefundAmountRestorePolicy;
@@ -53,7 +53,7 @@ public record PaymentIntentSnapshot(
         long amountMinor,
         String currency,
         String requestDigest,
-        Channel channel,
+        PaymentBrand channel,
         PaymentMethod method,
         @DiagnosticHidden String preparedInputRef,
         @DiagnosticHidden Admission admittedTerms,
@@ -68,7 +68,7 @@ public record PaymentIntentSnapshot(
         DomainChecks.id(allocationId);
         DomainChecks.id(admissionId);
         DomainChecks.id(payeeMerchantId);
-        ChannelAmounts.cnyAmount(amountMinor, currency);
+        PaymentAmounts.cnyAmount(amountMinor, currency);
         require(amountMinor > 0, INVALID_ARGUMENT);
         hash(requestDigest);
         Objects.requireNonNull(channel);
@@ -119,7 +119,7 @@ public record PaymentIntentSnapshot(
             DomainChecks.id(orderId);
             DomainChecks.id(payeeMerchantId);
             DomainChecks.id(contractId);
-            ChannelAmounts.cnyAmount(orderAmountMinor, currency);
+            PaymentAmounts.cnyAmount(orderAmountMinor, currency);
             require(orderAmountMinor > 0 && revision > 0 && generation > 0, INVALID_ARGUMENT);
             DomainChecks.text(snapshotHash, 128);
             hash(compiledTermsHash);
@@ -305,7 +305,7 @@ public record PaymentIntentSnapshot(
         }
     }
 
-    public record Capability(Channel channel, AccessMode accessMode, Set<PaymentMethod> methods) {
+    public record Capability(PaymentBrand channel, AccessMode accessMode, Set<PaymentMethod> methods) {
         public Capability {
             Objects.requireNonNull(channel);
             Objects.requireNonNull(accessMode);

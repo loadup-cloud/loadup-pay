@@ -30,8 +30,8 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.app.converter.RefundPlanningConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.security.RefundActor;
@@ -206,7 +206,7 @@ public class RefundPlanningService implements RefundFacade {
                 plan = fifo.plan(
                         command.orderId(),
                         actor.merchantId(),
-                        ChannelAmounts.cnyAmount(command.amountMinor(), admitted.currency()),
+                        PaymentAmounts.cnyAmount(command.amountMinor(), admitted.currency()),
                         terms.partialAllowed(),
                         eligible);
             } catch (DomainViolation invalid) {
@@ -236,7 +236,7 @@ public class RefundPlanningService implements RefundFacade {
                     command.orderId(),
                     actor.merchantId(),
                     command.merchantRefundNo(),
-                    ChannelAmounts.cnyAmount(command.amountMinor(), admitted.currency()),
+                    PaymentAmounts.cnyAmount(command.amountMinor(), admitted.currency()),
                     children.stream().map(StoredRefundChild::refund).toList());
             String payload = JsonUtil.toJson(admitted);
             var stored = converter.toStored(
@@ -250,7 +250,7 @@ public class RefundPlanningService implements RefundFacade {
                     now,
                     children);
             refunds.insertPlan(stored, reservations);
-            projections.planned(stored, ChannelAmounts.cnyAmount(admitted.orderAmountMinor(), admitted.currency()));
+            projections.planned(stored, PaymentAmounts.cnyAmount(admitted.orderAmountMinor(), admitted.currency()));
             recovery.register(stored);
             return dto(stored);
         });

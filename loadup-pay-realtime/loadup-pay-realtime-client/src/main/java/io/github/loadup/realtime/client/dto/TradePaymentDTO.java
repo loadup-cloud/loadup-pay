@@ -17,9 +17,9 @@ package io.github.loadup.realtime.client.dto;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -36,7 +36,7 @@ public record TradePaymentDTO(
         @Schema(description = "Currency") @Size(max = 64) @Pattern(regexp = "CNY") String currency,
 
         @Schema(description = "State") PaymentState state,
-        @Schema(description = "Channel") Channel channel,
+        @Schema(description = "Channel") PaymentBrand channel,
         @Schema(description = "Access mode") AccessMode accessMode,
 
         @Schema(description = "Original payment acceptance time")

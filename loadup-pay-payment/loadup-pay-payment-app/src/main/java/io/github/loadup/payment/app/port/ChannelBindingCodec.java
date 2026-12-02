@@ -15,8 +15,8 @@
  */
 package io.github.loadup.payment.app.port;
 
-import io.github.loadup.components.payment.channel.api.model.ChannelAccountIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
 
 public interface ChannelBindingCodec {
     String encodeIdentity(ChannelAccountIdentity identity);
@@ -27,5 +27,5 @@ public interface ChannelBindingCodec {
 
     String requestDigest(String service, String kind, Object command);
 
-    String accountScopeHash(Channel channel, ChannelAccountIdentity identity);
+    String accountScopeHash(PaymentBrand channel, ChannelAccountIdentity identity);
 }

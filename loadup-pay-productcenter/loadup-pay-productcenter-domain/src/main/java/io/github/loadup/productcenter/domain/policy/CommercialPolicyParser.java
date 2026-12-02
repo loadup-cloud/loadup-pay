@@ -18,9 +18,9 @@ package io.github.loadup.productcenter.domain.policy;
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.UNSUPPORTED_POLICY;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.productcenter.client.enums.FeeRefundPolicy;
 import io.github.loadup.productcenter.client.enums.RefundAllocationPolicy;
 import io.github.loadup.productcenter.client.enums.RefundAmountRestorePolicy;
@@ -98,7 +98,7 @@ public final class CommercialPolicyParser {
                 throw unsupported();
             }
             List<ChannelPolicy.Capability> capabilities = new ArrayList<>();
-            for (Channel channel : Channel.values()) {
+            for (PaymentBrand channel : PaymentBrand.values()) {
                 for (AccessMode mode : AccessMode.values()) {
                     Set<PaymentMethod> methods = EnumSet.noneOf(PaymentMethod.class);
                     for (PaymentMethod method : PaymentMethod.values()) {

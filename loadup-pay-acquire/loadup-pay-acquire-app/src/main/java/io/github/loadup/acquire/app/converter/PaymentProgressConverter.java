@@ -37,7 +37,7 @@ public interface PaymentProgressConverter {
     @Mapping(
             target = "amount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(command.amountMinor(),command.currency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(command.amountMinor(),command.currency()))")
     @Mapping(target = "kind", constant = "NOT_ACCEPTED")
     @Mapping(target = "paymentVersion", constant = "0L")
     @Mapping(target = "evidenceId", source = "noCollectionEvidenceId")
@@ -52,7 +52,7 @@ public interface PaymentProgressConverter {
     @Mapping(
             target = "amount",
             expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(payment.amountMinor(),payment.currency()))")
+                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(payment.amountMinor(),payment.currency()))")
     @Mapping(target = "paymentVersion", source = "payment.version")
     @Mapping(target = "evidenceId", source = "payment.terminalEvidenceId")
     VerifiedPaymentOutcome toOutcome(

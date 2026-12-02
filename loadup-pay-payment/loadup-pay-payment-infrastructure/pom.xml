@@ -12,7 +12,11 @@
     <dependencies>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-pay-payment-channel-contracts</artifactId>
+            <artifactId>loadup-pay-payment-execution</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-pay-contracts-payment</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
@@ -28,7 +32,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-pay-payment-channel-api</artifactId>
+            <artifactId>loadup-pay-payment-channel</artifactId>
         </dependency>
 
         <dependency>

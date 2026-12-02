@@ -19,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.PaymentCloseEvidence;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class PaymentCloseEvidenceStorageConverterTest {
     @Test
     void immutableSourceScopeExactMoneyEpochAndTimeRoundTripWithoutFloatingPoint() {
         var identity = new ChannelPaymentIdentity(
-                "payment", "attempt", Channel.ALIPAY, "revision", "a".repeat(64), "original-request");
+                "payment", "attempt", PaymentBrand.ALIPAY, "revision", "a".repeat(64), "original-request");
         var value = new PaymentCloseEvidence(
                 identity,
                 Money.ofMinor(9007199254740993L, "CNY"),

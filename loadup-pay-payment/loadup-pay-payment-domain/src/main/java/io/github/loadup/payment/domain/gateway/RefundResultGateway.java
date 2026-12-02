@@ -15,13 +15,13 @@
  */
 package io.github.loadup.payment.domain.gateway;
 
-import io.github.loadup.components.payment.channel.api.model.RefundObservation;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
 import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
+import io.github.loadup.payment.execution.model.RefundObservation;
 import java.util.Optional;
 
 public interface RefundResultGateway {
@@ -36,7 +36,7 @@ public interface RefundResultGateway {
 
     void recordAnomaly(RefundResultAnomaly anomaly);
 
-    Optional<RefundTransactionClaim> transaction(Channel channel, String scope, String transactionNo);
+    Optional<RefundTransactionClaim> transaction(PaymentBrand channel, String scope, String transactionNo);
 
     Optional<RefundTransactionClaim> claim(String refundId);
 

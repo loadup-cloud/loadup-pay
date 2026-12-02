@@ -21,10 +21,10 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.util.Objects;
 
 /**
@@ -129,7 +129,7 @@ public record PaymentAttemptBinding(StoredPaymentAcceptance accepted, StoredPaym
         return this;
     }
 
-    public PaymentAttemptBinding requireRoute(Channel channel, PaymentMethod method, String preparedInputRef) {
+    public PaymentAttemptBinding requireRoute(PaymentBrand channel, PaymentMethod method, String preparedInputRef) {
         require(
                 stored.attempt().binding().channel() == channel
                         && stored.attempt().method() == method

@@ -30,13 +30,13 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.payment.app.port.PaymentRealtimeClient;
@@ -68,7 +68,7 @@ class PaymentRealtimeDeliveryTest {
                     4000,
                     "CNY",
                     PaymentState.SUCCEEDED,
-                    Channel.WECHAT,
+                    PaymentBrand.WECHAT,
                     AccessMode.DIRECT,
                     BusinessTime.external(AttemptFixtures.NOW),
                     BusinessTime.external(AttemptFixtures.NOW),

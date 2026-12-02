@@ -31,11 +31,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
-import io.github.loadup.payment.client.dto.PaymentChoiceDTO;
 import io.github.loadup.payment.client.dto.PaymentCodeInteractionDTO;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.model.GateState;
@@ -60,7 +60,7 @@ class PaymentInputPublicationTest {
             100L,
             "CNY",
             "input",
-            new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.PAYMENT_CODE),
+            new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.PAYMENT_CODE),
             new PaymentCodeInteractionDTO("synthetic-code"));
 
     @BeforeEach

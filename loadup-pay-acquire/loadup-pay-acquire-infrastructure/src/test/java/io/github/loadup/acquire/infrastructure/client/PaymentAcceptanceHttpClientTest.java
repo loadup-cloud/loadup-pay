@@ -41,7 +41,6 @@ import io.github.loadup.acquire.app.model.payment.dto.PaymentInputExpiryDTO;
 import io.github.loadup.acquire.app.model.payment.dto.PaymentInputLookupDTO;
 import io.github.loadup.acquire.app.model.payment.enums.PaymentInputExpiryDisposition;
 import io.github.loadup.acquire.app.model.payment.query.PaymentInputLookupQuery;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties;
 import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.error.CommonException;
@@ -51,10 +50,11 @@ import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
 import io.github.loadup.payment.client.dto.PaymentSettlementFactsDTO;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
@@ -93,7 +93,7 @@ class PaymentAcceptanceHttpClientTest {
             100,
             "CNY",
             "a".repeat(64),
-            new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+            new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
             null,
             null,
             "subject",
@@ -268,7 +268,7 @@ class PaymentAcceptanceHttpClientTest {
                 100L,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var absent = new PaymentInputLookupDTO(false, null);
         doReturn(SuccessResponse.of(new io.github.loadup.payment.client.dto.PaymentInputLookupDTO(false, null)))
                 .when(paymentHttp)
@@ -301,7 +301,7 @@ class PaymentAcceptanceHttpClientTest {
                 100,
                 "CNY",
                 "action",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var active = new PaymentInputExpiryDTO("payment", "order", PaymentInputExpiryDisposition.INPUT_ACTIVE, null);
         doReturn(SuccessResponse.of(new io.github.loadup.payment.client.dto.PaymentInputExpiryDTO(
                         "payment",

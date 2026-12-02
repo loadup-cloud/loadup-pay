@@ -20,7 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.enums.PaymentLedgerKind;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +30,7 @@ import jakarta.validation.constraints.Size;
 /** Query hints only, never financial success evidence or another channel submission permit. */
 public record PaymentVerificationQuery(
         @NotBlank @Size(max = 64) String sourceRequestId,
-        @NotNull Channel channel,
+        @NotNull PaymentBrand channel,
         @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String accountScopeHash,
         @NotNull PaymentLedgerKind kind,
         @DiagnosticHidden @NotBlank @Size(max = 64) String merchantPaymentNo,

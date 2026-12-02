@@ -19,15 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.components.payment.channel.api.model.ChannelPaymentIdentity;
-import io.github.loadup.components.payment.channel.contract.Channel;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.PaymentCloseEvidence;
+import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
 class PaymentCloseEvidenceTest {
     final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
-            "payment", "attempt", Channel.WECHAT, "revision", "a".repeat(64), "original-request");
+            "payment", "attempt", PaymentBrand.WECHAT, "revision", "a".repeat(64), "original-request");
     final LocalDateTime at = LocalDateTime.of(2026, 10, 28, 18, 0);
 
     @Test

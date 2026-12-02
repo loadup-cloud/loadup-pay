@@ -71,7 +71,6 @@ import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.payment.ChannelIdentityInteractionDTO;
 import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
 import io.github.loadup.acquire.client.dto.payment.NoInteractionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
 import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
@@ -84,12 +83,13 @@ import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.components.payment.channel.api.model.H5SceneType;
-import io.github.loadup.components.payment.channel.api.model.PayerIdentityType;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.nio.charset.StandardCharsets;
@@ -296,7 +296,7 @@ class PaymentInitiationServiceTest {
                 4000,
                 "CNY",
                 "h5",
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 interaction);
         assertEquals(List.of(expectedInput, expectedInput), inputCalls);
 
@@ -349,7 +349,7 @@ class PaymentInitiationServiceTest {
     void missingIntentAndPendingInputAreDistinctAndNeitherIsFinancialEvidence() {
         var principal =
                 new PaymentInitiationPrincipal(OWNER, "checkout/session", (stored, creating) -> assertFalse(creating));
-        var choice = new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5);
+        var choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
         var absent = operations(clock(NOW)).recover(principal, "order", "unknown", 4000, choice);
         assertEquals(PaymentIntentRecovery.State.NOT_OBSERVED, absent.state());
         assertNull(absent.paymentId());
@@ -579,7 +579,12 @@ class PaymentInitiationServiceTest {
                 .expireInput(any());
         clearInvocations(payment, allocations);
         var result = operations(clock(NOW.plusMinutes(3)))
-                .recover(principal, "order", "expired", 4000, new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                .recover(
+                        principal,
+                        "order",
+                        "expired",
+                        4000,
+                        new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         assertEquals(proof, result.closed());
         assertEquals(PaymentIntentRecovery.State.RESOLVED, result.state());
         assertEquals(original.allocation().paymentId(), result.paymentId());
@@ -604,7 +609,12 @@ class PaymentInitiationServiceTest {
                 .expireInput(any());
         clearInvocations(payment);
         var result = operations(clock(NOW))
-                .recover(principal, "order", "original", 4000, new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5));
+                .recover(
+                        principal,
+                        "order",
+                        "original",
+                        4000,
+                        new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         assertEquals(paymentId, result.paymentId());
         assertNull(result.closed());
         verify(payment, never()).accept(any());
@@ -622,7 +632,7 @@ class PaymentInitiationServiceTest {
                                                 "order",
                                                 "original",
                                                 4000,
-                                                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5)))
+                                                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5)))
                         .getResultCode());
         verify(payment, never()).accept(any());
     }
@@ -692,7 +702,7 @@ class PaymentInitiationServiceTest {
                                                 "order",
                                                 "original",
                                                 4000,
-                                                new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.H5)))
+                                                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5)))
                         .getResultCode());
         var other = new PaymentInitiationPrincipal(OWNER, "checkout/other", (stored, creating) -> {});
         assertSame(
@@ -740,7 +750,7 @@ class PaymentInitiationServiceTest {
         var unsupported = h5Command(
                 "h5",
                 4000,
-                new ChannelIdentityInteractionDTO(Channel.WECHAT, "openid", "wx-app", PayerIdentityType.OPEN_ID));
+                new ChannelIdentityInteractionDTO(PaymentBrand.WECHAT, "openid", "wx-app", PayerIdentityType.OPEN_ID));
 
         assertSame(
                 INVALID_ARGUMENT,
@@ -776,12 +786,12 @@ class PaymentInitiationServiceTest {
 
     PaymentStartCommand command(String key, long amount) {
         return new PaymentStartCommand(
-                "order", key, amount, new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5), null);
+                "order", key, amount, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), null);
     }
 
     PaymentStartCommand h5Command(String key, long amount, PaymentInteractionDTO interaction) {
         return new PaymentStartCommand(
-                "order", key, amount, new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5), interaction);
+                "order", key, amount, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), interaction);
     }
 
     PaymentExecutionDTO response(PaymentExecuteCommand value) {
@@ -956,7 +966,7 @@ class PaymentInitiationServiceTest {
     @Test
     void channelOutsideTheOriginalCapabilitiesCannotCreateAnAllocation() {
         var unsupported = new PaymentStartCommand(
-                "order", "one", 1000, new PaymentChoiceDTO(Channel.ALIPAY, PaymentMethod.H5), null);
+                "order", "one", 1000, new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5), null);
         assertSame(
                 UNSUPPORTED_CAPABILITY,
                 assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(unsupported))

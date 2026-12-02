@@ -35,7 +35,6 @@ import io.github.loadup.acquire.app.model.productcenter.dto.terms.RefundTermsDTO
 import io.github.loadup.acquire.app.model.productcenter.enums.RefundAllocationPolicy;
 import io.github.loadup.acquire.app.model.productcenter.enums.RefundAmountRestorePolicy;
 import io.github.loadup.acquire.app.model.productcenter.enums.RefundCountRestorePolicy;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
 import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
@@ -48,11 +47,12 @@ import io.github.loadup.acquire.infrastructure.converter.PaymentIntentSnapshotCo
 import io.github.loadup.acquire.infrastructure.model.PaymentIntentSnapshot;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.payment.channel.contract.AccessMode;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.ChannelAmounts;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -98,7 +98,7 @@ class PaymentInitiationPersistenceTest {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(Channel.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }
@@ -119,7 +119,7 @@ class PaymentInitiationPersistenceTest {
                 AMOUNT,
                 "CNY",
                 "a".repeat(64),
-                new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
                 null,
                 new AdmittedOrderTermsDTO(
                         "admission",
@@ -145,7 +145,7 @@ class PaymentInitiationPersistenceTest {
                 "merchant/" + "c".repeat(64),
                 "action",
                 "a".repeat(64),
-                ChannelAmounts.cnyAmount(AMOUNT, "CNY"),
+                PaymentAmounts.cnyAmount(AMOUNT, "CNY"),
                 AllocationState.HELD,
                 0);
         return new StoredPaymentAllocation(allocation, "c".repeat(64), payload, hash, 0);
@@ -204,7 +204,7 @@ class PaymentInitiationPersistenceTest {
         var order = new AcquireOrder(
                 "order",
                 "merchant",
-                ChannelAmounts.cnyAmount(10000, "CNY"),
+                PaymentAmounts.cnyAmount(10000, "CNY"),
                 2000,
                 3000,
                 1,

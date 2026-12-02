@@ -29,9 +29,8 @@ public interface FeeAdjustmentStorageConverter {
     @Mapping(target = "orderId", source = "fee.orderId")
     @Mapping(
             target = "adjustment",
-            expression =
-                    "java(io.github.loadup.components.payment.channel.contract.ChannelAmounts.cnyAmount(fee.adjustmentDueMinor(),"
-                            + " fee.baseAmount().getCurrencyValue()))")
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(fee.adjustmentDueMinor(),"
+                    + " fee.baseAmount().getCurrencyValue()))")
     @Mapping(target = "refundSourceVersion", source = "fee.refundBasisVersion")
     FeeAdjustment toAdjustment(String id, OrderFee fee, String triggerKey);
 

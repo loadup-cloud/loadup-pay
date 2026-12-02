@@ -43,7 +43,6 @@ import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
 import io.github.loadup.acquire.client.command.PaymentRecoverCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
 import io.github.loadup.acquire.client.dto.PaymentRecoveryDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentChoiceDTO;
 import io.github.loadup.acquire.client.enums.OrderCreationRecoveryState;
 import io.github.loadup.acquire.client.enums.PaymentInteractionKind;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
@@ -53,9 +52,10 @@ import io.github.loadup.acquire.client.facade.PaymentRecoveryFacade;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.model.OrderCreateIntent;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.payment.channel.contract.Channel;
-import io.github.loadup.components.payment.channel.contract.PaymentMethod;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.Optional;
@@ -91,7 +91,7 @@ class DirectPaymentRecoveryServiceTest {
             null,
             "action",
             4000,
-            new PaymentChoiceDTO(Channel.WECHAT, PaymentMethod.H5),
+            new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
             PaymentInteractionKind.H5_SCENE);
     final OrderCreateIntent init = new OrderCreateIntent(
             "intent",
