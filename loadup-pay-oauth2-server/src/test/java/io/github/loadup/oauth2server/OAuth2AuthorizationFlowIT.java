@@ -39,8 +39,10 @@ import io.github.loadup.components.oauth.management.OAuthClientManagementPaths;
 import io.github.loadup.components.resourceserver.LoadUpJwtAuthenticationConverter;
 import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
 import io.github.loadup.components.resourceserver.ResourceServerProperties;
+import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
+import io.github.loadup.components.webmvc.DeploymentCodeProperties;
 import io.github.loadup.modules.audit.client.facade.AuditFacade;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -67,6 +69,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -81,6 +84,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -93,6 +97,7 @@ import tools.jackson.databind.json.JsonMapper;
             "AUTHSERVER_JDBC_URL=jdbc:postgresql://127.0.0.1:1/unused",
             "AUTHSERVER_JDBC_USERNAME=sa",
             "AUTHSERVER_JDBC_PASSWORD=unused",
+            "loadup.database.schema=oauth2_test",
             "loadup.kms.enabled=false",
             "JWT_ISSUER_URI=https://auth.test"
         })
@@ -105,16 +110,23 @@ class OAuth2AuthorizationFlowIT {
     private final JdbcTemplate jdbc;
     private final KeyPair pair;
     private final OAuthClientManager manager;
+    private final RegisteredClientRepository clients;
 
     @MockitoSpyBean
     AuditFacade audit;
 
     @Autowired
-    OAuth2AuthorizationFlowIT(MockMvc mvc, JdbcTemplate jdbc, KeyPair pair, OAuthClientManager manager) {
+    OAuth2AuthorizationFlowIT(
+            MockMvc mvc,
+            JdbcTemplate jdbc,
+            KeyPair pair,
+            OAuthClientManager manager,
+            RegisteredClientRepository clients) {
         this.mvc = mvc;
         this.jdbc = jdbc;
         this.pair = pair;
         this.manager = manager;
+        this.clients = clients;
     }
 
     void register(boolean enabled) {
@@ -283,7 +295,7 @@ class OAuth2AuthorizationFlowIT {
                 .isEqualTo("acquire");
         Assertions.assertThat(manager.get(created.registrationId()).getClientSecret())
                 .isNull();
-        var stored = new JdbcRegisteredClientRepository(jdbc).findById(created.registrationId());
+        var stored = clients.findById(created.registrationId());
         Assertions.assertThat(PasswordEncoderFactories.createDelegatingPasswordEncoder()
                         .matches(created.secret(), stored.getClientSecret()))
                 .isTrue();
@@ -453,11 +465,7 @@ class OAuth2AuthorizationFlowIT {
         Assertions.assertThat(data.get("registrationId").asString()).isEqualTo(id);
         String credential = data.get("secret").asString();
         Assertions.assertThat(PasswordEncoderFactories.createDelegatingPasswordEncoder()
-                        .matches(
-                                credential,
-                                new JdbcRegisteredClientRepository(jdbc)
-                                        .findById(id)
-                                        .getClientSecret()))
+                        .matches(credential, clients.findById(id).getClientSecret()))
                 .isTrue();
         Assertions.assertThat(jdbc.queryForObject(
                         "select count(*) from audit_event where actor_id = ? and action = ? and request_path = ? and"
@@ -544,6 +552,12 @@ class OAuth2AuthorizationFlowIT {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Fixture {
+        @Bean
+        MockMvcBuilderCustomizer deploymentHeader(DeploymentIdentity identity, DeploymentCodeProperties properties) {
+            return builder -> builder.defaultRequest(
+                    MockMvcRequestBuilders.get("/").header(properties.getHeaderName(), identity.code()));
+        }
+
         @Bean
         @Primary
         KeyPair keyPair() throws Exception {

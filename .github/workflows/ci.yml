@@ -5,11 +5,6 @@ on:
     branches: [main, develop, dev]
   pull_request:
   workflow_dispatch:
-    inputs:
-      integration-tests:
-        description: Run the Testcontainers integration tests in addition to unit tests
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -75,20 +70,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
-      - name: Select the Maven test scope
-        run: |
-          if [[ "${{ inputs.integration-tests }}" == "true" ]]; then
-            echo 'Running unit and integration tests.'
-            echo 'MAVEN_TEST_SCOPE=' >> "$GITHUB_ENV"
-          else
-            echo 'Running unit tests; integration tests stay opt-in until they pass.'
-            echo 'MAVEN_TEST_SCOPE=-DskipITs' >> "$GITHUB_ENV"
-          fi
-      - name: Compile, run tests and enforce dependency rules
+      - name: Compile, run unit and integration tests, and enforce dependency rules
         run: |
           docker info
           mvn -B -ntp -U -T 1 -s "$MAVEN_SETTINGS" clean enforcer:enforce verify \
-            $MAVEN_TEST_SCOPE -Dspring.profiles.active=ci -Dtestcontainers.reuse.enable=false
+            -Dspring.profiles.active=ci -Dtestcontainers.reuse.enable=false
       - name: Show container state on failure
         if: failure()
         run: docker ps -a

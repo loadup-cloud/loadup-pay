@@ -60,10 +60,14 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.PersistenceExceptionTranslationAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes = MerchantContractIT.Application.class)
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @ExtendWith(DatabaseResetExtension.class)
+@Sql(
+        scripts = "/db/migration/pay/postgresql/merchantcenter/V20261010000001__create_merchant_profile.sql",
+        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class MerchantContractIT {
     private final MerchantService merchants;
     private final MerchantQueryFacade lookup;
