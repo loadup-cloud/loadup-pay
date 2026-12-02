@@ -16,20 +16,20 @@
 package io.github.loadup.limitcenter.adapter.web;
 
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
 import io.github.loadup.limitcenter.client.command.LimitExpireCommand;
-import io.github.loadup.limitcenter.client.command.LimitPolicyActivateCommand;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionPermitDTO;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionVerificationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitPolicyActivationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReleaseDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.facade.LimitExecutionFacade;
 import io.github.loadup.limitcenter.client.facade.LimitPolicyFacade;
 import io.github.loadup.limitcenter.client.facade.LimitRefundFacade;

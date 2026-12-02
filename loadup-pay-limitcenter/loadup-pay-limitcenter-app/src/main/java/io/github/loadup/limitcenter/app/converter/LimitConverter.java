@@ -17,11 +17,11 @@ package io.github.loadup.limitcenter.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
-import io.github.loadup.limitcenter.client.command.LimitPolicyActivateCommand;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionPermitDTO;
-import io.github.loadup.limitcenter.client.dto.LimitPolicyActivationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitRuleDTO;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
+import io.github.loadup.contracts.commercial.limit.LimitRuleDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.domain.model.ActivatedLimitPolicy;
 import io.github.loadup.limitcenter.domain.model.LimitExecutionGrant;
 import io.github.loadup.limitcenter.domain.model.LimitReservation;

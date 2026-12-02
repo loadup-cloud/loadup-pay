@@ -23,12 +23,10 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.NOT_FO
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.acquire.app.converter.PaymentEventConverter;
-import io.github.loadup.acquire.app.model.payment.dto.PaymentOutcomeDTO;
 import io.github.loadup.acquire.app.port.PaymentEventCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.app.security.AcquireServiceActorProvider;
-import io.github.loadup.acquire.client.dto.PaymentOutcomeAckDTO;
 import io.github.loadup.acquire.client.facade.PaymentOutcomeFacade;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.PaymentEventReceiptGateway;
@@ -42,7 +40,9 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
+import io.github.loadup.contracts.payment.PaymentState;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

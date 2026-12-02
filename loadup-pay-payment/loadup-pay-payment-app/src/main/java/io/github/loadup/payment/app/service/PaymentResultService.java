@@ -25,7 +25,7 @@ import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.IG
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.converter.PaymentResultConverter;

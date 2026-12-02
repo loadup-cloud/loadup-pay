@@ -15,7 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.policy;
 
-import io.github.loadup.productcenter.client.enums.RefundAllocationPolicy;
+import io.github.loadup.contracts.commercial.terms.RefundAllocationPolicy;
 
 public record RefundPolicy(
         boolean enabled, boolean partialAllowed, long windowSeconds, RefundAllocationPolicy allocationPolicy) {

@@ -23,10 +23,10 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
-import io.github.loadup.payment.client.dto.PaymentSettlementFactsDTO;
 import io.github.loadup.payment.client.facade.PaymentSettlementFactsFacade;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.model.GateState;

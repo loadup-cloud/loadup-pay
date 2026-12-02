@@ -22,10 +22,10 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.limitcenter.client.enums.LimitMetric;
-import io.github.loadup.limitcenter.client.enums.LimitReservationState;
-import io.github.loadup.limitcenter.client.enums.RefundAmountRestorePolicy;
-import io.github.loadup.limitcenter.client.enums.RefundCountRestorePolicy;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import java.util.Objects;
 
 public record LimitReservationItem(

@@ -18,9 +18,9 @@ package io.github.loadup.productcenter.app.service;
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.UNSUPPORTED_POLICY;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.productcenter.app.converter.CommercialPolicyConverter;
 import io.github.loadup.productcenter.app.model.ActivatedLimitPolicy;
-import io.github.loadup.productcenter.client.dto.terms.AcquiringTermsDTO;
 import io.github.loadup.productcenter.domain.policy.ValidatedCommercialPolicy;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Component;

@@ -18,9 +18,9 @@ package io.github.loadup.acquire.domain.model;
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGUMENT;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
-import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
+import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

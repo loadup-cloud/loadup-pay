@@ -15,12 +15,12 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
 import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
 import io.github.loadup.limitcenter.client.command.LimitExpireCommand;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionPermitDTO;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionVerificationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
 
 /** Execution permission is separate from channel payment outcome evidence. */
 public interface LimitExecutionFacade {

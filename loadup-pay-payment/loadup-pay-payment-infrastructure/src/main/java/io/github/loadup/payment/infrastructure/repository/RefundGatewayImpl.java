@@ -22,10 +22,10 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
+import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
-import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.payment.client.enums.RefundRequestState;
 import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;

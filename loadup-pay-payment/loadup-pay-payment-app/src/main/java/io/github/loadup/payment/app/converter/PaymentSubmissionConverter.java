@@ -17,11 +17,11 @@ package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitBeginExecutionCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitExecutionVerifyCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReserveCommand;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitExecutionPermitDTO;
-import io.github.loadup.payment.client.dto.terms.LimitPolicyRefDTO;
+import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
+import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
+import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.payment.domain.model.RiskConsultation;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;

@@ -20,21 +20,18 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
-import io.github.loadup.productcenter.app.model.limitcenter.command.LimitPolicyActivateCommand;
-import io.github.loadup.productcenter.app.model.limitcenter.dto.LimitPolicyActivationDTO;
 import io.github.loadup.productcenter.app.port.PolicyActivationClient;
-import io.github.loadup.productcenter.infrastructure.converter.RemoteContractConverter;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class LimitPolicyActivationHttpClient implements PolicyActivationClient {
-    private final RemoteContractConverter contracts;
     private final LimitCenterHttpService limitCenterHttp;
 
-    public LimitPolicyActivationHttpClient(LimitCenterHttpService limitCenterHttp, RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public LimitPolicyActivationHttpClient(LimitCenterHttpService limitCenterHttp) {
         this.limitCenterHttp = limitCenterHttp;
     }
 
@@ -44,8 +41,7 @@ public class LimitPolicyActivationHttpClient implements PolicyActivationClient {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(contracts.fromLimitcenterLimitPolicyActivationDTOSuccessResponse(
-                    limitCenterHttp.activate(contracts.toRemote(command))));
+            return HttpServiceResponses.requiredData(limitCenterHttp.activate(command));
         } catch (RuntimeException invalid) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

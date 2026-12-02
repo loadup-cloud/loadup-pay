@@ -28,7 +28,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentState;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

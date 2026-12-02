@@ -18,28 +18,22 @@ package io.github.loadup.acquire.infrastructure.client;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 
-import io.github.loadup.acquire.app.model.productcenter.command.OrderAdmissionAuthorizeCommand;
-import io.github.loadup.acquire.app.model.productcenter.dto.OrderAdmissionDTO;
 import io.github.loadup.acquire.app.port.OrderAdmissionClient;
-import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.acquire.infrastructure.security.DelegatedCredentialResolver;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
+import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class OrderAdmissionHttpClient implements OrderAdmissionClient {
-    private final RemoteContractConverter contracts;
     private final DelegatedCredentialResolver credentials;
     private final ProductHttpService productHttp;
 
-    public OrderAdmissionHttpClient(
-            ProductHttpService productHttp,
-            DelegatedCredentialResolver credentials,
-            RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public OrderAdmissionHttpClient(ProductHttpService productHttp, DelegatedCredentialResolver credentials) {
         this.productHttp = productHttp;
         this.credentials = credentials;
     }
@@ -51,8 +45,7 @@ public class OrderAdmissionHttpClient implements OrderAdmissionClient {
         }
         String token = credentials.resolve();
         try {
-            return HttpServiceResponses.requiredData(contracts.fromProductcenterOrderAdmissionDTOSuccessResponse(
-                    productHttp.authorize("Bearer " + token, contracts.toRemote(command))));
+            return HttpServiceResponses.requiredData(productHttp.authorize("Bearer " + token, command));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

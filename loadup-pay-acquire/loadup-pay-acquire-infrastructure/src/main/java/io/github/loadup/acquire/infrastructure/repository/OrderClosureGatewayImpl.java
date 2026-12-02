@@ -22,7 +22,6 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSH
 
 import io.github.loadup.acquire.app.port.AcquireWriteConflictException;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.gateway.OrderClosureGateway;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderCloseIntent;
@@ -33,6 +32,7 @@ import io.github.loadup.acquire.infrastructure.dataobject.OrderCloseIntentDO;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderPaymentAllocationDO;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;

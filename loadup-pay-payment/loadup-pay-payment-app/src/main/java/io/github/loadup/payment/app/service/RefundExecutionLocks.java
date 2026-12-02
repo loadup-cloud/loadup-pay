@@ -19,7 +19,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.model.LockedRefund;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;

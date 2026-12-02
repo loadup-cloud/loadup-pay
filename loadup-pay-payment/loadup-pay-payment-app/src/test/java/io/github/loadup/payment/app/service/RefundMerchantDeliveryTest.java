@@ -37,7 +37,7 @@ import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.payment.app.model.acquire.dto.RefundNotificationAckDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
 import io.github.loadup.payment.app.port.RefundProjectionEnvelopeCodec;
 import java.time.LocalDateTime;

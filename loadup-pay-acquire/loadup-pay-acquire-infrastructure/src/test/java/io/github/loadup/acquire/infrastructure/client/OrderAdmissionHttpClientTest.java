@@ -30,35 +30,28 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import io.github.loadup.acquire.app.model.productcenter.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.acquire.app.security.AcquireActor;
-import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.acquire.infrastructure.security.DelegatedCredentialResolver;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.productcenter.client.dto.OrderAdmissionDTO;
-import io.github.loadup.productcenter.client.enums.AdmissionDecision;
+import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
+import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = RemoteContractMapperTestConfiguration.class)
 class OrderAdmissionHttpClientTest {
     static final String TOKEN = "aGVhZGVy.eyJzdWIiOiJhY3F1aXJlIn0.c2lnbmF0dXJl";
     final ProductHttpService productHttp = mock(ProductHttpService.class);
@@ -66,15 +59,12 @@ class OrderAdmissionHttpClientTest {
     final OrderAdmissionAuthorizeCommand command =
             new OrderAdmissionAuthorizeCommand("order", "merchant", "scope", "b".repeat(64), 100, "CNY", null);
 
-    @Autowired
-    RemoteContractConverter contracts;
-
     OrderAdmissionHttpClient client;
 
     @org.junit.jupiter.api.BeforeEach
     void setup() {
         authenticate(TOKEN);
-        client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor), contracts);
+        client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor));
     }
 
     @AfterEach
@@ -120,8 +110,7 @@ class OrderAdmissionHttpClientTest {
         var result = client.authorize(command);
         assertEquals("order", result.orderId());
         assertEquals("PRODUCT_CONTRACT_UNAVAILABLE", result.reasonCode());
-        var request = ArgumentCaptor.forClass(
-                io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand.class);
+        var request = ArgumentCaptor.forClass(OrderAdmissionAuthorizeCommand.class);
         Mockito.verify(productHttp).authorize(eq("Bearer " + TOKEN), request.capture());
         assertEquals("order", request.getValue().orderId());
         assertEquals("merchant", request.getValue().payeeMerchantId());

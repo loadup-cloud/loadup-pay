@@ -18,12 +18,12 @@ package io.github.loadup.limitcenter.client.support;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import io.github.loadup.limitcenter.client.command.LimitPolicyActivateCommand;
-import io.github.loadup.limitcenter.client.dto.LimitRuleDTO;
-import io.github.loadup.limitcenter.client.enums.LimitMetric;
-import io.github.loadup.limitcenter.client.enums.LimitWindowType;
-import io.github.loadup.limitcenter.client.enums.RefundAmountRestorePolicy;
-import io.github.loadup.limitcenter.client.enums.RefundCountRestorePolicy;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitRuleDTO;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

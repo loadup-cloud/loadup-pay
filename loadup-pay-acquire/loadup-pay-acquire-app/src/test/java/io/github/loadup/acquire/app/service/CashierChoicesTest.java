@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.acquire.app.port.CashierCapabilities;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;

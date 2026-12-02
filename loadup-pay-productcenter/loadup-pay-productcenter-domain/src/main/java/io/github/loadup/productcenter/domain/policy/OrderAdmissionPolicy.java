@@ -19,7 +19,7 @@ import static io.github.loadup.commons.error.DomainViolation.Reason.CONFLICT;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.error.DomainViolation;
-import io.github.loadup.productcenter.client.enums.AdmissionDecision;
+import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.productcenter.domain.model.AdmissionIntent;
 import io.github.loadup.productcenter.domain.model.MerchantContractFacts;
 import io.github.loadup.productcenter.domain.model.MerchantEligibilityFacts;

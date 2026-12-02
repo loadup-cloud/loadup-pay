@@ -25,7 +25,6 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSH
 import io.github.loadup.acquire.app.converter.RefundNotificationConverter;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.app.security.AcquireServiceActorProvider;
-import io.github.loadup.acquire.client.dto.RefundNotificationAckDTO;
 import io.github.loadup.acquire.client.facade.RefundNotificationFacade;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.PaymentOutcomeGateway;
@@ -40,6 +39,7 @@ import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

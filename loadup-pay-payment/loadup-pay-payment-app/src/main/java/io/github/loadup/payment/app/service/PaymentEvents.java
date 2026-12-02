@@ -24,7 +24,7 @@ import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.BusinessFact;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentRealtimeConverter;
 import io.github.loadup.payment.app.converter.PaymentResultConverter;
 import io.github.loadup.payment.app.dispatch.PaymentFactPublisher;

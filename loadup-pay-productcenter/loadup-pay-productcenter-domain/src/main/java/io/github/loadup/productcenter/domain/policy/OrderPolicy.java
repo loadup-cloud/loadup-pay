@@ -15,7 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.policy;
 
-import io.github.loadup.productcenter.client.enums.UnpaidOrderAction;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 
 public record OrderPolicy(
         long waitSeconds,

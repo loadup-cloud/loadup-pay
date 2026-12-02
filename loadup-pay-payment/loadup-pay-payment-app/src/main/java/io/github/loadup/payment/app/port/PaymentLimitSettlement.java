@@ -15,10 +15,10 @@
  */
 package io.github.loadup.payment.app.port;
 
-import io.github.loadup.payment.app.model.limitcenter.command.LimitConfirmCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReleaseCommand;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReleaseDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
+import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 
 public interface PaymentLimitSettlement {
     LimitReservationDTO confirm(LimitConfirmCommand command);

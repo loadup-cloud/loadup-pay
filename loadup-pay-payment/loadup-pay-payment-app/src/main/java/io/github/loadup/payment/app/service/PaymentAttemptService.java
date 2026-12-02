@@ -23,13 +23,13 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentExecutionDTO;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
 import io.github.loadup.payment.client.command.PaymentAttemptStartCommand;
-import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
 import io.github.loadup.payment.client.facade.PaymentAttemptFacade;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import jakarta.validation.Validator;

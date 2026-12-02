@@ -15,7 +15,6 @@
  */
 package io.github.loadup.acquire.infrastructure.converter;
 
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderAdmissionProof;
 import io.github.loadup.acquire.domain.model.OrderCreateIntent;
@@ -27,6 +26,7 @@ import io.github.loadup.acquire.infrastructure.dataobject.OrderContractSnapshotD
 import io.github.loadup.acquire.infrastructure.dataobject.OrderCreateIntentDO;
 import io.github.loadup.acquire.infrastructure.dataobject.OrderFeeDO;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

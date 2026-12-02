@@ -15,12 +15,12 @@
  */
 package io.github.loadup.payment.app.port;
 
-import io.github.loadup.payment.app.model.limitcenter.command.LimitBeginExecutionCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitExecutionVerifyCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReserveCommand;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitExecutionPermitDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitExecutionVerificationDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
+import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
+import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 
 public interface PaymentLimitExecution {
     LimitReservationDTO reserve(LimitReserveCommand command);

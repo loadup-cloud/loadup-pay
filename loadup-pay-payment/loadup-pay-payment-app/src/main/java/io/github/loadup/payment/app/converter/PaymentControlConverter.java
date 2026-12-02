@@ -16,13 +16,13 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.ParentFenceDTO;
+import io.github.loadup.contracts.payment.PaymentCloseDTO;
+import io.github.loadup.contracts.payment.PaymentExecutionDTO;
+import io.github.loadup.contracts.payment.PaymentInputExpiryDTO;
+import io.github.loadup.contracts.payment.PaymentInputExpiryDisposition;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
-import io.github.loadup.payment.client.dto.ParentFenceDTO;
-import io.github.loadup.payment.client.dto.PaymentCloseDTO;
-import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
-import io.github.loadup.payment.client.dto.PaymentInputExpiryDTO;
-import io.github.loadup.payment.client.enums.PaymentInputExpiryDisposition;
 import io.github.loadup.payment.domain.model.PaymentExecutionGate;
 import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;

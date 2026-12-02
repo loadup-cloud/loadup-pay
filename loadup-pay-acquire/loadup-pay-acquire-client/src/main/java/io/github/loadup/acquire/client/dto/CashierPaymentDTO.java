@@ -16,9 +16,9 @@
 package io.github.loadup.acquire.client.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import io.github.loadup.acquire.client.dto.payment.PaymentActionDTO;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentActionDTO;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 

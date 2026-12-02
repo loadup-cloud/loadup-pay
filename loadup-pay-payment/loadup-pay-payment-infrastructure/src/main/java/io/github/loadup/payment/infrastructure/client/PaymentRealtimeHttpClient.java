@@ -25,9 +25,8 @@ import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
-import io.github.loadup.payment.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.payment.app.port.PaymentRealtimeClient;
-import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
+import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
@@ -35,27 +34,25 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Component
 public class PaymentRealtimeHttpClient implements PaymentRealtimeClient {
-    private final RemoteContractConverter contracts;
     private final RealtimeHttpService realtimeHttp;
 
-    public PaymentRealtimeHttpClient(RealtimeHttpService realtimeHttp, RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public PaymentRealtimeHttpClient(RealtimeHttpService realtimeHttp) {
         this.realtimeHttp = realtimeHttp;
     }
 
     @Override
     public ProjectionAckDTO apply(EventEnvelope<PaymentSnapshotEventDTO> event) {
-        return exchange(() -> contracts.fromRealtimeProjectionAckDTOSuccessResponse(realtimeHttp.payment(event)));
+        return exchange(() -> realtimeHttp.payment(event));
     }
 
     @Override
     public ProjectionAckDTO applyRefund(EventEnvelope<RefundSnapshotEventDTO> event) {
-        return exchange(() -> contracts.fromRealtimeProjectionAckDTOSuccessResponse(realtimeHttp.refund(event)));
+        return exchange(() -> realtimeHttp.refund(event));
     }
 
     @Override
     public ProjectionAckDTO applyRefundSummary(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        return exchange(() -> contracts.fromRealtimeProjectionAckDTOSuccessResponse(realtimeHttp.refundSummary(event)));
+        return exchange(() -> realtimeHttp.refundSummary(event));
     }
 
     private ProjectionAckDTO exchange(Supplier<SuccessResponse<ProjectionAckDTO>> call) {

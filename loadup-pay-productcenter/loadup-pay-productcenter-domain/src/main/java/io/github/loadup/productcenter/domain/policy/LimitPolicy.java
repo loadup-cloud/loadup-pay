@@ -16,8 +16,8 @@
 package io.github.loadup.productcenter.domain.policy;
 
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.productcenter.client.enums.RefundAmountRestorePolicy;
-import io.github.loadup.productcenter.client.enums.RefundCountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import java.util.List;
 
 public record LimitPolicy(

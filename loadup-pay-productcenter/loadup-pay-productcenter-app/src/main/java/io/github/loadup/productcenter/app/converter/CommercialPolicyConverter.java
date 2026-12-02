@@ -16,15 +16,15 @@
 package io.github.loadup.productcenter.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
+import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
+import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
+import io.github.loadup.contracts.commercial.terms.NotificationTermsDTO;
+import io.github.loadup.contracts.commercial.terms.OrderTermsDTO;
+import io.github.loadup.contracts.commercial.terms.PaymentTermsDTO;
+import io.github.loadup.contracts.commercial.terms.RefundTermsDTO;
 import io.github.loadup.productcenter.app.model.ActivatedLimitPolicy;
-import io.github.loadup.productcenter.client.dto.terms.AcquiringTermsDTO;
-import io.github.loadup.productcenter.client.dto.terms.ChannelCapabilityDTO;
-import io.github.loadup.productcenter.client.dto.terms.FeeTermsDTO;
-import io.github.loadup.productcenter.client.dto.terms.LimitPolicyRefDTO;
-import io.github.loadup.productcenter.client.dto.terms.NotificationTermsDTO;
-import io.github.loadup.productcenter.client.dto.terms.OrderTermsDTO;
-import io.github.loadup.productcenter.client.dto.terms.PaymentTermsDTO;
-import io.github.loadup.productcenter.client.dto.terms.RefundTermsDTO;
 import io.github.loadup.productcenter.domain.policy.ChannelPolicy;
 import io.github.loadup.productcenter.domain.policy.FeePolicy;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;

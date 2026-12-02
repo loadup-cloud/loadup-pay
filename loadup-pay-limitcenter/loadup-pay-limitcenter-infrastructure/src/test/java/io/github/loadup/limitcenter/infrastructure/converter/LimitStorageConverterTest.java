@@ -17,10 +17,10 @@ package io.github.loadup.limitcenter.infrastructure.converter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
 import io.github.loadup.contracts.payment.PaymentAmounts;
-import io.github.loadup.limitcenter.client.enums.LimitMetric;
-import io.github.loadup.limitcenter.client.enums.LimitReservationState;
-import io.github.loadup.limitcenter.client.enums.LimitWindowType;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import io.github.loadup.limitcenter.domain.model.LimitBucket;
 import io.github.loadup.limitcenter.domain.model.LimitBucketKey;
 import io.github.loadup.limitcenter.domain.model.LimitPolicyHead;

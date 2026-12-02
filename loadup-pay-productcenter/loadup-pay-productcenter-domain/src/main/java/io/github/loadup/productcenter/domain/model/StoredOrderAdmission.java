@@ -21,7 +21,7 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.productcenter.client.enums.AdmissionDecision;
+import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import java.util.Objects;
 
 /** The original decision and its self-contained terms remain immutable after contract stop. */

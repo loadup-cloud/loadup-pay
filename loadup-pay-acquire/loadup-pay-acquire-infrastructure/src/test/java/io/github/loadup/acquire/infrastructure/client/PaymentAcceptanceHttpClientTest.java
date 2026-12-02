@@ -33,14 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.sun.net.httpserver.HttpServer;
-import io.github.loadup.acquire.app.model.payment.command.PaymentExecuteCommand;
-import io.github.loadup.acquire.app.model.payment.command.PaymentInputExpireCommand;
-import io.github.loadup.acquire.app.model.payment.dto.PaymentInputExpiryDTO;
-import io.github.loadup.acquire.app.model.payment.dto.PaymentInputLookupDTO;
-import io.github.loadup.acquire.app.model.payment.enums.PaymentInputExpiryDisposition;
-import io.github.loadup.acquire.app.model.payment.query.PaymentInputLookupQuery;
 import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties;
-import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
@@ -51,14 +44,20 @@ import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
-import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentExecutionDTO;
+import io.github.loadup.contracts.payment.PaymentInputExpiryDTO;
+import io.github.loadup.contracts.payment.PaymentInputExpiryDisposition;
+import io.github.loadup.contracts.payment.PaymentInputLookupDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
-import io.github.loadup.payment.client.dto.PaymentExecutionDTO;
-import io.github.loadup.payment.client.dto.PaymentSettlementFactsDTO;
+import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
+import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.payment.client.command.PaymentExecuteCommand;
+import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.client.http.PaymentHttpService;
+import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Clock;
@@ -70,17 +69,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = RemoteContractMapperTestConfiguration.class)
 class PaymentAcceptanceHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-22T04:00:00Z"), ZoneId.systemDefault());
     final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
@@ -100,9 +93,6 @@ class PaymentAcceptanceHttpClientTest {
             OffsetDateTime.now(Clock.systemUTC()));
     final PaymentHttpService paymentHttp = mock(PaymentHttpService.class);
 
-    @Autowired
-    RemoteContractConverter contracts;
-
     PaymentAcceptanceHttpClient client;
 
     private static RuntimeException remoteFailure(String code) {
@@ -117,7 +107,7 @@ class PaymentAcceptanceHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new PaymentAcceptanceHttpClient(paymentHttp, contracts);
+        client = new PaymentAcceptanceHttpClient(paymentHttp);
         doReturn(SuccessResponse.of(acceptedPayment())).when(paymentHttp).accept(any());
     }
 
@@ -181,7 +171,7 @@ class PaymentAcceptanceHttpClientTest {
                                 return "synthetic-service-token";
                             },
                             new PaymentTransportProperties("acquire", "payment"));
-            var remote = new PaymentAcceptanceHttpClient(proxy, contracts);
+            var remote = new PaymentAcceptanceHttpClient(proxy);
             assertEquals("payment", remote.accept(command).paymentId());
             assertEquals("Bearer synthetic-service-token", authorization.get());
             assertEquals("payment", paymentId.get());
@@ -279,11 +269,11 @@ class PaymentAcceptanceHttpClientTest {
                 "action",
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var absent = new PaymentInputLookupDTO(false, null);
-        doReturn(SuccessResponse.of(new io.github.loadup.payment.client.dto.PaymentInputLookupDTO(false, null)))
+        doReturn(SuccessResponse.of(new PaymentInputLookupDTO(false, null)))
                 .when(paymentHttp)
                 .inputLookup(any());
         assertEquals(absent, client.lookupInput(query));
-        var remoteQuery = ArgumentCaptor.forClass(io.github.loadup.payment.client.query.PaymentInputLookupQuery.class);
+        var remoteQuery = ArgumentCaptor.forClass(PaymentInputLookupQuery.class);
         verify(paymentHttp).inputLookup(remoteQuery.capture());
         assertEquals(query.paymentId(), remoteQuery.getValue().paymentId());
         assertEquals(query.allocationId(), remoteQuery.getValue().allocationId());
@@ -312,16 +302,12 @@ class PaymentAcceptanceHttpClientTest {
                 "action",
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var active = new PaymentInputExpiryDTO("payment", "order", PaymentInputExpiryDisposition.INPUT_ACTIVE, null);
-        doReturn(SuccessResponse.of(new io.github.loadup.payment.client.dto.PaymentInputExpiryDTO(
-                        "payment",
-                        "order",
-                        io.github.loadup.payment.client.enums.PaymentInputExpiryDisposition.INPUT_ACTIVE,
-                        null)))
+        doReturn(SuccessResponse.of(new PaymentInputExpiryDTO(
+                        "payment", "order", PaymentInputExpiryDisposition.INPUT_ACTIVE, null)))
                 .when(paymentHttp)
                 .inputExpire(any());
         assertEquals(active, client.expireInput(expire));
-        var remoteExpire =
-                ArgumentCaptor.forClass(io.github.loadup.payment.client.command.PaymentInputExpireCommand.class);
+        var remoteExpire = ArgumentCaptor.forClass(PaymentInputExpireCommand.class);
         verify(paymentHttp).inputExpire(remoteExpire.capture());
         assertEquals("input-ref", remoteExpire.getValue().inputRef());
         assertEquals("payment", remoteExpire.getValue().paymentId());

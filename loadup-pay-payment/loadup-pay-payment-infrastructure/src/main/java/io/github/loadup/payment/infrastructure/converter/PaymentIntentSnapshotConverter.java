@@ -16,17 +16,17 @@
 package io.github.loadup.payment.infrastructure.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
+import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
+import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
+import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
+import io.github.loadup.contracts.commercial.terms.NotificationTermsDTO;
+import io.github.loadup.contracts.commercial.terms.OrderTermsDTO;
+import io.github.loadup.contracts.commercial.terms.PaymentTermsDTO;
+import io.github.loadup.contracts.commercial.terms.RefundTermsDTO;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.terms.AcquiringTermsDTO;
-import io.github.loadup.payment.client.dto.terms.AdmittedOrderTermsDTO;
-import io.github.loadup.payment.client.dto.terms.ChannelCapabilityDTO;
-import io.github.loadup.payment.client.dto.terms.FeeTermsDTO;
-import io.github.loadup.payment.client.dto.terms.LimitPolicyRefDTO;
-import io.github.loadup.payment.client.dto.terms.NotificationTermsDTO;
-import io.github.loadup.payment.client.dto.terms.OrderTermsDTO;
-import io.github.loadup.payment.client.dto.terms.PaymentTermsDTO;
-import io.github.loadup.payment.client.dto.terms.RefundTermsDTO;
 import io.github.loadup.payment.infrastructure.model.PaymentIntentSnapshot;
 import java.time.OffsetDateTime;
 import org.mapstruct.BeanMapping;

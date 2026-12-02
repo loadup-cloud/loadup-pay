@@ -22,10 +22,10 @@ import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_STAT
 import static io.github.loadup.commons.error.DomainViolation.Reason.OUTCOME_UNKNOWN;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.LocalDateTime;

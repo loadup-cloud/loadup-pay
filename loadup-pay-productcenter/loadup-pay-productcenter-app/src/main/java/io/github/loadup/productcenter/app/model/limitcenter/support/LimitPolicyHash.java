@@ -15,8 +15,8 @@
  */
 package io.github.loadup.productcenter.app.model.limitcenter.support;
 
-import io.github.loadup.productcenter.app.model.limitcenter.command.LimitPolicyActivateCommand;
-import io.github.loadup.productcenter.app.model.limitcenter.dto.LimitRuleDTO;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitRuleDTO;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

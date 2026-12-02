@@ -20,8 +20,8 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
-import io.github.loadup.limitcenter.client.enums.LimitMetric;
-import io.github.loadup.limitcenter.client.enums.LimitWindowType;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
 import java.time.DayOfWeek;
 import java.util.Objects;
 

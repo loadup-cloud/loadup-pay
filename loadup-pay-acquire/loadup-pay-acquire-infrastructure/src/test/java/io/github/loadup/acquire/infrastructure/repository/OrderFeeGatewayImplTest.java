@@ -24,7 +24,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderFeePolicy;
 import io.github.loadup.acquire.infrastructure.converter.FeeAdjustmentStorageConverter;
@@ -32,6 +31,7 @@ import io.github.loadup.acquire.infrastructure.converter.OrderFeeStorageConverte
 import io.github.loadup.acquire.infrastructure.dataobject.OrderFeeDO;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
+import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

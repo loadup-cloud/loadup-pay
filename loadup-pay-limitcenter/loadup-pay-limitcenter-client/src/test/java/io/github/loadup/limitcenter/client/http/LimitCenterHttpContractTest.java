@@ -18,9 +18,9 @@ package io.github.loadup.limitcenter.client.http;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.limitcenter.client.dto.LimitExecutionPermitDTO;
-import io.github.loadup.limitcenter.client.dto.LimitPolicyActivationDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReleaseDTO;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;

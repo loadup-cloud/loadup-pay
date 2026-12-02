@@ -15,7 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.policy;
 
-import io.github.loadup.productcenter.client.enums.FeeRefundPolicy;
+import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 

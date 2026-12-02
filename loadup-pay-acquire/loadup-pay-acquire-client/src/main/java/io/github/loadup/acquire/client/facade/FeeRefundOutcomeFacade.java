@@ -15,9 +15,9 @@
  */
 package io.github.loadup.acquire.client.facade;
 
-import io.github.loadup.acquire.client.dto.FeeRefundAckDTO;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
+import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
 public interface FeeRefundOutcomeFacade {

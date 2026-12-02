@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.limitcenter.client.command.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.domain.model.LimitPolicyHead;
 import io.github.loadup.limitcenter.domain.model.RuntimeLimitRule;

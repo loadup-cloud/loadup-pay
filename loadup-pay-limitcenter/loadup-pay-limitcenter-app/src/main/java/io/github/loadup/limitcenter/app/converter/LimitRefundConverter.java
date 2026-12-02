@@ -16,8 +16,8 @@
 package io.github.loadup.limitcenter.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
-import io.github.loadup.limitcenter.client.dto.LimitRestoreDTO;
 import io.github.loadup.limitcenter.domain.model.LimitRefundReceipt;
 import java.time.LocalDateTime;
 import org.mapstruct.Mapper;

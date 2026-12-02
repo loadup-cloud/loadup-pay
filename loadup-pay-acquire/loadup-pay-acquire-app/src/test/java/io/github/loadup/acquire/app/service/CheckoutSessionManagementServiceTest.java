@@ -50,7 +50,6 @@ import io.github.loadup.acquire.app.converter.CheckoutSessionManagementConverter
 import io.github.loadup.acquire.app.security.AcquireActor;
 import io.github.loadup.acquire.client.command.CheckoutSessionRevokeCommand;
 import io.github.loadup.acquire.client.enums.CheckoutSessionState;
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.client.query.CheckoutSessionRevocationPageQuery;
 import io.github.loadup.acquire.domain.gateway.CheckoutSessionGateway;
 import io.github.loadup.acquire.domain.gateway.CheckoutSessionRevocationGateway;
@@ -60,6 +59,7 @@ import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;

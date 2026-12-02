@@ -23,6 +23,7 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
 import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 

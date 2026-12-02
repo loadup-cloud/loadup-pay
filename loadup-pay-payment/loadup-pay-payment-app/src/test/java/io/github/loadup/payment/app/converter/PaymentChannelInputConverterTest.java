@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.H5SceneType;
-import io.github.loadup.payment.client.dto.H5SceneInteractionDTO;
-import io.github.loadup.payment.client.dto.RedirectActionDTO;
-import io.github.loadup.payment.client.enums.PaymentActionType;
+import io.github.loadup.contracts.payment.PaymentActionType;
+import io.github.loadup.contracts.payment.RedirectActionDTO;
 import io.github.loadup.payment.execution.model.ChannelH5Input;
 import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
 import java.time.OffsetDateTime;

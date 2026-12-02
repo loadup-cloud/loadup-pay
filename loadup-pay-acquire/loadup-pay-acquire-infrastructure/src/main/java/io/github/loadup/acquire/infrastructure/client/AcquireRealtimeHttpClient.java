@@ -18,24 +18,21 @@ package io.github.loadup.acquire.infrastructure.client;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 
-import io.github.loadup.acquire.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
-import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
+import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
-    private final RemoteContractConverter contracts;
     private final RealtimeHttpService realtimeHttp;
 
-    public AcquireRealtimeHttpClient(RealtimeHttpService realtimeHttp, RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public AcquireRealtimeHttpClient(RealtimeHttpService realtimeHttp) {
         this.realtimeHttp = realtimeHttp;
     }
 
@@ -45,8 +42,7 @@ public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(
-                    contracts.fromRealtimeProjectionAckDTOSuccessResponse(realtimeHttp.order(event)));
+            return HttpServiceResponses.requiredData(realtimeHttp.order(event));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

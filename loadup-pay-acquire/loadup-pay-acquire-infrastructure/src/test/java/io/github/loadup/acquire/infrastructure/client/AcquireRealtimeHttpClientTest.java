@@ -23,7 +23,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import io.github.loadup.acquire.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
@@ -39,20 +38,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = RemoteContractMapperTestConfiguration.class)
 class AcquireRealtimeHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), BusinessTime.zone());
     final RealtimeHttpService realtimeHttp = mock(RealtimeHttpService.class);
-
-    @Autowired
-    RemoteContractConverter contracts;
 
     final EventEnvelope<OrderSnapshotEventDTO> event = new EventEnvelope<>(
             "delivery",
@@ -80,7 +70,7 @@ class AcquireRealtimeHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new AcquireRealtimeHttpClient(realtimeHttp, contracts);
+        client = new AcquireRealtimeHttpClient(realtimeHttp);
         doAnswer(invocation -> {
                     return SuccessResponse.of(
                             new ProjectionAckDTO("delivery", "change", "acquire", "order", 2, 2, "APPLIED", true));

@@ -25,7 +25,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
-import io.github.loadup.limitcenter.client.enums.LimitReservationState;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import java.time.LocalDateTime;
 import java.util.Objects;
 

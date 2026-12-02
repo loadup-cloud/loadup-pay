@@ -26,40 +26,35 @@ import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.payment.app.model.acquire.dto.FeeRefundAckDTO;
-import io.github.loadup.payment.app.model.acquire.dto.PaymentOutcomeAckDTO;
-import io.github.loadup.payment.app.model.acquire.dto.RefundNotificationAckDTO;
+import io.github.loadup.contracts.payment.FeeRefundAckDTO;
+import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
-import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class PaymentAcquireHttpClient implements PaymentAcquireClient {
-    private final RemoteContractConverter contracts;
     private final AcquireHttpService acquireHttp;
 
-    public PaymentAcquireHttpClient(AcquireHttpService acquireHttp, RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public PaymentAcquireHttpClient(AcquireHttpService acquireHttp) {
         this.acquireHttp = acquireHttp;
     }
 
     @Override
     public PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event) {
-        return exchange(
-                () -> contracts.fromAcquirePaymentOutcomeAckDTOSuccessResponse(acquireHttp.paymentOutcome(event)));
+        return exchange(() -> acquireHttp.paymentOutcome(event));
     }
 
     @Override
     public FeeRefundAckDTO acceptFeeRefund(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        return exchange(() -> contracts.fromAcquireFeeRefundAckDTOSuccessResponse(acquireHttp.feeRefund(event)));
+        return exchange(() -> acquireHttp.feeRefund(event));
     }
 
     @Override
     public RefundNotificationAckDTO acceptRefundNotification(EventEnvelope<RefundMerchantEventDTO> event) {
-        return exchange(() ->
-                contracts.fromAcquireRefundNotificationAckDTOSuccessResponse(acquireHttp.refundNotification(event)));
+        return exchange(() -> acquireHttp.refundNotification(event));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {

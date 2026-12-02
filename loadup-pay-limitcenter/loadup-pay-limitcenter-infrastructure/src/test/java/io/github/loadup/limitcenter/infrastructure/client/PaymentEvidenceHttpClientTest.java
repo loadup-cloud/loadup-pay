@@ -31,20 +31,13 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
-import io.github.loadup.limitcenter.infrastructure.converter.RemoteContractConverter;
 import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(classes = RemoteContractMapperTestConfiguration.class)
 class PaymentEvidenceHttpClientTest {
     final PaymentHttpService paymentHttp = mock(PaymentHttpService.class);
     final RefundSettlementFactsDTO remoteFacts = new RefundSettlementFactsDTO(
@@ -71,12 +64,9 @@ class PaymentEvidenceHttpClientTest {
 
     PaymentEvidenceHttpClient client;
 
-    @Autowired
-    RemoteContractConverter contracts;
-
     @BeforeEach
     void setup() {
-        client = new PaymentEvidenceHttpClient(paymentHttp, contracts);
+        client = new PaymentEvidenceHttpClient(paymentHttp);
         doAnswer(invocation -> {
                     return SuccessResponse.of(remoteFacts);
                 })
@@ -86,8 +76,7 @@ class PaymentEvidenceHttpClientTest {
 
     @Test
     void refundFactsUsesItsNamedOperationAndTypedQuery() {
-        var expected = contracts.toLocal(remoteFacts);
-        assertEquals(expected, client.refundFacts("refund"));
+        assertEquals(remoteFacts, client.refundFacts("refund"));
         verify(paymentHttp).refundFacts(eq(new IdQuery("refund")));
     }
 

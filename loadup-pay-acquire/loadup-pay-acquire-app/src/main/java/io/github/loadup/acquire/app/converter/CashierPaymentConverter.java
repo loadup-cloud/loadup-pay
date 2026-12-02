@@ -24,11 +24,11 @@ import io.github.loadup.acquire.client.dto.CashierPaymentDTO;
 import io.github.loadup.acquire.client.dto.CashierPaymentRecoveryDTO;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

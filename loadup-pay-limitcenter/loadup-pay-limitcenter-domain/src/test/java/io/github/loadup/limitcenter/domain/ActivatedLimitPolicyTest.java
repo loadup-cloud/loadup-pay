@@ -19,10 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.DomainViolation;
-import io.github.loadup.limitcenter.client.enums.LimitMetric;
-import io.github.loadup.limitcenter.client.enums.LimitWindowType;
-import io.github.loadup.limitcenter.client.enums.RefundAmountRestorePolicy;
-import io.github.loadup.limitcenter.client.enums.RefundCountRestorePolicy;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.limitcenter.domain.model.ActivatedLimitPolicy;
 import io.github.loadup.limitcenter.domain.model.LimitRule;
 import io.github.loadup.limitcenter.domain.model.RuntimeLimitRule;

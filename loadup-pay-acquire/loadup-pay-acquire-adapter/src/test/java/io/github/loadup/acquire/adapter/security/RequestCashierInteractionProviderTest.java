@@ -24,8 +24,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.acquire.app.security.CashierActor;
-import io.github.loadup.acquire.client.dto.payment.H5SceneInteractionDTO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.H5SceneType;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;

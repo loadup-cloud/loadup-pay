@@ -30,7 +30,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import io.github.loadup.acquire.app.model.realtime.dto.ProjectionAckDTO;
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
 import io.github.loadup.acquire.app.port.OrderSnapshotEnvelopeCodec;
 import io.github.loadup.commons.error.CommonException;
@@ -41,6 +40,7 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
+import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;

@@ -16,16 +16,16 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.payment.AlipayJsapiActionDTO;
+import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
+import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
+import io.github.loadup.contracts.payment.NoInteractionDTO;
+import io.github.loadup.contracts.payment.PaymentActionDTO;
+import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
+import io.github.loadup.contracts.payment.PaymentInteractionDTO;
+import io.github.loadup.contracts.payment.RedirectActionDTO;
+import io.github.loadup.contracts.payment.WechatJsapiActionDTO;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
-import io.github.loadup.payment.client.dto.AlipayJsapiActionDTO;
-import io.github.loadup.payment.client.dto.ChannelIdentityInteractionDTO;
-import io.github.loadup.payment.client.dto.H5SceneInteractionDTO;
-import io.github.loadup.payment.client.dto.NoInteractionDTO;
-import io.github.loadup.payment.client.dto.PaymentActionDTO;
-import io.github.loadup.payment.client.dto.PaymentCodeInteractionDTO;
-import io.github.loadup.payment.client.dto.PaymentInteractionDTO;
-import io.github.loadup.payment.client.dto.RedirectActionDTO;
-import io.github.loadup.payment.client.dto.WechatJsapiActionDTO;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;

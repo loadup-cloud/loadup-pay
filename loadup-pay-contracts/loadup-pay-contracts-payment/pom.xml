@@ -9,11 +9,15 @@
     </parent>
     <artifactId>loadup-pay-contracts-payment</artifactId>
     <name>LoadUp Pay Contracts Payment</name>
-    <description>Shared payment choices, interaction vocabulary and CNY amount constraints.</description>
+    <description>Shared payment choices, interactions, execution results, limit results and CNY amount constraints.</description>
     <properties>
         <loadup.coverage.skip>false</loadup.coverage.skip>
     </properties>
     <dependencies>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-commons-json</artifactId>

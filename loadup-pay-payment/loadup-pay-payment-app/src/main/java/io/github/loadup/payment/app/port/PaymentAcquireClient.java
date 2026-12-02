@@ -19,9 +19,9 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.payment.app.model.acquire.dto.FeeRefundAckDTO;
-import io.github.loadup.payment.app.model.acquire.dto.PaymentOutcomeAckDTO;
-import io.github.loadup.payment.app.model.acquire.dto.RefundNotificationAckDTO;
+import io.github.loadup.contracts.payment.FeeRefundAckDTO;
+import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 
 public interface PaymentAcquireClient {
     PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event);

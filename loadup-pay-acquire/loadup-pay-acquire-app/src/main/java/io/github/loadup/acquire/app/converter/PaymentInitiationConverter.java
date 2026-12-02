@@ -15,23 +15,23 @@
  */
 package io.github.loadup.acquire.app.converter;
 
-import io.github.loadup.acquire.app.model.payment.command.PaymentCloseCommand;
-import io.github.loadup.acquire.app.model.payment.command.PaymentExecuteCommand;
-import io.github.loadup.acquire.app.model.payment.command.PaymentInputExpireCommand;
-import io.github.loadup.acquire.app.model.payment.command.PaymentInputPrepareCommand;
-import io.github.loadup.acquire.app.model.payment.query.PaymentInputLookupQuery;
-import io.github.loadup.acquire.app.model.productcenter.dto.OrderAdmissionDTO;
-import io.github.loadup.acquire.app.model.productcenter.dto.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentExecutionDTO;
-import io.github.loadup.acquire.client.dto.payment.PaymentInteractionDTO;
 import io.github.loadup.acquire.domain.model.OrderPaymentAllocation;
 import io.github.loadup.acquire.domain.model.PaymentIntent;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
+import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentExecutionDTO;
+import io.github.loadup.contracts.payment.PaymentInteractionDTO;
+import io.github.loadup.payment.client.command.PaymentCloseCommand;
+import io.github.loadup.payment.client.command.PaymentExecuteCommand;
+import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
+import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
+import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

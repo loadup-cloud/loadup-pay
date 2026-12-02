@@ -15,8 +15,8 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
-import io.github.loadup.limitcenter.client.command.LimitPolicyActivateCommand;
-import io.github.loadup.limitcenter.client.dto.LimitPolicyActivationDTO;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
 public interface LimitPolicyFacade {

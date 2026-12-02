@@ -16,8 +16,8 @@
 package io.github.loadup.productcenter.client.facade;
 
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
-import io.github.loadup.productcenter.client.dto.OrderAdmissionDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
 public interface OrderAdmissionFacade {

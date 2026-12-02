@@ -17,8 +17,8 @@ package io.github.loadup.productcenter.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
-import io.github.loadup.productcenter.client.dto.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.facade.OrderAdmissionFacade;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
 import io.swagger.v3.oas.annotations.Operation;

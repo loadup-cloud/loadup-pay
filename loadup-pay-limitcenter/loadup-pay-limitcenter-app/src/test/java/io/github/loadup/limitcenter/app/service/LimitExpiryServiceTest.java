@@ -31,9 +31,9 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import io.github.loadup.limitcenter.app.port.ExecutionPermitIssuer;
 import io.github.loadup.limitcenter.client.command.LimitExpireCommand;
-import io.github.loadup.limitcenter.client.enums.LimitReservationState;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.domain.model.LimitBucket;
 import io.github.loadup.limitcenter.domain.model.LimitBucketKey;

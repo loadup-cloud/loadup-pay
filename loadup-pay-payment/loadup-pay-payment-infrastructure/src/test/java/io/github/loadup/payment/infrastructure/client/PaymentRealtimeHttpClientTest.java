@@ -32,23 +32,18 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
-import io.github.loadup.contracts.event.payment.PaymentState;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
-import io.github.loadup.payment.app.model.realtime.dto.ProjectionAckDTO;
-import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
+import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.BeanDefinitionRegistry;
-import org.springframework.beans.factory.support.RootBeanDefinition;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class PaymentRealtimeHttpClientTest {
@@ -80,35 +75,13 @@ class PaymentRealtimeHttpClientTest {
 
     @BeforeEach
     void setup() {
-        var contracts = remoteContracts();
-        client = new PaymentRealtimeHttpClient(realtimeHttp, contracts);
+        client = new PaymentRealtimeHttpClient(realtimeHttp);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
-                            "delivery", "proof", "payment", "payment", 2, 2, "APPLIED", true));
+                    return SuccessResponse.of(
+                            new ProjectionAckDTO("delivery", "proof", "payment", "payment", 2, 2, "APPLIED", true));
                 })
                 .when(realtimeHttp)
                 .payment(any());
-    }
-
-    private RemoteContractConverter remoteContracts() {
-        var reference = new AtomicReference<RemoteContractConverter>();
-        new ApplicationContextRunner()
-                .withInitializer(context -> ((BeanDefinitionRegistry) context.getBeanFactory())
-                        .registerBeanDefinition(
-                                "remoteContractConverter", new RootBeanDefinition(remoteContractConverterType())))
-                .run(context -> reference.set(context.getBean(RemoteContractConverter.class)));
-        return reference.get();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Class<? extends RemoteContractConverter> remoteContractConverterType() {
-        try {
-            return (Class<? extends RemoteContractConverter>)
-                    Class.forName(RemoteContractConverter.class.getName() + "Impl");
-        } catch (ClassNotFoundException missingGeneratedMapper) {
-            throw new IllegalStateException(
-                    "Generated RemoteContractConverter implementation is unavailable", missingGeneratedMapper);
-        }
     }
 
     @Test
@@ -155,11 +128,11 @@ class PaymentRealtimeHttpClientTest {
                 new ProjectionAckDTO("refund-delivery", "refund-change", "payment", "refund", 0, 0, "APPLIED", true);
         var summaryAck =
                 new ProjectionAckDTO("summary-delivery", "summary-change", "payment", "order", 1, 1, "APPLIED", true);
-        doAnswer(invocation -> SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
+        doAnswer(invocation -> SuccessResponse.of(new ProjectionAckDTO(
                         "refund-delivery", "refund-change", "payment", "refund", 0, 0, "APPLIED", true)))
                 .when(realtimeHttp)
                 .refund(any());
-        doAnswer(invocation -> SuccessResponse.of(new io.github.loadup.realtime.client.dto.ProjectionAckDTO(
+        doAnswer(invocation -> SuccessResponse.of(new ProjectionAckDTO(
                         "summary-delivery", "summary-change", "payment", "order", 1, 1, "APPLIED", true)))
                 .when(realtimeHttp)
                 .refundSummary(any());

@@ -19,7 +19,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitRefundRestoreCommand;
+import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.PaymentRefundCapacity;

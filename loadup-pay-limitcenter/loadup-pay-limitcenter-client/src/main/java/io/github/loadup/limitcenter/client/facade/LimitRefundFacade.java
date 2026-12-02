@@ -15,8 +15,8 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
-import io.github.loadup.limitcenter.client.dto.LimitRestoreDTO;
 
 public interface LimitRefundFacade {
     LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command);

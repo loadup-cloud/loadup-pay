@@ -20,12 +20,12 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPEND
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.contracts.event.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import io.github.loadup.payment.app.converter.PaymentOutcomeDeliveryConverter;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReservationDTO;
-import io.github.loadup.payment.app.model.limitcenter.enums.LimitReservationState;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
 import org.springframework.stereotype.Component;

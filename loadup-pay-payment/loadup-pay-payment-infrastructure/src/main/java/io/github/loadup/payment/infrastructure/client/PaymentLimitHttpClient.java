@@ -25,70 +25,61 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
+import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
+import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
+import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
+import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
+import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
+import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
+import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitBeginExecutionCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitConfirmCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitExecutionVerifyCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitRefundRestoreCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReleaseCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReserveCommand;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitExecutionPermitDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitExecutionVerificationDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReleaseDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitReservationDTO;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitRestoreDTO;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
 import io.github.loadup.payment.app.port.RefundLimitRestoration;
-import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement, RefundLimitRestoration {
-    private final RemoteContractConverter contracts;
     private final LimitCenterHttpService limitCenterHttp;
 
-    public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp, RemoteContractConverter contracts) {
-        this.contracts = contracts;
+    public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp) {
         this.limitCenterHttp = limitCenterHttp;
     }
 
     @Override
     public LimitReservationDTO reserve(LimitReserveCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitReservationDTOSuccessResponse(
-                limitCenterHttp.reserve(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.reserve(command));
     }
 
     @Override
     public LimitExecutionPermitDTO begin(LimitBeginExecutionCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitExecutionPermitDTOSuccessResponse(
-                limitCenterHttp.begin(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.begin(command));
     }
 
     @Override
     public LimitExecutionVerificationDTO verify(LimitExecutionVerifyCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitExecutionVerificationDTOSuccessResponse(
-                limitCenterHttp.verify(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.verify(command));
     }
 
     @Override
     public LimitReservationDTO confirm(LimitConfirmCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitReservationDTOSuccessResponse(
-                limitCenterHttp.confirm(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.confirm(command));
     }
 
     @Override
     public LimitReleaseDTO release(LimitReleaseCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitReleaseDTOSuccessResponse(
-                limitCenterHttp.release(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.release(command));
     }
 
     @Override
     public LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command) {
-        return exchange(() -> contracts.fromLimitcenterLimitRestoreDTOSuccessResponse(
-                limitCenterHttp.restoreRefund(contracts.toRemote(command))));
+        return exchange(() -> limitCenterHttp.restoreRefund(command));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {

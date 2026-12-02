@@ -15,9 +15,6 @@
  */
 package io.github.loadup.acquire.adapter.web;
 
-import io.github.loadup.acquire.client.dto.FeeRefundAckDTO;
-import io.github.loadup.acquire.client.dto.PaymentOutcomeAckDTO;
-import io.github.loadup.acquire.client.dto.RefundNotificationAckDTO;
 import io.github.loadup.acquire.client.facade.FeeRefundOutcomeFacade;
 import io.github.loadup.acquire.client.facade.PaymentOutcomeFacade;
 import io.github.loadup.acquire.client.facade.RefundNotificationFacade;
@@ -27,6 +24,9 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
+import io.github.loadup.contracts.payment.FeeRefundAckDTO;
+import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

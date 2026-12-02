@@ -32,29 +32,24 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.limitcenter.client.dto.LimitReleaseDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationState;
+import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
+import io.github.loadup.contracts.payment.limit.LimitRestoreResult;
+import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
+import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
+import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitConfirmCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitRefundRestoreCommand;
-import io.github.loadup.payment.app.model.limitcenter.command.LimitReleaseCommand;
-import io.github.loadup.payment.app.model.limitcenter.dto.LimitRestoreDTO;
-import io.github.loadup.payment.app.model.limitcenter.enums.LimitReservationState;
-import io.github.loadup.payment.app.model.limitcenter.enums.LimitRestoreResult;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
-import io.github.loadup.payment.infrastructure.converter.RemoteContractConverter;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.BeanDefinitionRegistry;
-import org.springframework.beans.factory.support.RootBeanDefinition;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class PaymentLimitHttpClientTest {
@@ -74,7 +69,7 @@ class PaymentLimitHttpClientTest {
                 "reservation",
                 "operation",
                 "payment",
-                io.github.loadup.limitcenter.client.enums.LimitReservationState.CONFIRMED,
+                LimitReservationState.CONFIRMED,
                 "policy",
                 1,
                 OffsetDateTime.now(clock),
@@ -83,8 +78,7 @@ class PaymentLimitHttpClientTest {
 
     @BeforeEach
     void setup() {
-        var contracts = remoteContracts();
-        client = new PaymentLimitHttpClient(limitCenterHttp, contracts);
+        client = new PaymentLimitHttpClient(limitCenterHttp);
         doAnswer(invocation -> {
                     return SuccessResponse.of(confirmed());
                 })
@@ -97,32 +91,11 @@ class PaymentLimitHttpClientTest {
                 .release(any());
     }
 
-    private RemoteContractConverter remoteContracts() {
-        var reference = new AtomicReference<RemoteContractConverter>();
-        new ApplicationContextRunner()
-                .withInitializer(context -> ((BeanDefinitionRegistry) context.getBeanFactory())
-                        .registerBeanDefinition(
-                                "remoteContractConverter", new RootBeanDefinition(remoteContractConverterType())))
-                .run(context -> reference.set(context.getBean(RemoteContractConverter.class)));
-        return reference.get();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Class<? extends RemoteContractConverter> remoteContractConverterType() {
-        try {
-            return (Class<? extends RemoteContractConverter>)
-                    Class.forName(RemoteContractConverter.class.getName() + "Impl");
-        } catch (ClassNotFoundException missingGeneratedMapper) {
-            throw new IllegalStateException(
-                    "Generated RemoteContractConverter implementation is unavailable", missingGeneratedMapper);
-        }
-    }
-
     @Test
     void confirmUsesTheConfiguredOperationAndOriginalTypedCommand() {
         assertEquals(LimitReservationState.CONFIRMED, client.confirm(confirm).state());
         verify(limitCenterHttp)
-                .confirm(eq(new io.github.loadup.limitcenter.client.command.LimitConfirmCommand(
+                .confirm(eq(new LimitConfirmCommand(
                         "operation",
                         "payment",
                         2,
@@ -141,7 +114,7 @@ class PaymentLimitHttpClientTest {
         assertNull(ack.reservation());
         assertEquals(2, ack.paymentVersion());
         verify(limitCenterHttp)
-                .release(eq(new io.github.loadup.limitcenter.client.command.LimitReleaseCommand(
+                .release(eq(new LimitReleaseCommand(
                         "operation", "payment", 2, "evidence", "evidence", "PAYMENT_FAILED", null)));
     }
 
@@ -161,7 +134,7 @@ class PaymentLimitHttpClientTest {
                 1000,
                 true);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(new io.github.loadup.limitcenter.client.dto.LimitRestoreDTO(
+                    return SuccessResponse.of(new LimitRestoreDTO(
                             "operation",
                             "payment",
                             "refund",
@@ -171,7 +144,7 @@ class PaymentLimitHttpClientTest {
                             1500,
                             1500,
                             4,
-                            io.github.loadup.limitcenter.client.enums.LimitRestoreResult.RESTORED,
+                            LimitRestoreResult.RESTORED,
                             1000,
                             true));
                 })
@@ -179,7 +152,7 @@ class PaymentLimitHttpClientTest {
                 .restoreRefund(any());
         assertEquals(ack, client.restoreRefund(refundRestore));
         verify(limitCenterHttp)
-                .restoreRefund(eq(new io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand(
+                .restoreRefund(eq(new LimitRefundRestoreCommand(
                         "operation",
                         "payment",
                         "refund",

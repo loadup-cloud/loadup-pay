@@ -9,8 +9,24 @@
     </parent>
     <artifactId>loadup-pay-contracts-commercial</artifactId>
     <name>LoadUp Pay Contracts Commercial</name>
-    <description>Immutable commercial revision references shared by acquiring and product services.</description>
+    <description>Shared commercial references, admission results, frozen terms and limit policies.</description>
     <dependencies>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-pay-contracts-payment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-commons-dto</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-commons-error</artifactId>

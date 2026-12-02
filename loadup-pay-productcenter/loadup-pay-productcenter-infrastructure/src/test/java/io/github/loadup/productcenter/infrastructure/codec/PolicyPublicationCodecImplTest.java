@@ -19,12 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.productcenter.app.model.limitcenter.command.LimitPolicyActivateCommand;
-import io.github.loadup.productcenter.app.model.limitcenter.dto.LimitRuleDTO;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.LimitMetric;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.LimitWindowType;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.RefundAmountRestorePolicy;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.RefundCountRestorePolicy;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitRuleDTO;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.productcenter.app.model.limitcenter.support.LimitPolicyHash;
 import io.github.loadup.productcenter.domain.model.PolicyPublication;
 import jakarta.validation.Validation;

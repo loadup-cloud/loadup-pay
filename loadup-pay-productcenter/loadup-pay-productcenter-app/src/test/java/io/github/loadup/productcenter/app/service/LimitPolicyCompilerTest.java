@@ -20,11 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.LimitMetric;
-import io.github.loadup.productcenter.app.model.limitcenter.enums.LimitWindowType;
+import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.commercial.limit.LimitWindowType;
+import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
+import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.productcenter.app.model.limitcenter.support.LimitPolicyHash;
-import io.github.loadup.productcenter.client.enums.RefundAmountRestorePolicy;
-import io.github.loadup.productcenter.client.enums.RefundCountRestorePolicy;
 import io.github.loadup.productcenter.domain.model.TypedValue;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
 import java.util.ArrayList;

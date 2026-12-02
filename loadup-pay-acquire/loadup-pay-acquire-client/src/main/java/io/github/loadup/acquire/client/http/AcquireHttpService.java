@@ -15,14 +15,14 @@
  */
 package io.github.loadup.acquire.client.http;
 
-import io.github.loadup.acquire.client.dto.FeeRefundAckDTO;
-import io.github.loadup.acquire.client.dto.PaymentOutcomeAckDTO;
-import io.github.loadup.acquire.client.dto.RefundNotificationAckDTO;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
+import io.github.loadup.contracts.payment.FeeRefundAckDTO;
+import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;

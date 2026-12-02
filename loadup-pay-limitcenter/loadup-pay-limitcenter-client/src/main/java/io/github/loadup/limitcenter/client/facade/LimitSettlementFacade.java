@@ -15,10 +15,10 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
+import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
-import io.github.loadup.limitcenter.client.dto.LimitReleaseDTO;
-import io.github.loadup.limitcenter.client.dto.LimitReservationDTO;
 
 public interface LimitSettlementFacade {
     LimitReservationDTO confirm(LimitConfirmCommand command);

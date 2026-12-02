@@ -19,13 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.loadup.acquire.client.enums.FeeRefundPolicy;
-import io.github.loadup.acquire.client.enums.UnpaidOrderAction;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderFeePolicy;
 import io.github.loadup.acquire.domain.model.OrderPaymentPolicy;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.money.Money;
+import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
