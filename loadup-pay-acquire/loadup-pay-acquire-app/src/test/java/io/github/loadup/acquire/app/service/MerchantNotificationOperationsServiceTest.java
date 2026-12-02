@@ -183,10 +183,11 @@ class MerchantNotificationOperationsServiceTest {
         var original = current.get();
         var result = service.wake(command());
         assertEquals("REGISTERED", result.result());
-        assertEquals("native-task", result.eventId());
+        assertEquals(original.eventId(), result.eventId());
         assertEquals(0, result.attemptCount());
         assertEquals(original, current.get());
         assertEquals(1, accepted.size());
+        assertEquals("native-task", accepted.values().iterator().next().nativeTaskId());
         assertEquals(1, manager.commits);
         verify(tasks)
                 .submit(ArgumentMatchers.eq(TaskSubmission.scheduled(
