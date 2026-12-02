@@ -17,8 +17,12 @@ package io.github.loadup.merchantcenter.infrastructure.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +33,9 @@ import io.github.loadup.merchantcenter.domain.model.MerchantActionGrant;
 import io.github.loadup.merchantcenter.domain.model.MerchantRelationship;
 import io.github.loadup.merchantcenter.infrastructure.dataobject.MerchantActionGrantDO;
 import io.github.loadup.merchantcenter.infrastructure.dataobject.MerchantRelationshipDO;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +43,8 @@ import java.util.Optional;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
+import org.mockito.ArgumentMatchers;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -115,14 +124,16 @@ class MerchantAuthorizationGatewayImplTest {
     }
 
     @Test
-    void acceptsNewActivatedRelationshipAndGrant() {
+    void acceptsNewActivatedRelationshipAndGrant() throws SQLException {
         var source = mock(DataSource.class);
-        var jdbc = mock(
-                JdbcTemplate.class, invocation -> switch (invocation.getMethod().getName()) {
-                    case "getDataSource" -> source;
-                    case "update" -> 1;
-                    default -> Answers.RETURNS_DEFAULTS.answer(invocation);
-                });
+        var connection = mock(Connection.class);
+        when(connection.setSavepoint()).thenReturn(mock(Savepoint.class));
+        var jdbc = mock(JdbcTemplate.class);
+        when(jdbc.getDataSource()).thenReturn(source);
+        when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+        when(jdbc.execute(ArgumentMatchers.<ConnectionCallback<Integer>>any()))
+                .thenAnswer(
+                        call -> call.<ConnectionCallback<Integer>>getArgument(0).doInConnection(connection));
         var gateway = new MerchantAuthorizationGatewayImpl(jdbc, mock(JdbcClient.class), Clock.systemUTC());
         var from = LocalDateTime.of(2026, 1, 1, 0, 0);
         var relationship = MerchantRelationship.init("relationship", "parent", "child", from, null)
@@ -145,6 +156,8 @@ class MerchantAuthorizationGatewayImplTest {
             gateway.saveRelationship(relationship.revoke(), relationship.version());
             gateway.saveGrant(grant.revoke(), grant.version());
             assertThrows(CommonException.class, () -> gateway.saveGrant(grant.revoke(), 0));
+            verify(jdbc, times(2)).update(contains("INSERT INTO"), any(Object[].class));
+            verify(jdbc, times(2)).update(contains("UPDATE "), any(Object[].class));
         } finally {
             TransactionSynchronizationManager.unbindResource(source);
             TransactionSynchronizationManager.setActualTransactionActive(false);
