@@ -19,19 +19,20 @@ Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDI
 
 每个应用配置 `<APP>_JDBC_URL`、`<APP>_JDBC_USERNAME`、`<APP>_JDBC_PASSWORD`。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。新部署不再使用离线 JWT 文件或静态公钥目录。
 
-admin、productcenter、limitcenter、payment、acquire、reconciliation 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
+admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
 
 Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable|expire|rotate`。到 OAuth server 的内部调用使用 `admin.default.oauth2-server`。OAuth server 校验服务身份、目标受众和管理 scope。创建或轮换响应丢失时先查询详情，再显式轮换。
 
-在首个 Admin 实例启动前，通过现有 OAuth 服务库登记流程预置以下 client_credentials 注册。三项均使用 `CLIENT_SECRET_BASIC`，令牌身份配置为 `pay.service.identity=admin` 和 `pay.service.principal-type=SERVICE`。将 Admin 的 `SERVICE_AUTH_CLIENT_SECRET` 以密码散列形式登记到三条记录，scope 列表与 [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) 的 registrations 一致。
+在首个 Admin 实例启动前，通过现有 OAuth 服务库登记流程预置以下 client_credentials 注册。以上注册均使用 `CLIENT_SECRET_BASIC`，令牌身份配置为 `pay.service.identity=admin` 和 `pay.service.principal-type=SERVICE`。将 Admin 的 `SERVICE_AUTH_CLIENT_SECRET` 以密码散列形式登记到三条记录，scope 列表与 [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) 的 registrations 一致。
 
 | Client ID | Audience |
 | --- | --- |
 | `admin.default.merchantcenter` | merchantcenter |
 | `admin.default.productcenter` | productcenter |
 | `admin.default.oauth2-server` | oauth2-server |
+| `admin.default.payment` | payment |
 
-LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。reconciliation 仍需要私有 S3 bucket、可选成对 S3 凭证和经过授权的账户目录。这些业务配置不因 OAuth server 接入而重置。
+LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 
 dev 的 `up.py oauth2-server` / `up.py all` 会自动生成缺失的调用方凭证和 PKCS12，不覆盖已有值，不创建数据库或集群资源。需先在 OAuth server 数据库中创建对应客户端记录；其他环境手动准备独立材料。
 
@@ -45,3 +46,17 @@ APP_ENV=dev IMAGE_TAG=auth-002 python3 scripts/up.py all
 配置工具按内容计算 immutable 快照版本；配置换版通过滚动重启生效，ConfigMap 不自动刷新 Bean。test/prod 集群操作还需显式指定 KUBE_CONTEXT；namespace 固定 loadup-pay，当前镜像流程仍面向 OrbStack 本地镜像，不自动推送远程镜像。
 
 每套部署必须在 `config.env` 显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`；应用配置不提供默认值，缺失时启动失败。业务表不含 tenant_id，隔离由固定 schema 和数据库权限保证。旧 ignored JWT 文件和已运行旧资源没有自动删除，须在完成迁移验收后退役。
+
+## Payment 安全输入密钥库
+
+在目标环境的 `payment/` 放置 `payment-input.p12`，并在同目录的 `secret.env` 配置 `KMS_KEYSTORE_PASSWORD`。默认使用 PKCS12 中名为 `payment-input` 的 AES-256 密钥，可通过 `PAYMENT_INPUT_ENCRYPTION_KEY` 指定既定别名。为每个环境使用独立密钥材料，保留现有密钥库以解密仍有效的安全输入。
+
+初始化新环境时，在受控终端设置 `KMS_KEYSTORE_PASSWORD` 环境变量，再创建密钥。将路径中的 `dev` 替换为实际目标环境。
+
+```bash
+keytool -genseckey -alias payment-input -keyalg AES -keysize 256 \
+  -storetype PKCS12 -keystore deploy/config/dev/payment/payment-input.p12 \
+  -storepass:env KMS_KEYSTORE_PASSWORD -keypass:env KMS_KEYSTORE_PASSWORD
+```
+
+发布工具将文件放入独立的不可变 Secret `payment-files-<SECRET_VERSION>` 并只读挂载。Payment 启动时执行一次合成数据的加解密验证。直接运行 JAR 时可通过 `PAYMENT_KMS_KEYSTORE_LOCATION` 指向本地文件，并提供相同的密码环境变量。

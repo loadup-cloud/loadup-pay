@@ -8,13 +8,13 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 
 
 ROOT = Path(__file__).resolve().parent.parent
 NAMESPACE = "loadup-pay"
 KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
-SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire", "reconciliation"}
+KEY_STORE_FILES = {"oauth2-server": "oauth2-server.p12", "payment": "payment-input.p12"}
+SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire"}
 
 
 
@@ -56,14 +56,15 @@ def env_file(path):
 
 
 def file_data(app, directory):
-    if app != "oauth2-server":
+    filename = KEY_STORE_FILES.get(app)
+    if filename is None:
         return None
-    key_store = directory / "oauth2-server.p12"
+    key_store = directory / filename
     if key_store.is_symlink() or not key_store.is_file() or not key_store.stat().st_size:
-        fail("OAuth2 server requires its local oauth2-server.p12 KeyStore; run up.py oauth2-server for dev.")
+        fail(f"{app} requires a local {filename} KeyStore.")
     if key_store.stat().st_size > 1024 * 1024:
-        fail("OAuth2 server KeyStore exceeds the Kubernetes Secret size limit.")
-    return {"oauth2-server.p12": base64.b64encode(key_store.read_bytes()).decode("ascii")}
+        fail(f"{app} KeyStore exceeds the Kubernetes Secret size limit.")
+    return {filename: base64.b64encode(key_store.read_bytes()).decode("ascii")}
 
 
 def resource(kind, name, data, immutable):
@@ -78,7 +79,7 @@ def resource(kind, name, data, immutable):
 def names(app):
     return [("ConfigMap", f"{app}-config-{os.environ['CONFIG_VERSION']}"),
             ("Secret", f"{app}-secret-{os.environ['SECRET_VERSION']}")] + (
-                [("Secret", f"oauth2-server-files-{os.environ['SECRET_VERSION']}")] if app == "oauth2-server" else [])
+                [("Secret", f"{app}-files-{os.environ['SECRET_VERSION']}")] if app in KEY_STORE_FILES else [])
 
 
 def local_resources(app, directory):
@@ -97,10 +98,6 @@ def local_resources(app, directory):
         if public_key or not jwk_set:
             fail(f"AuthServer migration requires JWKS verification, without legacy public-key files: {app}.")
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
-    if app == "reconciliation":
-        required_config.append("RECONCILIATION_S3_BUCKET")
-        if bool(secret.get("RECONCILIATION_S3_ACCESS_KEY")) != bool(secret.get("RECONCILIATION_S3_SECRET_KEY")):
-            fail("Reconciliation S3 access/secret credentials must be supplied together.")
     if app == "limitcenter":
         required_secret.append("LIMITCENTER_PERMIT_SECRET")
     if app == "payment":
@@ -110,7 +107,7 @@ def local_resources(app, directory):
         required_secret.append("SERVICE_AUTH_CLIENT_SECRET")
         if not re.fullmatch(r"[A-Za-z0-9_-]{32,72}", secret.get("SERVICE_AUTH_CLIENT_SECRET", "")):
             fail(f"Missing/invalid SERVICE_AUTH_CLIENT_SECRET for {app} (32-72 URL-safe ASCII characters).")
-    if app == "oauth2-server":
+    if app in KEY_STORE_FILES:
         required_secret.append("KMS_KEYSTORE_PASSWORD")
     for data, required in ((config, required_config), (secret, required_secret)):
         for key in required:
@@ -201,11 +198,7 @@ def delete_resources(apps, selection):
         print(f"Deleted {kind}/{name}")
 
 
-def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
-    if len(args) < 3:
-        fail("Expected an action, resource selection and at least one application.")
-    action, selection, *apps = args
+def apply_action(action, selection, apps):
     directory = Path(os.environ["CONFIG_DIR"]).resolve()
     if action == "versions":
         print(*resolve_versions(apps, directory))
@@ -220,7 +213,7 @@ def main(argv=None):
                 print(f"{kind}/{name}: " + (f"immutable={obj.get('immutable', False)}" if obj else "absent"))
         return
     desired = []
-    if action in ("create", "update"):
+    if action == "create":
         resolve_versions(apps, directory)
     # Validate every selected app before the first cluster mutation.
     for app in apps:
@@ -254,9 +247,9 @@ def main(argv=None):
 def execute(action, selection, apps):
     previous_umask = os.umask(0o077)
     try:
-        main([action, selection, *apps])
+        apply_action(action, selection, apps)
     except UnicodeError:
-        fail("Configuration operation failed: environment/token files must be valid UTF-8.")
+        fail("Configuration operation failed: environment files must be valid UTF-8.")
     except (ValueError, OSError, KeyError) as error:
         fail(f"Configuration operation failed: {error}")
     finally:

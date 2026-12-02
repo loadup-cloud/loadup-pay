@@ -53,9 +53,12 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.converter.PaymentRecoveryOperationsConverter;
+import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
+import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
+import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
@@ -100,6 +103,7 @@ class PaymentRecoveryOperationsServiceTest {
     final RefundGateway refunds = mock(RefundGateway.class);
     final RefundRecoveryGateway refundCursors = mock(RefundRecoveryGateway.class);
     final TaskTemplate tasks = mock(TaskTemplate.class);
+    final FailedRecoveryTaskReader failedTasks = mock(FailedRecoveryTaskReader.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
     final AtomicReference<StoredPaymentAcceptance> accepted = new AtomicReference<>(AttemptFixtures.accepted(false));
     final AtomicReference<PaymentRecoveryCursor> cursor =
@@ -120,6 +124,7 @@ class PaymentRecoveryOperationsServiceTest {
             refunds,
             refundCursors,
             tasks,
+            failedTasks,
             context.getBean(PaymentRecoveryOperationsConverter.class),
             new PaymentAcceptanceTransactions(manager),
             () -> "retry-receipt-" + receiptIds.incrementAndGet(),
@@ -249,6 +254,42 @@ class PaymentRecoveryOperationsServiceTest {
         assertEquals(first, service.retry(command()));
         verifyNoInteractions(payments, paymentLocks, paymentCursors, tasks);
         assertEquals(1, manager.commits);
+    }
+
+    @Test
+    void adminReadScopeCanPageCurrentFailedTasksAndCannotRetry() {
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:recovery:read")));
+        var kind = PaymentRecoveryKind.COLLECTION;
+        var first = new TaskExecution(
+                "native-a", PaymentRecoveryService.TYPE, "payment.0", NOW, TaskStatus.FAILED, 3, 3, null, null);
+        var next = new TaskExecution(
+                "native-b", PaymentRecoveryService.TYPE, "other.1", NOW, TaskStatus.FAILED, 3, 3, null, null);
+        when(failedTasks.find(kind, null, 2, NOW)).thenAnswer(call -> {
+            assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+            return List.of(
+                    new PaymentRecoveryInspection(kind, "payment", 0, "order", first, true, true),
+                    new PaymentRecoveryInspection(kind, "other", 1, "order", next, true, true));
+        });
+        var page = service.failed(new PaymentFailedRecoveryQuery(kind, null, 1));
+        assertEquals("native-a", page.nextTaskId());
+        assertEquals(
+                List.of("payment"),
+                page.items().stream().map(item -> item.subjectId()).toList());
+        assertTrue(page.items().getFirst().retryable());
+        assertSame(
+                ACTION_FORBIDDEN,
+                assertThrows(CommonException.class, () -> service.retry(command()))
+                        .getResultCode());
+        verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void adminRetryScopeReusesTheNativeTaskAndExistingReceipt() {
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:recovery:retry")));
+        var first = service.retry(command());
+        assertEquals("RETRIED", first.result());
+        assertEquals(first, service.retry(command()));
+        verify(tasks).retryFailed("native-task", "admin", "Explicit business retry");
     }
 
     @Test

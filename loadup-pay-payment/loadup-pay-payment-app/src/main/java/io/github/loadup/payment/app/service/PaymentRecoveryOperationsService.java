@@ -37,13 +37,16 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.converter.PaymentRecoveryOperationsConverter;
 import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
+import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
+import io.github.loadup.payment.client.dto.PaymentFailedRecoveryPageDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryTaskDTO;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.client.facade.PaymentRecoveryOperationsFacade;
+import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
@@ -78,6 +81,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     private final RefundGateway refunds;
     private final RefundRecoveryGateway refundCursors;
     private final TaskTemplate tasks;
+    private final FailedRecoveryTaskReader failedTasks;
     private final PaymentRecoveryOperationsConverter converter;
     private final PaymentAcceptanceTransactions transactions;
     private final IdGenerator ids;
@@ -95,6 +99,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
             RefundGateway refunds,
             RefundRecoveryGateway refundCursors,
             TaskTemplate tasks,
+            FailedRecoveryTaskReader failedTasks,
             PaymentRecoveryOperationsConverter converter,
             PaymentAcceptanceTransactions transactions,
             IdGenerator ids,
@@ -110,6 +115,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         this.refunds = refunds;
         this.refundCursors = refundCursors;
         this.tasks = tasks;
+        this.failedTasks = failedTasks;
         this.converter = converter;
         this.transactions = transactions;
         this.ids = ids;
@@ -119,8 +125,24 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     }
 
     @Override
+    public PaymentFailedRecoveryPageDTO failed(PaymentFailedRecoveryQuery query) {
+        actor("read");
+        validate(query);
+        if (query.afterTaskId() != null) {
+            identifier(query.afterTaskId());
+        }
+        return transactions.readSnapshot(() -> {
+            int limit = query.limit();
+            var rows = failedTasks.find(query.kind(), query.afterTaskId(), limit + 1, LocalDateTime.now(clock));
+            var items = rows.stream().limit(limit).map(converter::toDTO).toList();
+            return new PaymentFailedRecoveryPageDTO(
+                    items, rows.size() > limit ? items.getLast().nativeTaskId() : null);
+        });
+    }
+
+    @Override
     public PaymentRecoveryTaskDTO detail(PaymentRecoveryTaskQuery query) {
-        var actor = actor("pay:payment:recovery:read");
+        actor("read");
         validate(query);
         identifier(query.subjectId());
         return transactions.readSnapshot(
@@ -129,7 +151,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
 
     @Override
     public PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command) {
-        var actor = actor("pay:payment:recovery:retry");
+        var actor = actor("retry");
         validate(command);
         identifier(command.subjectId());
         try {
@@ -340,9 +362,13 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         return converter.toDTO(receipt);
     }
 
-    private PaymentActor actor(String permission) {
+    private PaymentActor actor(String action) {
         var actor = actors.current();
-        if (!operationsService.equals(actor.serviceId()) || !actor.permissions().contains(permission)) {
+        boolean allowed = "admin".equals(actor.serviceId())
+                ? actor.permissions().contains("pay:admin:payment:recovery:" + action)
+                : operationsService.equals(actor.serviceId())
+                        && actor.permissions().contains("pay:payment:recovery:" + action);
+        if (!allowed) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         if (TransactionSynchronizationManager.isActualTransactionActive()) {

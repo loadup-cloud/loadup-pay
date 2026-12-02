@@ -58,12 +58,14 @@ import io.github.loadup.payment.app.dispatch.PaymentFactRoutes;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
 import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
+import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentCaptureReader;
 import io.github.loadup.payment.app.port.RecoveryInventoryReader;
 import io.github.loadup.payment.app.port.RefundSnapshotReader;
 import io.github.loadup.payment.app.port.UnknownRecoveryReader;
 import io.github.loadup.payment.app.service.PaymentAcceptanceTransactions;
+import io.github.loadup.payment.app.service.PaymentRecoveryService;
 import io.github.loadup.payment.app.service.PaymentResultService;
 import io.github.loadup.payment.app.service.RefundExecutionLocks;
 import io.github.loadup.payment.app.service.RefundExecutionService;
@@ -182,6 +184,7 @@ class RefundRecoveryHandlerPersistenceIT {
     private final JsonMapper json;
     private final JdbcTemplate jdbc;
     private final RecoveryInventoryReader inventory;
+    private final FailedRecoveryTaskReader failedRecoveryTasks;
     private final UnknownRecoveryReader unknowns;
     private final FaultingRefundAcceptances acceptances;
     private final PaymentCaptureReader captureReader;
@@ -215,6 +218,7 @@ class RefundRecoveryHandlerPersistenceIT {
             JsonMapper json,
             JdbcTemplate jdbc,
             RecoveryInventoryReader inventory,
+            FailedRecoveryTaskReader failedRecoveryTasks,
             UnknownRecoveryReader unknowns,
             FaultingRefundAcceptances acceptances,
             PaymentCaptureReader captureReader) {
@@ -245,6 +249,7 @@ class RefundRecoveryHandlerPersistenceIT {
         this.json = json;
         this.jdbc = jdbc;
         this.inventory = inventory;
+        this.failedRecoveryTasks = failedRecoveryTasks;
         this.acceptances = acceptances;
         this.captureReader = captureReader;
         this.unknowns = unknowns;
@@ -737,6 +742,51 @@ class RefundRecoveryHandlerPersistenceIT {
                 acceptedAt);
     }
 
+    @Test
+    void failedRecoveryListingUsesCurrentRefundGenerationAndSkipsTerminalPayment() {
+        var fixture = seedSubmittedRefund();
+        var payment = fixture.payment().command().paymentId();
+        String originalBiz = key(fixture, 0);
+        String currentBiz = key(fixture, 1);
+        var nextAt = AT.plusSeconds(1);
+        transactions.writeLocal(() -> {
+            // Keep the old failed row to verify that only the current generation is projected.
+            var before = cursors.lock(fixture.requestId()).orElseThrow();
+            cursors.update(before, before.schedule(nextAt, 0));
+            tasks.submit(TaskSubmission.scheduled(RefundRecoveryService.TYPE, currentBiz, nextAt));
+            jdbc.update("""
+                UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts
+                WHERE task_type = ? AND biz_id IN (?, ?)
+                """, RefundRecoveryService.TYPE, originalBiz, currentBiz);
+            jdbc.update("""
+                INSERT INTO payment_recovery_cursor (id, created_at, updated_at, generation, due_at, completed)
+                VALUES (?, ?, ?, 0, ?, FALSE)
+                """, payment, AT, AT, AT);
+            tasks.submit(TaskSubmission.scheduled(PaymentRecoveryService.TYPE, payment + ".0", AT));
+            jdbc.update("""
+                UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts
+                WHERE task_type = ? AND biz_id = ?
+                """, PaymentRecoveryService.TYPE, payment + ".0");
+            return true;
+        });
+        transactions.readSnapshot(() -> {
+            assertTrue(failedRecoveryTasks
+                    .find(PaymentRecoveryKind.COLLECTION, null, 2, nextAt)
+                    .isEmpty());
+            var rows = failedRecoveryTasks.find(PaymentRecoveryKind.REFUND_REQUEST, null, 2, nextAt);
+            assertEquals(1, rows.size());
+            var item = rows.getFirst();
+            assertEquals(fixture.requestId(), item.subjectId());
+            assertEquals(1, item.generation());
+            assertEquals(currentBiz, item.task().bizId());
+            assertTrue(item.retryable());
+            assertTrue(failedRecoveryTasks
+                    .find(PaymentRecoveryKind.REFUND_REQUEST, item.task().id(), 2, nextAt)
+                    .isEmpty());
+            return true;
+        });
+    }
+
     private RefundFixture seedSubmittedRefund() {
         var payment = FinancialPersistenceFixtures.prepared(codec, bindingCodec);
         transactions.writeLocal(() -> {
@@ -1178,6 +1228,7 @@ class RefundRecoveryHandlerPersistenceIT {
     @TestConfiguration(proxyBeanMethods = false)
     @Import({
         PaymentCaptureReaderImpl.class,
+        FailedRecoveryTaskReaderImpl.class,
         RefundGatewayImpl.class,
         RefundSnapshotReaderImpl.class,
         RefundSummaryGatewayImpl.class,

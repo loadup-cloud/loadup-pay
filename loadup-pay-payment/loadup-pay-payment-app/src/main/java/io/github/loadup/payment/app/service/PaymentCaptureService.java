@@ -66,7 +66,7 @@ public class PaymentCaptureService implements PaymentCaptureFacade {
     private final IdGenerator ids;
     private final Validator validator;
     private final Clock clock;
-    private final String reconciliationService;
+    private final String evidenceConsumer;
 
     public PaymentCaptureService(
             PaymentActorProvider actors,
@@ -77,7 +77,7 @@ public class PaymentCaptureService implements PaymentCaptureFacade {
             IdGenerator ids,
             Validator validator,
             Clock clock,
-            @Value("${loadup.modules.payment.reconciliation-service-id:reconciliation}") String reconciliationService) {
+            @Value("${loadup.modules.payment.evidence.consumer-service-id:}") String evidenceConsumer) {
         this.actors = actors;
         this.captures = captures;
         this.transactions = transactions;
@@ -86,7 +86,7 @@ public class PaymentCaptureService implements PaymentCaptureFacade {
         this.ids = ids;
         this.validator = validator;
         this.clock = clock;
-        this.reconciliationService = DomainChecks.id(reconciliationService);
+        this.evidenceConsumer = evidenceConsumer.isBlank() ? null : DomainChecks.id(evidenceConsumer);
     }
 
     @Override
@@ -207,7 +207,7 @@ public class PaymentCaptureService implements PaymentCaptureFacade {
         }
         var actor = actors.current();
         if (actor == null
-                || !reconciliationService.equals(actor.serviceId())
+                || !actor.serviceId().equals(evidenceConsumer)
                 || !actor.permissions().contains("pay:payment:reconciliation:capture:" + operation)) {
             throw new CommonException(ACTION_FORBIDDEN);
         }

@@ -16,7 +16,7 @@ payment 拥有独立付款、attempt、退款、渠道绑定与路由事实。�
 
 - HTTP 默认 8080；消费者普通读取 3 秒、零自动重试，账单下载单独配置较长超时。
 - 向 acquire、realtime、limitcenter 调用分别配置可信租户、服务身份、目标 audience，并通过共享 OAuth2 客户端获取服务令牌，详见 bootstrap 的 `application.yml`。
-- 安全输入依赖 KMS：`PAYMENT_KMS_ENDPOINT`、`PAYMENT_KMS_TOKEN`，以及输入加密键、指纹键和版本；凭证不写入日志或公开 DTO。
+- 安全输入使用独立的 PKCS12 AES 密钥和单独配置的指纹键。Payment 启动时验证输入密钥的加解密能力。部署方式见 [Payment 密钥库](../deploy/config/README.md#payment-安全输入密钥库)。
 - Local Scheduler 默认每 30 秒扫描，Task 默认批量 100、最大 5 次、租约 5 分钟、失败重试间隔 1 分钟。业务正常轮询与 native 失败重试有不同语义。
 - 恢复 Bulkhead 按进程/渠道共享，默认并发 16、等待 0；首提不纳入恢复预算。
 - UNKNOWN 库存采样默认关闭，通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信租户范围显式启用。
@@ -50,3 +50,9 @@ capture 明细使用平面 PageResponse；statement 字节经 JSON Base64 传输
 | 应用编排 | [README](loadup-pay-payment-app/README.md) | [ARCHITECTURE](loadup-pay-payment-app/ARCHITECTURE.md) |
 | 领域模型 | [README](loadup-pay-payment-domain/README.md) | [ARCHITECTURE](loadup-pay-payment-domain/ARCHITECTURE.md) |
 | 基础设施 | [README](loadup-pay-payment-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-payment-infrastructure/ARCHITECTURE.md) |
+
+### 失败恢复任务
+
+UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查询，提交 `kind`（`COLLECTION` 或 `REFUND_REQUEST`）、`limit`（1–100）和可选的 `afterTaskId`。下一页使用响应中的 `nextTaskId`。每页是单独的数据库快照，只返回当前代、业务仍未终结的原生 `FAILED` 任务。
+
+`/detail` 查看单个任务。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。

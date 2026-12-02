@@ -9,21 +9,20 @@ import sys
 import common
 import manage_config
 
-ACTIONS = {"check", "versions", "create", "update", "status", "delete"}
+ACTIONS = {"check", "versions", "create", "status", "delete"}
 HELP = """Usage: scripts/configmap.py <action> [all|application] [config|secret|all]
 Actions:
-  check    Validate environment files, application grants and signing KeyStore (offline).
+  check    Validate environment files, application settings and required KeyStores (offline).
   versions Print content-derived CONFIG_VERSION and SECRET_VERSION (offline).
-  create   Create immutable configuration, credential and signing-key snapshots; identical objects are reused.
-  update   Publish snapshots under NEW version names (same safety checks as create).
+  create   Create immutable configuration, credential and KeyStore snapshots; identical objects are reused.
   status   Show resource names, existence and immutability; never values.
   delete   Delete unreferenced resources; final argument selects type (default: config).
 
 APP_ENV selects dev (default), test or prod; CONFIG_DIR defaults to deploy/config/<APP_ENV>.
-create/update derive immutable versions from content unless explicitly supplied.
+The create action derives immutable versions from content unless explicitly supplied.
 status/delete require explicit CONFIG_VERSION and SECRET_VERSION.
 KUBE_CONTEXT defaults to orbstack; namespace is loadup-pay.
-create/update refuse changed existing snapshots; roll out a new snapshot version to rotate credentials.
+The create action rejects changes to existing snapshots; roll out a new snapshot version to rotate credentials.
 delete checks workloads (including historical ReplicaSets) and RELEASE_DIR archives.
 """
 

@@ -8,9 +8,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-import oauth2_server
 import common
 import manage_config
+import oauth2_server
 
 
 def main(argv=None):
@@ -22,7 +22,7 @@ def main(argv=None):
         print("Snapshot versions are derived from content; explicit versions override them.")
         print("Use SKIP_BUILD=1 IMAGE_TAG=<existing-tag> to reuse existing images.")
         print("Dev all/oauth2-server prepares missing local signing material and caller credentials; existing values are preserved.")
-        print("Builds the required sibling framework components and waits for the OAuth2 server before business applications.")
+        print("Builds Pay and waits for the OAuth2 server before deploying business applications.")
         print("Does not install the gateway controller, database or S3.")
         return
     if len(args) > 1:

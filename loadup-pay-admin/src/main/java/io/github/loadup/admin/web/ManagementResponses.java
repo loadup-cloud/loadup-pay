@@ -22,6 +22,7 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.merchantcenter.client.error.CustomerResultCodeEnum;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
+import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 import java.util.Arrays;
@@ -39,6 +40,7 @@ public class ManagementResponses {
             Stream<ResultCode> allowed = Stream.of(
                             Arrays.stream(CommonResultCodeEnum.values()),
                             Arrays.stream(MerchantResultCodeEnum.values()),
+                            Arrays.stream(PaymentResultCodeEnum.values()),
                             Arrays.stream(CustomerResultCodeEnum.values()),
                             Arrays.stream(ContractResultCodeEnum.values()),
                             Arrays.stream(ProductResultCodeEnum.values()))

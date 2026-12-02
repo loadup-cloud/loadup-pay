@@ -47,7 +47,7 @@ public class PaymentCaptureExecutionService {
     private final TaskTemplate tasks;
     private final Clock clock;
     private final int timeoutSeconds;
-    private final String reconciliationService;
+    private final String evidenceConsumer;
 
     public PaymentCaptureExecutionService(
             PaymentCaptureGateway captures,
@@ -56,8 +56,8 @@ public class PaymentCaptureExecutionService {
             PaymentCaptureConverter converter,
             TaskTemplate tasks,
             Clock clock,
-            @Value("${loadup.modules.payment.reconciliation.source-read-timeout-seconds:10}") int timeoutSeconds,
-            @Value("${loadup.modules.payment.reconciliation-service-id:reconciliation}") String reconciliationService) {
+            @Value("${loadup.modules.payment.evidence.source-read-timeout-seconds:10}") int timeoutSeconds,
+            @Value("${loadup.modules.payment.evidence.consumer-service-id:}") String evidenceConsumer) {
         if (timeoutSeconds < 1 || timeoutSeconds > 60) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -68,7 +68,7 @@ public class PaymentCaptureExecutionService {
         this.tasks = tasks;
         this.clock = clock;
         this.timeoutSeconds = timeoutSeconds;
-        this.reconciliationService = DomainChecks.id(reconciliationService);
+        this.evidenceConsumer = evidenceConsumer.isBlank() ? null : DomainChecks.id(evidenceConsumer);
     }
 
     public void handle(TaskExecution task) {
@@ -98,7 +98,7 @@ public class PaymentCaptureExecutionService {
         }
         var original = transactions.readSnapshot(
                 () -> captures.find(task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID)));
-        if (!reconciliationService.equals(original.callerServiceId())) {
+        if (!original.callerServiceId().equals(evidenceConsumer)) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         if (original.state() != PaymentCaptureState.INIT) {

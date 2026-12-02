@@ -14,6 +14,7 @@ spec:
           requestRedirect: { scheme: https, statusCode: 308 }
 {{- $routes := list
     (dict "name" "admin-login" "service" "admin" "paths" (list "/api/auth/login") "limit" "64Ki" "timeout" "15s" "exact" true)
+    (dict "name" "admin-payment-recovery" "service" "admin" "paths" (list "/api/admin/payment/recovery/tasks") "limit" "64Ki" "timeout" "15s")
     (dict "name" "oauth-management" "service" "admin" "paths" (list "/api/oauth/clients") "limit" "64Ki" "timeout" "15s")
     (dict "name" "merchantmng" "service" "admin" "paths" (list "/api/merchantmng") "limit" "1Mi" "timeout" "15s")
     (dict "name" "productmng" "service" "admin" "paths" (list "/api/productmng") "limit" "1Mi" "timeout" "15s")
@@ -21,7 +22,6 @@ spec:
     (dict "name" "payment" "service" "payment" "paths" (list "/api/payment/refunds" "/api/payment/channel-bindings" "/api/payment/routing-profiles" "/api/payment/operations/recovery") "limit" "1Mi" "timeout" "15s")
     (dict "name" "callbacks" "service" "payment" "paths" (list "/api/payment/channel-callbacks") "limit" "64Ki" "timeout" "15s")
     (dict "name" "realtime" "service" "realtime" "paths" (list "/api/realtime/trades") "limit" "1Mi" "timeout" "15s")
-    (dict "name" "reconciliation" "service" "reconciliation" "paths" (list "/api/reconciliation") "limit" "32Mi" "timeout" "75s")
     (dict "name" "checkout" "service" "acquire" "paths" (list "/checkout" "/checkout.js" "/checkout.css" "/checkout-core.mjs" "/checkout-bridge.mjs") "limit" "1Ki" "timeout" "10s" "static" true)
 }}
 {{- range $route := $routes }}

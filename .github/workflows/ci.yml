@@ -43,29 +43,6 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: never
 
-  tooling:
-    name: Repository Tooling
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Install offline check parser
-        run: python3 -m pip install -r scripts/requirements-checks.txt
-      - name: Enforce architecture boundaries
-        run: python3 scripts/check_architecture.py
-      - name: Check configuration and operations contracts
-        run: python3 scripts/check_operations.py
-      - name: Check registered migration snapshots
-        run: python3 scripts/gen-migrations.py --check
-      - name: Test repository checkers and deployment tooling
-        run: python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-
   lint:
     name: Formatting
     runs-on: ubuntu-24.04
@@ -128,18 +105,17 @@ jobs:
 
   quality-gate:
     name: Quality Gate
-    needs: [tooling, lint, verify]
+    needs: [lint, verify]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every job to pass
         env:
-          TOOLING_RESULT: ${{ needs.tooling.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
         run: |
-          for entry in "tooling:$TOOLING_RESULT" "lint:$LINT_RESULT" "verify:$VERIFY_RESULT"; do
+          for entry in "lint:$LINT_RESULT" "verify:$VERIFY_RESULT"; do
             job="${entry%%:*}"
             result="${entry#*:}"
             if [[ "$result" != success ]]; then

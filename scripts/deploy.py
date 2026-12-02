@@ -167,17 +167,18 @@ def main(argv=None):
                         file=sys.stderr,
                     )
                     print(
-                        "Prepare ConfigMaps, environment Secrets and AuthServer signing-key Secret for every "
+                        "Prepare ConfigMaps, environment Secrets and required KeyStore Secrets for every "
                         "selected application; see deploy/CONFIGURATION.md.",
                         file=sys.stderr,
                     )
                     raise SystemExit(1)
                 if immutable != "true":
                     common.fail(f"Release configuration must be immutable: {reference}")
-            if app == "oauth2-server":
-                present, immutable = kubectl_jsonpath(f"secret/oauth2-server-files-{os.environ['SECRET_VERSION']}")
+            if app in {"oauth2-server", "admin", "payment"}:
+                secret = "payment-files" if app == "payment" else "oauth2-server-files"
+                present, immutable = kubectl_jsonpath(f"secret/{secret}-{os.environ['SECRET_VERSION']}")
                 if not present or immutable != "true":
-                    common.fail("AuthServer signing files must be an immutable versioned Secret.")
+                    common.fail(f"{app} KeyStore files must be an immutable versioned Secret.")
         if os.environ.get("SKIP_BUILD") != "1":
             common.run([sys.executable, str(common.SCRIPT_DIR / "build.py"), scope], cwd=common.PAY_ROOT)
         for app in apps:

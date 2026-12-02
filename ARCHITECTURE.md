@@ -2,7 +2,7 @@
 
 ## 阶段 0 静态架构基线
 
-2026-11-15 已按当前工作区核对[五条核心流程时序](design/PHASE0_FLOWS.md)、[POM 依赖基线](design/PHASE0_DEPENDENCIES.md)与[所有权和例外](design/PHASE0_BASELINE.md)。[阶段 1A](design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](design/PHASE5_IMPLEMENTATION.md)已补离线依赖/运维门禁与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
+2026-11-15 已按当前工作区核对[五条核心流程时序](design/PHASE0_FLOWS.md)、[POM 依赖基线](design/PHASE0_DEPENDENCIES.md)与[所有权和例外](design/PHASE0_BASELINE.md)。[阶段 1A](design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](design/PHASE5_IMPLEMENTATION.md)记录架构、运维约束与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
 
 当前查询边界：完整付款证据路径的 acquire 落账与额度 Confirm/Release 不再回查 payment；旧冻结载荷仍按原顺序查证。退款恢复仍先重放本地回执，再读取最新累计，费用退款也保留最新汇总读取，详见[财务证据记录](design/PHASE3_FINANCIAL_EVIDENCE.md)。新业务事件类型已与目标路由分开；旧冻结标签仅保留指定读取。不能提前按目标架构删除查证、幂等或执行围栏。
 
@@ -20,12 +20,11 @@
 | payment | 付款、attempt、退款、渠道绑定及证据 |
 | limitcenter | 周期限额、预占、执行凭证、消耗、释放及退款恢复 |
 | realtime | 订单/付款/退款投影与来源版本 |
-| reconciliation | 封存账单、交易快照、批次、差错及复核记录 |
 | notificationcenter | 站内信受理与收件箱；Gotone 渠道投递装配 |
 
 merchantmng/productmng 已合并进 admin，不再作为独立部署单元。admin 不直接访问两个 center 或 OAuth server 的数据库。
 签约前的商户事实查询在 productcenter 本地事务外完成，合约写入与状态锁由 productcenter 负责。
-realtime 和 reconciliation 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Pay Payment Channel](loadup-pay-payment-channel/README.md) 提供。
+realtime 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Pay Payment Channel](loadup-pay-payment-channel/README.md) 提供。
 网关仅发布显式列出的公开路由，内部接口和 Actuator 不公开，具体以 [网关配置](deploy/gateway/README.md) 为准。
 
 ## 交易主链路与后置观察
@@ -41,12 +40,11 @@ flowchart LR
     Payment --> Acquire
     Acquire --> RT["Realtime 投影"]
     Payment --> RT
-    Recon["Reconciliation 对账"] -->|采集账本与渠道证据| Payment
 ```
 
 ## 统一术语与运行边界
 
-- 应用名使用上表十个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
+- 应用名使用上表九个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
 - `/api/merchantmng/**`、`/api/productmng/**` 由网关路由到 Admin。
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
@@ -75,9 +73,9 @@ service（保留完整分层的服务为 infrastructure）的 `src/main/resource
 - `guarded` 只做业务错误映射，`readSnapshot` 提供只读快照，`writeLocal` 管理本地写事务。不能把错误映射 helper 当成只读事务。
 - 来源版本、事件身份和接收 receipt 防止重复投递与旧快照覆盖；退款额度、商户通知、费用和 realtime 投递分别保留目标 ACK。
 
-## 对账边界
+## 支付证据接口
 
-对账比较两侧完整、封存的输入。账户身份来自受控配置，普通文件上传或请求自报 hash 不构成来源证明。比较任务与结果提交独立于支付主链路；失败重试保留原 run、task 和封存输入。差错复核、审批及源端只读查证不会自动产生金融处置。
+Payment 提供渠道账单、交易证据归档和只读查证接口。部署可通过 `PAYMENT_EVIDENCE_CONSUMER_SERVICE_ID` 授权一个具备相应权限的服务。配置留空时接口拒绝证据请求。
 
 详细模块行为见各模块 README；支付恢复约束见 [payment 架构](loadup-pay-payment/ARCHITECTURE.md)。
 
@@ -109,15 +107,14 @@ HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业
 
 Service Client 以目标应用名命名，默认地址 `http://<目标应用名>:8080`，共享已有 HttpTemplate 命名连接池与 Boot Observation。
 K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 localhost 端口，环境变量仍可按需覆盖特殊环境。
-无需 K8s API 权限或独立注册中心。超时、连接池和大小限制使用框架默认值；只有偏离约定的客户端才单独配置，例如对账下载
-`payment-statements` 保留 60s 读取和独立有界连接池。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责，
+无需 K8s API 权限或独立注册中心。超时、连接池和大小限制使用框架默认值；只有偏离约定的客户端才单独配置。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责，
 未来网关也不得叠加隐式重试。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
 目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。helper 不负责认证，也不缓存 token。旧 loadup.rpc.client 配置不再读取。
 入站资源服务器 audience 取 `spring.application.name`，ConfigMap 不再维护 `<APP>_JWT_AUDIENCE` 和 `*_BASE_URL`。
 
-当前 reactor 包含九个业务/管理应用和独立 oauth2-server；部署清单仍需按当前目录与签名材料复核。版本化 ConfigMap/环境 Secret 与 AuthServer KeyStore 文件 Secret 已接入发布渲染；
+当前 reactor 包含八个业务/管理应用和独立 oauth2-server；部署清单仍需按当前目录与签名材料复核。版本化 ConfigMap/环境 Secret 与 AuthServer KeyStore 文件 Secret 已接入发布渲染；
 显式版本写入 Pod template，预检只读取 immutable 元数据，归档镜像/引用组合。滚动与排空源码已补，运行待验收；
 HTTP NetworkPolicy 与 Envoy Gateway 配置已补，CNI/控制器/流量验收与虚拟线程仍需后续完成。详见 [配置与发布](deploy/CONFIGURATION.md)。
 不承诺 ConfigMap 更新自动刷新 Bean。各应用同步匹配镜像与配置；回退旧协议也需匹配整组镜像/配置/Service，不能混用新旧协议。
@@ -136,14 +133,14 @@ HTTP NetworkPolicy 与 Envoy Gateway 配置已补，CNI/控制器/流量验收�
 
 ## 配置与所有权
 
-acquire、payment、merchantcenter、productcenter、limitcenter、realtime、reconciliation、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
+acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema；一个服务不得依赖另一个服务的表或事务。各服务使用对应的 `<SERVICE>_JDBC_URL`、
 `<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 应为 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/{vendor}/<app>` 及获准的 `classpath:db/migration/modules/{vendor}/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行
 Flyway clean、repair 或数据搬迁。
 
-支付应用保留自己的业务迁移和冻结的组件初始快照；Modules 的 File、Transfer、UPMS、Notification 等业务模块保留各自命名空间的自动迁移，
-由应用显式选择，统一纳入该应用的一个迁移历史。组件模板变化通过新的增量版本升级，生成器不会覆盖或删除已登记快照。安装 JAR 时应先 clean：旧构建输出可能仍含已删除或已移动的迁移，即使源码目录已经干净也会被 Flyway 扫描。
+支付应用维护自己的业务和组件初始迁移。Modules 的 File、Transfer、UPMS、Notification 等业务模块维护各自命名空间的迁移，
+由应用显式选择。开发期以空库为基准，结构调整同步更新初始迁移和数据库方言。安装 JAR 时应先 clean：旧构建输出可能仍含已删除或已移动的迁移，即使源码目录已经干净也会被 Flyway 扫描。
 
 单数据源装配使用 Spring JDBC 事务管理器，让业务写入、Task 和本地 JDBC 使用同一数据源；Task 会拒绝不匹配的事务管理器。
 GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT DO NOTHING`，不将其他约束错误当作重复请求。Inbox 在事务保存点插入，遇到唯一键冲突后核对接收人和请求键。
@@ -154,7 +151,7 @@ GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT
 
 ## 待验收
 
-当前版本需记录数据库/JDBC/Flyway 版本、schema、时区、迁移清单及运行结果；验证空库和已有库升级、幂等/receipt/Task/任务原子回滚、并发围栏、付款退款与未知结果恢复、对账 RR/封存、时间与金额往返。运行场景与记录模板统一见 [最终验收](deploy/ACCEPTANCE.md)，各模块测试 README 维护窄范围入口。
+当前版本需记录数据库/JDBC/Flyway 版本、schema、时区、迁移清单及运行结果；验证空库初始化、幂等/receipt/Task/任务原子回滚、并发围栏、付款退款与未知结果恢复、时间与金额往返。运行场景与记录模板统一见 [最终验收](deploy/ACCEPTANCE.md)，各模块测试 README 维护窄范围入口。
 
 父 POM 的 Failsafe 在 verify 阶段运行 IT，使用 `-Dit.test` 限定相关类；构建测试由开发者执行，始终 clean。单个测试结果不能证明全部应用通过。
 

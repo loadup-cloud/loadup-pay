@@ -25,4 +25,8 @@ VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
        ('contract-merchant-manage', 'Manage merchant contract status', 'contract:merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
        ('limit-policy-publish', 'Publish limit policy', 'pay:product:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
        ('limit-policy-read', 'Read limit publication', 'pay:product:publication:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('limit-policy-replay', 'Replay limit publication', 'pay:product:publication:replay', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE);
+       ('limit-policy-replay', 'Replay limit publication', 'pay:product:publication:replay', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+       ('payment-recovery-read', 'Read payment recovery tasks', 'pay:payment:recovery:read', 3,
+        NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+       ('payment-recovery-retry', 'Retry payment recovery task', 'pay:payment:recovery:retry', 3,
+        '/api/admin/payment/recovery/tasks/retry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE);

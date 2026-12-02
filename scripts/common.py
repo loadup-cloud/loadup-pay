@@ -24,7 +24,6 @@ PAY_APPS = (
     "payment",
     "acquire",
     "realtime",
-    "reconciliation",
     "notificationcenter",
 )
 

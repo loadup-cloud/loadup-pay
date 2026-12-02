@@ -16,14 +16,18 @@
 package io.github.loadup.payment.client.facade;
 
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
+import io.github.loadup.payment.client.dto.PaymentFailedRecoveryPageDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryTaskDTO;
+import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
 
 /**
  * Audited payment task operations; never changes original financial or business attempt identities.
  */
 public interface PaymentRecoveryOperationsFacade {
+    PaymentFailedRecoveryPageDTO failed(PaymentFailedRecoveryQuery query);
+
     PaymentRecoveryTaskDTO detail(PaymentRecoveryTaskQuery query);
 
     PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command);

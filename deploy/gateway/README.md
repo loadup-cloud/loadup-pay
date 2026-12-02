@@ -19,8 +19,8 @@ Pay chart release 为 loadup-pay/loadup-pay-gateway。再次部署前先核对�
 已有集群共享 CRD 时先核对版本、channel、所有者和其他消费者，不自动接管它们。
 
 ```bash
-# 在 loadup-pay 根目录；check_kubernetes.py 只读查询版本。
-python3 scripts/check_kubernetes.py
+# 在 loadup-pay 根目录核对本地客户端和目标集群版本。
+kubectl --context orbstack version
 source deploy/gateway/versions.env
 mkdir -p deploy/gateway/rendered
 
@@ -122,7 +122,6 @@ HTTPS /checkout 和 /checkout.js 已返回 200，先前旧镜像的静态页面 
 | POST /api/payment/channel-callbacks | payment | 64 KiB | 15s |
 | POST /api/oauth/clients/{registrationId}/{create,detail,authorization,disable,expiry,rotate} | admin | 64 KiB | 15s |
 | POST /api/realtime/trades | realtime | 1 MiB | 15s |
-| POST /api/reconciliation | reconciliation | 32 MiB | 75s |
 | GET /checkout 及四个脚本/样式文件的精确路径 | acquire | 1 KiB | 10s |
 
 没有 HTTPS catch-all、/api/internal、Actuator、纯内部 limitcenter 或未声明 HTTP 方法的后端路由。
@@ -154,8 +153,6 @@ CRD 不由 helm rollback 自动回退，不能直接删除或降级共享 CRD。
 
 部署前已渲染清单并通过 API Server dry-run；部署后检查结果见“本地部署结果”。IDE 未识别 Helm 原模板的 Go 语法，静态检查以 Helm 渲染后文件为准；
 集群已有 CRD 不代表 IDE 已加载其 schema；IDE 的 Unknown API/resource 提示不能证明集群缺少 CRD，也不等于完成控制器验证。
-scripts/tests/test_gateway_chart.py 已补语义回归源码，需 Helm 和 test-only PyYAML，未执行。
-按 scripts/tests/requirements.txt 在独立测试环境准备 PyYAML，不给部署脚本增加运行依赖。
 
 仍需验证 CNI 网络隔离、真实 JWT/TLS、回调签名原文/头/路径、伪造重试头、异常响应、大报文、多副本、证书轮换、滚动和 xDS 拒绝指标。
 外部金融请求须另行获得明确授权。示例渲染和 HTTP 健康不能证明这些项目通过。

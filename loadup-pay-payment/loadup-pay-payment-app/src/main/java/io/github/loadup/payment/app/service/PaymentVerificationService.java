@@ -57,7 +57,7 @@ public class PaymentVerificationService implements PaymentVerificationFacade {
     private final PaymentVerificationConverter converter;
     private final Validator validator;
     private final Clock clock;
-    private final String reconciliationService;
+    private final String evidenceConsumer;
 
     public PaymentVerificationService(
             PaymentActorProvider actors,
@@ -67,7 +67,7 @@ public class PaymentVerificationService implements PaymentVerificationFacade {
             PaymentVerificationConverter converter,
             Validator validator,
             Clock clock,
-            @Value("${loadup.modules.payment.reconciliation-service-id:reconciliation}") String reconciliationService) {
+            @Value("${loadup.modules.payment.evidence.consumer-service-id:}") String evidenceConsumer) {
         this.actors = actors;
         this.reader = reader;
         this.channels = channels;
@@ -75,7 +75,7 @@ public class PaymentVerificationService implements PaymentVerificationFacade {
         this.converter = converter;
         this.validator = validator;
         this.clock = clock;
-        this.reconciliationService = DomainChecks.id(reconciliationService);
+        this.evidenceConsumer = evidenceConsumer.isBlank() ? null : DomainChecks.id(evidenceConsumer);
     }
 
     @Override
@@ -85,7 +85,7 @@ public class PaymentVerificationService implements PaymentVerificationFacade {
         }
         var actor = actors.current();
         if (actor == null
-                || !reconciliationService.equals(actor.serviceId())
+                || !actor.serviceId().equals(evidenceConsumer)
                 || !actor.permissions().contains("pay:payment:reconciliation:verify")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }

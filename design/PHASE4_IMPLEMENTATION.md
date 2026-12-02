@@ -91,7 +91,7 @@ RefundLimitDelivery → RefundLimitRestoration（restoreRefund）
 | G4-8 | 额度调用事务隔离、凭证、错误码以及许可/ACK 绑定不变 | PaymentLimitHttpClientTest、PaymentSubmissionPreparationTest、PaymentLimitOutcomeDeliveryTest、RefundLimitDeliveryTest | 测试源码保持或同步；未运行 |
 | G4-9 | 本地事务、任务提交与事实投递可靠性、幂等和失败恢复不变 | FinancialPersistenceIT、阶段 3 财务证据门禁 | 已同步执行端口装配；未运行 |
 
-静态检查不能证明 Spring 装配、MapStruct 生成代码、PostgreSQL 锁/事务或真实资金链路通过。后续按本地构建纪律验证受影响模块，阶段 5 后续已补门禁源码与部署组合评估，见[阶段 5 记录](PHASE5_IMPLEMENTATION.md)；运行验收仍开放。
+静态检查不能证明 Spring 装配、MapStruct 生成代码、PostgreSQL 锁/事务或真实资金链路通过。后续按本地构建纪律验证受影响模块，阶段 5 记录架构约束与部署组合评估，见[阶段 5 记录](PHASE5_IMPLEMENTATION.md)；运行验收仍开放。
 
 ## 6 本轮静态核对记录
 

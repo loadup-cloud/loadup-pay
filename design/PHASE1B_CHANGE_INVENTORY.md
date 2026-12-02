@@ -347,7 +347,7 @@
 | [deploy/gateway/templates/routes.yaml](../deploy/gateway/templates/routes.yaml) | 调整单值部署/schema/凭证及内部客户端配置 |
 | [scripts/common.py](../scripts/common.py) | 调整部署配置渲染/校验及相应断言，保留发布权限边界 |
 | [scripts/configmap.py](../scripts/configmap.py) | 调整部署配置渲染/校验及相应断言，保留发布权限边界 |
-| [scripts/dev_merchant_token.py](../scripts/dev_merchant_token.py) | 调整部署配置渲染/校验及相应断言，保留发布权限边界 |
+| 开发商户令牌工具（已移除） | 调整部署配置渲染/校验及相应断言，保留发布权限边界 |
 | [scripts/render_deploy.py](../scripts/render_deploy.py) | 调整部署配置渲染/校验及相应断言，保留发布权限边界 |
 
 ### loadup-pay/loadup-pay-acquire/loadup-pay-acquire-adapter
@@ -811,7 +811,7 @@
 - runtime/database/webmvc 对应 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`：移除旧类名，登记唯一的新装配入口。
 - 各 Pay 应用的 `src/main/resources/application*.yml` 及 `deploy/config/{dev,test,prod}/<app>/config.env`：一份部署配置只允许一个 code/schema；敏感凭证继续使用原 Secret 机制。
 - payment/acquire 等应用 `src/main/resources/db/migration/pay/<方言>/<app>/`：可靠性表与业务表同 schema；本轮不运行迁移，不处理旧数据。
-- `loadup-pay/scripts/tests/` 的配置/部署渲染回归、各模块自动配置测试及未显式引用 tenant 的构造调用：随接口/配置同步。
+- 当时的配置和部署回归、各模块自动配置测试及未显式引用 tenant 的构造调用：随接口/配置同步。
 - Admin 部署环境和收银台 HTML/bootstrap：固定 code 由当前部署提供，不信任任意 URL 参数或用户可切换的本地存储。
 - 网关路由、应用内部基址、issuer、JWKS、OAuth 客户端凭证、部署 namespace 和网络策略：按单套部署绑定；无数据库应用不注入数据库参数。
 

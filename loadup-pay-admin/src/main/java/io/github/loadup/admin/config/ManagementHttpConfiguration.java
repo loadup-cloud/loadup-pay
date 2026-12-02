@@ -17,6 +17,7 @@ package io.github.loadup.admin.config;
 
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
+import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,11 @@ public class ManagementHttpConfiguration {
     @Bean
     public MerchantManagementHttpService merchantcenterManagementHttp(HttpTemplate http) {
         return http.serviceClient("merchantcenter", MerchantManagementHttpService.class);
+    }
+
+    @Bean
+    public PaymentRecoveryOperationsHttpService paymentRecoveryHttp(HttpTemplate http) {
+        return http.serviceClient("payment", PaymentRecoveryOperationsHttpService.class);
     }
 
     @Bean

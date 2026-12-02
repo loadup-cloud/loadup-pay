@@ -5,15 +5,14 @@
 
 | 提供方 | 允许的 loadup-pay 调用方 |
 | --- | --- |
-| oauth2-server | merchantcenter、productcenter、limitcenter、payment、acquire、realtime、reconciliation、notificationcenter、admin |
+| oauth2-server | merchantcenter、productcenter、limitcenter、payment、acquire、realtime、notificationcenter、admin |
 | admin | 归属 loadup-pay Gateway 的 Envoy 代理 |
 | merchantcenter | oauth2-server、productcenter、admin |
 | productcenter | acquire、admin |
 | limitcenter | productcenter、payment |
-| payment | acquire、limitcenter、reconciliation |
+| payment | acquire、limitcenter、admin |
 | acquire | payment |
 | realtime | acquire、payment |
-| reconciliation | 无直接内部调用方；受控外部集成经过网关 |
 | notificationcenter | loadup-pay 命名空间内 Pod；无网关路由 |
 
 每个 peer 的 namespaceSelector 与 podSelector 放在同一项，二者同时满足；没有 `{}` 全放行项。
@@ -28,7 +27,7 @@
 规则是叠加的，其他已有 allow-all 策略可能扩大允许范围；旧集群策略不会被 apply 自动删除。
 见 [Kubernetes NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/)。
 
-按当前十应用集合，目标全量清单应包含 Namespace、十组 NetworkPolicy/Deployment/Service，共 31 资源，单应用为 4 资源；现有清单须先完成同步。
+按当前九应用集合，目标全量清单应包含 Namespace、九组 NetworkPolicy/Deployment/Service，共 28 个资源，单应用为 4 资源；现有清单须先完成同步。
 渲染器在输出前检查选定应用的完整策略，将策略排序在 Deployment 前，拒绝缺失、重复或扩大 peer 的配置。
 不存在对 Kubernetes 全部资源的事务性 apply；任一发布失败都需检查实际已应用对象，再使用匹配的归档清单恢复。
 

@@ -1,6 +1,6 @@
 # LoadUp Pay
 
-面向商户和子商户的外部渠道收单平台。当前 reactor 包含十个应用；支付宝和微信渠道协议由
+面向商户和子商户的外部渠道收单平台。当前 reactor 包含九个应用；支付宝和微信渠道协议由
 `loadup-pay-payment-channel` 提供。项目采用 Java 25、Spring Boot 4.1.2、LoadUp Framework
 0.0.1-SNAPSHOT、Spring HTTP Service Clients；Pay 自身版本为 0.0.1-SNAPSHOT。
 
@@ -17,7 +17,6 @@
 | [payment](loadup-pay-payment/README.md) | 付款、退款、渠道绑定、回调及未知结果恢复 |
 | [limitcenter](loadup-pay-limitcenter/README.md) | 限额预占、执行门禁、确认与释放 |
 | [realtime](loadup-pay-realtime/README.md) | 商户查询投影和重放 |
-| [reconciliation](loadup-pay-reconciliation/README.md) | 后置账单核对、差错与独立复核 |
 
 渠道 SPI、路由引擎和支付宝/微信协议 binder 位于
 [Pay Payment Channel](loadup-pay-payment-channel/README.md)；
@@ -37,12 +36,9 @@ payment 通过 `loadup-pay-payment-channel-api` 调用统一 Facade，bootstrap 
 1. 准备 Java 25、Maven Daemon，以及 LoadUp Framework 对应版本的制品。
 2. 为各应用准备独立的 PostgreSQL schema 或 MySQL 8 database。Admin 持有自己的 UPMS 和审计数据，通过 BFF 调用两个 center。配置对应的 JDBC 地址、账号和密码，由 Flyway 选择数据库方言并初始化空库。
 3. 按各应用的 `application.yml` 配置 JWT issuer/audience/JWK、本地部署租户、OAuth 客户端凭证及所用渠道/KMS/存储参数。内部与业务入口均为 HTTP，默认 8080；本地 profile 按核心服务配置独立端口及出站基础地址。
-4. 按各应用 README 配置启动入口；构建脚本的目录适配缺口见 [路线图](ROADMAP.md)。编译必须使用 `clean`，避免旧生成代码或已删除迁移留在构建产物中。数据库初始化、启动和真实渠道验收由开发者执行。
+4. 按各应用 README 配置启动入口。编译必须使用 `clean`，避免旧生成代码或已删除迁移留在构建产物中。数据库初始化、启动和真实渠道验收由开发者执行。
 
-当前迁移由每个服务的 infrastructure 初始文件及实际依赖组件的迁移共同组成。初次初始化使用可丢弃开发库，不自动对既有库 clean/repair 或搬迁数据。
-
-Framework 组件及业务模块 SQL 同时提供可手动导入的完整初始化整合版，保留现有应用级 Flyway 自动迁移路径。
-生成、复制到 Pay 及 psql 执行命令见 [Framework 初始化 SQL 手动导入](scripts/README.md#framework-初始化-sql-手动导入)。
+当前迁移由各服务的初始迁移及实际依赖组件的迁移共同组成。开发期以空库初始化为基准。
 
 ## CI 与 Framework 制品
 
@@ -66,8 +62,7 @@ framework → testify → modules → pay；各独立 BOM 可以单独安装而�
 凭证仅注入 Formatting 与 Build and Test 两个 Maven job；缺失时立即报错。来自 fork 的 PR 无法使用仓库 secrets，需由有凭证的可信分支运行这些检查。
 Maven 命令统一传入 `-s "$MAVEN_SETTINGS"` 和 `-U`，并按 settings 中的配置刷新 SNAPSHOT。普通 release 依赖优先从 Maven Central 下载。
 
-CI 不从 Framework 源码构建或安装 Maven 包。Repository Tooling job 根据仓库内的锁文件校验已冻结组件迁移，不拉取最新模板重写历史。
-CI 不运行 `scripts/tests` 下的 Python 测试，也不安装其测试依赖；这些测试保留供本地使用。
+CI 使用已发布的 Framework、Modules 和 Testify 制品执行格式检查、构建、依赖检查和 Java 测试。
 独立 Pay BOM 只显式声明 Maven Deploy 插件，通过原生属性 `spotless.skip=true`、`enforcer.skip=true` 跳过自身质量检查；业务模块继续检查。
 CI 格式检查使用 Spotless 完整插件坐标，版本读取根 POM 的 `spotless-plugin.version`，避免独立 BOM 缺少插件声明时短前缀解析失败。
 本地使用同一制品库时，先设置上述两个环境变量，再为 `mvnd` 命令添加
@@ -75,15 +70,14 @@ CI 格式检查使用 Spotless 完整插件坐标，版本读取根 POM 的 `spo
 
 ## 本地数据库配置
 
-payment、acquire、merchantcenter、productcenter、limitcenter、realtime、reconciliation 的 bootstrap，以及单模块 oauth2-server 提供 `application-local.yml`。启用 `local` profile 后，HTTP 端口为 payment 8081、acquire 8082、merchantcenter 8083、limitcenter 8084、productcenter 8085、realtime 8086、reconciliation 8087，oauth2-server 为 8089。当前内部通信使用 HTTP；旧 RPC 端口已移除。
+payment、acquire、merchantcenter、productcenter、limitcenter、realtime 的 bootstrap，以及单模块 oauth2-server 提供 `application-local.yml`。启用 `local` profile 后，HTTP 端口为 payment 8081、acquire 8082、merchantcenter 8083、limitcenter 8084、productcenter 8085、realtime 8086，oauth2-server 为 8089。当前内部通信使用 HTTP；旧 RPC 端口已移除。
 
 admin、notificationcenter 使用各自 `src/main/resources/application.yml` 和环境目录配置。admin、notificationcenter、oauth2-server 都是单模块可执行应用。
 
-本地数据库与端口以各应用配置为准。`scripts/init-local-databases.sql` 仅创建数据库，不负责业务建表，且尚未包含 admin；admin 数据库须单独准备。不要把该脚本视为十应用完整初始化入口。
+本地数据库与端口以各应用配置为准。`scripts/init-local-databases.sql` 创建本地 PostgreSQL 空数据库，包含 Admin。应用启动时由 Flyway 创建 schema 和业务表。
 
 本地配置默认连接 PostgreSQL，可用应用的 `*_JDBC_URL`、`*_JDBC_USERNAME` 和 `*_JDBC_PASSWORD` 环境变量覆盖。MySQL 模式下，`DEPLOYMENT_DATABASE_SCHEMA` 必须与 JDBC URL 中的数据库名一致。参见 [MySQL 8 空库初始化](scripts/README.md#mysql-8-空库初始化)。
-Task 等组件使用已冻结的应用级初始快照；框架业务模块的自动迁移通过显式命名空间选择。
-各应用维护自己的迁移历史，模板升级通过新增版本处理，不能覆盖旧快照。启用 local profile 后，其他 JWT、服务令牌、渠道及存储配置仍按各服务要求提供。
+Task 等组件使用应用持有的初始迁移。开发期的结构调整直接更新对应的初始迁移和数据库方言。启用 local profile 后，JWT、服务令牌、渠道及存储配置按各服务要求提供。
 
 ## 实现与验证边界
 
@@ -118,7 +112,7 @@ Checkstyle 和 SpotBugs 使用仓库内 `config/quality/` 下与 Framework 同�
 
 Service Client 以目标应用名命名，默认地址为 `http://<目标应用名>:8080`，K8s 普通 Service DNS 直接适用；本地 profile 只覆盖
 `base-url` 为 localhost 端口。超时、连接池、请求/响应大小和私有地址策略使用框架默认值，无需为每个目标重复配置。只有地址或参数
-不同于约定的客户端（例如单列连接池的对账账单下载、外部商户地址）才在应用配置中单独声明。
+不同于约定的客户端（例如外部商户地址）才在应用配置中单独声明。
 
 调用身份统一使用框架默认值，无需为每个目标服务重复配置：
 

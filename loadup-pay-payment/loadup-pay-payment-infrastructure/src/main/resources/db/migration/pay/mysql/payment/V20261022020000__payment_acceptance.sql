@@ -827,3 +827,5 @@ CREATE INDEX ix_payment_attempt_recon_lookup ON payment_attempt (channel, accoun
 
 CREATE INDEX ix_refund_order_recon_lookup ON refund_order (channel, account_scope_hash,
                                                            original_channel_request_no, channel_refund_no);
+
+CREATE INDEX ix_payment_failed_recovery_task ON loadup_task (task_type, status, id);

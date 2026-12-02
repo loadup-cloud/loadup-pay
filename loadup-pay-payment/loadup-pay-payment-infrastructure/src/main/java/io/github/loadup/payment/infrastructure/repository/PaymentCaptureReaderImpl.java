@@ -73,7 +73,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
             NamedParameterJdbcTemplate jdbc,
             PaymentCaptureSourceConverter converter,
             Clock clock,
-            @Value("${loadup.modules.payment.reconciliation.max-records:10000}") int maxRecords) {
+            @Value("${loadup.modules.payment.evidence.max-records:10000}") int maxRecords) {
         if (maxRecords < 1 || maxRecords > 1000000) {
             throw new CommonException(INVALID_ARGUMENT);
         }

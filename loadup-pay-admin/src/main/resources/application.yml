@@ -88,6 +88,10 @@ loadup:
             - pay:product:publish
             - pay:product:publication:read
             - pay:product:publication:replay
+        payment:
+          scopes:
+            - pay:admin:payment:recovery:read
+            - pay:admin:payment:recovery:retry
         oauth2-server:
           scopes:
             - pay:admin:oauth:client:create
@@ -121,5 +125,6 @@ loadup.http.clients.oauth-management:
   max-response-bytes: 65536
 loadup.modules.audit.web.include-paths:
   - /api/oauth/clients/**
+  - /api/admin/payment/recovery/tasks/**
   - /api/merchantmng/**
   - /api/productmng/**

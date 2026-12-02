@@ -3,23 +3,12 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
-import sys
 
-APPS = {
-    "oauth2-server",
-    "admin",
-    "merchantcenter",
-    "productcenter",
-    "limitcenter",
-    "payment",
-    "acquire",
-    "realtime",
-    "reconciliation",
-    "notificationcenter",
-}
+from common import PAY_APPS
+
+APPS = set(PAY_APPS)
 INTERNAL_APPS = {"limitcenter", "oauth2-server", "merchantcenter", "productcenter", "notificationcenter"}
 INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
 CALLERS = {
@@ -27,10 +16,9 @@ CALLERS = {
     "productcenter": ["acquire", "admin"],
     "admin": [],
     "limitcenter": ["productcenter", "payment"],
-    "payment": ["acquire", "limitcenter", "reconciliation"],
+    "payment": ["acquire", "limitcenter", "admin"],
     "acquire": ["payment"],
     "realtime": ["acquire", "payment"],
-    "reconciliation": [],
     "oauth2-server": [
         "merchantcenter",
         "productcenter",
@@ -38,7 +26,6 @@ CALLERS = {
         "payment",
         "acquire",
         "realtime",
-        "reconciliation",
         "notificationcenter",
         "admin",
     ],
@@ -159,21 +146,25 @@ def render(source, scope, prefix, tag, config_version, secret_version):
                     or environment[1]["secretRef"].get("optional", False)
                 ):
                     raise SystemExit("Application must declare exactly the expected configuration references")
-                if name in {"oauth2-server", "admin"}:
+                if name in {"oauth2-server", "admin", "payment"}:
+                    volume_name = "payment-input-key" if name == "payment" else "signing-keys"
+                    file_secret = "payment-files" if name == "payment" else "oauth2-server-files"
                     volumes = pod.get("volumes", [])
                     mounts = container.get("volumeMounts", [])
                     if (
                         len(volumes) != 1
-                        or volumes[0].get("name") != "signing-keys"
-                        or volumes[0].get("secret", {}).get("secretName") != "oauth2-server-files"
+                        or volumes[0].get("name") != volume_name
+                        or volumes[0].get("secret", {}).get("secretName") != file_secret
                         or len(mounts) != 1
-                        or mounts[0].get("name") != "signing-keys"
+                        or mounts[0].get("name") != volume_name
                         or mounts[0].get("mountPath") != "/var/run/loadup/secrets"
                         or mounts[0].get("readOnly") is not True
                         or mounts[0].get("subPath")
+                        or mounts[0].get("subPathExpr")
+                        or volumes[0]["secret"].get("optional", False)
                     ):
-                        raise SystemExit("OAuth2 server and admin require a dedicated read-only signing KeyStore Secret")
-                    volumes[0]["secret"]["secretName"] = f"oauth2-server-files-{secret_version}"
+                        raise SystemExit("Application requires its dedicated read-only KeyStore Secret")
+                    volumes[0]["secret"]["secretName"] = f"{file_secret}-{secret_version}"
                 elif pod.get("volumes") or container.get("volumeMounts"):
                     raise SystemExit(
                         "Business applications must not mount private signing keys or legacy service JWT files"
@@ -220,20 +211,3 @@ def render(source, scope, prefix, tag, config_version, secret_version):
         key=lambda resource: {"Namespace": 0, "NetworkPolicy": 1, "Deployment": 2, "Service": 3}[resource["kind"]]
     )
     return json.dumps({"apiVersion": "v1", "kind": "List", "items": output}) + "\n"
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scope")
-    parser.add_argument("prefix")
-    parser.add_argument("tag")
-    parser.add_argument("config_version")
-    parser.add_argument("secret_version")
-    args = parser.parse_args(argv)
-    sys.stdout.write(
-        render(sys.stdin.read(), args.scope, args.prefix, args.tag, args.config_version, args.secret_version)
-    )
-
-
-if __name__ == "__main__":
-    main()

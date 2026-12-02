@@ -43,7 +43,6 @@
         <module>loadup-pay-payment</module>
         <module>loadup-pay-acquire</module>
         <module>loadup-pay-realtime</module>
-        <module>loadup-pay-reconciliation</module>
         <module>loadup-pay-notificationcenter</module>
     </modules>
     <properties>

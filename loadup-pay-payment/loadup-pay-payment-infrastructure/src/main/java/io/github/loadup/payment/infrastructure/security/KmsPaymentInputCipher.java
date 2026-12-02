@@ -39,25 +39,22 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 @Component
-public class KmsPaymentInputCipher implements PaymentInputCipher {
-    private final ObjectProvider<KmsTemplate> kms;
+public class KmsPaymentInputCipher implements PaymentInputCipher, SmartInitializingSingleton {
+    private final KmsTemplate kms;
     private final PaymentInputProperties properties;
     private final JsonMapper mapper;
     private final Validator validator;
     private final SecureRandom random = new SecureRandom();
 
     public KmsPaymentInputCipher(
-            ObjectProvider<KmsTemplate> kms,
-            PaymentInputProperties properties,
-            JsonMapper mapper,
-            Validator validator) {
+            KmsTemplate kms, PaymentInputProperties properties, JsonMapper mapper, Validator validator) {
         this.kms = kms;
         this.properties = properties;
         this.validator = validator;
@@ -99,7 +96,7 @@ public class KmsPaymentInputCipher implements PaymentInputCipher {
         requireNoTransaction();
         byte[] bytes = mapper.writeValueAsBytes(new CipherPayload(1, service, inputRef, command));
         try {
-            var value = template().encrypt(KmsKeyRef.latest(properties.encryptionKey()), bytes);
+            var value = kms.encrypt(KmsKeyRef.latest(properties.encryptionKey()), bytes);
             return new EncryptedPaymentInput(value.keyName(), value.version(), value.value());
         } finally {
             Arrays.fill(bytes, (byte) 0);
@@ -112,10 +109,9 @@ public class KmsPaymentInputCipher implements PaymentInputCipher {
         if (!properties.encryptionKey().equals(stored.encryptionKey())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        byte[] bytes = template()
-                .decrypt(
-                        new KmsKeyRef(stored.encryptionKey(), stored.encryptionVersion()),
-                        new KmsCiphertext(stored.encryptionKey(), stored.encryptionVersion(), stored.ciphertext()));
+        byte[] bytes = kms.decrypt(
+                new KmsKeyRef(stored.encryptionKey(), stored.encryptionVersion()),
+                new KmsCiphertext(stored.encryptionKey(), stored.encryptionVersion(), stored.ciphertext()));
         try {
             CipherPayload payload = mapper.readValue(bytes, CipherPayload.class);
             if (payload == null
@@ -152,12 +148,25 @@ public class KmsPaymentInputCipher implements PaymentInputCipher {
         }
     }
 
-    private KmsTemplate template() {
-        var value = kms.getIfAvailable();
-        if (value == null) {
-            throw new CommonException(INPUT_UNAVAILABLE);
+    @Override
+    public void afterSingletonsInstantiated() {
+        // Validate actual encryption support, key access and versioned decryption before serving traffic.
+        byte[] probe = {1};
+        byte[] decoded = null;
+        try {
+            var ciphertext = kms.encrypt(KmsKeyRef.latest(properties.encryptionKey()), probe);
+            decoded = kms.decrypt(new KmsKeyRef(properties.encryptionKey(), ciphertext.version()), ciphertext);
+            if (decoded != null && MessageDigest.isEqual(probe, decoded)) {
+                return;
+            }
+        } catch (RuntimeException unavailable) {
+            // Provider errors are intentionally excluded from the startup message.
+        } finally {
+            if (decoded != null) {
+                Arrays.fill(decoded, (byte) 0);
+            }
         }
-        return value;
+        throw new IllegalStateException("Payment input KMS encryption and decryption check failed");
     }
 
     private void requireNoTransaction() {

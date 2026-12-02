@@ -17,9 +17,12 @@ package io.github.loadup.payment.adapter.web;
 
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
+import io.github.loadup.payment.client.dto.PaymentFailedRecoveryPageDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryTaskDTO;
 import io.github.loadup.payment.client.facade.PaymentRecoveryOperationsFacade;
+import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
+import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/payment/operations/recovery/tasks")
+@RequestMapping(PaymentRecoveryOperationsHttpService.BASE_PATH)
 @Tag(name = "Audited payment recovery operations")
 public class PaymentRecoveryOperationsController {
     private final PaymentRecoveryOperationsFacade facade;
@@ -41,11 +44,17 @@ public class PaymentRecoveryOperationsController {
         this.facade = facade;
     }
 
+    @PostMapping("/failed")
+    @Operation(summary = "List current failed recovery tasks for unfinished payments or refund requests")
+    public ResponseEntity<SuccessResponse<PaymentFailedRecoveryPageDTO>> failed(
+            @Valid @RequestBody PaymentFailedRecoveryQuery query) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.failed(query)));
+    }
+
     @PostMapping("/detail")
     @Operation(
-            summary =
-                    "Inspect one original payment native task; requires the configured operations SERVICE and recovery"
-                            + " read permission")
+            summary = "Inspect one original payment native task; requires an authorized SERVICE and recovery"
+                    + " read permission")
     public ResponseEntity<SuccessResponse<PaymentRecoveryTaskDTO>> detail(
             @Valid @RequestBody PaymentRecoveryTaskQuery query) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.detail(query)));

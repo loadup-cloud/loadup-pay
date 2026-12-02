@@ -68,10 +68,10 @@ loadup:
     binder-type: core
   modules:
     payment:
-      reconciliation-service-id: ${PAYMENT_RECONCILIATION_SERVICE_ID:reconciliation}
-      reconciliation:
-        max-records: ${PAYMENT_RECONCILIATION_MAX_RECORDS:10000}
-        source-read-timeout-seconds: ${PAYMENT_RECONCILIATION_READ_TIMEOUT_SECONDS:10}
+      evidence:
+        consumer-service-id: ${PAYMENT_EVIDENCE_CONSUMER_SERVICE_ID:}
+        max-records: ${PAYMENT_EVIDENCE_MAX_RECORDS:10000}
+        source-read-timeout-seconds: ${PAYMENT_EVIDENCE_READ_TIMEOUT_SECONDS:10}
       limitcenter-service-id: ${PAYMENT_LIMITCENTER_SERVICE_ID:limitcenter}
       acquire-service-id: ${PAYMENT_ACQUIRE_SERVICE_ID:acquire}
       recovery-operations-service-id: ${PAYMENT_RECOVERY_OPERATIONS_SERVICE_ID:pay-ops}
@@ -94,8 +94,12 @@ loadup:
         fingerprint-keys:
           v1: ${PAYMENT_INPUT_FINGERPRINT_KEY}
   kms:
-    enabled: false
+    enabled: true
     binder: local
+    local:
+      key-store-location: ${PAYMENT_KMS_KEYSTORE_LOCATION:file:/var/run/loadup/secrets/payment-input.p12}
+      key-store-type: PKCS12
+      key-store-password-env: KMS_KEYSTORE_PASSWORD
   scheduler:
     binder-type: local
     tasks:
