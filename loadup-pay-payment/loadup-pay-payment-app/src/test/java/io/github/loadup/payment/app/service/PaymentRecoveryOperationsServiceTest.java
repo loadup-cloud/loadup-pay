@@ -90,6 +90,8 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class PaymentRecoveryOperationsServiceTest {
+    private static final String RETRY_REASON = "Dependency restored";
+
     final AnnotationConfigApplicationContext context =
             new AnnotationConfigApplicationContext(PaymentRecoveryOperationsConverter.class.getPackageName());
     final ValidatorFactory validation = Validation.buildDefaultValidatorFactory();
@@ -159,11 +161,14 @@ class PaymentRecoveryOperationsServiceTest {
                 .thenAnswer(c -> Optional.ofNullable(nativeTasks.get(c.getArgument(0) + "/" + c.getArgument(1))));
         doAnswer(c -> {
                     assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
-                    var key = c.getArgument(0) + "/" + c.getArgument(1);
-                    var before = nativeTasks.get(key);
+                    String taskId = c.getArgument(0);
+                    var before = nativeTasks.values().stream()
+                            .filter(task -> task.id().equals(taskId))
+                            .findFirst()
+                            .orElseThrow(() -> new AssertionError("Unknown native task: " + taskId));
                     assertEquals(TaskStatus.FAILED, before.status());
                     nativeTasks.put(
-                            key,
+                            before.taskType() + "/" + before.bizId(),
                             new TaskExecution(
                                     before.id(),
                                     before.taskType(),
@@ -221,7 +226,7 @@ class PaymentRecoveryOperationsServiceTest {
                 5,
                 BusinessTime.external(next),
                 key,
-                "Dependency restored");
+                RETRY_REASON);
     }
 
     PaymentRecoveryRetryCommand command() {
@@ -289,7 +294,7 @@ class PaymentRecoveryOperationsServiceTest {
         var first = service.retry(command());
         assertEquals("RETRIED", first.result());
         assertEquals(first, service.retry(command()));
-        verify(tasks).retryFailed("native-task", "admin", "Explicit business retry");
+        verify(tasks).retryFailed("native-task", "admin", RETRY_REASON);
     }
 
     @Test
@@ -325,11 +330,7 @@ class PaymentRecoveryOperationsServiceTest {
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.retry(changed))
                         .getResultCode());
-        verify(tasks, times(1))
-                .retryFailed(
-                        ArgumentMatchers.eq("native-task"),
-                        ArgumentMatchers.anyString(),
-                        ArgumentMatchers.eq("Explicit business retry"));
+        verify(tasks, times(1)).retryFailed("native-task", "pay-ops", RETRY_REASON);
     }
 
     @Test
@@ -338,11 +339,7 @@ class PaymentRecoveryOperationsServiceTest {
         var result = service.retry(command(PaymentRecoveryKind.REFUND_REQUEST, "request", "refund-operation", NOW));
         assertEquals("RETRIED", result.result());
         assertEquals("request", result.subjectId());
-        verify(tasks)
-                .retryFailed(
-                        ArgumentMatchers.eq("native-refund-task"),
-                        ArgumentMatchers.anyString(),
-                        ArgumentMatchers.eq("Explicit business retry"));
+        verify(tasks).retryFailed("native-refund-task", "pay-ops", RETRY_REASON);
         verifyNoInteractions(payments, paymentLocks, paymentCursors);
         var sequence = inOrder(refundLocks, refundCursors, tasks);
         sequence.verify(refundLocks).request("request");
