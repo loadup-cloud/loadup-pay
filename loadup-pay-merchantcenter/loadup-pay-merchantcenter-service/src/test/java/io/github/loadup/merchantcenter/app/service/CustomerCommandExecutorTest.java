@@ -34,7 +34,6 @@ import io.github.loadup.merchantcenter.app.security.CustomerActor;
 import io.github.loadup.merchantcenter.client.command.MerchantRelationshipCreateCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import io.github.loadup.merchantcenter.client.enums.GrantState;
-import io.github.loadup.merchantcenter.client.enums.PrincipalType;
 import io.github.loadup.merchantcenter.client.error.CustomerResultCodeEnum;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -46,7 +45,7 @@ import org.junit.jupiter.api.Test;
 class CustomerCommandExecutorTest {
     private final GlobalUniqueTemplate unique = mock(GlobalUniqueTemplate.class);
     private final CustomerCommandExecutor executor = new CustomerCommandExecutor(unique);
-    private final CustomerActor actor = new CustomerActor(PrincipalType.OPERATOR, "operator", null, true);
+    private final CustomerActor actor = CustomerActor.management("admin");
     private final OffsetDateTime from = OffsetDateTime.parse("2026-10-21T09:00:00.123456+08:00");
     private final MerchantRelationshipCreateCommand command =
             new MerchantRelationshipCreateCommand("parent", "child", from, null, "request");
@@ -162,7 +161,7 @@ class CustomerCommandExecutorTest {
                 MerchantRelationshipDTO.class,
                 () -> {},
                 () -> new CustomerCommandExecutor.Prepared<>(original.id(), original, writes::incrementAndGet));
-        CustomerActor other = new CustomerActor(PrincipalType.OPERATOR, "other-operator", null, true);
+        CustomerActor other = CustomerActor.management("other-service");
         executor.execute(
                 other,
                 "create.v1",

@@ -93,7 +93,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
 
     @Override
     public MerchantNotificationWakeDTO wake(MerchantNotificationWakeCommand command) {
-        var actor = access.operator();
+        var actor = access.operations();
         validate(command);
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
@@ -136,7 +136,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
 
     @Override
     public PageDTO<MerchantNotificationWakeDTO> wakes(MerchantNotificationWakePageQuery query) {
-        var actor = access.operator();
+        var actor = access.operations();
         validate(query);
         return transactions.guarded(() -> {
             DomainChecks.id(query.deliveryId());

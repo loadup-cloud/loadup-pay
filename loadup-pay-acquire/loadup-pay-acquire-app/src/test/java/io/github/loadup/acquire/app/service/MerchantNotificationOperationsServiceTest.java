@@ -80,7 +80,7 @@ class MerchantNotificationOperationsServiceTest {
     final AnnotationConfigApplicationContext context =
             new AnnotationConfigApplicationContext(MerchantNotificationQueryConverter.class.getPackageName());
     final ValidatorFactory validation = Validation.buildDefaultValidatorFactory();
-    final AtomicReference<MerchantNotificationActor> actor = new AtomicReference<>(operator("operator-a"));
+    final AtomicReference<MerchantNotificationActor> actor = new AtomicReference<>(operationsService());
     final MerchantNotificationGateway deliveries = mock(MerchantNotificationGateway.class);
     final MerchantNotificationWakeGateway receipts = mock(MerchantNotificationWakeGateway.class);
     final TaskTemplate tasks = mock(TaskTemplate.class);
@@ -100,8 +100,8 @@ class MerchantNotificationOperationsServiceTest {
             validation.getValidator(),
             clock(NOW));
 
-    static MerchantNotificationActor operator(String subject) {
-        return new MerchantNotificationActor("OPERATOR", subject, null, Set.of("pay:acquire:notification:manage"));
+    static MerchantNotificationActor operationsService() {
+        return new MerchantNotificationActor("SERVICE", "pay-ops", null, Set.of("pay:acquire:notification:manage"));
     }
 
     static MerchantNotificationDelivery delivery(LocalDateTime at) {
@@ -236,7 +236,7 @@ class MerchantNotificationOperationsServiceTest {
     void failedNativeTaskRetriesAndCancelledTaskReschedulesOnlyTheOriginalDueTime() {
         nativeTask.set(task(TaskStatus.FAILED));
         assertEquals("RETRIED", service.wake(command()).result());
-        verify(tasks).retryFailed("native-task", "operator-a", "Recover the current task");
+        verify(tasks).retryFailed("native-task", "pay-ops", "Recover the current task");
         nativeTask.set(task(TaskStatus.CANCELLED));
         var other = new MerchantNotificationWakeCommand(
                 "delivery", "operation-2", current.get().rowVersion(), "Resume cancelled wake");

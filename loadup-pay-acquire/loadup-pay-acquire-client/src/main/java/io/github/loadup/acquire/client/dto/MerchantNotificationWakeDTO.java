@@ -27,10 +27,9 @@ public record MerchantNotificationWakeDTO(
         @Schema(description = "Original merchant event id") String eventId,
         @Schema(description = "Original operation key") String requestKey,
 
-        @Schema(description = "Authenticated operator or service type")
-        String principalType,
+        @Schema(description = "Authenticated service type") String principalType,
 
-        @Schema(description = "Authenticated operator or service subject")
+        @Schema(description = "Authenticated service subject")
         String principalId,
 
         @Schema(description = "Audited reason") @DiagnosticHidden

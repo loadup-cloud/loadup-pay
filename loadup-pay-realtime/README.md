@@ -16,7 +16,7 @@
 | `/api/internal/v1/realtime/projections/{payment,refund,refund-summary}` | payment；对应 `pay:realtime:projection:*` |
 | `/api/realtime/trades/{detail,orders,payments,refunds}` | 有实际 merchant_id 的 JWT；`pay:realtime:trade:read` |
 
-投影生产方必须匹配 SERVICE 的 sub/service_id；producer 标签不是身份。SERVICE 不自动获得商户查询权，无商户范围的 OPERATOR 或任意请求商户列表不获授权。完整类型见 [HTTP 契约](loadup-pay-realtime-client/ARCHITECTURE.md)。
+投影生产方必须匹配 SERVICE 的 sub 和 service_id。商户查询依据已验证的商户主体及数据范围授权。完整类型见 [HTTP 契约](loadup-pay-realtime-client/ARCHITECTURE.md)。
 
 ## 查询限制与待验收
 

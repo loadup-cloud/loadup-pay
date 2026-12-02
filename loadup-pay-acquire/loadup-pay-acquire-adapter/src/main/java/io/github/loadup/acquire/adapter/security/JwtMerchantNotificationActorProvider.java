@@ -48,7 +48,7 @@ public class JwtMerchantNotificationActorProvider implements MerchantNotificatio
             if ("SERVICE".equals(type) && !principal.equals(jwt.getClaimAsString("service_id"))) {
                 throw new CommonException(ACTION_FORBIDDEN);
             }
-            if (!Set.of("MERCHANT", "MERCHANT_APP", "OPERATOR", "SERVICE").contains(type)) {
+            if (!Set.of("MERCHANT", "MERCHANT_APP", "SERVICE").contains(type)) {
                 throw new CommonException(ACTION_FORBIDDEN);
             }
             return new MerchantNotificationActor(

@@ -13,15 +13,23 @@ deploy/config/dev/
   ...                           # 其他六个业务应用
 ```
 
-Admin 在各自 `config.env` 中覆盖 common.env 的 `JWT_ISSUER_URI` 并设置 `JWT_AUDIENCE=admin`，发布仅用于 OAuth 管理的操作员 JWT；它通过 `OAUTH_MANAGEMENT_BASE_URL` 调用内部 OAuth server。OAuth server 使用独立的 `OAUTH_MANAGEMENT_ISSUER_URI`、`OAUTH_MANAGEMENT_AUDIENCE` 和 `OAUTH_MANAGEMENT_JWK_SET_URI` 校验该 JWT。三个环境的操作员 issuer 配置相互匹配，且不同于其他服务使用的公共 `JWT_ISSUER_URI`。
+Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDIENCE=admin`。业务服务使用 OAuth server 签发的目标受众令牌。OAuth 管理地址可通过 `OAUTH_MANAGEMENT_BASE_URL` 覆盖。
 
 环境文件使用字面 KEY=value，不加 shell 引号、不展开变量、不执行命令。应用 config.env 覆盖 common.env；普通参数和 secret.env 不得重名。
 
 每个应用配置 `<APP>_JDBC_URL`、`<APP>_JDBC_USERNAME`、`<APP>_JDBC_PASSWORD`。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。新部署不再使用离线 JWT 文件或静态公钥目录。
 
-productcenter、limitcenter、payment、acquire、reconciliation 配置 SERVICE_AUTH_CLIENT_SECRET，并在 OAuth server 数据库预置对应 RegisteredClient。客户端密钥由环境 secret 提供，数据库中的客户端记录必须预先存在；启动不会导入或覆盖客户端。共用 SERVICE_AUTH_TOKEN_URI；test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
+admin、productcenter、limitcenter、payment、acquire、reconciliation 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
 
-OAuth 客户端管理只通过 Admin BFF：`POST /api/oauth/clients/{registrationId}/{create|detail|authorization|disable|expiry|rotate}`。Admin 原样转发操作员 Bearer 到 OAuth server 内部 `POST /api/internal/v1/oauth/clients/...`。双方都要求 `principal_type=OPERATOR` 和对应的 `oauth:client:create|read|authorize|disable|expire|rotate` 权限。OAuth server 不通过公网 Gateway 暴露管理端点；Admin 不连接 OAuth 数据库。管理请求不自动重试；创建或轮换响应丢失时结果未知，应查询详情并显式执行凭证轮换恢复。
+Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable|expire|rotate`。到 OAuth server 的内部调用使用 `admin.default.oauth2-server`。OAuth server 校验服务身份、目标受众和管理 scope。创建或轮换响应丢失时先查询详情，再显式轮换。
+
+在首个 Admin 实例启动前，通过现有 OAuth 服务库登记流程预置以下 client_credentials 注册。三项均使用 `CLIENT_SECRET_BASIC`，令牌身份配置为 `pay.service.identity=admin` 和 `pay.service.principal-type=SERVICE`。将 Admin 的 `SERVICE_AUTH_CLIENT_SECRET` 以密码散列形式登记到三条记录，scope 列表与 [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) 的 registrations 一致。
+
+| Client ID | Audience |
+| --- | --- |
+| `admin.default.merchantcenter` | merchantcenter |
+| `admin.default.productcenter` | productcenter |
+| `admin.default.oauth2-server` | oauth2-server |
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。reconciliation 仍需要私有 S3 bucket、可选成对 S3 凭证和经过授权的账户目录。这些业务配置不因 OAuth server 接入而重置。
 

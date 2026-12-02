@@ -17,7 +17,6 @@ package io.github.loadup.productcenter.adapter.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.CommonException;
 import java.util.List;
@@ -64,9 +63,8 @@ class JwtPublicationActorProviderTest {
     }
 
     @Test
-    void operatorsKeepTheirOwnAuditableIdentityAndPermissionSet() {
+    void formerOperatorTokensCannotPublish() {
         token("OPERATOR", null);
-        assertEquals("publisher", provider.current().principalId());
-        assertTrue(provider.current().permissions().contains("pay:product:publish"));
+        assertThrows(CommonException.class, provider::current);
     }
 }

@@ -65,6 +65,37 @@ loadup:
       key-store-type: PKCS12
       key-store-password-env: KMS_KEYSTORE_PASSWORD
   security:
+    service-auth:
+      token-uri: ${SERVICE_AUTH_TOKEN_URI:http://oauth2-server:8080/oauth2/token}
+      allow-insecure-http: ${SERVICE_AUTH_ALLOW_INSECURE_HTTP:false}
+      client-secret: ${SERVICE_AUTH_CLIENT_SECRET}
+      registrations:
+        merchantcenter:
+          scopes:
+            - pay:admin:merchant:read
+            - pay:admin:merchant:write
+            - pay:admin:merchant:manage
+            - pay:admin:customer:manage
+        productcenter:
+          scopes:
+            - pay:admin:contract:catalog:read
+            - pay:admin:contract:catalog:write
+            - pay:admin:contract:catalog:publish
+            - pay:admin:contract:merchant:read
+            - pay:admin:contract:merchant:sign
+            - pay:admin:contract:merchant:manage
+            - pay:admin:contract:runtime:resolve
+            - pay:product:publish
+            - pay:product:publication:read
+            - pay:product:publication:replay
+        oauth2-server:
+          scopes:
+            - pay:admin:oauth:client:create
+            - pay:admin:oauth:client:read
+            - pay:admin:oauth:client:authorize
+            - pay:admin:oauth:client:disable
+            - pay:admin:oauth:client:expire
+            - pay:admin:oauth:client:rotate
     resource-server:
       enabled: true
       issuer-uri: ${JWT_ISSUER_URI:http://admin:8080}
@@ -81,11 +112,14 @@ loadup:
           name: ${ADMIN_SIGNING_KEY:admin-jwt}
           version: 1
 
-# Control-plane calls use the current operator token, no machine credential substitution or retries.
+# Control-plane calls use audience-specific service credentials.
 loadup.http.clients.oauth-management:
   base-url: ${OAUTH_MANAGEMENT_BASE_URL:http://oauth2-server:8080}
   internal-service: true
   allow-private-addresses: true
   max-request-bytes: 65536
   max-response-bytes: 65536
-loadup.modules.audit.web.include-paths: /api/oauth/clients/**
+loadup.modules.audit.web.include-paths:
+  - /api/oauth/clients/**
+  - /api/merchantmng/**
+  - /api/productmng/**

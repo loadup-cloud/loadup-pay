@@ -17,9 +17,9 @@ JWT 本地验签不查询授权数据库；停用、权限更新或凭证轮换�
 
 ## Admin 管理面
 
-Admin 是唯一管理 BFF。公网前缀 `/api/oauth/clients/{registrationId}/{create|detail|authorization|disable|expiry|rotate}` 均为 POST；后端前缀为 OAuth server 内部 `/api/internal/v1/oauth/clients/...`。BFF 原样转发操作员 Bearer，双方分别校验 `principal_type=OPERATOR` 和各自授权所需的 `oauth:client:create/read/authorize/disable/expire/rotate`。
+Admin BFF 从 UPMS 用户的角色获取管理权限，并使用 `admin.default.oauth2-server` 的 SERVICE 令牌调用内部管理端点。OAuth server 校验自身 issuer、`oauth2-server` 受众、Admin 服务身份和动作 scope。
 
-OAuth server 的管理 Resource Server 配置使用独立 `OAUTH_MANAGEMENT_ISSUER_URI`、`OAUTH_MANAGEMENT_AUDIENCE=admin` 和 Admin `/oauth2/jwks`，默认内部地址为 `http://admin:8080`。它不复用服务令牌 issuer；Admin 的 `JWT_ISSUER_URI`（在 Admin 配置中覆盖 common.env）必须与之匹配。OAuth server 不存在公网 Gateway 路由，Admin 通过命名 `oauth-management` HttpTemplate 访问 `OAUTH_MANAGEMENT_BASE_URL`。Admin 不持有 OAuth 数据库连接。
+OAuth server 使用本地签名 JWKSource 验证发给自身的服务令牌。部署凭证在服务库预置，生命周期管理入口禁止创建或变更 Admin 引导客户端。
 
 成功的数据变更与 OAuth 数据库中的 AuditFacade 事件在同一 TransactionTemplate 事务中完成。Admin MVC 侧成功、失败和拒绝轨迹为尽力记录。凭证 secret 不得出现在任一审计载荷。创建/轮换响应使用 `Cache-Control: no-store`，不自动重试；如果响应丢失，结果未知，通过详情查询判断状态并由操作员显式轮换恢复。单 secret 轮换无宽限窗口，已签发 JWT 仍有效到过期。
 

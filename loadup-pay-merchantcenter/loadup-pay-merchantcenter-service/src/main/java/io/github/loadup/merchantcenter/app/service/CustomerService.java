@@ -312,7 +312,7 @@ public class CustomerService implements MerchantAuthorizationFacade, MerchantEli
             throw new CommonException(INVALID_ARGUMENT);
         }
         CustomerActor actor = actors.current();
-        if (management && !actor.canManage()) {
+        if (management != actor.canManage()) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         try {

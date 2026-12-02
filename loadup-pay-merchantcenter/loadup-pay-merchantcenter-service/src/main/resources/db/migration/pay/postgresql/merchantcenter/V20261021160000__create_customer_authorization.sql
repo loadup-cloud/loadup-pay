@@ -39,7 +39,7 @@ CREATE TABLE merchant_action_grant
     row_version       BIGINT                   NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     CHECK (state IN ('INIT', 'ACTIVE', 'REVOKED')),
-    CHECK (principal_type IN ('MERCHANT_APP', 'MERCHANT', 'OPERATOR')),
+    CHECK (principal_type IN ('MERCHANT_APP', 'MERCHANT')),
     CHECK (action IN ('CREATE_ORDER', 'REFUND', 'QUERY', 'MANAGE_BINDING')),
     CHECK (row_version >= 0),
     CHECK (valid_to IS NULL OR valid_to > valid_from)

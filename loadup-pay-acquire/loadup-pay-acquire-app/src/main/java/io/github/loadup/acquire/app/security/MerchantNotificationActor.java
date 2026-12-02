@@ -30,8 +30,7 @@ public record MerchantNotificationActor(
         permissions = Set.copyOf(permissions);
         require(
                 principalType != null
-                        && Set.of("MERCHANT", "MERCHANT_APP", "OPERATOR", "SERVICE")
-                                .contains(principalType),
+                        && Set.of("MERCHANT", "MERCHANT_APP", "SERVICE").contains(principalType),
                 INVALID_ARGUMENT);
         if ("MERCHANT".equals(principalType) || "MERCHANT_APP".equals(principalType)) {
             DomainChecks.id(merchantId);

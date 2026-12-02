@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/internal/v1/productcenter/management/limit-publications")
 @Tag(
         name = "Limit policy publication",
-        description = "Privileged service/operator API; HTTP 200 uses SuccessResponse or FailureResponse")
+        description = "Privileged service API; HTTP 200 uses SuccessResponse or FailureResponse")
 public class LimitPolicyPublicationController {
     private final LimitPolicyPublicationFacade facade;
 

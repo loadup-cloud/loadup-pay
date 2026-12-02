@@ -49,11 +49,11 @@ OAuthClientPolicy 是应用扩展点；Pay 策略验证 Pay 专有身份与授�
 
 ## Admin 客户端管理适配器
 
-服务端管理端点只监听内部服务：`POST /api/internal/v1/oauth/clients/{registrationId}/{create|detail|authorization|disable|expiry|rotate}`。Admin BFF 调用此路径并原样转发操作员 `Authorization: Bearer ...`；OAuth server 使用独立 Resource Server 设置验证 Admin issuer、`admin` audience 和 Admin JWKS。部署变量为 `OAUTH_MANAGEMENT_ISSUER_URI`、`OAUTH_MANAGEMENT_AUDIENCE`、`OAUTH_MANAGEMENT_JWK_SET_URI`，不复用服务令牌的 `JWT_ISSUER_URI`。
+管理端点位于 `/api/internal/v1/oauth/clients/{registrationId}/{create|detail|authorization|disable|expiry|rotate}`。Admin 使用面向 OAuth server 的 SERVICE 令牌调用。
 
-每个接口都要求 `principal_type=OPERATOR` 并检查对应权限（操作员角色必须通过现有策略系统授予相应权限）：`oauth:client:create`、`oauth:client:read`、`oauth:client:authorize`、`oauth:client:disable`、`oauth:client:expire`、`oauth:client:rotate`。OAuth server 不发布公网 Gateway 路由，不提供绕过 Admin 的操作入口。OAuthClientManager 的成功数据变更和 AuditFacade 事件在同一数据库事务提交；审计记录不得包括客户端 secret 或其他凭证载荷。
+OAuth server 校验 `principal_type=SERVICE`、`sub=service_id=admin` 和对应的 `pay:admin:oauth:client:*` scope。成功变更与审计记录在同一事务提交。
 
 管理操作不自动重试。创建或轮换的响应若丢失，调用方无法判断明文凭证是否已交付；先查详情，再显式轮换并安全交付新凭证。创建和轮换响应设置 `Cache-Control: no-store`。轮换立即替换单一凭证，没有宽限窗口；既有 JWT 仍有效至过期。Admin BFF 的成功、失败和拒绝请求诊断为尽力记录，不取代 OAuth 数据库中成功变更的原子审计事件。
 
-Admin 只发布自己的公钥 JWKS，不访问 OAuth 数据库。JWKS 读取路径为 Admin `/oauth2/jwks`，仅供内部 OAuth server 验证管理 JWT。
+Admin 部署凭证通过 OAuth 服务库预置。管理入口拒绝创建 Admin 身份以及修改既有 Admin 注册。
 设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。

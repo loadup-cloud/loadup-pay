@@ -28,7 +28,7 @@ class RenderDeployTest(unittest.TestCase):
                    "limitcenter": ["productcenter", "payment"],
                    "payment": ["acquire", "limitcenter", "reconciliation"], "acquire": ["payment"],
                    "realtime": ["acquire", "payment"], "reconciliation": [],
-                   "oauth2-server": ["merchantcenter", "productcenter", "limitcenter", "payment", "acquire", "realtime", "reconciliation", "notificationcenter"],
+                   "oauth2-server": ["merchantcenter", "productcenter", "limitcenter", "payment", "acquire", "realtime", "reconciliation", "notificationcenter", "admin"],
                    "notificationcenter": []}
         for app in self.apps:
             peers = []

@@ -46,9 +46,8 @@ loadup:
   security:
     resource-server:
       enabled: true
-      issuer-uri: ${OAUTH_MANAGEMENT_ISSUER_URI:http://admin:8080}
-      audience: ${OAUTH_MANAGEMENT_AUDIENCE:admin}
-      jwk-set-uri: ${OAUTH_MANAGEMENT_JWK_SET_URI:http://admin:8080/oauth2/jwks}
+      issuer-uri: ${JWT_ISSUER_URI:http://oauth2-server.loadup-pay.svc.cluster.local:8080}
+      audience: ${spring.application.name}
     oauth:
       persistence:
         enabled: true

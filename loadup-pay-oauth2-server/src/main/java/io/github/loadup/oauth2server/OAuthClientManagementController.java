@@ -25,7 +25,6 @@ import io.github.loadup.components.oauth.management.OAuthClientManagementPaths;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,9 +42,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/create")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:create') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> create(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientCreateRequest request,
@@ -56,9 +52,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/detail")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:read') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> detail(
             @PathVariable("registrationId") String registrationId, Authentication actor) {
         return ResponseEntity.ok()
@@ -67,9 +60,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/authorization")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:authorize') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> authorize(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientAuthorization request,
@@ -80,9 +70,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/disable")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:disable') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> disable(
             @PathVariable("registrationId") String registrationId, Authentication actor) {
         return ResponseEntity.ok()
@@ -91,9 +78,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/expiry")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:expire') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> expire(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request,
@@ -104,9 +88,6 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/rotate")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:rotate') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
     public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> rotate(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request,

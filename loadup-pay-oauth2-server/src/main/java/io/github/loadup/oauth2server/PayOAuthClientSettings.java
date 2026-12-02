@@ -20,6 +20,8 @@ final class PayOAuthClientSettings {
     static final String SERVICE = "pay.service.identity";
     static final String PRINCIPAL_TYPE = "pay.service.principal-type";
     static final String MERCHANT = "pay.service.merchant-id";
+    static final String ADMIN_SERVICE = "admin";
+    static final String ADMIN_SCOPE_PREFIX = "pay:admin:";
     static final String SERVICE_TYPE = "SERVICE";
     static final String MERCHANT_APP = "MERCHANT_APP";
     static final String MERCHANT_TYPE = "MERCHANT";

@@ -60,8 +60,8 @@ class MerchantControllerSecurityTest {
     }
 
     @Test
-    void authorizedOperatorDoesNotNeedTenantClaim() {
-        authenticate("OPERATOR", "merchant:read");
+    void authorizedAdminServiceDoesNotNeedTenantClaim() {
+        authenticate("SERVICE", "admin", "pay:admin:merchant:read");
         when(facade.detail("entry")).thenReturn(mock(MerchantDTO.class));
 
         controller.detail(new IdQuery("entry"));
@@ -78,22 +78,30 @@ class MerchantControllerSecurityTest {
 
     @Test
     void missingAuthorityCannotReachFacade() {
-        authenticate("OPERATOR", "unrelated");
+        authenticate("SERVICE", "admin", "unrelated");
         assertThatThrownBy(() -> controller.detail(new IdQuery("entry"))).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(facade);
     }
 
     @Test
     void wrongPrincipalTypeCannotReachFacade() {
-        authenticate("SERVICE", "merchant:read");
+        authenticate("MERCHANT_APP", "admin", "pay:admin:merchant:read");
         assertThatThrownBy(() -> controller.detail(new IdQuery("entry"))).isInstanceOf(AccessDeniedException.class);
         verifyNoInteractions(facade);
     }
 
-    private static void authenticate(String type, String authority) {
+    @Test
+    void anotherServiceCannotUseAdminScope() {
+        authenticate("SERVICE", "other-service", "pay:admin:merchant:read");
+        assertThatThrownBy(() -> controller.detail(new IdQuery("entry"))).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(facade);
+    }
+
+    private static void authenticate(String type, String service, String authority) {
         var jwt = Jwt.withTokenValue("verified")
                 .header("alg", "RS256")
-                .subject("operator")
+                .subject(service)
+                .claim("service_id", service)
                 .claim("principal_type", type)
                 .build();
         SecurityContextHolder.getContext()

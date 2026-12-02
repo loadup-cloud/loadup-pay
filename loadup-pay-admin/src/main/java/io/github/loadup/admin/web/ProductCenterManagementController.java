@@ -33,7 +33,6 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,108 +41,93 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductCenterManagementController {
     private final ProductManagementHttpService center;
     private final ManagementResponses responses;
+    private final ManagementAuthorization authorization;
 
-    public ProductCenterManagementController(ProductManagementHttpService center, ManagementResponses responses) {
+    public ProductCenterManagementController(
+            ProductManagementHttpService center, ManagementResponses responses, ManagementAuthorization authorization) {
         this.center = center;
         this.responses = responses;
+        this.authorization = authorization;
     }
 
     @PostMapping("/catalog/save")
-    @PreAuthorize(
-            "hasAuthority('contract:catalog:write') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<CatalogVersionDTO> save(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody CatalogSaveCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.save(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:catalog:write')")
+    public SuccessResponse<CatalogVersionDTO> save(@Valid @RequestBody CatalogSaveCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.save(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/catalog/page")
-    @PreAuthorize(
-            "hasAuthority('contract:catalog:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public PageResponse<CatalogVersionDTO> catalogPage(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody CatalogPageQuery request) {
-        return PageResponse.of(responses.required(
-                () -> center.catalogPage(authorization, request).asResponse()));
+    @PreAuthorize("hasAuthority('contract:catalog:read')")
+    public PageResponse<CatalogVersionDTO> catalogPage(@Valid @RequestBody CatalogPageQuery request) {
+        return PageResponse.of(
+                responses.required(() -> center.catalogPage(authorization.bearer("productcenter"), request)
+                        .asResponse()));
     }
 
     @PostMapping("/catalog/detail")
-    @PreAuthorize(
-            "hasAuthority('contract:catalog:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<CatalogVersionDTO> catalogDetail(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.catalogDetail(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:catalog:read')")
+    public SuccessResponse<CatalogVersionDTO> catalogDetail(@Valid @RequestBody IdQuery request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.catalogDetail(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/catalog/publish")
-    @PreAuthorize("hasAuthority('contract:catalog:publish') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
-    public SuccessResponse<CatalogVersionDTO> publish(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody CatalogActionCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.publish(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:catalog:publish')")
+    public SuccessResponse<CatalogVersionDTO> publish(@Valid @RequestBody CatalogActionCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.publish(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/catalog/retire")
-    @PreAuthorize("hasAuthority('contract:catalog:publish') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
-    public SuccessResponse<CatalogVersionDTO> retire(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody CatalogActionCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.retire(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:catalog:publish')")
+    public SuccessResponse<CatalogVersionDTO> retire(@Valid @RequestBody CatalogActionCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.retire(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/page")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public PageResponse<MerchantContractDTO> contractPage(
-            @RequestHeader("Authorization") String authorization,
-            @Valid @RequestBody MerchantContractPageQuery request) {
-        return PageResponse.of(responses.required(
-                () -> center.contractPage(authorization, request).asResponse()));
+    @PreAuthorize("hasAuthority('contract:merchant:read')")
+    public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
+        return PageResponse.of(
+                responses.required(() -> center.contractPage(authorization.bearer("productcenter"), request)
+                        .asResponse()));
     }
 
     @PostMapping("/merchant-contracts/detail")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> contractDetail(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.contractDetail(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:read')")
+    public SuccessResponse<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.contractDetail(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/status")
-    @PreAuthorize("hasAuthority('contract:merchant:manage') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> status(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody ContractStatusCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.status(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:manage')")
+    public SuccessResponse<MerchantContractDTO> status(@Valid @RequestBody ContractStatusCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.status(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/limit-publications/publish")
-    @PreAuthorize(
-            "hasAuthority('pay:product:publish') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:product:publish')")
     public SuccessResponse<LimitPolicyPublicationDTO> publishLimits(
-            @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody LimitPolicyPublishCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.publishLimits(authorization, request)));
+        return SuccessResponse.of(
+                responses.required(() -> center.publishLimits(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/limit-publications/detail")
-    @PreAuthorize("hasAuthority('pay:product:publication:read') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
-    public SuccessResponse<LimitPolicyPublicationDTO> limitPublication(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.limitPublication(authorization, request)));
+    @PreAuthorize("hasAuthority('pay:product:publication:read')")
+    public SuccessResponse<LimitPolicyPublicationDTO> limitPublication(@Valid @RequestBody IdQuery request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.limitPublication(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/limit-publications/replay")
-    @PreAuthorize("hasAuthority('pay:product:publication:replay') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:product:publication:replay')")
     public SuccessResponse<LimitPolicyPublicationDTO> replayLimits(
-            @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody LimitPolicyReplayCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.replayLimits(authorization, request)));
+        return SuccessResponse.of(
+                responses.required(() -> center.replayLimits(authorization.bearer("productcenter"), request)));
     }
 }

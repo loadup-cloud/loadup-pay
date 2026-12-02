@@ -30,7 +30,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,85 +38,76 @@ import org.springframework.web.bind.annotation.RestController;
 public class OAuthClientManagementController {
     private final OAuthClientManagementHttpService clients;
     private final ManagementResponses responses;
+    private final ManagementAuthorization authorization;
 
-    public OAuthClientManagementController(OAuthClientManagementHttpService clients, ManagementResponses responses) {
+    public OAuthClientManagementController(
+            OAuthClientManagementHttpService clients,
+            ManagementResponses responses,
+            ManagementAuthorization authorization) {
         this.clients = clients;
         this.responses = responses;
+        this.authorization = authorization;
     }
 
     @PostMapping("/{registrationId}/create")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:create') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:create')")
     public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> create(
             @PathVariable("registrationId") String registrationId,
-            @Valid @RequestBody OAuthClientCreateRequest request,
-            @RequestHeader("Authorization") String authorization) {
+            @Valid @RequestBody OAuthClientCreateRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.create(authorization, registrationId, request));
+        var result = responses.required(
+                () -> clients.create(authorization.bearer("oauth2-server"), registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
     @PostMapping("/{registrationId}/detail")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:read') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:read')")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> detail(
-            @PathVariable("registrationId") String registrationId,
-            @RequestHeader("Authorization") String authorization) {
+            @PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.detail(authorization, registrationId));
+        var result = responses.required(() -> clients.detail(authorization.bearer("oauth2-server"), registrationId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
     @PostMapping("/{registrationId}/authorization")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:authorize') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:authorize')")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> authorize(
             @PathVariable("registrationId") String registrationId,
-            @Valid @RequestBody OAuthClientAuthorization request,
-            @RequestHeader("Authorization") String authorization) {
+            @Valid @RequestBody OAuthClientAuthorization request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.authorize(authorization, registrationId, request));
+        var result = responses.required(
+                () -> clients.authorize(authorization.bearer("oauth2-server"), registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
     @PostMapping("/{registrationId}/disable")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:disable') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:disable')")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> disable(
-            @PathVariable("registrationId") String registrationId,
-            @RequestHeader("Authorization") String authorization) {
+            @PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.disable(authorization, registrationId));
+        var result = responses.required(() -> clients.disable(authorization.bearer("oauth2-server"), registrationId));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
     @PostMapping("/{registrationId}/expiry")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:expire') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:expire')")
     public ResponseEntity<SuccessResponse<OAuthClientDetails>> expire(
             @PathVariable("registrationId") String registrationId,
-            @Valid @RequestBody OAuthClientExpiryRequest request,
-            @RequestHeader("Authorization") String authorization) {
+            @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.expire(authorization, registrationId, request));
+        var result = responses.required(
+                () -> clients.expire(authorization.bearer("oauth2-server"), registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 
     @PostMapping("/{registrationId}/rotate")
-    @PreAuthorize(
-            "hasAuthority('oauth:client:rotate') and authentication.credentials.getClaimAsString('principal_type') =="
-                    + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('oauth:client:rotate')")
     public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> rotate(
             @PathVariable("registrationId") String registrationId,
-            @Valid @RequestBody OAuthClientExpiryRequest request,
-            @RequestHeader("Authorization") String authorization) {
+            @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
-        var result = responses.required(() -> clients.rotate(authorization, registrationId, request));
+        var result = responses.required(
+                () -> clients.rotate(authorization.bearer("oauth2-server"), registrationId, request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 }

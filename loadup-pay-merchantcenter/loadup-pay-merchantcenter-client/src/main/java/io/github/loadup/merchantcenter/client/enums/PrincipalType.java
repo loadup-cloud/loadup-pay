@@ -17,6 +17,5 @@ package io.github.loadup.merchantcenter.client.enums;
 
 public enum PrincipalType {
     MERCHANT_APP,
-    MERCHANT,
-    OPERATOR
+    MERCHANT
 }

@@ -48,7 +48,7 @@ CREATE TABLE merchant_action_grant
     UNIQUE KEY uk_merchant_action (principal_type, principal_id, payee_merchant_id, action, active_slot),
     KEY               ix_grant_payee(payee_merchant_id, state),
     CHECK (state IN ('INIT', 'ACTIVE', 'REVOKED')),
-    CHECK (principal_type IN ('MERCHANT_APP', 'MERCHANT', 'OPERATOR')),
+    CHECK (principal_type IN ('MERCHANT_APP', 'MERCHANT')),
     CHECK (action IN ('CREATE_ORDER', 'REFUND', 'QUERY', 'MANAGE_BINDING')),
     CHECK (row_version >= 0),
     CHECK (valid_to IS NULL OR valid_to > valid_from)

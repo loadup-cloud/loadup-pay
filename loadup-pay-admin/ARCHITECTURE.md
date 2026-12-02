@@ -12,7 +12,7 @@ Pay Admin 是单模块可执行应用，Maven 工件 `loadup-pay-admin` 同时�
 | OAuth 客户端管理 | `/api/oauth/clients/**` BFF | oauth2-server |
 | Admin 验证密钥 | `GET /oauth2/jwks` 公钥发布 | Admin KMS/JWKSource |
 
-Admin 用例校验操作员身份与本地权限，将原 `Authorization` Bearer token 转发给受信管理服务。merchantcenter/productcenter 仍独立校验 JWT 和权限；OAuth 管理端校验 Admin issuer、`admin` audience 和所需权限。转发层不以机器令牌替换操作员身份，不跨服务直接写库。
+Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目标受众的 Admin SERVICE 令牌。各管理服务验证服务令牌和动作 scope。Admin 审计记录 UPMS 用户 ID，各服务使用独立数据库。
 
 ## UPMS 和数据库
 
@@ -22,7 +22,7 @@ POM 显式声明 UPMS infrastructure、web、authserver 与应用层组件。Adm
 
 ## KMS 与 JWT
 
-配置启用 `loadup.kms` 的 local binder，读取部署挂载的 PKCS12 keystore。Admin AuthServer 使用 KMS 提供的签名 JWKSource 签发操作员 JWT；`AdminSecurityConfiguration` 以同一 JWKSource 创建本地 JwtDecoder，因此无需远端拉取自己的 JWKS。私钥不得经 JWKS 发布，`AdminJwksController` 只返回公钥参数。Admin 的 OAuth2 协议端点关闭；公开 JWKS 仅用于管理令牌验证。
+配置启用本地 KMS binder，从部署挂载的 PKCS12 keystore 读取签名密钥。Admin 使用同一 JWKSource 签发和验证 UPMS 登录令牌。
 
 ## BFF 调用序列
 
@@ -41,19 +41,20 @@ sequenceDiagram
     KMS-->>Admin: 本地签名 JWK
     Admin-->>Operator: 操作员 JWT
     Operator->>Admin: 管理请求 + Bearer JWT
-    Admin->>Admin: 验证 JWT、OPERATOR 身份和本地权限
-    Admin->>Center: 原样转发 Authorization 与管理请求
+    Admin->>Admin: 验证 UPMS 登录 JWT 和动作权限
+    Admin->>OAuth: client_credentials，申请目标 Center 的服务令牌
+    Admin->>Center: 管理请求与目标服务令牌
     Center->>Center: 独立验证身份、audience 和权限
     Center-->>Admin: 管理结果
     Admin-->>Operator: 规范化响应
     Operator->>Admin: OAuth 客户端管理请求 + Bearer JWT
-    Admin->>OAuth: 经 oauth-management 客户端原样转发令牌
-    OAuth->>Admin: GET /oauth2/jwks（读取 Admin 公钥）
-    OAuth->>OAuth: 验证 Admin 签名、issuer、audience 和权限
+    Admin->>OAuth: client_credentials，申请 OAuth 管理服务令牌
+    Admin->>OAuth: 内部管理请求与服务令牌
+    OAuth->>OAuth: 验证服务令牌及动作 scope
     OAuth-->>Admin: 管理结果
     Admin-->>Operator: 规范化响应
 ```
 
-Admin 对 Center 的 bearer 透传及真实端到端验证仍需部署联调；Mermaid 图表达源代码的调用边界，不代表当前集成已经验收通过。对 OAuth secret 的响应不缓存、不自动重试；创建或轮换结果不确定时须显式查询并恢复，详见 [README](README.md)。
+创建和轮换 OAuth 凭证使用无缓存响应。结果不确定时先查询详情，再由具备权限的用户发起轮换。部署凭证配置见 [README](README.md)。
 
 总体服务所有权、HTTP 客户端约束和验收定义见 [Pay 总体架构](../ARCHITECTURE.md)。

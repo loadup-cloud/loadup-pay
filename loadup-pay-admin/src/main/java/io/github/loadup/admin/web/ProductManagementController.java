@@ -28,7 +28,6 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,64 +36,55 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductManagementController {
     private final ProductManagementHttpService center;
     private final ManagementResponses responses;
+    private final ManagementAuthorization authorization;
 
-    public ProductManagementController(ProductManagementHttpService center, ManagementResponses responses) {
+    public ProductManagementController(
+            ProductManagementHttpService center, ManagementResponses responses, ManagementAuthorization authorization) {
         this.center = center;
         this.responses = responses;
+        this.authorization = authorization;
     }
 
     @PostMapping("/catalog/detail")
-    @PreAuthorize(
-            "hasAuthority('contract:catalog:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<CatalogVersionDTO> catalogDetail(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.catalogDetail(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:catalog:read')")
+    public SuccessResponse<CatalogVersionDTO> catalogDetail(@Valid @RequestBody IdQuery request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.catalogDetail(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/preview")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:sign') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> preview(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.preview(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:sign')")
+    public SuccessResponse<MerchantContractDTO> preview(@Valid @RequestBody ContractSignCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.preview(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/sign")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:sign') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> sign(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.sign(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:sign')")
+    public SuccessResponse<MerchantContractDTO> sign(@Valid @RequestBody ContractSignCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.sign(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/page")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public PageResponse<MerchantContractDTO> contractPage(
-            @RequestHeader("Authorization") String authorization,
-            @Valid @RequestBody MerchantContractPageQuery request) {
-        return PageResponse.of(responses.required(
-                () -> center.contractPage(authorization, request).asResponse()));
+    @PreAuthorize("hasAuthority('contract:merchant:read')")
+    public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
+        return PageResponse.of(
+                responses.required(() -> center.contractPage(authorization.bearer("productcenter"), request)
+                        .asResponse()));
     }
 
     @PostMapping("/merchant-contracts/detail")
-    @PreAuthorize(
-            "hasAuthority('contract:merchant:read') and authentication.credentials.getClaimAsString('principal_type')"
-                    + " == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> contractDetail(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.contractDetail(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:read')")
+    public SuccessResponse<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.contractDetail(authorization.bearer("productcenter"), request)));
     }
 
     @PostMapping("/merchant-contracts/status")
-    @PreAuthorize("hasAuthority('contract:merchant:manage') and"
-            + " authentication.credentials.getClaimAsString('principal_type') == 'OPERATOR'")
-    public SuccessResponse<MerchantContractDTO> status(
-            @RequestHeader("Authorization") String authorization, @Valid @RequestBody ContractStatusCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.status(authorization, request)));
+    @PreAuthorize("hasAuthority('contract:merchant:manage')")
+    public SuccessResponse<MerchantContractDTO> status(@Valid @RequestBody ContractStatusCommand request) {
+        return SuccessResponse.of(
+                responses.required(() -> center.status(authorization.bearer("productcenter"), request)));
     }
 }

@@ -47,7 +47,7 @@ flowchart LR
 ## 统一术语与运行边界
 
 - 应用名使用上表十个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
-- `/api/merchantmng/**`、`/api/productmng/**` 是 admin 当前 Controller 的 URL 前缀，不是独立应用；网关模板尚存旧 backend 引用，属于部署适配缺口，见路线图。
+- `/api/merchantmng/**`、`/api/productmng/**` 由网关路由到 Admin。
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。
@@ -176,7 +176,7 @@ Gateway API + Envoy Gateway v1.9.3 是默认入口参考，见 [网关配置](de
 
 admin 通过 UPMS 负责操作员登录，oauth2-server 负责 SERVICE、MERCHANT_APP、MERCHANT 的机器令牌。OAuth 客户端和 JWT 不携带逻辑租户；物理 schema 由 `loadup.database.schema` 固定，一套部署只服务一个租户，动态 schema 路由不存在。
 
-Admin 客户端管理原样转发操作员 JWT；OAuth server 独立验证 Admin issuer、audience 和公钥并检查操作权限。Admin 不用机器身份替代操作员，也不直连 OAuth 数据库。凭证轮换立即替换唯一 secret，既有 JWT 仍有效至到期；操作详情见 [OAuth2 Server](loadup-pay-oauth2-server/README.md)。
+Admin 使用 UPMS 用户的角色权限受理管理操作，并以独立的 Admin SERVICE 令牌调用目标服务。各服务校验目标受众和管理 scope。凭证轮换立即替换唯一 secret，既有 JWT 仍有效至到期。操作详情见 [OAuth2 Server](loadup-pay-oauth2-server/README.md)。
 
 ## 外部制品版本
 

@@ -1096,7 +1096,8 @@ spec:
                     "acquire",
                     "realtime",
                     "reconciliation",
-                    "notificationcenter"
+                    "notificationcenter",
+                    "admin"
                   ]
                 }
               ]

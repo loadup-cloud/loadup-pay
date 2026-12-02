@@ -25,7 +25,7 @@ INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
 CALLERS = {
     "merchantcenter": ["productcenter", "admin", "oauth2-server"],
     "productcenter": ["acquire", "admin"],
-    "admin": ["oauth2-server"],
+    "admin": [],
     "limitcenter": ["productcenter", "payment"],
     "payment": ["acquire", "limitcenter", "reconciliation"],
     "acquire": ["payment"],

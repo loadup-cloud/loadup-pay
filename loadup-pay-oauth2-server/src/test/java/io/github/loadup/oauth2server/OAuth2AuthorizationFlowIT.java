@@ -46,7 +46,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
-import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -65,7 +64,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -81,7 +79,6 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
@@ -108,23 +105,16 @@ class OAuth2AuthorizationFlowIT {
     private final JdbcTemplate jdbc;
     private final KeyPair pair;
     private final OAuthClientManager manager;
-    private final KeyPair operatorKeys;
 
     @MockitoSpyBean
     AuditFacade audit;
 
     @Autowired
-    OAuth2AuthorizationFlowIT(
-            MockMvc mvc,
-            JdbcTemplate jdbc,
-            KeyPair pair,
-            OAuthClientManager manager,
-            @Qualifier("operatorKeys") KeyPair operatorKeys) {
+    OAuth2AuthorizationFlowIT(MockMvc mvc, JdbcTemplate jdbc, KeyPair pair, OAuthClientManager manager) {
         this.mvc = mvc;
         this.jdbc = jdbc;
         this.pair = pair;
         this.manager = manager;
-        this.operatorKeys = operatorKeys;
     }
 
     void register(boolean enabled) {
@@ -374,20 +364,46 @@ class OAuth2AuthorizationFlowIT {
                 .andExpect(status().isUnauthorized());
     }
 
-    private String operatorToken(KeyPair signer, String type, String permission) throws Exception {
+    private String managementToken(String type, String service, String audience, String permission) throws Exception {
         var claims = new JWTClaimsSet.Builder()
-                .subject("operator-1")
-                .issuer("http://admin:8080")
-                .audience("admin")
+                .subject(service)
+                .issuer("https://auth.test")
+                .audience(audience)
                 .issueTime(Date.from(Instant.now().minusSeconds(1)))
                 .expirationTime(Date.from(Instant.now().plusSeconds(300)))
                 .claim("token_use", "access")
                 .claim("principal_type", type)
+                .claim("service_id", service)
                 .claim("permissions", List.of(permission))
                 .build();
         var token = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims);
-        token.sign(new RSASSASigner(signer.getPrivate()));
+        token.sign(new RSASSASigner(pair.getPrivate()));
         return "Bearer " + token.serialize();
+    }
+
+    private String adminManagementBearer(String scope) throws Exception {
+        String clientId = "admin.default.oauth2-server";
+        var repository = new JdbcRegisteredClientRepository(jdbc);
+        if (repository.findByClientId(clientId) == null) {
+            repository.save(RegisteredClient.withId("admin-oauth2-server")
+                    .clientId(clientId)
+                    .clientSecret(PasswordEncoderFactories.createDelegatingPasswordEncoder()
+                            .encode(SECRET))
+                    .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                    .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                    .scope(scope)
+                    .clientSettings(ClientSettings.builder()
+                            .setting(OAuthClientSettings.ENABLED, true)
+                            .setting(OAuthClientSettings.AUDIENCE, "oauth2-server")
+                            .setting(PayOAuthClientSettings.SERVICE, "admin")
+                            .setting(PayOAuthClientSettings.PRINCIPAL_TYPE, "SERVICE")
+                            .build())
+                    .tokenSettings(TokenSettings.builder()
+                            .accessTokenTimeToLive(Duration.ofMinutes(5))
+                            .build())
+                    .build());
+        }
+        return "Bearer " + issue(clientId, SECRET, scope);
     }
 
     private OAuthClientCreateRequest managementRequest(String clientId) {
@@ -403,14 +419,15 @@ class OAuth2AuthorizationFlowIT {
     }
 
     @Test
-    void operatorHttpManagementRequiresTrustedSignatureTypeAndPermissionAndPersistsTargetAudit() throws Exception {
+    void managementRequiresAdminServiceAudienceAndScopeAndPersistsTargetAudit() throws Exception {
         String id = "http-managed-payment";
         String endpoint = OAuthClientManagementPaths.BASE + "/" + id + "/create";
         String body = JsonMapper.builder().build().writeValueAsString(managementRequest("http.managed.payment"));
         String[] denied = {
-            operatorToken(pair, "OPERATOR", "oauth:client:create"),
-            operatorToken(operatorKeys, "SERVICE", "oauth:client:create"),
-            operatorToken(operatorKeys, "OPERATOR", "oauth:client:read")
+            managementToken("OPERATOR", "admin", "oauth2-server", "pay:admin:oauth:client:create"),
+            managementToken("SERVICE", "payment", "oauth2-server", "pay:admin:oauth:client:create"),
+            managementToken("SERVICE", "admin", "admin", "pay:admin:oauth:client:create"),
+            managementToken("SERVICE", "admin", "oauth2-server", "pay:admin:oauth:client:read")
         };
         for (String authorization : denied) {
             mvc.perform(MockMvcRequestBuilders.post(endpoint)
@@ -422,7 +439,7 @@ class OAuth2AuthorizationFlowIT {
                     .isNull();
         }
         var result = mvc.perform(MockMvcRequestBuilders.post(endpoint)
-                        .header("Authorization", operatorToken(operatorKeys, "OPERATOR", "oauth:client:create"))
+                        .header("Authorization", adminManagementBearer("pay:admin:oauth:client:create"))
                         .contentType("application/json")
                         .content(body))
                 .andExpect(status().isOk())
@@ -446,7 +463,7 @@ class OAuth2AuthorizationFlowIT {
                         "select count(*) from audit_event where actor_id = ? and action = ? and request_path = ? and"
                                 + " outcome = ?",
                         Long.class,
-                        "operator-1",
+                        "admin",
                         "OAUTH_CLIENT_CREATE",
                         endpoint,
                         "SUCCESS"))
@@ -462,6 +479,33 @@ class OAuth2AuthorizationFlowIT {
     }
 
     @Test
+    void adminManagementCannotCreateAnotherAdminServiceCredential() throws Exception {
+        String id = "another-admin";
+        var request = new OAuthClientCreateRequest(
+                "another.admin",
+                new OAuthClientAuthorization(
+                        "Another admin client",
+                        Set.of("pay:admin:oauth:client:create"),
+                        "oauth2-server",
+                        Map.of(PayOAuthClientSettings.SERVICE, "admin"),
+                        Duration.ofMinutes(5)),
+                Instant.now().plusSeconds(3600));
+
+        var response = mvc.perform(MockMvcRequestBuilders.post(OAuthClientManagementPaths.BASE + "/" + id + "/create")
+                        .header("Authorization", adminManagementBearer("pay:admin:oauth:client:create"))
+                        .contentType("application/json")
+                        .content(JsonMapper.builder().build().writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse();
+        Assertions.assertThat(response.getContentAsString())
+                .contains("ACCESS_DENIED")
+                .doesNotContain("\"secret\"");
+        Assertions.assertThat(new JdbcRegisteredClientRepository(jdbc).findById(id))
+                .isNull();
+    }
+
+    @Test
     void anAuditFailureRollsBackClientCreationBeforeAnyCredentialIsReturned() throws Exception {
         String id = "audit-rollback-payment";
         String endpoint = OAuthClientManagementPaths.BASE + "/" + id + "/create";
@@ -473,7 +517,7 @@ class OAuth2AuthorizationFlowIT {
                         && "OAUTH_CLIENT_CREATE".equals(event.action())));
         try {
             var response = mvc.perform(MockMvcRequestBuilders.post(endpoint)
-                            .header("Authorization", operatorToken(operatorKeys, "OPERATOR", "oauth:client:create"))
+                            .header("Authorization", adminManagementBearer("pay:admin:oauth:client:create"))
                             .contentType("application/json")
                             .content(JsonMapper.builder()
                                     .build()
@@ -506,19 +550,6 @@ class OAuth2AuthorizationFlowIT {
             var generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
             return generator.generateKeyPair();
-        }
-
-        @Bean
-        KeyPair operatorKeys() throws Exception {
-            var generator = KeyPairGenerator.getInstance("RSA");
-            generator.initialize(2048);
-            return generator.generateKeyPair();
-        }
-
-        @Bean
-        JwtDecoder managementDecoder(@Qualifier("operatorKeys") KeyPair operatorKeys) {
-            return NimbusJwtDecoder.withPublicKey((RSAPublicKey) operatorKeys.getPublic())
-                    .build();
         }
 
         @Bean

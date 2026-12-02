@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.merchantcenter.client.enums.PrincipalType;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -82,11 +81,20 @@ class JwtCustomerActorProviderTest {
 
     @Test
     void onlyExplicitManageAuthorityEnablesManagement() {
-        authenticated(token("OPERATOR").build(), "ROLE_ADMIN");
-        assertFalse(provider.current().canManage());
-        authenticated(token("OPERATOR").build(), JwtCustomerActorProvider.MANAGE_PERMISSION);
+        var admin =
+                token("SERVICE").subject("admin").claim("service_id", "admin").build();
+        authenticated(admin, "ROLE_ADMIN");
+        assertThrows(CommonException.class, provider::current);
+        authenticated(admin, JwtCustomerActorProvider.MANAGE_PERMISSION);
         assertTrue(provider.current().canManage());
-        assertEquals(PrincipalType.OPERATOR, provider.current().principalType());
+        assertEquals("admin", provider.current().principalId());
+
+        authenticated(token("OPERATOR").build(), JwtCustomerActorProvider.MANAGE_PERMISSION);
+        assertThrows(CommonException.class, provider::current);
+        authenticated(
+                token("MERCHANT_APP").claim("merchant_id", "parent").build(),
+                JwtCustomerActorProvider.MANAGE_PERMISSION);
+        assertFalse(provider.current().canManage());
     }
 
     @Test

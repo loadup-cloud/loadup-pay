@@ -61,8 +61,8 @@ class ContractControllerSecurityTest {
     }
 
     @Test
-    void authorizedOperatorDoesNotNeedTenantClaim() {
-        authenticate("OPERATOR", "contract:catalog:read");
+    void authorizedAdminServiceDoesNotNeedTenantClaim() {
+        authenticate("SERVICE", "admin", "pay:admin:contract:catalog:read");
 
         controller.catalogDetail(new IdQuery("entry"));
 
@@ -79,22 +79,30 @@ class ContractControllerSecurityTest {
 
     @Test
     void missingAuthorityCannotReachFacade() {
-        authenticate("OPERATOR", "unrelated");
+        authenticate("SERVICE", "admin", "unrelated");
         assertThrows(AccessDeniedException.class, () -> controller.catalogDetail(new IdQuery("entry")));
         assertEquals(0, facade.calls);
     }
 
     @Test
     void wrongPrincipalTypeCannotReachFacade() {
-        authenticate("SERVICE", "contract:catalog:read");
+        authenticate("MERCHANT_APP", "admin", "pay:admin:contract:catalog:read");
         assertThrows(AccessDeniedException.class, () -> controller.catalogDetail(new IdQuery("entry")));
         assertEquals(0, facade.calls);
     }
 
-    private static void authenticate(String type, String authority) {
+    @Test
+    void anotherServiceCannotUseAdminScope() {
+        authenticate("SERVICE", "other-service", "pay:admin:contract:catalog:read");
+        assertThrows(AccessDeniedException.class, () -> controller.catalogDetail(new IdQuery("entry")));
+        assertEquals(0, facade.calls);
+    }
+
+    private static void authenticate(String type, String service, String authority) {
         var jwt = Jwt.withTokenValue("verified")
                 .header("alg", "RS256")
-                .subject("operator")
+                .subject(service)
+                .claim("service_id", service)
                 .claim("principal_type", type)
                 .build();
         SecurityContextHolder.getContext()

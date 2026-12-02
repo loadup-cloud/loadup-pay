@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mint a development-only merchant/operator JWT with the local AuthServer KeyStore."""
+"""Mint a development-only merchant JWT with the local AuthServer KeyStore."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def sign(p12: Path, password: str, signing_input: str) -> bytes:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=(
-            "Mint a development-only merchant/operator JWT from the AuthServer PKCS12 KeyStore. "
+            "Mint a development-only merchant JWT from the AuthServer PKCS12 KeyStore. "
             "The token is written to stdout; secrets and the private key are never printed."
         )
     )
@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--subject", help="Token subject/principal id; defaults to --merchant-id.")
     parser.add_argument(
         "--principal-type",
-        choices=("MERCHANT", "MERCHANT_APP", "OPERATOR"),
+        choices=("MERCHANT", "MERCHANT_APP"),
         default="MERCHANT",
         help="principal_type claim (default: MERCHANT).",
     )

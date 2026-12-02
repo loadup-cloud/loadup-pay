@@ -63,6 +63,14 @@ final class PayOAuthClientPolicy implements OAuthClientPolicy {
                 .contains(type)) {
             throw invalid();
         }
+        String service = setting(client, PayOAuthClientSettings.SERVICE);
+        boolean admin = PayOAuthClientSettings.ADMIN_SERVICE.equals(service);
+        if ((admin && !PayOAuthClientSettings.SERVICE_TYPE.equals(type))
+                || (!admin
+                        && client.getScopes().stream()
+                                .anyMatch(scope -> scope.startsWith(PayOAuthClientSettings.ADMIN_SCOPE_PREFIX)))) {
+            throw invalid();
+        }
         String merchant = setting(client, PayOAuthClientSettings.MERCHANT);
         if (!PayOAuthClientSettings.SERVICE_TYPE.equals(type)) {
             requireId(merchant, 64);

@@ -6,7 +6,7 @@
 | 提供方 | 允许的 loadup-pay 调用方 |
 | --- | --- |
 | oauth2-server | merchantcenter、productcenter、limitcenter、payment、acquire、realtime、reconciliation、notificationcenter、admin |
-| admin | oauth2-server（验证管理 JWT 时读取 Admin 公钥 JWKS）；另允许归属 loadup-pay Gateway 的 Envoy 代理 |
+| admin | 归属 loadup-pay Gateway 的 Envoy 代理 |
 | merchantcenter | oauth2-server、productcenter、admin |
 | productcenter | acquire、admin |
 | limitcenter | productcenter、payment |

@@ -1,4 +1,4 @@
-> 当前模板仍将 `/api/merchantmng` → merchantmng、`/api/productmng` → productmng；OAuth 客户端 BFF `/api/oauth/clients/...` → admin。OAuth server 管理 API 只允许内部调用，不配置公网路由。merchantmng/productmng 已合并入 admin，旧后端 Service 名须同步到 admin 后再发布；本次未修改路由模板。
+> 管理入口 `/api/auth/login`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin。OAuth server 管理 API 通过集群内部访问。
 
 # Gateway API + Envoy Gateway
 
@@ -115,8 +115,8 @@ HTTPS /checkout 和 /checkout.js 已返回 200，先前旧镜像的静态页面 
 
 | 入口 | 后端 | 请求上限 | 请求/后端超时 |
 | --- | --- | --- | --- |
-| POST /api/merchantmng | admin；模板旧 backend merchantmng 待同步 | 1 MiB | 15s |
-| POST /api/productmng | admin；模板旧 backend productmng 待同步 | 1 MiB | 15s |
+| POST /api/merchantmng | admin | 1 MiB | 15s |
+| POST /api/productmng | admin | 1 MiB | 15s |
 | POST /api/acquire、/api/cashier | acquire | 1 MiB | 15s |
 | POST /api/payment/refunds、channel-bindings、routing-profiles、operations/recovery | payment | 1 MiB | 15s |
 | POST /api/payment/channel-callbacks | payment | 64 KiB | 15s |

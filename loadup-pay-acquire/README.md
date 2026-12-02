@@ -35,10 +35,10 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 | `/api/acquire/payments/direct-pay/recover` | `pay:acquire:direct-pay:recover` 及 create/read/payment:recover |
 | `/api/cashier/order/summary`、`/api/cashier/payments/{start,progress,recover}` | 对应订单会话 capability，不接受商户身份替代 |
 | `/api/acquire/notifications/{detail,page}` | `pay:acquire:notification:read`，当前实际 merchant_id |
-| `/api/acquire/notifications/{wake,wakes}` | `pay:acquire:notification:manage`，受信 OPERATOR 或配置的 SERVICE |
+| `/api/acquire/notifications/{wake,wakes}` | 配置的运维 SERVICE，具有 `pay:acquire:notification:manage` |
 | `/api/acquire/operations/recovery/tasks/{detail,retry}` | `pay:acquire:recovery:read/retry`，配置的运维 SERVICE |
 
-商户入口接受 MERCHANT_APP/MERCHANT/OPERATOR；MERCHANT 的 sub 必须等于 merchant_id。订单固定原调用主体范围，同商户其他应用/操作员不自动获得访问权。部署标识取自本地固定配置，不要求 JWT tenant_id。
+商户入口接受 MERCHANT_APP 和 MERCHANT，均须携带商户归属。MERCHANT 的 sub 必须等于 merchant_id。订单继续绑定原调用主体，部署标识由本地配置提供。
 
 创单准入使用原 JWT 委托 productcenter，再由其委托 merchantcenter；令牌须包含相关 audience 和权限。payment/realtime 出站使用独立 SERVICE 凭证，不转发商户令牌。内部 `/api/internal/v1/acquire/events/` 接收付款结果、退款费用汇总和退款通知，分别检查受信 payment 服务及最小权限。
 

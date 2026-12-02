@@ -13,9 +13,10 @@ spec:
         - type: RequestRedirect
           requestRedirect: { scheme: https, statusCode: 308 }
 {{- $routes := list
+    (dict "name" "admin-login" "service" "admin" "paths" (list "/api/auth/login") "limit" "64Ki" "timeout" "15s" "exact" true)
     (dict "name" "oauth-management" "service" "admin" "paths" (list "/api/oauth/clients") "limit" "64Ki" "timeout" "15s")
-    (dict "name" "merchantmng" "service" "merchantmng" "paths" (list "/api/merchantmng") "limit" "1Mi" "timeout" "15s")
-    (dict "name" "productmng" "service" "productmng" "paths" (list "/api/productmng") "limit" "1Mi" "timeout" "15s")
+    (dict "name" "merchantmng" "service" "admin" "paths" (list "/api/merchantmng") "limit" "1Mi" "timeout" "15s")
+    (dict "name" "productmng" "service" "admin" "paths" (list "/api/productmng") "limit" "1Mi" "timeout" "15s")
     (dict "name" "acquire" "service" "acquire" "paths" (list "/api/acquire" "/api/cashier") "limit" "1Mi" "timeout" "15s")
     (dict "name" "payment" "service" "payment" "paths" (list "/api/payment/refunds" "/api/payment/channel-bindings" "/api/payment/routing-profiles" "/api/payment/operations/recovery") "limit" "1Mi" "timeout" "15s")
     (dict "name" "callbacks" "service" "payment" "paths" (list "/api/payment/channel-callbacks") "limit" "64Ki" "timeout" "15s")
@@ -38,7 +39,7 @@ spec:
   rules:
     - matches:
         {{- range $path := $route.paths }}
-        - path: { type: {{ if $route.static }}Exact{{ else }}PathPrefix{{ end }}, value: {{ $path | quote }} }
+        - path: { type: {{ if or $route.static $route.exact }}Exact{{ else }}PathPrefix{{ end }}, value: {{ $path | quote }} }
           method: {{ if $route.static }}GET{{ else }}POST{{ end }}
         {{- end }}
       backendRefs:

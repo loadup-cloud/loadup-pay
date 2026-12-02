@@ -23,11 +23,23 @@ import java.util.Objects;
 /** Identity facts established by the transport's verified credentials. */
 public record CustomerActor(PrincipalType principalType, String principalId, String merchantId, boolean canManage) {
     public CustomerActor {
-        Objects.requireNonNull(principalType);
         DomainChecks.text(principalId, 128);
-        if (merchantId != null) {
+        if (canManage) {
+            if (principalType != null || merchantId != null) {
+                throw new IllegalArgumentException("Management identity cannot carry merchant identity");
+            }
+        } else {
+            Objects.requireNonNull(principalType);
             DomainChecks.id(merchantId);
         }
+    }
+
+    public static CustomerActor management(String serviceId) {
+        return new CustomerActor(null, serviceId, null, true);
+    }
+
+    public String principalKind() {
+        return canManage ? "SERVICE" : principalType.name();
     }
 
     @Override

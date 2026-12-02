@@ -15,9 +15,9 @@ Admin 是操作员控制台和后端代理（BFF），负责 UPMS 登录、权�
 | `/api/oauth/clients/{registrationId}/expiry` | `/api/internal/v1/oauth/clients/{registrationId}/expiry` | `oauth:client:expire` |
 | `/api/oauth/clients/{registrationId}/rotate` | `/api/internal/v1/oauth/clients/{registrationId}/rotate` | `oauth:client:rotate` |
 
-Admin 与 OAuth server 两端都要求已认证且 `principal_type=OPERATOR` 的操作员，并分别验证端点权限。权限定义由 `V20261114120000__oauth_client_permissions.sql` 注册，不会自动授予角色；管理员须通过既有策略系统配置相应的 `oauth:client:*` 权限。
+管理接口由 UPMS 用户登录，按角色授予的动作权限校验。`V20261114120000__oauth_client_permissions.sql` 声明商户、产品、额度策略和 OAuth 客户端管理权限。通过 UPMS 将所需权限分配给角色。
 
-Admin 将收到的操作员 Bearer token 原样转发，不改为机器凭证。Admin 使用自己的 `JWT_ISSUER_URI` 和 `JWT_AUDIENCE=admin`；OAuth server 通过 `OAUTH_MANAGEMENT_ISSUER_URI` 信任该 issuer、校验 audience `admin`，并从 Admin 的 `GET /oauth2/jwks` 读取公钥。JWKS 只公开公钥。其他业务服务继续使用公共 OAuth issuer。此管理客户端使用命名 `oauth-management` HTTP 客户端，默认地址为 `http://oauth2-server:8080`，可由 `OAUTH_MANAGEMENT_BASE_URL` 覆盖；请求不自动重试。
+Admin 通过 Framework Service Auth 为各目标获取 SERVICE 令牌。Admin 审计记录 UPMS 用户 ID，下游记录已认证服务身份。凭证准备见 [部署配置](../deploy/config/README.md)。
 
 创建和轮换响应只返回一次新的明文 client secret，并设置 `Cache-Control: no-store`。不得将凭证写入日志、异常、审计记录或响应缓存。如果创建或轮换响应丢失，结果未知：先查询详情，再明确执行轮换并安全交付新密钥。轮换立即替换唯一有效 secret，不提供重叠窗口；既有 JWT 在各自到期前仍有效。
 
@@ -25,13 +25,13 @@ Admin 尽力记录成功、失败和拒绝的 MVC 请求轨迹。OAuth server �
 
 ## Merchant 与 Product 管理
 
-Admin 还代理 merchantcenter 和 productcenter 的管理服务，原始操作员 token 随请求传递，由目标服务再次验证 issuer、audience、操作员身份与对应权限：
+Admin 代理 merchantcenter 和 productcenter 的管理服务。目标服务验证 OAuth issuer、目标受众、Admin 服务身份和动作 scope。
 
 - `/api/merchantmng/**`：商户资料、关系和动作授权的管理接口。
 - `/api/merchantmng/product/**`：目录详情及商户合约预览、签署、查询和状态管理。
 - `/api/productmng/**`：目录版本、商户合约和额度策略发布管理。
 
-Admin 不持有这些领域的权威数据；商户数据归 merchantcenter，产品目录、商业合约和额度策略发布归 productcenter。中心端 issuer/audience 信任配置与真实管理链路仍需联调验收，Controller 存在本身不代表调用已贯通。
+Admin 不持有这些领域的权威数据；商户数据归 merchantcenter，产品目录、商业合约和额度策略发布归 productcenter。
 
 ## UPMS、签名密钥与启动配置
 

@@ -38,6 +38,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/internal/v1/merchantcenter/management/merchants")
 @Tag(name = "Merchants", description = "Merchant basic information")
 public class MerchantController {
+    private static final String ADMIN_SERVICE =
+            " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'"
+                    + " and authentication.credentials.getClaimAsString('service_id') == 'admin'"
+                    + " and authentication.credentials.subject == 'admin'";
+
     private final MerchantFacade service;
 
     public MerchantController(MerchantFacade service) {
@@ -45,8 +50,7 @@ public class MerchantController {
     }
 
     @PostMapping("/create")
-    @PreAuthorize("hasAuthority('merchant:write') and authentication.credentials.getClaimAsString('principal_type') =="
-            + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:write')" + ADMIN_SERVICE)
     @Operation(summary = "Create merchant basic information")
     public SuccessResponse<MerchantDTO> create(
             @Valid @RequestBody MerchantCreateCommand command, Authentication actor) {
@@ -54,8 +58,7 @@ public class MerchantController {
     }
 
     @PostMapping("/update")
-    @PreAuthorize("hasAuthority('merchant:write') and authentication.credentials.getClaimAsString('principal_type') =="
-            + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:write')" + ADMIN_SERVICE)
     @Operation(summary = "Update merchant with expected version; null private fields preserve data")
     public SuccessResponse<MerchantDTO> update(
             @Valid @RequestBody MerchantUpdateCommand command, Authentication actor) {
@@ -63,24 +66,21 @@ public class MerchantController {
     }
 
     @PostMapping("/page")
-    @PreAuthorize("hasAuthority('merchant:read') and authentication.credentials.getClaimAsString('principal_type') =="
-            + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:read')" + ADMIN_SERVICE)
     @Operation(summary = "Page merchants")
     public PageResponse<MerchantDTO> page(@Valid @RequestBody MerchantPageQuery query) {
         return PageResponse.of(service.page(query));
     }
 
     @PostMapping("/detail")
-    @PreAuthorize("hasAuthority('merchant:read') and authentication.credentials.getClaimAsString('principal_type') =="
-            + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:read')" + ADMIN_SERVICE)
     @Operation(summary = "Read merchant with masked private data")
     public SuccessResponse<MerchantDTO> detail(@Valid @RequestBody IdQuery query) {
         return SuccessResponse.of(service.detail(query.id()));
     }
 
     @PostMapping("/status")
-    @PreAuthorize("hasAuthority('merchant:manage') and authentication.credentials.getClaimAsString('principal_type') =="
-            + " 'OPERATOR'")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:manage')" + ADMIN_SERVICE)
     @Operation(summary = "Enable or disable merchant with expected version")
     public SuccessResponse<MerchantDTO> status(
             @Valid @RequestBody MerchantStatusCommand command, Authentication actor) {

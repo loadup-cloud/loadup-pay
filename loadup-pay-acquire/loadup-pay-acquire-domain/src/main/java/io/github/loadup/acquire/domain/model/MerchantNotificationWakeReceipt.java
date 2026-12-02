@@ -56,7 +56,7 @@ public record MerchantNotificationWakeReceipt(
         }
         require(
                 principalType != null
-                        && Set.of("OPERATOR", "SERVICE").contains(principalType)
+                        && "SERVICE".equals(principalType)
                         && attemptCount >= 0
                         && deliveryVersion >= 0
                         && callerScopeHash != null

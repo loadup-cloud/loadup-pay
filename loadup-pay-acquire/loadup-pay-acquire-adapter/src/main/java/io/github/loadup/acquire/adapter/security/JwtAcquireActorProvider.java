@@ -47,15 +47,10 @@ public class JwtAcquireActorProvider implements AcquireActorProvider {
             String principal = jwt.getSubject();
             String merchant = jwt.getClaimAsString("merchant_id");
             DomainChecks.text(principal, 128);
-            if (!Set.of("MERCHANT_APP", "MERCHANT", "OPERATOR").contains(type)) {
+            if (!Set.of("MERCHANT_APP", "MERCHANT").contains(type)) {
                 throw forbidden();
             }
-            if (merchant != null) {
-                DomainChecks.id(merchant);
-            }
-            if (!"OPERATOR".equals(type) && merchant == null) {
-                throw forbidden();
-            }
+            DomainChecks.id(merchant);
             if ("MERCHANT".equals(type) && !principal.equals(merchant)) {
                 throw forbidden();
             }

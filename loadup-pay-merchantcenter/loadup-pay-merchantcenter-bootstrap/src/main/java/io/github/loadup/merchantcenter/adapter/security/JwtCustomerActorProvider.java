@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class JwtCustomerActorProvider implements CustomerActorProvider {
 
-    public static final String MANAGE_PERMISSION = "pay:customer:manage";
+    public static final String MANAGE_PERMISSION = "pay:admin:customer:manage";
 
     private static CommonException denied() {
         return new CommonException(CustomerResultCodeEnum.ACTION_FORBIDDEN);
@@ -49,16 +49,23 @@ public class JwtCustomerActorProvider implements CustomerActorProvider {
             if (type == null || jwt.getSubject() == null) {
                 throw denied();
             }
+            if ("SERVICE".equals(type)) {
+                if (!"admin".equals(jwt.getSubject())
+                        || !"admin".equals(jwt.getClaimAsString("service_id"))
+                        || authentication.getAuthorities().stream()
+                                .noneMatch(authority -> MANAGE_PERMISSION.equals(authority.getAuthority()))) {
+                    throw denied();
+                }
+                return CustomerActor.management(jwt.getSubject());
+            }
             PrincipalType principalType = PrincipalType.valueOf(type);
-            if (principalType != PrincipalType.OPERATOR && (merchant == null || merchant.isBlank())) {
+            if (merchant == null || merchant.isBlank()) {
                 throw denied();
             }
             if (principalType == PrincipalType.MERCHANT && !Objects.equals(jwt.getSubject(), merchant)) {
                 throw denied();
             }
-            boolean manage = authentication.getAuthorities().stream()
-                    .anyMatch(authority -> MANAGE_PERMISSION.equals(authority.getAuthority()));
-            return new CustomerActor(principalType, jwt.getSubject(), merchant, manage);
+            return new CustomerActor(principalType, jwt.getSubject(), merchant, false);
         } catch (IllegalArgumentException failure) {
             throw denied();
         }

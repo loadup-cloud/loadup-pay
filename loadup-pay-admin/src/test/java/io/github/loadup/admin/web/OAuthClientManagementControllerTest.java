@@ -33,6 +33,7 @@ import io.github.loadup.components.oauth.management.OAuthClientAuthorization;
 import io.github.loadup.components.oauth.management.OAuthClientCreateRequest;
 import io.github.loadup.components.oauth.management.OAuthClientCredentialResponse;
 import io.github.loadup.components.oauth.management.OAuthClientExpiryRequest;
+import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -53,7 +54,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 class OAuthClientManagementControllerTest {
     private static final String REGISTRATION_ID = "acquire-payment";
-    private static final String AUTHORIZATION = "Bearer operator-signed-token";
+    private static final String AUTHORIZATION = "Bearer admin-service-token";
     private static final Instant EXPIRY = Instant.parse("2030-01-01T00:00:00Z");
 
     private AnnotationConfigApplicationContext context;
@@ -75,15 +76,15 @@ class OAuthClientManagementControllerTest {
     }
 
     @Test
-    void createForwardsBearerAndRequestAndReturnsNoStoreRedactedCredential() {
-        authenticate("OPERATOR", "oauth:client:create");
+    void createUsesManagedServiceCredentialAndRequestAndReturnsNoStoreRedactedCredential() {
+        authenticate("oauth:client:create");
         var request = createRequest();
         var credential = credential("new-client-secret");
         when(clients.create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
                 .thenReturn(SuccessResponse.of(credential));
 
         ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
-                controller.create(REGISTRATION_ID, request, AUTHORIZATION);
+                controller.create(REGISTRATION_ID, request);
 
         assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getBody().data()).isSameAs(credential);
@@ -93,15 +94,15 @@ class OAuthClientManagementControllerTest {
     }
 
     @Test
-    void rotateForwardsOnceAndReturnsNoStoreCredential() {
-        authenticate("OPERATOR", "oauth:client:rotate");
+    void rotateUsesServiceCredentialOnceAndReturnsNoStoreCredential() {
+        authenticate("oauth:client:rotate");
         var request = new OAuthClientExpiryRequest(EXPIRY);
         var credential = credential("rotated-client-secret");
         when(clients.rotate(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
                 .thenReturn(SuccessResponse.of(credential));
 
         ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
-                controller.rotate(REGISTRATION_ID, request, AUTHORIZATION);
+                controller.rotate(REGISTRATION_ID, request);
 
         assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getBody().data().secret()).isEqualTo("rotated-client-secret");
@@ -110,13 +111,9 @@ class OAuthClientManagementControllerTest {
     }
 
     @Test
-    void missingPermissionAndNonOperatorAreDeniedBeforeCallingBackend() {
-        authenticate("OPERATOR", "oauth:client:read");
-        assertThatThrownBy(() -> controller.create(REGISTRATION_ID, createRequest(), AUTHORIZATION))
-                .isInstanceOf(AccessDeniedException.class);
-
-        authenticate("SERVICE", "oauth:client:create");
-        assertThatThrownBy(() -> controller.create(REGISTRATION_ID, createRequest(), AUTHORIZATION))
+    void missingPermissionIsDeniedBeforeCallingBackend() {
+        authenticate("oauth:client:read");
+        assertThatThrownBy(() -> controller.create(REGISTRATION_ID, createRequest()))
                 .isInstanceOf(AccessDeniedException.class);
 
         verifyNoInteractions(clients);
@@ -124,12 +121,12 @@ class OAuthClientManagementControllerTest {
 
     @Test
     void conflictEnvelopeMapsToKnownCommonException() {
-        authenticate("OPERATOR", "oauth:client:create");
+        authenticate("oauth:client:create");
         var request = createRequest();
         when(clients.create(eq(AUTHORIZATION), eq(REGISTRATION_ID), same(request)))
                 .thenReturn(new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.CONFLICT), null));
 
-        assertThatThrownBy(() -> controller.create(REGISTRATION_ID, request, AUTHORIZATION))
+        assertThatThrownBy(() -> controller.create(REGISTRATION_ID, request))
                 .isInstanceOf(CommonException.class)
                 .satisfies(failure -> assertThat(
                                 ((CommonException) failure).getResultCode().getCode())
@@ -147,13 +144,12 @@ class OAuthClientManagementControllerTest {
         return new OAuthClientCredentialResponse(REGISTRATION_ID, "acquire.payment", secret, EXPIRY);
     }
 
-    private static void authenticate(String principalType, String permission) {
-        var jwt = Jwt.withTokenValue("signed-operator-token")
+    private static void authenticate(String permission) {
+        var jwt = Jwt.withTokenValue("signed-upms-token")
                 .header("alg", "none")
-                .subject("operator-1")
+                .subject("upms-user-1")
                 .issuedAt(Instant.parse("2026-01-01T00:00:00Z"))
                 .expiresAt(Instant.parse("2030-01-01T00:00:00Z"))
-                .claim("principal_type", principalType)
                 .build();
         var authentication = new JwtAuthenticationToken(jwt, Set.of(new SimpleGrantedAuthority(permission)));
         SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -173,9 +169,18 @@ class OAuthClientManagementControllerTest {
         }
 
         @Bean
+        ManagementAuthorization managementAuthorization() {
+            var tokens = mock(ServiceAccessTokens.class);
+            when(tokens.token("admin", "oauth2-server")).thenReturn("admin-service-token");
+            return new ManagementAuthorization(tokens);
+        }
+
+        @Bean
         OAuthClientManagementController oauthClientManagementController(
-                OAuthClientManagementHttpService clients, ManagementResponses responses) {
-            return new OAuthClientManagementController(clients, responses);
+                OAuthClientManagementHttpService clients,
+                ManagementResponses responses,
+                ManagementAuthorization authorization) {
+            return new OAuthClientManagementController(clients, responses, authorization);
         }
     }
 }

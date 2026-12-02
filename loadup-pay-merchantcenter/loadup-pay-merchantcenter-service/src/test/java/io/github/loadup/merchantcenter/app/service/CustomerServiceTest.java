@@ -177,7 +177,7 @@ class CustomerServiceTest {
 
     @Test
     void staleRevokeVersionDoesNotClaimOrWrite() {
-        when(actors.current()).thenReturn(new CustomerActor(PrincipalType.OPERATOR, "admin", null, true));
+        when(actors.current()).thenReturn(CustomerActor.management("admin"));
         var relation = MerchantRelationship.init("relation", "parent", "child", now.minusDays(1), null)
                 .activate();
         when(authorization.findRelationship("relation")).thenReturn(Optional.of(relation));

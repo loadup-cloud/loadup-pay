@@ -77,6 +77,12 @@ class JwtProductActorProviderTest {
     }
 
     @Test
+    void formerOperatorIdentityCannotUseMerchantPermissions() {
+        authenticated("synthetic", List.of("product"), "OPERATOR", "merchant");
+        assertThrows(CommonException.class, provider::current);
+    }
+
+    @Test
     void anonymousInvocationIsRejected() {
         assertThrows(CommonException.class, provider::current);
     }

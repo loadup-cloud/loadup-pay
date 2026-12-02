@@ -64,11 +64,12 @@ class JwtMerchantNotificationActorProviderTest {
     }
 
     @Test
-    void operatorAndServiceHaveNoMerchantImpersonationScope() {
+    void serviceHasNoMerchantScopeAndFormerOperatorTokensAreRejected() {
         authenticate("OPERATOR", "operator-a", null, null);
-        assertFalse(provider.current().merchant());
+        assertThrows(CommonException.class, provider::current);
         authenticate("SERVICE", "pay-ops", null, "pay-ops");
         assertEquals("SERVICE", provider.current().principalType());
+        assertFalse(provider.current().merchant());
         authenticate("OPERATOR", "operator-a", "merchant-a", null);
         assertThrows(CommonException.class, provider::current);
     }

@@ -441,7 +441,7 @@ CREATE TABLE merchant_notification_wake_receipt
     native_task_id    VARCHAR(64)  NULL,
     accepted_at       DATETIME(6) NOT NULL,
     PRIMARY KEY (id),
-    CHECK (principal_type IN ('OPERATOR', 'SERVICE')),
+    CHECK (principal_type = 'SERVICE'),
     CHECK (attempt_count >= 0 AND delivery_version >= 0),
     CHECK (result IN
            ('REGISTERED', 'RETRIED', 'RESCHEDULED', 'PENDING', 'RUNNING', 'WAITING', 'ACKED', 'EXHAUSTED', 'EXPIRED'))

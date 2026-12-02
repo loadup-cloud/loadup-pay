@@ -42,16 +42,16 @@ public class MerchantNotificationAccess {
             }
             return actor;
         }
-        return operator(actor);
+        return operations(actor);
     }
 
-    public MerchantNotificationActor operator() {
-        return operator(actors.current());
+    public MerchantNotificationActor operations() {
+        return operations(actors.current());
     }
 
-    private MerchantNotificationActor operator(MerchantNotificationActor actor) {
-        if (!("OPERATOR".equals(actor.principalType())
-                        || "SERVICE".equals(actor.principalType()) && operationsService.equals(actor.principalId()))
+    private MerchantNotificationActor operations(MerchantNotificationActor actor) {
+        if (!"SERVICE".equals(actor.principalType())
+                || !operationsService.equals(actor.principalId())
                 || !actor.permissions().contains("pay:acquire:notification:manage")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }

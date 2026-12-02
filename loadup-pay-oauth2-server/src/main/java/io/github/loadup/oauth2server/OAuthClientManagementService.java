@@ -69,7 +69,10 @@ public class OAuthClientManagementService {
     }
 
     public OAuthClientCredentialResponse create(String id, OAuthClientCreateRequest request, Authentication actor) {
-        return perform(Action.CREATE, id, actor, () -> clients.create(id, request));
+        return perform(Action.CREATE, id, actor, () -> {
+            requireUnreservedAuthorization(request == null ? null : request.authorization());
+            return clients.create(id, request);
+        });
     }
 
     public OAuthClientDetails detail(String id, Authentication actor) {
@@ -78,6 +81,7 @@ public class OAuthClientManagementService {
 
     public OAuthClientDetails authorize(String id, OAuthClientAuthorization request, Authentication actor) {
         return perform(Action.AUTHORIZE, id, actor, () -> {
+            requireUnreservedAuthorization(request);
             clients.updateAuthorization(id, request);
             return clients.detail(id);
         });
@@ -106,14 +110,13 @@ public class OAuthClientManagementService {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getCredentials() instanceof Jwt jwt)
-                || !"OPERATOR".equals(jwt.getClaimAsString("principal_type"))
-                || jwt.getSubject() == null
-                || jwt.getSubject().isBlank()
-                || jwt.getSubject().length() > 128) {
+                || !"SERVICE".equals(jwt.getClaimAsString("principal_type"))
+                || !PayOAuthClientSettings.ADMIN_SERVICE.equals(jwt.getSubject())
+                || !PayOAuthClientSettings.ADMIN_SERVICE.equals(jwt.getClaimAsString("service_id"))) {
             throw new CommonException(CommonResultCodeEnum.ACCESS_DENIED);
         }
         String actor = jwt.getSubject();
-        String permission = "oauth:client:"
+        String permission = PayOAuthClientSettings.ADMIN_SCOPE_PREFIX + "oauth:client:"
                 + switch (action) {
                     case READ -> "read";
                     case AUTHORIZE -> "authorize";
@@ -126,6 +129,9 @@ public class OAuthClientManagementService {
         }
         try {
             return write.execute(status -> {
+                if (action != Action.CREATE && action != Action.READ) {
+                    requireUnreservedAuthorization(clients.detail(id).authorization());
+                }
                 T result = operation.get();
                 record(action, id, actor, "SUCCESS");
                 return result;
@@ -142,6 +148,15 @@ public class OAuthClientManagementService {
                 throw known;
             }
             throw new CommonException(CommonResultCodeEnum.SYS_ERROR);
+        }
+    }
+
+    private static void requireUnreservedAuthorization(OAuthClientAuthorization authorization) {
+        if (authorization != null
+                && authorization.attributes() != null
+                && PayOAuthClientSettings.ADMIN_SERVICE.equals(
+                        authorization.attributes().get(PayOAuthClientSettings.SERVICE))) {
+            throw new CommonException(CommonResultCodeEnum.ACCESS_DENIED);
         }
     }
 

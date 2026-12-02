@@ -46,8 +46,9 @@ class GatewayChartTest(unittest.TestCase):
                             result.update(backend["name"] for backend in rule["backendRefs"])
             return result
 
-        for path, owner in {"/api/merchantmng/merchants/detail": "merchantmng",
-                            "/api/productmng/limit-publications/detail": "productmng",
+        for path, owner in {"/api/merchantmng/merchants/detail": "admin",
+                            "/api/auth/login": "admin",
+                            "/api/productmng/limit-publications/detail": "admin",
                             "/api/acquire/orders/create": "acquire", "/api/cashier/order/summary": "acquire",
                             "/api/payment/channel-callbacks/endpoint/refund": "payment",
                             "/api/realtime/trades/detail": "realtime", "/api/reconciliation/batches/detail": "reconciliation"}.items():

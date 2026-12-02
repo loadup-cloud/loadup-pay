@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 NAMESPACE = "loadup-pay"
 KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
-SERVICE_CALLERS = {"productcenter", "limitcenter", "payment", "acquire", "reconciliation"}
+SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire", "reconciliation"}
 
 
 

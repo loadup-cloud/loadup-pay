@@ -20,7 +20,6 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.app.security.PublicationActor;
 import io.github.loadup.productcenter.app.security.PublicationActorProvider;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -41,11 +40,9 @@ public class JwtPublicationActorProvider implements PublicationActorProvider {
         }
         try {
             String type = jwt.getClaimAsString("principal_type");
-            if (type == null || !Set.of("SERVICE", "OPERATOR").contains(type)) {
-                throw forbidden();
-            }
-            if ("SERVICE".equals(type)
-                    && (jwt.getSubject() == null || !jwt.getSubject().equals(jwt.getClaimAsString("service_id")))) {
+            if (!"SERVICE".equals(type)
+                    || jwt.getSubject() == null
+                    || !jwt.getSubject().equals(jwt.getClaimAsString("service_id"))) {
                 throw forbidden();
             }
             return new PublicationActor(

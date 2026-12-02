@@ -343,7 +343,7 @@ CREATE TABLE merchant_notification_wake_receipt
     PRIMARY KEY (id),
     UNIQUE KEY uk_notification_wake_request (caller_scope_hash, request_key),
     KEY               ix_notification_wake_delivery(delivery_id, accepted_at, id),
-    CHECK (principal_type IN ('OPERATOR', 'SERVICE')),
+    CHECK (principal_type = 'SERVICE'),
     CHECK (attempt_count >= 0 AND delivery_version >= 0),
     CHECK (result IN
            ('REGISTERED', 'RETRIED', 'RESCHEDULED', 'PENDING', 'RUNNING', 'WAITING', 'ACKED', 'EXHAUSTED', 'EXPIRED'))

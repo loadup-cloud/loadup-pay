@@ -55,10 +55,10 @@ public class JwtProductActorProvider implements ProductActorProvider {
             String merchant = jwt.getClaimAsString("merchant_id");
             if (type == null
                     || jwt.getSubject() == null
-                    || !Set.of("MERCHANT_APP", "MERCHANT", "OPERATOR").contains(type)) {
+                    || !Set.of("MERCHANT_APP", "MERCHANT").contains(type)) {
                 throw forbidden();
             }
-            if (!"OPERATOR".equals(type) && (merchant == null || merchant.isBlank())) {
+            if (merchant == null || merchant.isBlank()) {
                 throw forbidden();
             }
             if ("MERCHANT".equals(type) && !jwt.getSubject().equals(merchant)) {

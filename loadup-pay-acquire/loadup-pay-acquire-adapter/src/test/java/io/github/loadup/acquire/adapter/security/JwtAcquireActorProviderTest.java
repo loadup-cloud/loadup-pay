@@ -121,6 +121,12 @@ class JwtAcquireActorProviderTest {
     }
 
     @Test
+    void formerOperatorIdentityCannotUseMerchantPermissions() {
+        authenticated("synthetic", List.of("acquire"), "OPERATOR", "merchant");
+        assertThrows(CommonException.class, provider::current);
+    }
+
+    @Test
     void anonymousInvocationIsRejected() {
         assertThrows(CommonException.class, provider::current);
     }
