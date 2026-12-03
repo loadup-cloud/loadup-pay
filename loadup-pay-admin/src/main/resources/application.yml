@@ -63,7 +63,7 @@ loadup:
     local:
       key-store-location: ${ADMIN_KEYSTORE_LOCATION:file:/var/run/loadup/secrets/admin.p12}
       key-store-type: PKCS12
-      key-store-password-env: KMS_KEYSTORE_PASSWORD
+      key-store-password-env: ADMIN_KEYSTORE_PASSWORD
   security:
     service-auth:
       token-uri: ${SERVICE_AUTH_TOKEN_URI:http://oauth2-server:8080/oauth2/token}

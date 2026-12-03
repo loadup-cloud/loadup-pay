@@ -24,6 +24,7 @@ public class PaymentRecoveryRetryReceiptDO extends BaseDO {
     private String requestKey;
     private String callerScopeHash;
     private String callerServiceId;
+    private String operatorId;
     private String requestDigest;
     private String kind;
     private String subjectId;
@@ -61,6 +62,14 @@ public class PaymentRecoveryRetryReceiptDO extends BaseDO {
 
     public void setCallerServiceId(String value) {
         callerServiceId = value;
+    }
+
+    public String getOperatorId() {
+        return operatorId;
+    }
+
+    public void setOperatorId(String value) {
+        operatorId = value;
     }
 
     public String getRequestDigest() {

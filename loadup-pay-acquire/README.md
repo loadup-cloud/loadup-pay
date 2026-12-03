@@ -20,7 +20,7 @@ HTTP 客户端按 productcenter/payment/realtime 命名，默认 `http://<app>:8
 
 ## API 与身份
 
-AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。主体、商户绑定、权限与幂等规则不变；本地缺身份/凭证仍拒绝，远端认证失败仍按依赖故障处理。实现和未运行的回归清单见[阶段 1A](../design/PHASE1A_IMPLEMENTATION.md)。
+AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。主体、商户绑定、权限与幂等规则不变；本地缺身份/凭证仍拒绝，远端认证失败仍按依赖故障处理。实现和未运行的回归清单见[阶段 1A](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)。
 
 以下均为 POST JSON；业务响应使用 SuccessResponse/FailureResponse，分页使用 PageResponse。完整 Command/Query/DTO 以 client 契约为准。
 
@@ -54,7 +54,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 待验收：PostgreSQL 迁移与并发回滚、付款/关单/延期/退款费用乱序、Task/Task 崩溃恢复、JWT 授权矩阵、浏览器/CSP/存储/代理、真实渠道与商户 ACK。持久化测试范围见 [测试说明](loadup-pay-acquire-infrastructure/src/test/README.md)，跨服务要求见 [最终验收](../deploy/ACCEPTANCE.md)。
 
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](../design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](../design/PHASE3_IMPLEMENTATION.md)。
+阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
 
 ## 子模块入口
 

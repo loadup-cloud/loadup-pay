@@ -22,7 +22,7 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再使用目标受众的 
 
 ## 策略编译边界
 
-阶段 2 已分离 domain CommercialPolicyParser、类型化策略片段、应用条款投影和额度命令编译。发布/准入总入口仍校验完整配置，额度片段不依赖完整收单编译器。公开 DTO、来源、快照与哈希协议保持原结构，未新增配置覆盖或通知执行策略。源码及回归源码已同步，未构建或测试；文件和验收清单见[阶段 2 记录](../design/PHASE2_IMPLEMENTATION.md)。
+阶段 2 已分离 domain CommercialPolicyParser、类型化策略片段、应用条款投影和额度命令编译。发布/准入总入口仍校验完整配置，额度片段不依赖完整收单编译器。公开 DTO、来源、快照与哈希协议保持原结构，未新增配置覆盖或通知执行策略。源码及回归源码已同步，未构建或测试；文件和验收清单见[阶段 2 记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)。
 
 ## 子模块入口
 

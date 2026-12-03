@@ -2,9 +2,9 @@
 
 ## 受理执行和交付边界
 
-当前[付款与退款时序](../design/PHASE0_FLOWS.md)以源码为基线：accept 只提交付款、门禁、恢复任务与快照，不同步扣款；原恢复任务创建 attempt、在事务外获取额度许可，以 Y2 的唯一 ticket 进行首次提交，再由 Y3 应用可信观察。SUBMITTING 后的恢复沿原请求查询/关闭，超时不构成未收款证明。H5 交互动作本身不产生成功事实。
+当前[付款与退款时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)以源码为基线：accept 只提交付款、门禁、恢复任务与快照，不同步扣款；原恢复任务创建 attempt、在事务外获取额度许可，以 Y2 的唯一 ticket 进行首次提交，再由 Y3 应用可信观察。SUBMITTING 后的恢复沿原请求查询/关闭，超时不构成未收款证明。H5 交互动作本身不产生成功事实。
 
-付款终态、acquire 落账、limit 结算、费用/退款通知与 realtime 投影分别有独立完成条件。阶段 3 已将新业务事实类型与目标 Task 路由分开，付款/退款事实经本地订阅配置分发；完整付款证据路径已替代满足条件的远端回查，退款最新累计读取与旧冻结载荷查证保留。阶段 0 的[现状例外](../design/PHASE0_BASELINE.md)保留历史含义，当前边界及待运行证据门禁见[阶段 3 记录](../design/PHASE3_IMPLEMENTATION.md)，运行验收尚未完成。本文不以目标 ACK 代替资金证据或商户送达。
+付款终态、acquire 落账、limit 结算、费用/退款通知与 realtime 投影分别有独立完成条件。阶段 3 已将新业务事实类型与目标 Task 路由分开，付款/退款事实经本地订阅配置分发；完整付款证据路径已替代满足条件的远端回查，退款最新累计读取与旧冻结载荷查证保留。阶段 0 的[现状例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)保留历史含义，当前边界及待运行证据门禁见[阶段 3 记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)，运行验收尚未完成。本文不以目标 ACK 代替资金证据或商户送达。
 
 
 ## 从受理到结果交付
@@ -67,7 +67,7 @@ flowchart TD
 query/recover/close/queryRefund/recoverRefund。
 `loadup-pay-payment-channel` 引入 LoadUp ResilienceRegistries。Payment 基础设施调用渠道 SPI，
 bootstrap 随基础设施加载同一个 JAR 中的公共策略、支付宝和微信自动配置。
-应用层和领域层使用 `loadup-pay-payment-execution` 中的执行类型与 Payment 自己的 Gateway。
+应用层和领域层使用 [Payment 内部执行模型](loadup-pay-payment-execution/ARCHITECTURE.md) 与 Payment 自己的 Gateway。
 每个 Channel 共用一个 payment-channel-recovery-<channel> 实例，部署配置默认各 16、等待 0ms；非零等待在装配时拒绝。
 使用原生许可/释放，满额在 Provider 前抛 CHANNEL_RECOVERY_BUSY，finally 归还名额，不创建线程池或任何新的金融请求。
 
@@ -119,6 +119,6 @@ PostgreSQL 初始化/并发回滚、Y2/Y3 与原任务租约交错、签名/渠�
 
 PaymentEvents/RefundProjectionEvents 生产 contracts-events 定义的目标无关 BusinessFact；app.dispatch 的 PaymentFactRoutes/PaymentFactPublisher 负责目标级 Task，默认注册通过 PaymentFactDeliveryConfiguration 与 AutoConfiguration.imports 唯一装配。原九条路由保持不变，缺失、重复或错绑必需路线拒绝配置；扩展订阅不需修改事实生产。新头使用 BusinessEventTypes，schema=1、原 DTO 字段含义和每目标 ACK/重试规则不变；完整财务证据增量见下文。
 
-退款汇总只冻结一个业务事实，再分别投递 realtime/fee：载荷与 businessEventId 相同，deliveryId 不同。所有目标写入原状态事务，没有跨目标整体完成标志。已冻结旧标签通过限定读取路径原样投递，不重写 JSON 或 receipt 摘要；当前状态、attempt/claim/围栏等查验继续保留。付款、额度命令与退款的回查清单、替代前提和未运行回归见[实施记录](../design/PHASE3_IMPLEMENTATION.md)。
+退款汇总只冻结一个业务事实，再分别投递 realtime/fee：载荷与 businessEventId 相同，deliveryId 不同。所有目标写入原状态事务，没有跨目标整体完成标志。已冻结旧标签通过限定读取路径原样投递，不重写 JSON 或 receipt 摘要；当前状态、attempt/claim/围栏等查验继续保留。付款、额度命令与退款的回查清单、替代前提和未运行回归见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
 
-2026-11-16：PaymentEvents/RefundProjectionEvents 在原金融事务内冻结完整付款/退款证据，默认财务路由使用 financial-outcome/refund-financial-outcome 新类型；PaymentOutcomeDeliverySupport 在原锁下重建并比较 proof。契约、生产与消费文件及查询决策见[财务证据记录](../design/PHASE3_FINANCIAL_EVIDENCE.md)，未构建或测试。
+2026-11-16：PaymentEvents/RefundProjectionEvents 在原金融事务内冻结完整付款/退款证据，默认财务路由使用 financial-outcome/refund-financial-outcome 新类型；PaymentOutcomeDeliverySupport 在原锁下重建并比较 proof。契约、生产与消费文件及查询决策见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)，未构建或测试。

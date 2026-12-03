@@ -29,6 +29,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -69,8 +70,8 @@ public class PaymentRecoveryManagementController {
     @PreAuthorize("hasAuthority('pay:payment:recovery:retry')")
     @Operation(summary = "Retry a failed task using its observed task identity and scheduling state")
     public ResponseEntity<SuccessResponse<PaymentRecoveryRetryDTO>> retry(
-            @Valid @RequestBody PaymentRecoveryRetryCommand command) {
-        var result = responses.required(() -> payment.retry(command));
+            @Valid @RequestBody PaymentRecoveryRetryCommand command, Authentication operator) {
+        var result = responses.required(() -> payment.retry(command, operator.getName()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 }

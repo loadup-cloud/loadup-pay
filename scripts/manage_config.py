@@ -13,7 +13,11 @@ import subprocess
 ROOT = Path(__file__).resolve().parent.parent
 NAMESPACE = "loadup-pay"
 KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
-KEY_STORE_FILES = {"oauth2-server": "oauth2-server.p12", "payment": "payment-input.p12"}
+KEY_STORE_FILES = {
+    "admin": "admin.p12",
+    "oauth2-server": "oauth2-server.p12",
+    "payment": "payment-input.p12",
+}
 SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire"}
 
 
@@ -55,6 +59,10 @@ def env_file(path):
     return data
 
 
+def key_store_password_env(app):
+    return "ADMIN_KEYSTORE_PASSWORD" if app == "admin" else "KMS_KEYSTORE_PASSWORD"
+
+
 def file_data(app, directory):
     filename = KEY_STORE_FILES.get(app)
     if filename is None:
@@ -87,12 +95,14 @@ def local_resources(app, directory):
     app_config = env_file(directory / "config.env")
     config.update(app_config)
     secret = env_file(directory / "secret.env")
+    if app == "admin":
+        secret.pop("KMS_KEYSTORE_PASSWORD", None)
     prefix = "AUTHSERVER" if app == "oauth2-server" else app.upper().replace("-", "_")
     required_config = [f"{prefix}_{suffix}" for suffix in
                        ("JDBC_URL", "JDBC_USERNAME")]
     if not config.get(f"{prefix}_JWT_ISSUER_URI", config.get("JWT_ISSUER_URI", "")).strip():
         fail(f"Missing JWT_ISSUER_URI in common.env or {prefix}_JWT_ISSUER_URI for {app}.")
-    if app != "oauth2-server":
+    if app not in {"admin", "oauth2-server"}:
         public_key = config.get(f"{prefix}_JWT_PUBLIC_KEY_LOCATION", config.get("JWT_PUBLIC_KEY_LOCATION", ""))
         jwk_set = config.get(f"{prefix}_JWT_JWK_SET_URI", config.get("JWT_JWK_SET_URI", ""))
         if public_key or not jwk_set:
@@ -108,7 +118,7 @@ def local_resources(app, directory):
         if not re.fullmatch(r"[A-Za-z0-9_-]{32,72}", secret.get("SERVICE_AUTH_CLIENT_SECRET", "")):
             fail(f"Missing/invalid SERVICE_AUTH_CLIENT_SECRET for {app} (32-72 URL-safe ASCII characters).")
     if app in KEY_STORE_FILES:
-        required_secret.append("KMS_KEYSTORE_PASSWORD")
+        required_secret.append(key_store_password_env(app))
     for data, required in ((config, required_config), (secret, required_secret)):
         for key in required:
             if not data.get(key, "").strip():

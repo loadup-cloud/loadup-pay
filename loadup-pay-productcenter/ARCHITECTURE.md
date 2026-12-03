@@ -1,6 +1,6 @@
 # Product Center 架构
 
-阶段 0 的[准入和额度发布时序](../design/PHASE0_FLOWS.md)及[依赖例外](../design/PHASE0_BASELINE.md)保留历史证据。[阶段 2](../design/PHASE2_IMPLEMENTATION.md)已在源码中拆开领域完整解析、条款投影与额度片段编译；不再以 INIT 的 ActivatedLimitPolicy 触发完整条款校验。源码和回归源码已同步，构建与测试未运行。
+阶段 0 的[准入和额度发布时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)及[依赖例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)保留历史证据。[阶段 2](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)已在源码中拆开领域完整解析、条款投影与额度片段编译；不再以 INIT 的 ActivatedLimitPolicy 触发完整条款校验。源码和回归源码已同步，构建与测试未运行。
 
 产品目录、条件、组合、销售方案、商户合约、条款解析以及支付准入和额度发布的权威服务。原 productcore 已合并到本应用。
 
@@ -77,4 +77,4 @@ CommercialPolicyParser 位于 domain/policy，不依赖 Spring/Jakarta Validator
 
 AcquiringTermsCompiler 只核对真实发布引用并投影条款，CommercialPolicyConverter 使用 runtime 的 MapStruct Spring 配置，原 Validator 保留为应用边界补充。LimitPolicyCompiler 只消费 LimitPolicy 与受信 tenant/payee，保留范围 ID、八组规则和 v1 哈希，不读其他片段或伪造激活。内部片段不写入公开快照；现有 client DTO、compilerVersion/schemaVersion、codec、存储与 acquire/payment 消费模型不变。
 
-完整字段校验、通知参数分类、固定快照/hash 期望及待运行验收见[实施记录](../design/PHASE2_IMPLEMENTATION.md)。未进行构建、测试或真实 PostgreSQL 验证。
+完整字段校验、通知参数分类、固定快照/hash 期望及待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)。未进行构建、测试或真实 PostgreSQL 验证。

@@ -17,9 +17,12 @@ Payment 的内部渠道适配器提供。项目采用 Java 25、Spring Boot 4.1.
 | [payment](loadup-pay-payment/README.md) | 付款、退款、渠道绑定、回调及未知结果恢复 |
 | [limitcenter](loadup-pay-limitcenter/README.md) | 限额预占、执行门禁、确认与释放 |
 | [realtime](loadup-pay-realtime/README.md) | 商户查询投影和重放 |
+| [contracts](loadup-pay-contracts/README.md) | 商业合约引用、共享支付值类型和跨服务事件 |
+| [bom](loadup-pay-bom/README.md) | Pay 及配套 Framework、Modules 的依赖版本 |
 
 Payment 基础设施通过一个内部 JAR 调用支付宝和微信。JAR 内按包组织渠道接口、策略分派和厂商协议。
-跨服务共用的支付类型位于 `loadup-pay-contracts-payment`。详见 [Payment 渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md)。
+跨服务共用的支付类型见 [共享支付契约](loadup-pay-contracts/loadup-pay-contracts-payment/README.md)，Payment 内部类型见
+[执行模型](loadup-pay-payment/loadup-pay-payment-execution/README.md)，厂商协议接入见 [渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md)。
 
 通知体系设计及实施状态见 [Notification Center](loadup-pay-notificationcenter/ARCHITECTURE.md)。
 

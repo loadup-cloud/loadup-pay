@@ -1,7 +1,10 @@
-# Commercial Contract Architecture
+# Pay 商业契约架构
 
-ContractReference 标识原始商业修订和已编译条款，不拥有商业状态、服务调用或交易规则。
+本工件定义合约引用、准入、条款快照和额度策略的数据结构。`ContractReference` 标识原始商业修订与已编译条款，
+产品中心负责发布规则和编译条款，消费服务按各自用例使用快照。
 
-依赖仅为框架的 commons-error 与 commons-json；产品与收单 app/domain 可以直接消费该纯契约。
-此模块与 pay-contracts-events 平级，不依赖任何 Pay client/domain，也不改变事件制品的职责约束。
-字段、校验顺序和失败语义由本工件统一维护；消费方映射及真实调用需独立验收。
+条款中的 `ChannelCapabilityDTO` 复用 [共享支付契约](../loadup-pay-contracts-payment/ARCHITECTURE.md) 的品牌、支付方式和接入模式。
+其余生产依赖为 Framework 的 `commons-dto`、`commons-error`、`commons-json`，以及 Jakarta Validation API 和 Swagger 注解。
+服务 client 和领域层可消费本工件，HTTP 接口归提供方 client，跨服务事实事件归 [事件契约](../loadup-pay-contracts-events/ARCHITECTURE.md)。
+
+[本模块接入](README.md) · [Pay 契约所有权](../ARCHITECTURE.md)

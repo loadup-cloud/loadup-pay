@@ -22,7 +22,7 @@ POM 显式声明 UPMS infrastructure、web、authserver 与应用层组件。Adm
 
 ## KMS 与 JWT
 
-配置启用本地 KMS binder，从部署挂载的 PKCS12 keystore 读取签名密钥。Admin 使用同一 JWKSource 签发和验证 UPMS 登录令牌。
+Admin 通过本地 KMS，从独立的 `admin-files-<SECRET_VERSION>` 读取 `admin.p12`，使用本地 JWKSource 签发和验证 UPMS 登录令牌。Admin 的密钥和密码单独管理，OAuth server 使用自己的密钥。
 
 ## BFF 调用序列
 

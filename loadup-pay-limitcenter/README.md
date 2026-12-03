@@ -58,9 +58,9 @@ java \
 |-------------------------------------------------------|---------------------------------------------------------------------|
 | LIMITCENTER_JDBC_URL                                  | 独立 PostgreSQL 业务库                            |
 | LIMITCENTER_JDBC_USERNAME / LIMITCENTER_JDBC_PASSWORD | 外部 Secret 提供的凭证                                              |
-| LIMITCENTER_JWT_ISSUER_URI                            | 服务令牌的可信 issuer                                               |
+| JWT_ISSUER_URI                                        | 服务令牌的可信 issuer                                               |
 | —                                                     | 入站 audience 取 `spring.application.name`（limitcenter）           |
-| LIMITCENTER_JWT_JWK_SET_URI                           | 签发方公钥地址                                                      |
+| JWT_JWK_SET_URI                                       | 签发方公钥地址                                                      |
 | LIMITCENTER_RESERVE_SECONDS                           | 首次预占执行窗口，默认120秒                                         |
 | LIMITCENTER_PERMIT_SECRET                             | v1许可HMAC密钥，至少32个随机UTF-8字节，外部Secret注入；无开发默认值 |
 | LIMITCENTER_PERMIT_ACTIVE_KEY_ID                      | 默认v1；切换其他版本须同时提供对应keys配置                          |
@@ -78,7 +78,7 @@ LIMIT_PERMIT_UNAVAILABLE。不要复用JWT/商户通知密钥。
 
 本地启用 `local` profile 时，许可签名使用 `application-local.yml` 中固定的开发密钥（v1），可由 `LIMITCENTER_PERMIT_SECRET` 覆盖。覆盖值至少需要 32 个 UTF-8 字节；开发密钥仅用于本地，生产环境必须单独生成随机密钥。
 
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](../design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](../design/PHASE3_IMPLEMENTATION.md)。
+阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
 
 ## 子模块入口
 

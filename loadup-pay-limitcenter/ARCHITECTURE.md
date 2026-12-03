@@ -1,6 +1,6 @@
 # limitcenter 架构
 
-阶段 0 的[额度结算与退款恢复时序](../design/PHASE0_FLOWS.md)已按当前实现核对。Confirm/Release 首次及重复调用均可能在本地 settlement receipt 检查前查询 payment；restore-refund 则先按 refundId 查本地回执，命中直接校验重放。两者的源端可用性依赖不能混同；后续事实契约调整尚未实施。
+阶段 0 的[额度结算与退款恢复时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)已按当前实现核对。Confirm/Release 首次及重复调用均可能在本地 settlement receipt 检查前查询 payment；restore-refund 则先按 refundId 查本地回执，命中直接校验重放。两者的源端可用性依赖不能混同；后续事实契约调整尚未实施。
 
 接入及配置见 [README](README.md)，跨服务协议与数据库基线见 [总体架构](../ARCHITECTURE.md)。
 
@@ -139,6 +139,6 @@ bucket CAS、item restored 高水位和 `limit_refund_receipt` 同事务保存�
 
 ## 阶段 3 事件边界
 
-仍消费原 confirm/release/restore 命令；payment 侧规范事实与投递，不新增绕过额度用例的 EventEnvelope 入口。confirm/release 命令新增完整 PaymentFinancialEvidence，有完整证据时从其构造本地 facts 并保留原绑定/attempt/原桶/policy/gate/receipt 校验，无证据的旧路径仍先查证后查回执。退款先回放回执，再读取最新累计；新增 RefundFinancialEvidence 校验冻结来源与容量版本，不用冻结累计替代最新累计。详细映射、回查保留原因和待运行验收见[实施记录](../design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
+仍消费原 confirm/release/restore 命令；payment 侧规范事实与投递，不新增绕过额度用例的 EventEnvelope 入口。confirm/release 命令新增完整 PaymentFinancialEvidence，有完整证据时从其构造本地 facts 并保留原绑定/attempt/原桶/policy/gate/receipt 校验，无证据的旧路径仍先查证后查回执。退款先回放回执，再读取最新累计；新增 RefundFinancialEvidence 校验冻结来源与容量版本，不用冻结累计替代最新累计。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
 
-完整契约、逐条查询决策及未运行验证见[财务证据记录](../design/PHASE3_FINANCIAL_EVIDENCE.md)。
+完整契约、逐条查询决策及未运行验证见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。

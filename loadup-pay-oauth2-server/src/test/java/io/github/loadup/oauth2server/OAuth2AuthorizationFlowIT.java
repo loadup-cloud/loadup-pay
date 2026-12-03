@@ -223,6 +223,49 @@ class OAuth2AuthorizationFlowIT {
     }
 
     @Test
+    void merchantOrderTokenPreservesTheIdentityAcrossTheFixedAdmissionChain() throws Exception {
+        var client = new JdbcRegisteredClientRepository(jdbc);
+        client.save(RegisteredClient.withId("merchant-order-admission")
+                .clientId("merchant.order-admission")
+                .clientSecret(PasswordEncoderFactories.createDelegatingPasswordEncoder()
+                        .encode(SECRET))
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .scope("pay:acquire:create")
+                .scope("pay:acquire:checkout")
+                .scope("pay:product:admit")
+                .clientSettings(ClientSettings.builder()
+                        .setting(OAuthClientSettings.ENABLED, true)
+                        .setting(OAuthClientSettings.AUDIENCE, "acquire")
+                        .setting(PayOAuthClientSettings.SERVICE, "merchant-app")
+                        .setting(PayOAuthClientSettings.PRINCIPAL_TYPE, PayOAuthClientSettings.MERCHANT_APP)
+                        .setting(PayOAuthClientSettings.MERCHANT, "merchant")
+                        .build())
+                .build());
+
+        for (String entryScope : List.of("pay:acquire:create", "pay:acquire:checkout")) {
+            String token = issue("merchant.order-admission", SECRET, entryScope + " pay:product:admit");
+            for (String audience : List.of("acquire", "productcenter", "merchantcenter")) {
+                var jwt = decoder(audience).decode(token);
+                Assertions.assertThat(jwt.getSubject()).isEqualTo("merchant-app");
+                Assertions.assertThat(jwt.getClaimAsString("principal_type")).isEqualTo("MERCHANT_APP");
+                Assertions.assertThat(jwt.getClaimAsString("service_id")).isEqualTo("merchant-app");
+                Assertions.assertThat(jwt.getClaimAsString("merchant_id")).isEqualTo("merchant");
+                Assertions.assertThat(jwt.getClaimAsStringList("permissions"))
+                        .containsExactlyInAnyOrder(entryScope, "pay:product:admit");
+            }
+            Assertions.assertThatThrownBy(() -> decoder("payment").decode(token))
+                    .isInstanceOf(JwtException.class);
+        }
+
+        String acquireOnly = issue("merchant.order-admission", SECRET, "pay:acquire:create");
+        Assertions.assertThat(decoder("acquire").decode(acquireOnly).getAudience())
+                .containsExactly("acquire");
+        Assertions.assertThatThrownBy(() -> decoder("productcenter").decode(acquireOnly))
+                .isInstanceOf(JwtException.class);
+    }
+
+    @Test
     void omittedScopesDoNotGrantTheRegisteredBusinessPermissions() throws Exception {
         var jwt = decoder("payment").decode(issue(null));
         Assertions.assertThat(jwt.getClaimAsStringList("permissions")).isEmpty();

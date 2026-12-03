@@ -43,6 +43,8 @@ IssuedClientCredential issued = clientManager.create(client, expiresAt);
 
 OAuthClientPolicy 是应用扩展点；Pay 策略验证 Pay 专有身份与授权字段，不放进通用框架。管理写入在同一数据库事务内锁定对应客户端行，不存在启动全局锁。自动装配要求单一 DataSourceTransactionManager（含 JdbcTransactionManager）、同一 DataSource 上的 JDBC 操作及共享 Clock。标准 OAuth 表结构无需因管理 API 增加列。
 服务调用方的 client ID、secret、scope、audience 必须与数据库配置一致。开发脚本只准备调用方凭证和签名材料，不再向授权服务注入各调用方密钥或授权目录。
+下单凭证使用 `MERCHANT_APP` 或 `MERCHANT` 注册，主受众为 `acquire`。请求令牌时同时申请 `pay:product:admit` 与入口所需的 `pay:acquire:create` 或 `pay:acquire:checkout`。这组权限均经注册校验后，令牌受众覆盖 `acquire`、`productcenter` 和 `merchantcenter`，商户主体和已授权权限原样保留。其它令牌沿用单一受众。MerchantCenter 继续核验收款商户和建单授权。
+
 禁用或凭证过期的客户端会从所有协议仓储查找中排除；每次签发还重新验证当前 enabled 状态、凭证版本、grant 和 scope。凭证轮换立即替换唯一有效 secret，没有宽限期，也没有 OpenBao KV 存取集成；KMS JWT 签名路径不变。修改授权、轮换或停用不能撤销已签发 JWT，它仍可验证至过期。
 
 应用仍使用 AUTHSERVER_JDBC_*、JWT_ISSUER_URI 和 AUTHSERVER_SIGNING_KEY 等部署变量；构建目标是 `loadup-pay-oauth2-server`。

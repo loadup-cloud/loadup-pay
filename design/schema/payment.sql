@@ -410,6 +410,7 @@ CREATE TABLE payment_recovery_retry_receipt
     request_key              VARCHAR(128) NOT NULL,
     caller_scope_hash        CHAR(64)     NOT NULL,
     caller_service_id        VARCHAR(64)  NOT NULL,
+    operator_id              VARCHAR(64)  NULL,
     request_digest           CHAR(64)     NOT NULL,
     kind                     VARCHAR(32)  NOT NULL,
     subject_id               VARCHAR(64)  NOT NULL,

@@ -33,6 +33,7 @@ class PaymentRecoveryRetryReceiptTest {
                 "operation",
                 "a".repeat(64),
                 "pay-ops",
+                null,
                 "b".repeat(64),
                 kind,
                 "original-subject",

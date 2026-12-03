@@ -30,5 +30,5 @@ public interface PaymentRecoveryOperationsFacade {
 
     PaymentRecoveryTaskDTO detail(PaymentRecoveryTaskQuery query);
 
-    PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command);
+    PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command, String operatorId);
 }

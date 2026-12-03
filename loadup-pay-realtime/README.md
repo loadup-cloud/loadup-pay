@@ -24,7 +24,7 @@ detail 只返回订单头和独立退款汇总，子付款/退款分页获取。
 
 待验收：乱序/重复/冲突、旧版本拒绝重开终态、投影与 receipt 原子回滚、真实身份/来源隔离，以及四类来源的端到端投递。测试入口见 [ProjectionPersistenceIT 说明](loadup-pay-realtime-service/src/test/README.md)。
 
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。同步查证未因类型迁移而删除，完整证据与替代门禁仍开放。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](../design/PHASE3_IMPLEMENTATION.md)。
+阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。同步查证未因类型迁移而删除，完整证据与替代门禁仍开放。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
 
 ## 子模块入口
 

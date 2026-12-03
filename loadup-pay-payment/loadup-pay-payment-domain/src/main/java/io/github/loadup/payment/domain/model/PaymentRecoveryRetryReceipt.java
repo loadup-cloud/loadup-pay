@@ -32,6 +32,7 @@ public record PaymentRecoveryRetryReceipt(
         String requestKey,
         String callerScopeHash,
         String callerServiceId,
+        String operatorId,
         String requestDigest,
         String kind,
         String subjectId,
@@ -47,6 +48,10 @@ public record PaymentRecoveryRetryReceipt(
         DomainChecks.id(id);
         DomainChecks.text(requestKey, 128);
         DomainChecks.id(callerServiceId);
+        require("admin".equals(callerServiceId) == (operatorId != null), INVALID_ARGUMENT);
+        if (operatorId != null) {
+            DomainChecks.id(operatorId);
+        }
         DomainChecks.id(subjectId);
         DomainChecks.id(orderId);
         DomainChecks.id(nativeTaskId);

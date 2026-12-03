@@ -2,9 +2,9 @@
 
 ## 阶段 0 静态架构基线
 
-2026-11-15 已按当前工作区核对[五条核心流程时序](design/PHASE0_FLOWS.md)、[POM 依赖基线](design/PHASE0_DEPENDENCIES.md)与[所有权和例外](design/PHASE0_BASELINE.md)。[阶段 1A](design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](design/PHASE5_IMPLEMENTATION.md)记录架构、运维约束与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
+2026-11-15 已按当前工作区核对[五条核心流程时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)、[POM 依赖基线](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_DEPENDENCIES.md)与[所有权和例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)。[阶段 1A](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE5_IMPLEMENTATION.md)记录架构、运维约束与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
 
-当前查询边界：完整付款证据路径的 acquire 落账与额度 Confirm/Release 不再回查 payment；旧冻结载荷仍按原顺序查证。退款恢复仍先重放本地回执，再读取最新累计，费用退款也保留最新汇总读取，详见[财务证据记录](design/PHASE3_FINANCIAL_EVIDENCE.md)。新业务事件类型已与目标路由分开；旧冻结标签仅保留指定读取。不能提前按目标架构删除查证、幂等或执行围栏。
+当前查询边界：完整付款证据路径的 acquire 落账与额度 Confirm/Release 不再回查 payment；旧冻结载荷仍按原顺序查证。退款恢复仍先重放本地回执，再读取最新累计，费用退款也保留最新汇总读取，详见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。新业务事件类型已与目标路由分开；旧冻结标签仅保留指定读取。不能提前按目标架构删除查证、幂等或执行围栏。
 
 本文描述当前工作区源码边界；接入入口见 [README](README.md)，后续工作见 [ROADMAP](ROADMAP.md)。构建、测试与真实环境验收分别记录。
 
@@ -60,7 +60,7 @@ flowchart LR
 merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 承载启动类与 HTTP adapter。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
 
 Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝和微信。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
-跨服务共用的支付类型归 `loadup-pay-contracts-payment`。Payment 的 domain/app 使用 `loadup-pay-payment-execution` 和自己的执行端口，
+跨服务共用的支付类型归 [共享支付契约](loadup-pay-contracts/loadup-pay-contracts-payment/ARCHITECTURE.md)。Payment 的 domain/app 使用 [内部执行模型](loadup-pay-payment/loadup-pay-payment-execution/ARCHITECTURE.md) 和自己的执行端口，
 基础设施桥接内部渠道 JAR，bootstrap 随基础设施加载渠道自动配置。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
 service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/<方言>/<app>`。
 
@@ -97,7 +97,7 @@ Pay 已删除内部 proto、Wire mapper、Dubbo 生成/自动装配、运行 bin
 
 内部业务入口使用 POST /api/internal/v1/，Resource Server 校验 JWT 签名、issuer、audience、有效期与 token_use。
 主体来自验证后的 claims，producer、请求体和普通 Header 不是可信身份；部署租户由本地配置绑定。商户委托保留原主体和受众，不能替换成更高权限 SERVICE token。
-消费方在装配 Framework 具名 HTTP 客户端时绑定 SERVICE 凭证。loadup-components-service-auth 按 service/audience 缓存和续取 token，HTTP 客户端自动写入 Authorization，资源端经 JWKS 本地验签及授权。Admin 入口由 UPMS 权限控制，出站客户端绑定 admin 服务身份。Acquire → ProductCenter 和 ProductCenter → MerchantCenter 的商户委托调用通过普通具名客户端显式传递原凭证。
+消费方在装配 Framework 具名 HTTP 客户端时绑定 SERVICE 凭证。loadup-components-service-auth 按 service/audience 缓存和续取 token，HTTP 客户端自动写入 Authorization，资源端经 JWKS 本地验签及授权。Admin 入口由 UPMS 权限控制，出站客户端绑定 admin 服务身份。Acquire → ProductCenter → MerchantCenter 下单链路通过普通具名客户端传递原商户令牌。OAuth 服务只为已授权下单及产品准入的 Acquire 商户令牌加入两个内部受众，各服务继续核验自身受众和业务权限。
 不采用原内部 Triple 的 exp-only 解析方式。网络调用位于本地事务外，未知受理结果、幂等身份和 Task 工作流保持原语义。
 
 普通成功/业务失败使用 HTTP 200 的 SuccessResponse/FailureResponse，capture 明细为平面 PageResponse。

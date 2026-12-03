@@ -150,8 +150,15 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     }
 
     @Override
-    public PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command) {
+    public PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command, String operatorId) {
         var actor = actor("retry");
+        boolean admin = "admin".equals(actor.serviceId());
+        if (admin != (operatorId != null)) {
+            throw new CommonException(ACTION_FORBIDDEN);
+        }
+        if (admin) {
+            identifier(operatorId);
+        }
         validate(command);
         identifier(command.subjectId());
         try {
@@ -167,6 +174,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         String digest = DigestUtils.sha256(JsonUtil.toJson(List.of(
                 "payment-recovery-retry-v1",
                 scope,
+                admin ? operatorId : "",
                 command.kind().name(),
                 command.subjectId(),
                 command.generation(),
@@ -208,7 +216,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                         throw new CommonException(INVALID_STATE);
                     }
                     try {
-                        tasks.retryFailed(task.id(), actor.serviceId(), command.reason());
+                        tasks.retryFailed(task.id(), admin ? operatorId : actor.serviceId(), command.reason());
                     } catch (CommonException changed) {
                         if (changed.getResultCode() == TaskResultCodeEnum.INVALID_STATE) {
                             throw new CommonException(CONCURRENT_UPDATE);
@@ -221,6 +229,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                         ids.generate(),
                         command,
                         actor,
+                        operatorId,
                         inspection,
                         scope,
                         digest,

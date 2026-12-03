@@ -38,6 +38,9 @@ public record PaymentRecoveryRetryDTO(
         @Schema(description = "Authenticated operations service")
         String callerServiceId,
 
+        @Schema(description = "Authenticated UPMS operator for Admin retries")
+        String operatorId,
+
         @Schema(description = "RETRIED or NO_LONGER_NEEDED; neither is a financial outcome")
         String result,
 

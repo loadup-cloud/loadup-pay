@@ -49,39 +49,20 @@ def keytool(*args: str, password: str) -> None:
         raise ValueError("KeyStore operation failed; check the file, alias and password (details suppressed).")
 
 
-def prepare_dev() -> None:
-    if os.environ.get("APP_ENV", "dev") != "dev":
-        raise ValueError("This helper is restricted to APP_ENV=dev.")
-    directory = Path(os.environ.get("CONFIG_DIR", manage_config.ROOT / "deploy/config/dev")).resolve()
-    auth = directory / "oauth2-server"
-    auth.mkdir(mode=0o700, parents=True, exist_ok=True)
-    server = load(auth / "secret.env")
-    password = server.get("KMS_KEYSTORE_PASSWORD")
-    store = auth / "oauth2-server.p12"
+def prepare_signing_store(directory: Path, app: str, signing_key: str, default_alias: str) -> None:
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    secret_file = directory / "secret.env"
+    password_env = manage_config.key_store_password_env(app)
+    password = load(secret_file).get(password_env)
+    store = directory / manage_config.KEY_STORE_FILES[app]
     if store.exists() and not password:
-        raise ValueError("Existing KeyStore has no configured password; refusing to replace either.")
-    server.setdefault("KMS_KEYSTORE_PASSWORD", password or secrets.token_urlsafe(32))
-    if not server.get("KMS_KEYSTORE_PASSWORD"):
-        server["KMS_KEYSTORE_PASSWORD"] = secrets.token_urlsafe(32)
-    source = load(directory / "merchantcenter/secret.env")
-    if not server.get("AUTHSERVER_JDBC_PASSWORD"):
-        server["AUTHSERVER_JDBC_PASSWORD"] = source.get("MERCHANTCENTER_JDBC_PASSWORD", "")
-    if not server["AUTHSERVER_JDBC_PASSWORD"]:
-        raise ValueError(
-            "Fill oauth2-server/secret.env AUTHSERVER_JDBC_PASSWORD; local PostgreSQL credentials were not found."
-        )
-    pending = []
-    for app in sorted(manage_config.SERVICE_CALLERS):
-        path = directory / app / "secret.env"
-        client = load(path)
-        pending.append((path, {"SERVICE_AUTH_CLIENT_SECRET": client.get("SERVICE_AUTH_CLIENT_SECRET") or secrets.token_urlsafe(32)}))
-    # Persist passwords first so an interrupted key generation remains recoverable on retry.
-    save(auth / "secret.env", server)
-    for path, values in pending:
-        save(path, values)
-    alias = load(auth / "config.env").get("AUTHSERVER_SIGNING_KEY", "auth-jwt")
+        raise ValueError(f"Existing {app} KeyStore has no configured password.")
+    if not password:
+        password = secrets.token_urlsafe(32)
+        save(secret_file, {password_env: password})
+    alias = load(directory / "config.env").get(signing_key, default_alias)
     if store.exists():
-        keytool("-list", "-keystore", str(store), "-alias", alias, password=server["KMS_KEYSTORE_PASSWORD"])
+        keytool("-list", "-keystore", str(store), "-alias", alias, password=password)
     else:
         keytool(
             "-genkeypair",
@@ -98,12 +79,44 @@ def prepare_dev() -> None:
             "-keystore",
             str(store),
             "-dname",
-            "CN=LoadUp Local OAuth2 Server",
+            f"CN=LoadUp Local {app}",
             "-validity",
             "3650",
             "-noprompt",
-            password=server["KMS_KEYSTORE_PASSWORD"],
+            password=password,
         )
         os.chmod(store, 0o600)
-    print("Prepared local OAuth2 server KeyStore and caller credentials; values hidden.")
+
+
+def prepare_dev(scope: str) -> None:
+    if os.environ.get("APP_ENV", "dev") != "dev":
+        raise ValueError("This helper is restricted to APP_ENV=dev.")
+    directory = Path(os.environ.get("CONFIG_DIR", manage_config.ROOT / "deploy/config/dev")).resolve()
+    if scope in {"admin", "all"}:
+        prepare_signing_store(directory / "admin", "admin", "ADMIN_SIGNING_KEY", "admin-jwt")
+        if scope == "admin":
+            print("Prepared the local Admin signing store; values hidden.")
+            return
+
+    auth = directory / "oauth2-server"
+    auth.mkdir(mode=0o700, parents=True, exist_ok=True)
+    server = load(auth / "secret.env")
+    source = load(directory / "merchantcenter/secret.env")
+    if not server.get("AUTHSERVER_JDBC_PASSWORD"):
+        server["AUTHSERVER_JDBC_PASSWORD"] = source.get("MERCHANTCENTER_JDBC_PASSWORD", "")
+    if not server["AUTHSERVER_JDBC_PASSWORD"]:
+        raise ValueError(
+            "Fill oauth2-server/secret.env AUTHSERVER_JDBC_PASSWORD; local PostgreSQL credentials were not found."
+        )
+    pending = []
+    for app in sorted(manage_config.SERVICE_CALLERS):
+        path = directory / app / "secret.env"
+        client = load(path)
+        pending.append((path, {"SERVICE_AUTH_CLIENT_SECRET": client.get("SERVICE_AUTH_CLIENT_SECRET") or secrets.token_urlsafe(32)}))
+    # Persist passwords first so an interrupted key generation remains recoverable on retry.
+    save(auth / "secret.env", server)
+    for path, values in pending:
+        save(path, values)
+    prepare_signing_store(auth, "oauth2-server", "AUTHSERVER_SIGNING_KEY", "auth-jwt")
+    print("Prepared the local OAuth signing store and caller credentials; values hidden.")
     print("No database or Kubernetes changes. Provision OAuth clients in the database before deployment.")

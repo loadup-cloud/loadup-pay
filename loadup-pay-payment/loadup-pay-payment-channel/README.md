@@ -1,7 +1,9 @@
 # Payment 内部渠道模块
 
 Payment 基础设施通过统一 SPI 调用支付宝和微信 binder。Payment 持有业务状态、商户路由、持久化和资金证据。
-binder 持有厂商协议和凭证。调用方通过 `payment-client` 使用 Payment 的业务接口，共享类型位于 `loadup-pay-contracts-payment`。
+binder 持有厂商协议和凭证。跨服务调用通过 [Payment client](../loadup-pay-payment-client/README.md) 接入，共享支付值类型见
+[Pay 支付契约](../../loadup-pay-contracts/loadup-pay-contracts-payment/README.md)，内部请求、观察与动作快照见
+[Payment 执行模型](../loadup-pay-payment-execution/README.md)。
 
 ## 包与能力
 

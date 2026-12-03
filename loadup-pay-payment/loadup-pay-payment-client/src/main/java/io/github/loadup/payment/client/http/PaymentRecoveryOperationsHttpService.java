@@ -23,12 +23,15 @@ import io.github.loadup.payment.client.dto.PaymentRecoveryTaskDTO;
 import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
 @HttpExchange(url = PaymentRecoveryOperationsHttpService.BASE_PATH, contentType = "application/json")
 public interface PaymentRecoveryOperationsHttpService {
     String BASE_PATH = "/api/payment/operations/recovery/tasks";
+
+    String OPERATOR_HEADER = "X-Payment-Recovery-Operator";
 
     @PostExchange("/failed")
     SuccessResponse<PaymentFailedRecoveryPageDTO> failed(@RequestBody PaymentFailedRecoveryQuery query);
@@ -37,5 +40,6 @@ public interface PaymentRecoveryOperationsHttpService {
     SuccessResponse<PaymentRecoveryTaskDTO> detail(@RequestBody PaymentRecoveryTaskQuery query);
 
     @PostExchange("/retry")
-    SuccessResponse<PaymentRecoveryRetryDTO> retry(@RequestBody PaymentRecoveryRetryCommand command);
+    SuccessResponse<PaymentRecoveryRetryDTO> retry(
+            @RequestBody PaymentRecoveryRetryCommand command, @RequestHeader(OPERATOR_HEADER) String operatorId);
 }

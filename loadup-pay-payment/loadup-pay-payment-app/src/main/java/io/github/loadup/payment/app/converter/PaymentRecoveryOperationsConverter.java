@@ -54,6 +54,7 @@ public interface PaymentRecoveryOperationsConverter {
             String id,
             PaymentRecoveryRetryCommand command,
             PaymentActor actor,
+            String operatorId,
             PaymentRecoveryInspection inspection,
             String callerScopeHash,
             String requestDigest,

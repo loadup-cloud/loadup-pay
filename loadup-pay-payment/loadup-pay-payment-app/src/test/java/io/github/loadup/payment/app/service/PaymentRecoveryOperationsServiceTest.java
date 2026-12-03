@@ -57,6 +57,7 @@ import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
 import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
+import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
@@ -248,7 +249,7 @@ class PaymentRecoveryOperationsServiceTest {
 
     @Test
     void retryAndReceiptAreAtomicAndOriginalKeyCannotResetAnotherFailedCycle() {
-        var first = service.retry(command());
+        var first = retry(command());
         assertEquals("RETRIED", first.result());
         verify(paymentLocks).lock("payment", "acquire");
         verify(paymentLocks, never()).lock(anyString(), eq("pay-ops"));
@@ -256,7 +257,7 @@ class PaymentRecoveryOperationsServiceTest {
         assertEquals(1, manager.commits);
         put(PaymentRecoveryService.TYPE, "payment.0", NOW.plusSeconds(1), TaskStatus.FAILED);
         clearInvocations(payments, paymentLocks, paymentCursors, tasks);
-        assertEquals(first, service.retry(command()));
+        assertEquals(first, retry(command()));
         verifyNoInteractions(payments, paymentLocks, paymentCursors, tasks);
         assertEquals(1, manager.commits);
     }
@@ -283,18 +284,39 @@ class PaymentRecoveryOperationsServiceTest {
         assertTrue(page.items().getFirst().retryable());
         assertSame(
                 ACTION_FORBIDDEN,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
+    }
+
+    private PaymentRecoveryRetryDTO retry(PaymentRecoveryRetryCommand command) {
+        return service.retry(command, null);
     }
 
     @Test
     void adminRetryScopeReusesTheNativeTaskAndExistingReceipt() {
         actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:recovery:retry")));
-        var first = service.retry(command());
+        assertSame(
+                ACTION_FORBIDDEN,
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
+        var first = service.retry(command(), "operator-1");
         assertEquals("RETRIED", first.result());
-        assertEquals(first, service.retry(command()));
-        verify(tasks).retryFailed("native-task", "admin", RETRY_REASON);
+        assertEquals("operator-1", first.operatorId());
+        assertEquals("operator-1", ledger.values().iterator().next().operatorId());
+        assertEquals(first, service.retry(command(), "operator-1"));
+        assertSame(
+                IDEMPOTENCY_CONFLICT,
+                assertThrows(CommonException.class, () -> service.retry(command(), "operator-2"))
+                        .getResultCode());
+        verify(tasks).retryFailed("native-task", "operator-1", RETRY_REASON);
+    }
+
+    @Test
+    void directOperationsServiceCannotAttributeARetryToAnAdminOperator() {
+        assertSame(
+                ACTION_FORBIDDEN,
+                assertThrows(CommonException.class, () -> service.retry(command(), "operator-1"))
+                        .getResultCode());
+        verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -315,8 +337,7 @@ class PaymentRecoveryOperationsServiceTest {
         put(PaymentRecoveryService.TYPE, "payment.0", NOW.plusSeconds(1), TaskStatus.FAILED);
         assertSame(
                 VERSION_CONFLICT,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         verify(paymentLocks).lock("payment", "acquire");
         verify(paymentCursors).lock("payment");
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
@@ -324,19 +345,18 @@ class PaymentRecoveryOperationsServiceTest {
 
     @Test
     void sameKeyWithChangedPreconditionsConflictsBeforeReadingFinancialState() {
-        service.retry(command());
+        retry(command());
         var changed = command(PaymentRecoveryKind.COLLECTION, "payment", "operation", NOW.plusSeconds(1));
         assertSame(
                 IDEMPOTENCY_CONFLICT,
-                assertThrows(CommonException.class, () -> service.retry(changed))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(changed)).getResultCode());
         verify(tasks, times(1)).retryFailed("native-task", "pay-ops", RETRY_REASON);
     }
 
     @Test
     void refundRetryOnlyWakesItsOriginalFixedRequestAndDoesNotEnterCollectionLocks() {
         put(RefundRecoveryService.TYPE, "request.0", NOW, TaskStatus.FAILED);
-        var result = service.retry(command(PaymentRecoveryKind.REFUND_REQUEST, "request", "refund-operation", NOW));
+        var result = retry(command(PaymentRecoveryKind.REFUND_REQUEST, "request", "refund-operation", NOW));
         assertEquals("RETRIED", result.result());
         assertEquals("request", result.subjectId());
         verify(tasks).retryFailed("native-refund-task", "pay-ops", RETRY_REASON);
@@ -350,7 +370,7 @@ class PaymentRecoveryOperationsServiceTest {
     @Test
     void obsoleteAndTerminalCollectionGenerationsNeverGetAnotherWakeup() {
         cursor.set(cursor.get().schedule(NOW.plusSeconds(30), 0L));
-        assertEquals("NO_LONGER_NEEDED", service.retry(command()).result());
+        assertEquals("NO_LONGER_NEEDED", retry(command()).result());
         var original = accepted.get();
         accepted.set(new StoredPaymentAcceptance(
                 original.payment().fail(new NoCollectionEvidence("proof", "payment", true)),
@@ -363,7 +383,7 @@ class PaymentRecoveryOperationsServiceTest {
         cursor.set(PaymentRecoveryCursor.init("payment", NOW));
         assertEquals(
                 "NO_LONGER_NEEDED",
-                service.retry(command(PaymentRecoveryKind.COLLECTION, "payment", "terminal-operation", NOW))
+                retry(command(PaymentRecoveryKind.COLLECTION, "payment", "terminal-operation", NOW))
                         .result());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
     }
@@ -373,8 +393,7 @@ class PaymentRecoveryOperationsServiceTest {
         cursor.set(cursor.get().finish());
         assertSame(
                 SNAPSHOT_INVALID,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         assertTrue(ledger.isEmpty());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
     }
@@ -385,14 +404,12 @@ class PaymentRecoveryOperationsServiceTest {
             put(PaymentRecoveryService.TYPE, "payment.0", NOW, status);
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> service.retry(command()))
-                            .getResultCode());
+                    assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         }
         nativeTasks.clear();
         assertSame(
                 NOT_FOUND,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
         verify(tasks, never()).reschedule(anyString(), any());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
@@ -423,8 +440,7 @@ class PaymentRecoveryOperationsServiceTest {
                 command(PaymentRecoveryKind.COLLECTION, "payment", "operation", NOW.plusSeconds(1)))) {
             assertSame(
                     VERSION_CONFLICT,
-                    assertThrows(CommonException.class, () -> service.retry(wrong))
-                            .getResultCode());
+                    assertThrows(CommonException.class, () -> retry(wrong)).getResultCode());
         }
         assertTrue(ledger.isEmpty());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
@@ -438,14 +454,14 @@ class PaymentRecoveryOperationsServiceTest {
                 INVALID_STATE,
                 assertThrows(
                                 CommonException.class,
-                                () -> service.retry(command(
+                                () -> retry(command(
                                         PaymentRecoveryKind.COLLECTION, "payment", "future", NOW.plusSeconds(1))))
                         .getResultCode());
         assertSame(
                 INVALID_ARGUMENT,
                 assertThrows(
                                 CommonException.class,
-                                () -> service.retry(command(
+                                () -> retry(command(
                                         PaymentRecoveryKind.COLLECTION, "payment", "fraction", NOW.plusNanos(1))))
                         .getResultCode());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
@@ -458,8 +474,7 @@ class PaymentRecoveryOperationsServiceTest {
                 .retryFailed(anyString(), anyString(), anyString());
         assertSame(
                 CONCURRENT_UPDATE,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         verify(receipts, never()).insert(any());
         assertEquals(1, manager.rollbacks);
     }
@@ -468,7 +483,7 @@ class PaymentRecoveryOperationsServiceTest {
     void auditInsertFailureRollsBackTheNativeRetryTransaction() {
         var failure = new CommonException(DEPENDENCY_UNAVAILABLE);
         doThrow(failure).when(receipts).insert(any());
-        assertSame(failure, assertThrows(CommonException.class, () -> service.retry(command())));
+        assertSame(failure, assertThrows(CommonException.class, () -> retry(command())));
         assertEquals(1, manager.rollbacks);
         assertEquals(0, manager.commits);
     }
@@ -478,20 +493,17 @@ class PaymentRecoveryOperationsServiceTest {
         actor.set(new PaymentActor("acquire", Set.of("pay:payment:recovery:read", "pay:payment:recovery:retry")));
         assertSame(
                 ACTION_FORBIDDEN,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         actor.set(new PaymentActor("pay-ops", Set.of("pay:payment:recovery:read")));
         assertSame(
                 ACTION_FORBIDDEN,
-                assertThrows(CommonException.class, () -> service.retry(command()))
-                        .getResultCode());
+                assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         actor.set(new PaymentActor("pay-ops", Set.of("pay:payment:recovery:retry")));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> service.retry(command()))
-                            .getResultCode());
+                    assertThrows(CommonException.class, () -> retry(command())).getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }

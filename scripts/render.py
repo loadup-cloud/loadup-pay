@@ -10,23 +10,19 @@ import common
 import render_deploy
 
 
-def source_manifest() -> str:
-    return common.run(
-        [
-            "kubectl",
-            "--context",
-            common.kube_context(),
-            "--request-timeout=15s",
-            "create",
-            "--dry-run=client",
-            "--validate=false",
-            "-f",
-            str(common.PAY_ROOT / "deploy" / "pay.yml"),
-            "-o",
-            "json",
-        ],
-        capture=True,
-    ).stdout
+def source_manifest() -> list[dict]:
+    try:
+        import yaml
+    except ModuleNotFoundError:
+        common.fail("Install the manifest renderer dependency: python3 -m pip install -r scripts/requirements.txt")
+    template = common.PAY_ROOT / "deploy" / "pay.yml"
+    try:
+        resources = list(yaml.safe_load_all(template.read_text(encoding="utf-8")))
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
+        common.fail(f"Cannot read deployment template: {error}")
+    if any(resource is not None and not isinstance(resource, dict) for resource in resources):
+        common.fail("Each deployment template document must be a Kubernetes resource.")
+    return [resource for resource in resources if resource is not None]
 
 
 def main(argv=None):
@@ -46,8 +42,6 @@ def main(argv=None):
     if not os.environ.get("IMAGE_TAG"):
         common.fail("Rendering requires an explicit IMAGE_TAG.")
     common.prepare_image_tag()
-    common.require_command("kubectl")
-    common.require_ready_cluster()
     sys.stdout.write(
         render_deploy.render(
             source_manifest(),

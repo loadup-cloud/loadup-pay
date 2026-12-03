@@ -7,6 +7,7 @@ import json
 import re
 
 from common import PAY_APPS
+from manage_config import KEY_STORE_FILES
 
 APPS = set(PAY_APPS)
 INTERNAL_APPS = {"limitcenter", "oauth2-server", "merchantcenter", "productcenter", "notificationcenter"}
@@ -76,7 +77,7 @@ def http_ingress_spec(app):
     }
 
 
-def render(source, scope, prefix, tag, config_version, secret_version):
+def render(resources, scope, prefix, tag, config_version, secret_version):
     for version in (config_version, secret_version):
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?", version):
             raise SystemExit("Configuration versions must be DNS labels of at most 32 characters")
@@ -85,13 +86,6 @@ def render(source, scope, prefix, tag, config_version, secret_version):
     if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}", tag):
         raise SystemExit("Invalid image tag")
     selected = APPS if scope == "all" else {scope}
-
-    decoder = json.JSONDecoder()
-    resources = []
-    while source.strip():
-        value, end = decoder.raw_decode(source.lstrip())
-        resources.extend(value["items"] if value.get("kind") == "List" else [value])
-        source = source.lstrip()[end:]
 
     output = []
     deployments, services, policies = set(), set(), set()
@@ -146,9 +140,9 @@ def render(source, scope, prefix, tag, config_version, secret_version):
                     or environment[1]["secretRef"].get("optional", False)
                 ):
                     raise SystemExit("Application must declare exactly the expected configuration references")
-                if name in {"oauth2-server", "admin", "payment"}:
+                if name in KEY_STORE_FILES:
                     volume_name = "payment-input-key" if name == "payment" else "signing-keys"
-                    file_secret = "payment-files" if name == "payment" else "oauth2-server-files"
+                    file_secret = f"{name}-files"
                     volumes = pod.get("volumes", [])
                     mounts = container.get("volumeMounts", [])
                     if (

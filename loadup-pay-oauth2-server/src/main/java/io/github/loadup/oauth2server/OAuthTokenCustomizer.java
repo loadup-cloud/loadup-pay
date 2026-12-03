@@ -58,13 +58,18 @@ final class OAuthTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingCon
         if (service == null || service.isBlank() || audience == null || audience.isBlank()) {
             throw new OAuth2AuthenticationException(OAuth2ErrorCodes.UNAUTHORIZED_CLIENT);
         }
+        var scopes = context.getAuthorizedScopes();
+        // Only merchant order credentials may travel through this fixed admission chain.
+        boolean orderAdmission = "acquire".equals(audience)
+                && (PayOAuthClientSettings.MERCHANT_APP.equals(principalType)
+                        || PayOAuthClientSettings.MERCHANT_TYPE.equals(principalType))
+                && scopes.contains("pay:product:admit")
+                && (scopes.contains("pay:acquire:create") || scopes.contains("pay:acquire:checkout"));
         var claims = context.getClaims();
-        claims.audience(List.of(audience))
+        claims.audience(orderAdmission ? List.of("acquire", "productcenter", "merchantcenter") : List.of(audience))
                 .claim("principal_type", principalType)
                 .claim("token_use", "access")
-                .claim(
-                        "permissions",
-                        context.getAuthorizedScopes().stream().sorted().toList());
+                .claim("permissions", scopes.stream().sorted().toList());
         if (PayOAuthClientSettings.SERVICE_TYPE.equals(principalType)) {
             claims.subject(service).claim("service_id", service);
         } else if (PayOAuthClientSettings.MERCHANT_APP.equals(principalType)) {

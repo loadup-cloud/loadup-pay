@@ -1,6 +1,6 @@
 # Acquire 架构
 
-阶段 0 的[当前时序与契约登记](../design/PHASE0_FLOWS.md)覆盖 A0/A1、A2/A3 和关单。当前未定位 A0 INIT 的专用后台扫描器，不能把已有 allocation/关单恢复任务描述成所有创单断点均自动续办；原调用方仍可按稳定意图重入。阶段 0 例外 E04 已按[1A 实施记录](../design/PHASE1A_IMPLEMENTATION.md)调整源码，1B/1C 尚未实施；构建与测试未运行。
+阶段 0 的[当前时序与契约登记](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)覆盖 A0/A1、A2/A3 和关单。当前未定位 A0 INIT 的专用后台扫描器，不能把已有 allocation/关单恢复任务描述成所有创单断点均自动续办；原调用方仍可按稳定意图重入。阶段 0 例外 E04 已按[1A 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)调整源码，1B/1C 尚未实施；构建与测试未运行。
 
 ## 身份与同步委托
 
@@ -129,6 +129,6 @@ handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。�
 
 ## 阶段 3 事件边界
 
-付款结果及退款汇总入口接受新 canonical 类型，并只兼容本入口原冻结标签；退款通知 DTO 同步新事实头。实际 service_id/权限、原订单/分配与准入绑定、receipt 与本地应用事务保持原实现；完整 PaymentFinancialEvidence 路径不调用 payment.facts，旧冻结载荷保持原读取，费用退款仍查 refundSummary 的最新累计。订单快照使用 pay.acquire.order-snapshot.v1，旧队列名明确为 DELIVERY_TYPE，消息实际字段和投影 ACK 不变。详细映射、回查保留原因和待运行验收见[实施记录](../design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
+付款结果及退款汇总入口接受新 canonical 类型，并只兼容本入口原冻结标签；退款通知 DTO 同步新事实头。实际 service_id/权限、原订单/分配与准入绑定、receipt 与本地应用事务保持原实现；完整 PaymentFinancialEvidence 路径不调用 payment.facts，旧冻结载荷保持原读取，费用退款仍查 refundSummary 的最新累计。订单快照使用 pay.acquire.order-snapshot.v1，旧队列名明确为 DELIVERY_TYPE，消息实际字段和投影 ACK 不变。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
 
-完整证据的类型约束、摘要及未运行验证见[财务证据记录](../design/PHASE3_FINANCIAL_EVIDENCE.md)。
+完整证据的类型约束、摘要及未运行验证见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。

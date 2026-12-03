@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 import common
+from manage_config import KEY_STORE_FILES
 import render_deploy
 from render import source_manifest
 
@@ -164,8 +165,8 @@ def main(argv=None):
                     raise SystemExit(1)
                 if immutable != "true":
                     common.fail(f"Release configuration must be immutable: {reference}")
-            if app in {"oauth2-server", "admin", "payment"}:
-                secret = "payment-files" if app == "payment" else "oauth2-server-files"
+            if app in KEY_STORE_FILES:
+                secret = f"{app}-files"
                 present, immutable = kubectl_jsonpath(f"secret/{secret}-{os.environ['SECRET_VERSION']}")
                 if not present or immutable != "true":
                     common.fail(f"{app} KeyStore files must be an immutable versioned Secret.")

@@ -1,13 +1,17 @@
 # Pay 开发与发布脚本
 
-脚本使用 Python 3 标准库。构建需要 Java 25、Maven Daemon 和 Docker，发布还需要 kubectl。所有命令从 Pay 仓库根目录执行。
+构建需要 Java 25、Maven Daemon 和 Docker，发布还需要 kubectl。渲染和发布脚本通过 PyYAML 读取本地清单，在当前 Python 环境安装依赖即可。所有命令从 Pay 仓库根目录执行。
+
+```bash
+python3 -m pip install -r scripts/requirements.txt
+```
 
 | 入口 | 用途 |
 | --- | --- |
 | `python3 scripts/build.py [all|应用]` | 构建选定 Pay 应用的 JAR 和本地镜像。Maven 从本地仓库或已配置的远端解析依赖 |
 | `python3 scripts/up.py [all|应用]` | 准备版本化配置，再构建和发布 |
 | `python3 scripts/configmap.py <动作> [all|应用]` | 检查配置、计算版本、创建快照，以及查看或删除指定版本 |
-| `python3 scripts/render.py [all|应用]` | 输出绑定了镜像和配置版本的发布清单 |
+| `python3 scripts/render.py [all|应用]` | 离线输出绑定了镜像和配置版本的发布清单 |
 | `python3 scripts/deploy.py [all|应用]` | 发布使用指定配置版本的镜像 |
 | `python3 scripts/verify.py [all|应用]` | 等待 Deployment 完成滚动发布并检查 Service 的就绪端点 |
 

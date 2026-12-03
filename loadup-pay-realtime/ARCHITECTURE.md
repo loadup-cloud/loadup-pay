@@ -30,4 +30,4 @@ acquire 在创单、占用、成功/释放、关单和延期事务内登记完�
 
 ## 阶段 3 事件边界
 
-共享事件 DTO 支持新 canonical 类型与各自原冻结标签；退款汇总入口继续限制自己的旧 realtime 标签，不能接收旧 fee 标签。来源认证、payload hash、sourceVersion、同版本冲突和 receipt/投影原子应用不变。requestDigest 仍绑定收到的原 eventType，不重算历史回执；投影不是金融事实裁决者。详细映射、回查保留原因和待运行验收见[实施记录](../design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
+共享事件 DTO 支持新 canonical 类型与各自原冻结标签；退款汇总入口继续限制自己的旧 realtime 标签，不能接收旧 fee 标签。来源认证、payload hash、sourceVersion、同版本冲突和 receipt/投影原子应用不变。requestDigest 仍绑定收到的原 eventType，不重算历史回执；投影不是金融事实裁决者。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。

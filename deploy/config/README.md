@@ -7,7 +7,8 @@ deploy/config/dev/
   common.env                    # issuer、JWKS、token endpoint 等普通配置
   oauth2-server/config.env
   oauth2-server/secret.env       # 数据库密码、KeyStore 密码，忽略提交
-  oauth2-server/oauth2-server.p12 # 持久化签名密钥，仅挂载 OAuth server，忽略提交
+  oauth2-server/oauth2-server.p12 # 交易令牌签名密钥，仅挂载 OAuth server，忽略提交
+  admin/admin.p12                  # 操作员登录签名密钥，仅挂载 Admin，忽略提交
   acquire/config.env
   acquire/secret.env             # 业务密钥、数据库密码、本应用 SERVICE_AUTH_CLIENT_SECRET
   ...                           # 其他六个业务应用
@@ -34,7 +35,9 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 
-dev 的 `up.py oauth2-server` / `up.py all` 会自动生成缺失的调用方凭证和 PKCS12，不覆盖已有值，不创建数据库或集群资源。需先在 OAuth server 数据库中创建对应客户端记录；其他环境手动准备独立材料。
+dev 的 `up.py admin` 准备缺失的 Admin PKCS12，`up.py oauth2-server` 准备 OAuth PKCS12 和调用方凭证，`up.py all` 准备两者。需先在 OAuth server 数据库中创建对应客户端记录。test/prod 手动准备独立签名材料。
+
+在目标环境的 `admin/` 生成独立的 PKCS12，文件名为 `admin.p12`，默认签名别名为 `admin-jwt`。将独立密码保存为 Admin `secret.env` 的 `ADMIN_KEYSTORE_PASSWORD`。配置工具将文件保存为 `admin-files-<SECRET_VERSION>` 并只读挂载。首次切换密钥后，已有 Admin 登录令牌需重新登录获取。
 
 ```bash
 # 先准备 OAuth server 数据库并预置 RegisteredClient 客户端记录，并完成 framework 的本地构建安装。

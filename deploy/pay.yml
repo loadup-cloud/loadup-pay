@@ -581,7 +581,7 @@ spec:
       volumes:
         - name: signing-keys
           secret:
-            secretName: oauth2-server-files
+            secretName: admin-files
 ---
 # Operator console ClusterIP - gateway routes /api/admin
 apiVersion: v1
