@@ -31,7 +31,7 @@ public record PaymentUnknownRecoveryQuery(
 
         @Schema(description = "Minimum operational attention band, inclusive") @NotNull PaymentRecoveryAttentionLevel minimumLevel,
 
-        @Schema(description = "Previous page cursor time; supplied together with afterRecordId")
+        @Schema(description = "Previous page anomaly start time; supplied together with afterRecordId")
         OffsetDateTime afterFirstUnknownAt,
 
         @Size(max = 64) String afterRecordId,

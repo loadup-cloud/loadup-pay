@@ -40,12 +40,14 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.converter.RefundPlanningConverter;
 import io.github.loadup.payment.app.model.LockedRefund;
 import io.github.loadup.payment.app.model.RefundResultApplication;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.RefundResultGateway;
+import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
@@ -140,8 +142,8 @@ class RefundExecutionServiceTest {
 
     @Test
     void onlyTheInitWinnerSubmitsAndEveryReplayRecoversTheSameOriginalRequest() {
-        service.progress("request");
-        service.progress("request");
+        service.progress("request", "refund");
+        service.progress("request", "refund");
         verify(channel, times(1))
                 .submitRefund(argThat(p -> p.refundId().equals("refund")
                         && p.channelRefundNo().equals("refund-request")
@@ -158,30 +160,70 @@ class RefundExecutionServiceTest {
     }
 
     @Test
+    void aSecondChildCanSubmitWhileTheFirstChildIsStillPending() {
+        service.progress("request", "refund");
+        var value = request.get();
+        var child = value.allocations().get(1);
+        var capacity = new PaymentRefundCapacity(
+                "payment2",
+                "order",
+                "merchant",
+                child.originalSucceededAt(),
+                PaymentAmounts.cnyAmount(1000, "CNY"),
+                0,
+                500,
+                1);
+        when(locks.child(value, "refund2"))
+                .thenReturn(new LockedRefund(value, new RefundExecutionFacts(child, null, null, null), capacity));
+        doAnswer(call -> null)
+                .when(changes)
+                .update(argThat(change -> "refund2".equals(change.refund().id())));
+        when(channel.submitRefund(argThat(prepared -> prepared != null && "refund2".equals(prepared.refundId()))))
+                .thenReturn(new RefundObservation(
+                        "refund2",
+                        child.original(),
+                        child.refund().channelRefundNo(),
+                        child.channelTransactionNo(),
+                        ChannelRefundOutcome.Kind.ACCEPTED,
+                        child.refund().amount(),
+                        null,
+                        null,
+                        RefundObservation.Source.SUBMIT_RESPONSE,
+                        "second",
+                        "a".repeat(64),
+                        null));
+
+        service.progress("request", "refund2");
+
+        verify(channel).submitRefund(argThat(prepared -> "refund2".equals(prepared.refundId())));
+        verify(channel, never()).recoverRefund(any());
+    }
+
+    @Test
     void transportFailurePreservesTheBoundaryAndDoesNotPermitAnotherSubmission() {
         doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(channel).submitRefund(any());
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         verify(results).uncertain("request", "refund");
-        service.progress("request");
+        service.progress("request", "refund");
         verify(channel, times(1)).submitRefund(any());
         verify(channel, times(1)).recoverRefund(any());
     }
 
     @Test
     void recoveryAcceptsOnlyOriginalIdAcceptedOrUnknownSubmitResponsesOutsideTheTransaction() {
-        service.progress("request");
+        service.progress("request", "refund");
         when(channel.recoverRefund(any())).thenAnswer(c -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return RefundResultFixtures.observation(
                     ChannelRefundOutcome.Kind.ACCEPTED, "refund-request", RefundObservation.Source.SUBMIT_RESPONSE);
         });
-        service.progress("request");
+        service.progress("request", "refund");
         when(channel.recoverRefund(any())).thenAnswer(c -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return RefundResultFixtures.observation(
                     ChannelRefundOutcome.Kind.UNKNOWN, "refund-request", RefundObservation.Source.SUBMIT_RESPONSE);
         });
-        service.progress("request");
+        service.progress("request", "refund");
         verify(channel, times(2))
                 .recoverRefund(argThat(p ->
                         p.refundId().equals("refund") && p.channelRefundNo().equals("refund-request")));
@@ -192,12 +234,12 @@ class RefundExecutionServiceTest {
 
     @Test
     void recoveryRejectsCallbackAndTerminalSubmitResponsesWithoutRecordingThem() {
-        service.progress("request");
+        service.progress("request", "refund");
         Mockito.clearInvocations(results);
         when(channel.recoverRefund(any()))
                 .thenReturn(RefundResultFixtures.observation(
                         ChannelRefundOutcome.Kind.ACCEPTED, "refund-request", RefundObservation.Source.CALLBACK));
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         verify(results).uncertain("request", "refund");
         verify(results, never()).record(any());
 
@@ -206,13 +248,13 @@ class RefundExecutionServiceTest {
                         ChannelRefundOutcome.Kind.SUCCEEDED,
                         "refund-request",
                         RefundObservation.Source.SUBMIT_RESPONSE));
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         when(channel.recoverRefund(any()))
                 .thenReturn(RefundResultFixtures.observation(
                         ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
                         "refund-request",
                         RefundObservation.Source.SUBMIT_RESPONSE));
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         verify(results, times(3)).uncertain("request", "refund");
         verify(results, never()).record(any());
         verify(channel, times(1)).submitRefund(any());
@@ -223,12 +265,12 @@ class RefundExecutionServiceTest {
         when(providers.getIfAvailable()).thenReturn(null);
         assertSame(
                 UNSUPPORTED_CAPABILITY,
-                assertThrows(CommonException.class, () -> service.progress("request"))
+                assertThrows(CommonException.class, () -> service.progress("request", "refund"))
                         .getResultCode());
         verifyNoInteractions(locks, changes);
         when(providers.getIfAvailable()).thenReturn(channel);
         when(channel.canRefund(any())).thenReturn(false);
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         assertNull(facts.get().submissionStartedAt());
         verify(changes, never()).update(any());
         verify(channel, never()).submitRefund(any());
@@ -237,7 +279,7 @@ class RefundExecutionServiceTest {
     @Test
     void failedSubmissionCasNeverMakesTheNetworkCall() {
         doThrow(new CommonException(CONCURRENT_UPDATE)).when(changes).update(any());
-        assertThrows(CommonException.class, () -> service.progress("request"));
+        assertThrows(CommonException.class, () -> service.progress("request", "refund"));
         verify(channel, never()).submitRefund(any());
         assertEquals(1, manager.rollbacks);
     }
@@ -248,7 +290,7 @@ class RefundExecutionServiceTest {
         try {
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> service.progress("request"))
+                    assertThrows(CommonException.class, () -> service.progress("request", "refund"))
                             .getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);

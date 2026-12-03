@@ -32,6 +32,9 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
@@ -39,6 +42,7 @@ import io.github.loadup.payment.app.model.PaymentResultApplication;
 import io.github.loadup.payment.app.model.PaymentSubmissionTicket;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
+import io.github.loadup.payment.domain.gateway.PaymentActionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
@@ -48,6 +52,8 @@ import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -61,6 +67,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PaymentExecutionService {
     private final PaymentAcceptanceGateway payments;
     private final PaymentAttemptGateway attempts;
+    private final PaymentActionGateway actions;
     private final PaymentControlGateway changes;
     private final PaymentExecutionLocks locks;
     private final PaymentInitialAttemptService initial;
@@ -79,6 +86,7 @@ public class PaymentExecutionService {
     public PaymentExecutionService(
             PaymentAcceptanceGateway payments,
             PaymentAttemptGateway attempts,
+            PaymentActionGateway actions,
             PaymentControlGateway changes,
             PaymentExecutionLocks locks,
             PaymentInitialAttemptService initial,
@@ -95,6 +103,7 @@ public class PaymentExecutionService {
             PaymentSubmissionConverter conversions) {
         this.payments = payments;
         this.attempts = attempts;
+        this.actions = actions;
         this.changes = changes;
         this.locks = locks;
         this.initial = initial;
@@ -163,6 +172,15 @@ public class PaymentExecutionService {
                 if (applied.disposition() == PaymentReceiptDisposition.CONFLICT) {
                     throw new CommonException(OUTCOME_UNKNOWN);
                 }
+            } else if (work.restoreLocalH5()) {
+                var prepared = conversions.toPrepared(work.attempt());
+                var restored = channels.restoreAlipayH5Action(prepared);
+                if (restored == null
+                        || restored.observation() != null
+                        || !(restored.action() instanceof AlipayH5ChannelAction)) {
+                    throw new CommonException(SNAPSHOT_INVALID);
+                }
+                results.recordSubmission(prepared, restored);
             } else {
                 var attempt = work.attempt().attempt();
                 if (attempt.state() != PaymentAttemptState.SUBMITTING
@@ -215,6 +233,14 @@ public class PaymentExecutionService {
                     || locked.parent().gate().state() == GateState.FENCED
                     || locked.gate().gate().state() == GateState.FENCED
                     || !clock.instant().isBefore(payableUntil.toInstant());
+            // Alipay H5 only signs a URL locally. Under the payment lock, a missing action
+            // proves the URL never became visible to a payer, even after the submission marker.
+            boolean unexposedH5 = stored != null
+                    && stored.attempt().executionEpoch() > 0
+                    && stored.attempt().binding().channel() == PaymentBrand.ALIPAY
+                    && stored.attempt().binding().accessMode() == AccessMode.DIRECT
+                    && stored.attempt().method() == PaymentMethod.H5
+                    && actions.find(stored.attempt().id()).isEmpty();
             if (closing || rejectUnsubmitted) {
                 if (stored != null) {
                     PaymentExecutionBindings.closableContext(locked, stored);
@@ -234,6 +260,12 @@ public class PaymentExecutionService {
                     if (stored != null) {
                         attempts.update(stored.closeBeforeSubmission(evidence, null), stored.rowVersion());
                     }
+                } else if (unexposedH5 && closing) {
+                    evidence = ids.generate();
+                    var attempt = stored.attempt();
+                    var outcome = new ChannelPaymentOutcome(
+                            ChannelPaymentOutcome.Kind.NO_COLLECTION, attempt.identity(), attempt.amount(), evidence);
+                    attempts.update(stored.applyOutcome(outcome, true), stored.rowVersion());
                 } else if (stored != null && stored.attempt().canSafelyReplace()) {
                     evidence = stored.attempt().noCollectionEvidenceId();
                 }
@@ -255,7 +287,7 @@ public class PaymentExecutionService {
                     events.publish(updated, true, now());
                     return Optional.empty();
                 }
-                return Optional.of(new Work(stored, true, payableUntil));
+                return Optional.of(new Work(stored, true, payableUntil, false));
             }
             if (stored == null) {
                 String requestKey = "initial/" + paymentId;
@@ -268,7 +300,7 @@ public class PaymentExecutionService {
                 PaymentExecutionBindings.activeContext(
                         PaymentExecutionBindings.locked(updated, locked.parent(), locked.gate()), stored);
             }
-            return Optional.of(new Work(stored, false, payableUntil));
+            return Optional.of(new Work(stored, false, payableUntil, unexposedH5));
         });
     }
 
@@ -285,7 +317,8 @@ public class PaymentExecutionService {
         return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 
-    private record Work(StoredPaymentAttempt attempt, boolean closing, OffsetDateTime payableUntil) {
+    private record Work(
+            StoredPaymentAttempt attempt, boolean closing, OffsetDateTime payableUntil, boolean restoreLocalH5) {
         @Override
         public String toString() {
             return ToStringAsJson.reflectionToString(this);

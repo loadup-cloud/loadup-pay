@@ -35,11 +35,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.model.PaymentResultApplication;
@@ -47,14 +51,20 @@ import io.github.loadup.payment.app.model.PaymentSubmissionTicket;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
+import io.github.loadup.payment.domain.gateway.PaymentActionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
 import io.github.loadup.payment.domain.model.NoCollectionEvidence;
+import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.domain.model.StoredPaymentAction;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
+import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
@@ -63,6 +73,7 @@ import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +86,7 @@ class PaymentExecutionServiceTest {
             new AnnotationConfigApplicationContext(PaymentControlConverter.class.getPackageName());
     final PaymentAcceptanceGateway payments = mock(PaymentAcceptanceGateway.class);
     final PaymentAttemptGateway attempts = mock(PaymentAttemptGateway.class);
+    final PaymentActionGateway actions = mock(PaymentActionGateway.class);
     final PaymentControlGateway changes = mock(PaymentControlGateway.class);
     final PaymentExecutionLocks locks = mock(PaymentExecutionLocks.class);
     final PaymentInitialAttemptService initial = mock(PaymentInitialAttemptService.class);
@@ -94,6 +106,7 @@ class PaymentExecutionServiceTest {
     final PaymentExecutionService service = new PaymentExecutionService(
             payments,
             attempts,
+            actions,
             changes,
             locks,
             initial,
@@ -213,6 +226,98 @@ class PaymentExecutionServiceTest {
             verify(submission, never()).prepare(anyString(), anyString());
             verify(channels, never()).submit(any());
         }
+    }
+
+    private StoredPaymentAttempt interruptedLocalH5() {
+        var previous = started(PaymentAttemptState.SUBMITTING);
+        var original = previous.attempt();
+        var route = new ChannelBindingRevision(
+                "binding-revision",
+                "merchant",
+                PaymentBrand.ALIPAY,
+                AccessMode.DIRECT,
+                "a".repeat(64),
+                "credential",
+                "v1",
+                new AlipayAccountIdentity("app", "seller", null, null, null),
+                Set.of(PaymentMethod.H5));
+        var attempt = new PaymentAttempt(
+                original.id(),
+                original.paymentId(),
+                original.attemptNo(),
+                original.amount(),
+                route,
+                PaymentMethod.H5,
+                original.channelRequestNo(),
+                original.state(),
+                original.executionEpoch(),
+                null);
+        return new StoredPaymentAttempt(
+                attempt,
+                previous.limitOperationId(),
+                previous.callerServiceId(),
+                previous.requestKey(),
+                previous.requestDigest(),
+                previous.paymentRequestDigest(),
+                null,
+                previous.riskDecision(),
+                previous.executionPermitHash(),
+                previous.preparedAt(),
+                previous.submissionStartedAt(),
+                previous.rowVersion());
+    }
+
+    @Test
+    void missingH5ActionIsRebuiltWithoutAnotherTicketOrChannelQuery() {
+        stored.set(interruptedLocalH5());
+        var original = conversions.toPrepared(stored.get());
+        var url = "https://openapi.alipay.com/gateway.do?app_id=app&method=alipay.trade.wap.pay"
+                + "&format=json&charset=utf-8&sign_type=RSA2&sign=AQ%3D%3D&timestamp=2026-10-22+20%3A00%3A00"
+                + "&version=1.0&biz_content=%7B%22product_code%22%3A%22QUICK_WAP_WAY%22%7D";
+        var artifact = new ChannelPaymentSubmission(
+                original.identity(),
+                original.amount(),
+                null,
+                new AlipayH5ChannelAction(
+                        url, AttemptFixtures.command().payableUntil().withNano(0)));
+        when(channels.restoreAlipayH5Action(original)).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            return artifact;
+        });
+
+        service.progress("payment");
+
+        verify(channels).restoreAlipayH5Action(original);
+        verifyNoMoreInteractions(channels);
+        verifyNoInteractions(submission, closing);
+        verify(results).recordSubmission(original, artifact);
+    }
+
+    @Test
+    void expiredH5ThatNeverExposedAnActionCanCloseWithLocalEvidence() {
+        stored.set(interruptedLocalH5());
+        when(codec.decode(any())).thenReturn(new PaymentFixturesCommandWithExpiredDeadline().command());
+        when(ids.generate()).thenReturn("unexposed-h5");
+
+        service.progress("payment");
+
+        verify(attempts).update(argThat(value -> value.attempt().canSafelyReplace()), anyLong());
+        verify(changes).updatePayment(argThat(value -> "unexposed-h5".equals(value.terminalEvidenceId())), anyLong());
+        verifyNoInteractions(channels, closing, submission);
+    }
+
+    @Test
+    void expiredH5WithAnAlreadyPublishedActionStillRequiresChannelEvidence() {
+        stored.set(interruptedLocalH5());
+        when(codec.decode(any())).thenReturn(new PaymentFixturesCommandWithExpiredDeadline().command());
+        when(actions.find("attempt")).thenReturn(Optional.of(mock(StoredPaymentAction.class)));
+        when(closing.close(stored.get())).thenReturn(result());
+
+        service.progress("payment");
+
+        verify(closing).close(stored.get());
+        verify(attempts, never()).update(any(), anyLong());
+        verifyNoInteractions(channels, submission);
     }
 
     @Test

@@ -66,14 +66,14 @@ class RefundRecoveryServiceTest {
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
     final AtomicReference<StoredRefundRequest> request = new AtomicReference<>(RefundResultFixtures.initial());
     final AtomicReference<RefundRecoveryCursor> cursor = new AtomicReference<>(
-            RefundRecoveryCursor.init("request", request.get().plannedAt()));
+            RefundRecoveryCursor.init("refund", request.get().plannedAt()));
     final Clock clock = Clock.fixed(NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
     final RefundRecoveryService recovery = new RefundRecoveryService(
             cursors, tasks, locks, execution, transactions, clock, new RecoveryPollingPolicy(30, 1800, 900, 0));
     final TaskExecution task = new TaskExecution(
             "task",
             RefundRecoveryService.TYPE,
-            "request.0",
+            "refund.0",
             request.get().plannedAt(),
             TaskStatus.RUNNING,
             1,
@@ -83,12 +83,15 @@ class RefundRecoveryServiceTest {
 
     @BeforeEach
     void setup() {
-        when(tasks.find(RefundRecoveryService.TYPE, "request.0")).thenReturn(Optional.of(task));
+        when(locks.originalRequestId("refund")).thenReturn("request");
+        when(locks.refund(any(), ArgumentMatchers.eq("refund")))
+                .thenAnswer(c -> request.get().request().children().getFirst());
+        when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.of(task));
         when(locks.request("request")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             return request.get();
         });
-        when(cursors.lock("request")).thenAnswer(c -> Optional.ofNullable(cursor.get()));
+        when(cursors.lock("refund")).thenAnswer(c -> Optional.ofNullable(cursor.get()));
         doAnswer(c -> {
                     assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
                     cursor.set(c.getArgument(0));
@@ -116,7 +119,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request");
+                .progress("request", "refund");
     }
 
     RecoveryHandlingOutcome handle() {
@@ -162,6 +165,15 @@ class RefundRecoveryServiceTest {
             recovery.register(request.get());
             return true;
         });
+        for (var child : request.get().request().children()) {
+            verify(cursors)
+                    .insert(RefundRecoveryCursor.init(child.id(), request.get().plannedAt()));
+            verify(tasks)
+                    .submit(TaskSubmission.scheduled(
+                            RefundRecoveryService.TYPE,
+                            child.id() + ".0",
+                            request.get().plannedAt()));
+        }
         assertEquals(0, cursor.get().generation());
         assertEquals(request.get().plannedAt(), cursor.get().dueAt());
         assertEquals(1, manager.commits);
@@ -174,10 +186,10 @@ class RefundRecoveryServiceTest {
         assertEquals(1, cursor.get().generation());
         assertEquals(NOW.plusSeconds(30), cursor.get().dueAt());
         assertFalse(cursor.get().completed());
-        verify(execution).progress("request");
+        verify(execution).progress("request", "refund");
         verify(tasks)
                 .submit(ArgumentMatchers.eq(
-                        TaskSubmission.scheduled(RefundRecoveryService.TYPE, "request.1", NOW.plusSeconds(30))));
+                        TaskSubmission.scheduled(RefundRecoveryService.TYPE, "refund.1", NOW.plusSeconds(30))));
         assertEquals(2, manager.commits);
     }
 
@@ -208,7 +220,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request");
+                .progress("request", "refund");
         assertEquals(RecoveryHandlingOutcome.COMPLETED, handle());
         assertTrue(cursor.get().completed());
         assertEquals(0, cursor.get().generation());
@@ -218,7 +230,7 @@ class RefundRecoveryServiceTest {
     @Test
     void channelFailureLeavesTheSameGenerationForNativeRetryAndLeaseRecovery() {
         var before = cursor.get();
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(execution).progress("request");
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(execution).progress("request", "refund");
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, this::handle).getResultCode());
@@ -246,7 +258,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request");
+                .progress("request", "refund");
         assertEquals(RecoveryHandlingOutcome.SKIPPED, handle());
         verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
         verify(cursors, never()).update(any(), any());
@@ -254,7 +266,7 @@ class RefundRecoveryServiceTest {
 
     @Test
     void unregisteredClaimWrongTenantAndExpiredLeaseCannotStartBusinessWork() {
-        when(tasks.find(RefundRecoveryService.TYPE, "request.0")).thenReturn(Optional.empty());
+        when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.empty());
         assertSame(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, this::handle).getResultCode());
@@ -269,7 +281,7 @@ class RefundRecoveryServiceTest {
                 task.maxAttempts(),
                 NOW,
                 null);
-        when(tasks.find(RefundRecoveryService.TYPE, "request.0")).thenReturn(Optional.of(expired));
+        when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.of(expired));
         assertSame(
                 INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
         verifyNoInteractions(execution, locks);
@@ -298,10 +310,10 @@ class RefundRecoveryServiceTest {
         assertFalse(cursor.get().completed());
         assertEquals(1L, cursor.get().generation());
         assertEquals(late.plusMinutes(30), cursor.get().dueAt());
-        verify(execution).progress("request");
+        verify(execution).progress("request", "refund");
         verify(tasks)
                 .submit(ArgumentMatchers.eq(
-                        TaskSubmission.scheduled(RefundRecoveryService.TYPE, "request.1", late.plusMinutes(30))));
+                        TaskSubmission.scheduled(RefundRecoveryService.TYPE, "refund.1", late.plusMinutes(30))));
     }
 
     @Test
@@ -309,14 +321,14 @@ class RefundRecoveryServiceTest {
         doAnswer(call -> {
                     var before = cursor.get();
                     cursor.set(new RefundRecoveryCursor(
-                            before.requestId(),
+                            before.refundId(),
                             before.generation(),
                             before.dueAt().plusSeconds(1),
                             false));
                     return null;
                 })
                 .when(execution)
-                .progress("request");
+                .progress("request", "refund");
         assertEquals(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, this::handle).getResultCode());

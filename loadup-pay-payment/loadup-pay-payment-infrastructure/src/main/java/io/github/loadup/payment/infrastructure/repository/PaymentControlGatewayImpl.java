@@ -111,7 +111,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
             throw new CommonException(INVALID_STATE);
         }
         LocalDateTime firstUnknownAt = null;
-        if (value.payment().state() == PaymentState.UNKNOWN) {
+        if (value.payment().state() == PaymentState.UNKNOWN || value.payment().state() == PaymentState.CLOSING) {
             // The caller holds the financial locks; the version predicate also rejects stale patches.
             var query = new MapSqlParameterSource()
                     .addValue("id", value.payment().id())

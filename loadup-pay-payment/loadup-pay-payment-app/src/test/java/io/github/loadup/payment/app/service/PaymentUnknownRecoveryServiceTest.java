@@ -19,7 +19,7 @@ import static io.github.loadup.payment.client.enums.PaymentRecoveryAttentionLeve
 import static io.github.loadup.payment.client.enums.PaymentRecoveryAttentionLevel.REVIEW;
 import static io.github.loadup.payment.client.enums.PaymentRecoveryAttentionLevel.URGENT;
 import static io.github.loadup.payment.client.enums.PaymentRecoveryKind.COLLECTION;
-import static io.github.loadup.payment.client.enums.PaymentRecoveryKind.REFUND_REQUEST;
+import static io.github.loadup.payment.client.enums.PaymentRecoveryKind.REFUND_CHILD;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.ACTION_FORBIDDEN;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
@@ -122,25 +122,26 @@ class PaymentUnknownRecoveryServiceTest {
     }
 
     @Test
-    void childRefundsRetainTheirIndividualIdentityAndTheParentTaskIdentity() {
-        var one = entry(REFUND_REQUEST, "refund-a", "request", at.minusDays(2));
+    void childRefundsExposeTheirOwnTaskIdentity() {
+        var one = entry(REFUND_CHILD, "refund-a", "refund-a", at.minusDays(2));
         var two = new UnknownRecoveryEntry(
-                REFUND_REQUEST,
+                REFUND_CHILD,
                 "refund-b",
-                "request",
+                "refund-b",
                 "order",
                 "merchant",
                 one.amount(),
+                "UNKNOWN",
                 one.firstUnknownAt(),
                 2L,
                 null,
                 null);
-        when(reader.list(eq(REFUND_REQUEST), any())).thenReturn(List.of(one, two));
-        var page = service.list(new PaymentUnknownRecoveryQuery(REFUND_REQUEST, NORMAL, null, null, 10));
+        when(reader.list(eq(REFUND_CHILD), any())).thenReturn(List.of(one, two));
+        var page = service.list(new PaymentUnknownRecoveryQuery(REFUND_CHILD, NORMAL, null, null, 10));
         assertEquals(
                 List.of("refund-a", "refund-b"),
                 page.items().stream().map(value -> value.recordId()).toList());
-        assertEquals("request", page.items().getFirst().subjectId());
+        assertEquals("refund-a", page.items().getFirst().subjectId());
         assertEquals(3L, page.items().getFirst().recoveryGeneration());
         assertFalse(page.items().getFirst().recoveryCompleted());
         assertNull(page.items().getLast().recoveryGeneration());
@@ -208,7 +209,7 @@ class PaymentUnknownRecoveryServiceTest {
         assertEquals(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, () -> service.list(query)).getResultCode());
-        doReturn(List.of(entry(REFUND_REQUEST, "refund-a", "request", row.firstUnknownAt())))
+        doReturn(List.of(entry(REFUND_CHILD, "refund-a", "refund-a", row.firstUnknownAt())))
                 .when(reader)
                 .list(any(), any());
         assertEquals(
@@ -218,6 +219,16 @@ class PaymentUnknownRecoveryServiceTest {
 
     private UnknownRecoveryEntry entry(PaymentRecoveryKind kind, String id, String subject, LocalDateTime firstAt) {
         return new UnknownRecoveryEntry(
-                kind, id, subject, "order", "merchant", PaymentAmounts.cnyAmount(1000L, "CNY"), firstAt, 2L, 3L, false);
+                kind,
+                id,
+                subject,
+                "order",
+                "merchant",
+                PaymentAmounts.cnyAmount(1000L, "CNY"),
+                "UNKNOWN",
+                firstAt,
+                2L,
+                3L,
+                false);
     }
 }

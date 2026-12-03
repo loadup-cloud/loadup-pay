@@ -26,7 +26,7 @@ import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/** Persisted UNKNOWN identity and cursor metadata only, never an execution ticket. */
+/** Persisted unresolved identity and cursor metadata, never an execution ticket. */
 public record UnknownRecoveryEntry(
         PaymentRecoveryKind kind,
         String recordId,
@@ -34,6 +34,7 @@ public record UnknownRecoveryEntry(
         String orderId,
         String payeeMerchantId,
         Money amount,
+        String state,
         LocalDateTime firstUnknownAt,
         Long rowVersion,
         Long recoveryGeneration,
@@ -58,7 +59,10 @@ public record UnknownRecoveryEntry(
                 (recoveryGeneration == null) == (recoveryCompleted == null)
                         && (recoveryGeneration == null || recoveryGeneration >= 0),
                 INVALID_ARGUMENT);
-        require(kind != PaymentRecoveryKind.COLLECTION || recordId.equals(subjectId), INVALID_ARGUMENT);
+        require(kind != PaymentRecoveryKind.FINANCIAL_DELIVERY && recordId.equals(subjectId), INVALID_ARGUMENT);
+        require(
+                "UNKNOWN".equals(state) || kind == PaymentRecoveryKind.COLLECTION && "CLOSING".equals(state),
+                INVALID_ARGUMENT);
     }
 
     @Override

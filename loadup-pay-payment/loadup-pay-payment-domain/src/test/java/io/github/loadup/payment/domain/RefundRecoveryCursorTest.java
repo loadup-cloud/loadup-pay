@@ -37,7 +37,7 @@ class RefundRecoveryCursorTest {
 
         var nextAt = dueAt.plusSeconds(30);
         var next = initial.schedule(nextAt, 0);
-        assertEquals("request", next.requestId());
+        assertEquals("request", next.refundId());
         assertEquals(1, next.generation());
         assertEquals(nextAt, next.dueAt());
         assertFalse(next.completed());

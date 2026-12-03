@@ -29,6 +29,8 @@ flowchart TD
 只有正常执行后仍未终结的分支计算新 dueAt，游标更新与 native successor 仍在原本地事务一起提交。
 轮询策略不得改变状态机、锁序、原请求身份、Y2 提交权、金额或占用。
 
+退款计划仍按 FIFO 分配金额。每笔子退款有独立游标、native Task、退避和失败重试，任一渠道失败可独立处理。计划和首批任务同事务提交。
+
 年龄分别取付款 initiatedAt / 退款 plannedAt 到本次锚点，不因 native attempts、generation 或重启重置。
 这是原业务存续年龄；首次 UNKNOWN 时间、占用年龄指标仍需另外实现，不能把它们混为一谈。
 锚点使用 now 与 previousDueAt 的较晚者，避免时钟回拨把任务排回旧截止之前。
@@ -57,6 +59,8 @@ flowchart TD
 - 正常查询但结果不确定，保留原状态及占用，提交当前业务 generation 的唯一后继。
 - FAILED 表示任务处理失败，不等于付款未收款或退款未发生；运营重试原任务仍须复核原身份/attempts/nextExecuteAt，并与审计同事务。
 - 终态依原付款/退款权威证据完成游标；退避策略不能调用 submit、创建 attempt、解封门禁、释放额度或改写金融终态。
+
+资金投递通过 `FINANCIAL_DELIVERY` 以原生任务 ID 查看和重试。Payment 锁定原任务并校验观察值，重排原任务与审计回执同事务提交。
 
 运营详情使用只读快照，retry 重新加锁校验；这不授予绕过预检或人工注入成功事实的能力。
 不提供手工资金记账、查询结果伪造或无证据释放入口。
@@ -100,9 +104,13 @@ RecoveryExecutionMetrics 使用共享 MeterRegistry，不建立私有 SimpleMete
 
 ## 存量观测与升级查证
 
-UNKNOWN 库存只统计当前未知付款/子退款的笔数、名义金额与首次未知时间，不等于额度 held 或可释放金额。采样由后台定期执行，不在 Prometheus scrape 时查库。当前适配通过参数化 Spring JDBC 聚合；以首次 UNKNOWN 时间判断 REVIEW/URGENT，缺失、过期或未初始化库存不能伪装为零。
+库存分为 UNKNOWN 付款、UNKNOWN 子退款和待查证的 CLOSING 付款。进入 CLOSING 保留首次未知时间，此前没有 UNKNOWN 记录时从关单开始计时。运营列表返回当前状态，指标以 `payment_closing` 标识关单库存。金额为名义金额。采样由后台定期执行，不在 Prometheus scrape 时查库。当前适配通过参数化 Spring JDBC 聚合；以首次 UNKNOWN 时间判断 REVIEW/URGENT，缺失、过期或未初始化库存不能伪装为零。
 
 配置入口为 `loadup.modules.payment.recovery-inventory` 与 `recovery-escalation`，默认库存采样关闭，启用时必须限定可信租户。只读查证和原 FAILED 任务重试不允许人工注入成功事实。详见 [模块接入](README.md) 与 [监控部署](../deploy/README.md)。
+
+## 支付宝 H5 动作与关闭
+
+支付宝直连 H5 在 Payment 内签名生成 URL。URL 只有在动作记录提交后才可返回给买家。执行已标记开始但动作缺失时，在原截止时间内用原尝试重建，保留首条已提交的动作。关单在付款锁和门禁内确认动作从未发布后，可以使用本地未收款证据收尾。已发布动作仍要求原渠道证据。
 
 ## 关单 ACK 独立保存
 

@@ -24,10 +24,10 @@ import org.mapstruct.Mapping;
 
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundRecoveryStorageConverter {
-    @Mapping(target = "requestId", source = "id")
+    @Mapping(target = "refundId", source = "id")
     RefundRecoveryCursor toDomain(RefundRecoveryCursorDO row);
 
-    @Mapping(target = "id", source = "value.requestId")
+    @Mapping(target = "id", source = "value.refundId")
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     RefundRecoveryCursorDO toDO(RefundRecoveryCursor value);

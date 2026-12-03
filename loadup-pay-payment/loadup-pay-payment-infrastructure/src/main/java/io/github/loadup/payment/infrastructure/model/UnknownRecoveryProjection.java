@@ -26,6 +26,7 @@ public class UnknownRecoveryProjection {
     private String payeeMerchantId;
     private Long amountMinor;
     private String currency;
+    private String state;
     private LocalDateTime firstUnknownAt;
     private Long rowVersion;
     private Long recoveryGeneration;
@@ -77,6 +78,14 @@ public class UnknownRecoveryProjection {
 
     public void setCurrency(String value) {
         currency = value;
+    }
+
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String value) {
+        state = value;
     }
 
     public LocalDateTime getFirstUnknownAt() {

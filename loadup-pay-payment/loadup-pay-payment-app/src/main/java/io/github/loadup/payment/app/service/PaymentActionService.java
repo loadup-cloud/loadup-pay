@@ -143,7 +143,7 @@ public class PaymentActionService {
                     || !prior.amount().equals(proposed.amount())
                     || prior.executionEpoch() != proposed.executionEpoch()
                     || prior.source() != proposed.source()
-                    || !prior.action().equals(proposed.action())) {
+                    || (!local && !prior.action().equals(proposed.action()))) {
                 throw new CommonException(OUTCOME_UNKNOWN);
             }
             return;

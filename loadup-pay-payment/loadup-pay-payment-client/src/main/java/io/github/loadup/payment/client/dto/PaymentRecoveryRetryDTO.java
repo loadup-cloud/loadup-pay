@@ -29,7 +29,7 @@ public record PaymentRecoveryRetryDTO(
         @Schema(description = "Original operation key") String requestKey,
         @Schema(description = "Recovery task kind") PaymentRecoveryKind kind,
 
-        @Schema(description = "Original payment or refund request id")
+        @Schema(description = "Original payment or child refund id")
         String subjectId,
 
         @Schema(description = "Original task generation") long generation,

@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.PAYMENT;
+import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.PAYMENT_CLOSING;
 import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.REFUND;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,7 +83,8 @@ class RecoveryInventoryCollectorTest {
             assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
             return List.of(
                     new RecoveryInventoryCell(PAYMENT, 2L, 10000L, AT.minusHours(2)),
-                    new RecoveryInventoryCell(REFUND, 1L, 700L, AT.minusMinutes(10)));
+                    new RecoveryInventoryCell(REFUND, 1L, 700L, AT.minusMinutes(10)),
+                    new RecoveryInventoryCell(PAYMENT_CLOSING, 1L, 500L, AT.minusHours(3)));
         });
         try {
             var registry = new SimpleMeterRegistry();
@@ -97,6 +99,7 @@ class RecoveryInventoryCollectorTest {
             assertEquals(10000.0, gauge(registry, ".unknown.nominal.amount", "payment"));
             assertEquals(7200.0, gauge(registry, ".unknown.oldest.age", "payment"));
             assertEquals(1.0, gauge(registry, ".unknown.count", "refund"));
+            assertEquals(10800.0, gauge(registry, ".unknown.oldest.age", "payment_closing"));
             assertEquals(700.0, gauge(registry, ".unknown.nominal.amount", "refund"));
             assertEquals(1.0, gauge(registry, ".initialized", null));
             verify(reader, times(1)).read();
@@ -124,7 +127,8 @@ class RecoveryInventoryCollectorTest {
             long count = fail.get() ? 99L : 1L;
             return List.of(
                     new RecoveryInventoryCell(PAYMENT, count, count * 100L, AT.minusHours(1)),
-                    RecoveryInventoryCell.empty(REFUND));
+                    RecoveryInventoryCell.empty(REFUND),
+                    RecoveryInventoryCell.empty(PAYMENT_CLOSING));
         });
         try {
             var registry = new SimpleMeterRegistry();
@@ -173,7 +177,10 @@ class RecoveryInventoryCollectorTest {
     void anObservedEmptyScopePublishesZerosAndClockRegressionDoesNotFreezeSampling() {
         var reader = mock(RecoveryInventoryReader.class);
         when(reader.read())
-                .thenReturn(List.of(RecoveryInventoryCell.empty(PAYMENT), RecoveryInventoryCell.empty(REFUND)));
+                .thenReturn(List.of(
+                        RecoveryInventoryCell.empty(PAYMENT),
+                        RecoveryInventoryCell.empty(REFUND),
+                        RecoveryInventoryCell.empty(PAYMENT_CLOSING)));
         var clock = new MutableClock();
         try {
             var registry = new SimpleMeterRegistry();

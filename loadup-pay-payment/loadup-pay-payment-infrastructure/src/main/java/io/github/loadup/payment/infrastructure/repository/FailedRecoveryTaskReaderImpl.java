@@ -22,6 +22,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskProperties;
 import io.github.loadup.components.task.TaskStatus;
+import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
 import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.service.PaymentRecoveryService;
@@ -58,30 +59,26 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
     @Override
     public List<PaymentRecoveryInspection> find(
             PaymentRecoveryKind kind, String afterTaskId, int limit, LocalDateTime now) {
-        var dataSource = jdbc.getJdbcTemplate().getDataSource();
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || dataSource == null
-                || !TransactionSynchronizationManager.hasResource(dataSource)) {
-            throw new CommonException(INVALID_STATE);
+        requireTransaction(true);
+        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
+            return financialDeliveries(afterTaskId, limit, now);
         }
         var source = switch (kind) {
             case COLLECTION -> """
                 JOIN payment_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
                 JOIN payment_order b ON b.id = c.id
                 """;
-            case REFUND_REQUEST -> """
+            case REFUND_CHILD -> """
                 JOIN refund_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
-                JOIN refund_request b ON b.id = c.id
+                JOIN refund_order r ON r.id = c.id AND r.deleted = FALSE
+                JOIN refund_request b ON b.id = r.refund_request_id
                 """;
+            default -> throw new CommonException(INVALID_STATE);
         };
         var active = switch (kind) {
             case COLLECTION -> " AND b.state NOT IN ('SUCCEEDED', 'FAILED', 'CLOSED')";
-            case REFUND_REQUEST -> """
-                 AND EXISTS (SELECT 1 FROM refund_order r
-                             WHERE r.refund_request_id = b.id AND r.deleted = FALSE
-                               AND r.state NOT IN ('SUCCEEDED', 'FAILED'))
-                """;
+            case REFUND_CHILD -> " AND r.state NOT IN ('SUCCEEDED', 'FAILED')";
+            default -> throw new CommonException(INVALID_STATE);
         };
         var type = kind == PaymentRecoveryKind.COLLECTION ? PaymentRecoveryService.TYPE : RefundRecoveryService.TYPE;
         var params = new MapSqlParameterSource().addValue("type", type).addValue("limit", limit);
@@ -118,5 +115,57 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                             true,
                             !now.isBefore(next));
                 });
+    }
+
+    @Override
+    public boolean lockFinancialDelivery(String nativeTaskId) {
+        requireTransaction(false);
+        var params = new MapSqlParameterSource()
+                .addValue("id", nativeTaskId)
+                .addValue("routes", PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES);
+        return !jdbc.queryForList(
+                        "SELECT id FROM " + taskTable + " WHERE id = :id AND task_type IN (:routes) FOR UPDATE",
+                        params,
+                        String.class)
+                .isEmpty();
+    }
+
+    private List<PaymentRecoveryInspection> financialDeliveries(String afterTaskId, int limit, LocalDateTime now) {
+        var params = new MapSqlParameterSource()
+                .addValue("routes", PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES)
+                .addValue("limit", limit);
+        String cursor = "";
+        if (afterTaskId != null) {
+            cursor = " AND id > :afterTaskId";
+            params.addValue("afterTaskId", afterTaskId);
+        }
+        return jdbc.query("""
+                SELECT id, task_type, biz_id, next_execute_at, attempts, max_attempts
+                FROM %s WHERE status = 'FAILED' AND task_type IN (:routes)
+                """.formatted(taskTable) + cursor + " ORDER BY id LIMIT :limit", params, (rs, row) -> {
+            var next = rs.getObject("next_execute_at", LocalDateTime.class);
+            var task = new TaskExecution(
+                    rs.getString("id"),
+                    rs.getString("task_type"),
+                    rs.getString("biz_id"),
+                    next,
+                    TaskStatus.FAILED,
+                    rs.getInt("attempts"),
+                    rs.getInt("max_attempts"),
+                    null,
+                    null);
+            return new PaymentRecoveryInspection(
+                    PaymentRecoveryKind.FINANCIAL_DELIVERY, task.id(), 0, null, task, true, !now.isBefore(next));
+        });
+    }
+
+    private void requireTransaction(boolean readOnly) {
+        var dataSource = jdbc.getJdbcTemplate().getDataSource();
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly() != readOnly
+                || dataSource == null
+                || !TransactionSynchronizationManager.hasResource(dataSource)) {
+            throw new CommonException(INVALID_STATE);
+        }
     }
 }

@@ -25,7 +25,6 @@ import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
-import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.model.RefundRecoveryKey;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
@@ -72,10 +71,12 @@ public class RefundRecoveryService {
                 || stored.request().children().stream().anyMatch(c -> c.state() != RefundState.INIT)) {
             throw new CommonException(INVALID_STATE);
         }
-        var cursor = RefundRecoveryCursor.init(stored.request().id(), stored.plannedAt());
-        cursors.insert(cursor);
-        tasks.submit(TaskSubmission.scheduled(
-                TYPE, new RefundRecoveryKey(cursor.requestId(), cursor.generation()).bizId(), cursor.dueAt()));
+        for (var child : stored.request().children()) {
+            var cursor = RefundRecoveryCursor.init(child.id(), stored.plannedAt());
+            cursors.insert(cursor);
+            tasks.submit(TaskSubmission.scheduled(
+                    TYPE, new RefundRecoveryKey(cursor.refundId(), cursor.generation()).bizId(), cursor.dueAt()));
+        }
     }
 
     public RecoveryHandlingOutcome handle(TaskExecution task) {
@@ -86,13 +87,14 @@ public class RefundRecoveryService {
         var key = new RefundRecoveryKey(identity.subjectId(), identity.generation());
         var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
+        String requestId = locks.originalRequestId(key.refundId());
         boolean active = transactions.writeLocal(() -> {
-            var request = locks.request(key.requestId());
+            var request = locks.request(requestId);
             var cursor = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, cursor.position(), task.nextExecuteAt())) {
                 return false;
             }
-            if (terminal(request)) {
+            if (locks.refund(request, key.refundId()).terminal()) {
                 cursors.update(cursor, cursor.finish());
                 return false;
             }
@@ -103,20 +105,20 @@ public class RefundRecoveryService {
         }
         // Existing durable first-submit winner and original-request query logic own all channel side
         // effects.
-        execution.progress(key.requestId());
+        execution.progress(requestId, key.refundId());
         return transactions.writeLocal(() -> {
-            var request = locks.request(key.requestId());
+            var request = locks.request(requestId);
             var before = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, before.position(), task.nextExecuteAt())) {
                 return RecoveryHandlingOutcome.SKIPPED;
             }
-            if (terminal(request)) {
+            if (locks.refund(request, key.refundId()).terminal()) {
                 cursors.update(before, before.finish());
                 return RecoveryHandlingOutcome.COMPLETED;
             } else {
                 var nextAt = polling.nextAt(
                         TYPE,
-                        key.requestId(),
+                        key.refundId(),
                         before.generation(),
                         request.plannedAt(),
                         before.dueAt(),
@@ -126,19 +128,14 @@ public class RefundRecoveryService {
                 // Native task claims are not rescheduled while RUNNING; commit a distinct successor
                 // atomically.
                 tasks.submit(TaskSubmission.scheduled(
-                        TYPE, new RefundRecoveryKey(next.requestId(), next.generation()).bizId(), next.dueAt()));
+                        TYPE, new RefundRecoveryKey(next.refundId(), next.generation()).bizId(), next.dueAt()));
                 return RecoveryHandlingOutcome.CONTINUED;
             }
         });
     }
 
     private RefundRecoveryCursor cursor(RefundRecoveryKey key) {
-        var value = cursors.lock(key.requestId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        return value;
-    }
-
-    private boolean terminal(StoredRefundRequest request) {
-        return request.request().children().stream().allMatch(RefundOrder::terminal);
+        return cursors.lock(key.refundId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
     }
 
     private void writable() {

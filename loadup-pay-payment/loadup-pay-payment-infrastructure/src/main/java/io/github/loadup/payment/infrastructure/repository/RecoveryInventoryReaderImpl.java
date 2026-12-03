@@ -58,12 +58,18 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
             SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
             FROM payment_order WHERE deleted = FALSE AND state = 'UNKNOWN'
             """, args, mapper);
+        var closing = jdbc.query("""
+            SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
+            FROM payment_order WHERE deleted = FALSE AND state = 'CLOSING'
+            """, args, mapper);
         var refund = jdbc.query("""
             SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
             FROM refund_order WHERE deleted = FALSE AND state = 'UNKNOWN'
             """, args, mapper);
         return List.of(
-                cell(RecoveryInventoryCell.Kind.PAYMENT, collection), cell(RecoveryInventoryCell.Kind.REFUND, refund));
+                cell(RecoveryInventoryCell.Kind.PAYMENT, collection),
+                cell(RecoveryInventoryCell.Kind.REFUND, refund),
+                cell(RecoveryInventoryCell.Kind.PAYMENT_CLOSING, closing));
     }
 
     private RecoveryInventoryCell cell(RecoveryInventoryCell.Kind kind, List<RecoveryInventoryAggregate> rows) {

@@ -18,7 +18,6 @@ package io.github.loadup.payment.domain.model;
 import static io.github.loadup.commons.error.DomainViolation.Reason.CONFLICT;
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGUMENT;
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_STATE;
-import static io.github.loadup.commons.error.DomainViolation.Reason.OUTCOME_UNKNOWN;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.error.DomainViolation;
@@ -31,7 +30,6 @@ import io.github.loadup.payment.client.enums.RefundRequestState;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 public record RefundRequest(
@@ -56,7 +54,6 @@ public record RefundRequest(
         long total = 0;
         Set<String> ids = new HashSet<>();
         Set<String> payments = new HashSet<>();
-        boolean unfinishedSeen = false;
         for (var child : children) {
             require(
                     id.equals(child.refundRequestId())
@@ -64,12 +61,6 @@ public record RefundRequest(
                             && ids.add(child.id())
                             && payments.add(child.paymentId()),
                     CONFLICT);
-            if (unfinishedSeen) {
-                require(child.state() == RefundState.INIT, INVALID_STATE);
-            }
-            if (!child.terminal()) {
-                unfinishedSeen = true;
-            }
             total = Math.addExact(total, child.amount().getCent());
         }
         require(total == amount.getCent(), CONFLICT);
@@ -125,13 +116,6 @@ public record RefundRequest(
         return children.stream().filter(c -> c.state() == RefundState.UNKNOWN).count();
     }
 
-    /**
-     * List order is the frozen sequenceNo order; an unknown or running child blocks later children.
-     */
-    public Optional<RefundOrder> nextExecutable() {
-        return children.stream().filter(c -> !c.terminal()).findFirst().filter(c -> c.state() == RefundState.INIT);
-    }
-
     public RefundRequest apply(RefundOrder updated) {
         require(id.equals(updated.refundRequestId()), CONFLICT);
         var current = children.stream()
@@ -152,12 +136,6 @@ public record RefundRequest(
         }
         require(!current.terminal(), CONFLICT);
         require(updated.state() != RefundState.INIT, INVALID_STATE);
-        for (var child : children) {
-            if (child.id().equals(updated.id())) {
-                break;
-            }
-            require(child.terminal(), OUTCOME_UNKNOWN);
-        }
         var next = children.stream()
                 .map(c -> c.id().equals(updated.id()) ? updated : c)
                 .toList();

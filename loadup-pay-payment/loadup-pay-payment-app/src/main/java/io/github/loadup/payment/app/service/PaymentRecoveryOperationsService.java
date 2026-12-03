@@ -36,6 +36,7 @@ import io.github.loadup.components.task.TaskResultCodeEnum;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.converter.PaymentRecoveryOperationsConverter;
+import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
 import io.github.loadup.payment.app.port.FailedRecoveryTaskReader;
 import io.github.loadup.payment.app.security.PaymentActor;
@@ -55,7 +56,6 @@ import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
 import io.github.loadup.payment.domain.model.PaymentRecoveryKey;
 import io.github.loadup.payment.domain.model.PaymentRecoveryRetryReceipt;
-import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.RefundRecoveryKey;
 import jakarta.validation.Validator;
 import java.time.Clock;
@@ -242,6 +242,12 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     }
 
     private PaymentRecoveryInspection lockForRetry(PaymentRecoveryKind kind, String subject, long generation) {
+        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
+            if (!failedTasks.lockFinancialDelivery(subject)) {
+                throw new CommonException(NOT_FOUND);
+            }
+            return financialDelivery(subject, generation);
+        }
         final String orderId;
         final long cursorGeneration;
         final LocalDateTime dueAt;
@@ -271,20 +277,17 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                 completed = cursor.completed();
                 terminal = PaymentExecutionService.terminal(original.payment().state());
             }
-            case REFUND_REQUEST -> {
-                var original = refundLocks.request(subject);
-                if (!original.request().id().equals(subject)) {
-                    throw new CommonException(SNAPSHOT_INVALID);
-                }
+            case REFUND_CHILD -> {
+                var original = refundLocks.request(refundLocks.originalRequestId(subject));
                 var cursor = refundCursors.lock(subject).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                if (!cursor.requestId().equals(subject)) {
+                if (!cursor.refundId().equals(subject)) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 orderId = original.request().orderId();
                 cursorGeneration = cursor.generation();
                 dueAt = cursor.dueAt();
                 completed = cursor.completed();
-                terminal = original.request().children().stream().allMatch(RefundOrder::terminal);
+                terminal = refundLocks.refund(original, subject).terminal();
             }
             default -> throw new CommonException(INVALID_ARGUMENT);
         }
@@ -297,6 +300,9 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
      * multi-table view.
      */
     private PaymentRecoveryInspection readInspection(PaymentRecoveryKind kind, String subject, long generation) {
+        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
+            return financialDelivery(subject, generation);
+        }
         final RecoveryView view;
         switch (kind) {
             case COLLECTION -> {
@@ -312,10 +318,10 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                         cursor.completed(),
                         PaymentExecutionService.terminal(original.payment().state()));
             }
-            case REFUND_REQUEST -> {
-                var original = refunds.load(subject);
+            case REFUND_CHILD -> {
+                var original = refunds.load(refundLocks.originalRequestId(subject));
                 var cursor = refundCursors.find(subject).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                if (!subject.equals(original.request().id()) || !subject.equals(cursor.requestId())) {
+                if (!subject.equals(cursor.refundId())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 view = new RecoveryView(
@@ -323,11 +329,44 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                         cursor.generation(),
                         cursor.dueAt(),
                         cursor.completed(),
-                        original.request().children().stream().allMatch(RefundOrder::terminal));
+                        refundLocks.refund(original, subject).terminal());
             }
             default -> throw new CommonException(INVALID_ARGUMENT);
         }
         return inspection(kind, subject, generation, view);
+    }
+
+    private PaymentRecoveryInspection financialDelivery(String nativeTaskId, long generation) {
+        if (generation != 0) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
+        var task = tasks.find(nativeTaskId)
+                .filter(row -> PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES.contains(row.taskType()))
+                .orElseThrow(() -> new CommonException(NOT_FOUND));
+        if (!nativeTaskId.equals(task.id()) || task.payload() == null || task.nextExecuteAt() == null) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        String orderId;
+        try {
+            var envelope = JsonUtil.readTree(task.payload());
+            if (!"payment".equals(envelope.path("producer").asString())
+                    || !task.bizId().equals(envelope.path("deliveryId").asString())
+                    || envelope.path("schemaVersion").asInt() != 1) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            orderId = DomainChecks.id(envelope.path("data").path("orderId").asString());
+        } catch (RuntimeException invalid) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        boolean current = task.status() != TaskStatus.SUCCEEDED && task.status() != TaskStatus.CANCELLED;
+        return new PaymentRecoveryInspection(
+                PaymentRecoveryKind.FINANCIAL_DELIVERY,
+                nativeTaskId,
+                0,
+                orderId,
+                task,
+                current,
+                task.status() == TaskStatus.FAILED && !LocalDateTime.now(clock).isBefore(task.nextExecuteAt()));
     }
 
     private PaymentRecoveryInspection inspection(

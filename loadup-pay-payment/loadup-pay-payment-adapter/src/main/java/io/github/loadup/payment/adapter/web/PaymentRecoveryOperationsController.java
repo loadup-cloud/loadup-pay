@@ -46,7 +46,7 @@ public class PaymentRecoveryOperationsController {
     }
 
     @PostMapping("/failed")
-    @Operation(summary = "List current failed recovery tasks for unfinished payments or refund requests")
+    @Operation(summary = "List failed payment, child refund, or financial delivery tasks")
     public ResponseEntity<SuccessResponse<PaymentFailedRecoveryPageDTO>> failed(
             @Valid @RequestBody PaymentFailedRecoveryQuery query) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.failed(query)));

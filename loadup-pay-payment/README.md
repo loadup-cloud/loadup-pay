@@ -6,7 +6,7 @@ payment 拥有独立付款、attempt、退款、渠道绑定与路由事实。�
 
 - 内部 HTTP：安全输入、付款受理/查证/关闭、父订单围栏、attempt 启动、退款汇总和结算事实；主路径为 `/api/internal/v1/payment/operations/`，另有 captures/statements/verifications。见 client 架构。
 - 退款 HTTP：POST `/api/payment/refunds/create` 创建固定原路由退款计划或重放商户退款号；POST `/api/payment/refunds/detail` 查询当前认证商户的原退款请求与分配。
-- 运维 HTTP：POST `/api/payment/operations/recovery/tasks/detail` 检查原任务，`tasks/retry` 在准确观察前提下审计并重试 FAILED 任务；POST `/api/payment/operations/recovery/unknown/list` 查询租户范围内 UNKNOWN 付款/子退款。需要受信运维 SERVICE 及对应权限。
+- 运维 HTTP：POST `/api/payment/operations/recovery/tasks/detail` 检查原任务，`tasks/retry` 在准确观察前提下审计并重试 FAILED 任务；POST `/api/payment/operations/recovery/unknown/list` 查询 UNKNOWN 付款、待查证的 CLOSING 付款和 UNKNOWN 子退款。需要受信运维 SERVICE 及对应权限。
 - `ChannelBindingController`、`RoutingProfileController` 提供绑定/路由管理；`PaymentChannelCallbackController` 接收渠道通知。回调身份与原付款绑定必须校验，不能以公共回调路径替代验签。
 - 后置对账通过独立 `PaymentCaptureHttpService`、`PaymentStatementHttpService`、`PaymentVerificationHttpService` 提供封存快照、账单下载及只读查证，不直接执行差错资金处置。
 
@@ -20,7 +20,7 @@ payment 拥有独立付款、attempt、退款、渠道绑定与路由事实。�
 - 安全输入使用独立的 PKCS12 AES 密钥和单独配置的指纹键。Payment 启动时验证输入密钥的加解密能力。部署方式见 [Payment 密钥库](../deploy/config/README.md#payment-安全输入密钥库)。
 - Local Scheduler 默认每 30 秒扫描，Task 默认批量 100、最大 5 次、租约 5 分钟、失败重试间隔 1 分钟。业务正常轮询与 native 失败重试有不同语义。
 - 恢复 Bulkhead 按进程/渠道共享，默认并发 16、等待 0；首提不纳入恢复预算。
-- UNKNOWN 库存采样默认关闭，通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信租户范围显式启用。
+- 异常库存采样默认关闭，通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信租户范围显式启用。
 - `METRICS_ENABLED` 默认 false；监控部署见 [deploy](../deploy/README.md)。
 
 完整参数及默认值以 [应用配置](loadup-pay-payment-bootstrap/src/main/resources/application.yml) 为准。当前迁移位于 payment-infrastructure；共享组件迁移随实际依赖装配。
@@ -56,6 +56,6 @@ capture 明细使用平面 PageResponse；statement 字节经 JSON Base64 传输
 
 ### 失败恢复任务
 
-UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查询，提交 `kind`（`COLLECTION` 或 `REFUND_REQUEST`）、`limit`（1–100）和可选的 `afterTaskId`。下一页使用响应中的 `nextTaskId`。每页是单独的数据库快照，只返回当前代、业务仍未终结的原生 `FAILED` 任务。
+UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查询，提交 `kind`（`COLLECTION`、`REFUND_CHILD` 或 `FINANCIAL_DELIVERY`）、`limit`（1–100）和可选的 `afterTaskId`。下一页使用响应中的 `nextTaskId`。付款和子退款返回当前代、业务仍未终结的 `FAILED` 任务。资金投递返回允许重放的 `FAILED` 任务，即使付款或退款已经终结。
 
-`/detail` 查看单个任务。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。经 Admin 提交重试时，Payment 将已认证的 UPMS 操作员 ID 与原任务、请求键及决定同事务保存。同一操作员可重放原请求，其他操作员复用该请求键会收到幂等冲突。
+`/detail` 查看单个任务。子退款使用子退款 ID 作为 `subjectId`。资金投递使用原生任务 ID 作为 `subjectId`，`generation` 固定为 0，`businessKey` 为原投递 ID。`FINANCIAL_DELIVERY` 允许重排落账、额度结算、风控结果、退款额度恢复和退款费用投递。重试保留原始任务载荷及接收端幂等键。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。经 Admin 提交重试时，Payment 将已认证的 UPMS 操作员 ID 与原任务、请求键及决定同事务保存。同一操作员可重放原请求，其他操作员复用该请求键会收到幂等冲突。

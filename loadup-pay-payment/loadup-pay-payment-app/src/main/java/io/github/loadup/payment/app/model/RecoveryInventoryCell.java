@@ -61,6 +61,7 @@ public record RecoveryInventoryCell(
 
     public enum Kind {
         PAYMENT,
-        REFUND
+        REFUND,
+        PAYMENT_CLOSING
     }
 }

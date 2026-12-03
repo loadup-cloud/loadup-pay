@@ -21,11 +21,13 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.PAYMENT_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.payment.NoInteractionDTO;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentChannelInputConverter;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
-import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.Clock;
@@ -64,6 +66,20 @@ public class PaymentChannelRequestFactory {
     }
 
     public ChannelPaymentRequest create(PreparedChannelPayment prepared) {
+        return create(prepared, false);
+    }
+
+    public ChannelPaymentRequest createLocalAlipayH5(PreparedChannelPayment prepared) {
+        if (prepared == null
+                || prepared.identity().channel() != PaymentBrand.ALIPAY
+                || prepared.method() != PaymentMethod.H5
+                || prepared.preparedInputRef() != null) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
+        return create(prepared, true);
+    }
+
+    private ChannelPaymentRequest create(PreparedChannelPayment prepared, boolean localH5) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -75,11 +91,10 @@ public class PaymentChannelRequestFactory {
                     payments.find(prepared.identity().paymentId()).orElseThrow(() -> new CommonException(NOT_FOUND));
             var stored =
                     attempts.find(prepared.identity().attemptId()).orElseThrow(() -> new CommonException(NOT_FOUND));
-            var binding = PaymentExecutionBindings.submissionRequest(accepted, stored);
+            var binding = localH5
+                    ? PaymentExecutionBindings.observable(accepted, stored).requireActive()
+                    : PaymentExecutionBindings.submissionRequest(accepted, stored);
             var attempt = stored.attempt();
-            if (attempt.state() != PaymentAttemptState.SUBMITTING) {
-                throw new CommonException(INVALID_STATE);
-            }
             if (!attempt.identity().equals(prepared.identity())
                     || !attempt.amount().equals(prepared.amount())
                     || attempt.method() != prepared.method()
@@ -93,8 +108,10 @@ public class PaymentChannelRequestFactory {
             if (!clock.instant().isBefore(original.payableUntil().toInstant())) {
                 throw new CommonException(PAYMENT_EXPIRED);
             }
-            var input = inputs.openForAttempt(
-                    prepared.identity().paymentId(), prepared.identity().attemptId());
+            var input = localH5
+                    ? new NoInteractionDTO()
+                    : inputs.openForAttempt(
+                            prepared.identity().paymentId(), prepared.identity().attemptId());
             return converter.toRequest(prepared, original, converter.toInput(input));
         });
     }

@@ -80,6 +80,7 @@ import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
+import io.github.loadup.payment.domain.gateway.PaymentActionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
@@ -744,6 +745,28 @@ class PaymentResultPersistenceIT {
                 INVALID_STATE,
                 assertThrows(CommonException.class, () -> transactions.writeLocal(() -> inventory.read()))
                         .getResultCode());
+        transactions.writeLocal(() -> {
+            var current = payments.find(first.command().paymentId()).orElseThrow();
+            var next = updates.withPayment(current, current.payment().requestClose(), null);
+            changes.updatePayment(next, current.payment().version());
+            return true;
+        });
+        transactions.readSnapshot(() -> {
+            var view = unknowns.list(PaymentRecoveryKind.COLLECTION, new UnknownRecoveryWindow(null, null, null, 10));
+            var row = view.stream()
+                    .filter(item -> item.recordId().equals(first.command().paymentId()))
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals("CLOSING", row.state());
+            assertEquals(firstUnknownAt, row.firstUnknownAt());
+            var closing = inventory.read().stream()
+                    .filter(value -> value.kind() == RecoveryInventoryCell.Kind.PAYMENT_CLOSING)
+                    .findFirst()
+                    .orElseThrow();
+            assertEquals(1L, closing.unknownCount());
+            assertEquals(firstUnknownAt, closing.oldestUnknownAt());
+            return true;
+        });
         resultService.record(original);
         assertEquals(
                 firstUnknownAt,
@@ -823,7 +846,7 @@ class PaymentResultPersistenceIT {
                                 new UnknownRecoveryWindow(AT.minusNanos(1000), null, null, 10))
                         .isEmpty());
                 assertTrue(
-                        unknowns.list(PaymentRecoveryKind.REFUND_REQUEST, query).isEmpty());
+                        unknowns.list(PaymentRecoveryKind.REFUND_CHILD, query).isEmpty());
 
                 var original = remote.observations.get(first.attempt().attempt().id());
                 var committed = workers.submit(() -> resultService.record(original));
@@ -1348,6 +1371,11 @@ class PaymentResultPersistenceIT {
         @Bean
         PaymentSubmissionPreparation preparation(RemoteChannel remote) {
             return remote.preparation;
+        }
+
+        @Bean
+        PaymentActionGateway paymentActionGateway() {
+            return mock(PaymentActionGateway.class);
         }
 
         @Bean

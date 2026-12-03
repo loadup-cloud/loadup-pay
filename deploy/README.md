@@ -84,7 +84,8 @@ Collector 日志接入 Loki 是独立链路，当前仓库的 debug exporter 不
 
 [规则文件](payment-recovery-alerts.yml) 是独立 Prometheus groups/rules，非 Helm values 或 Kubernetes 清单；需后续显式通过
 rule_files 加载，当前没有修改现有监控 release。
-规则按本进程阈值、采样间隔及完整样本新鲜度判断 REVIEW/URGENT，旧/未初始化库存单独告警，不把缺失当零库存。默认仍需显式启用
+规则按本进程阈值、采样间隔及完整样本新鲜度判断 REVIEW/URGENT。
+`kind=payment_closing` 表示仍待查证的关单，和 UNKNOWN 付款、子退款使用同一分级阈值。旧/未初始化库存单独告警。默认仍需显式启用
 PAYMENT_RECOVERY_INVENTORY_ENABLED 和可信租户范围。
 指标来源、运营 API 及限制见 [分级查证](../loadup-pay-payment/ARCHITECTURE.md)。现有 Alertmanager 关闭，没有配置接收方或实际通知送达。
 [promtool 用例](payment-recovery-alerts-test.yml) 覆盖阈值与互斥、新鲜度/初始化、禁用和 target-down；可后续在 deploy 目录运行

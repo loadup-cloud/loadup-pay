@@ -18,7 +18,6 @@ package io.github.loadup.payment.domain;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.money.Money;
@@ -42,21 +41,20 @@ class RefundExecutionTest {
     }
 
     @Test
-    void unknownBlocksNextChildAndConfirmedFailureContinuesOnlyTheFixedPlan() {
+    void childrenCanSettleOutOfOrderWithoutChangingTheFixedPlan() {
         var first = child("r1", "p1", 300);
         var second = child("r2", "p2", 700);
         var request = RefundRequest.init(
                 "request", "order", "merchant", "refund-no", Money.ofMinor(1000, "CNY"), List.of(first, second));
         var unknown = first.recordOutcome(outcome("r1", 300, ChannelRefundOutcome.Kind.UNKNOWN));
         var waiting = request.apply(unknown);
-        assertTrue(waiting.nextExecutable().isEmpty());
-        assertThrows(
-                DomainViolation.class,
-                () -> waiting.apply(second.recordOutcome(outcome("r2", 700, ChannelRefundOutcome.Kind.SUCCEEDED))));
+        var secondPaid =
+                second.beginSubmission().recordOutcome(outcome("r2", 700, ChannelRefundOutcome.Kind.SUCCEEDED));
+        var continuing = waiting.apply(secondPaid);
+        assertEquals(RefundRequestState.PROCESSING, continuing.state());
+        assertEquals(List.of(unknown, secondPaid), continuing.children());
         var failed = unknown.recordOutcome(outcome("r1", 300, ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND));
-        var continuing = waiting.apply(failed);
-        assertEquals("r2", continuing.nextExecutable().orElseThrow().id());
-        var completed = continuing.apply(second.recordOutcome(outcome("r2", 700, ChannelRefundOutcome.Kind.SUCCEEDED)));
+        var completed = continuing.apply(failed);
         assertEquals(RefundRequestState.PARTIAL_SUCCEEDED, completed.state());
         assertEquals(700, completed.succeededMinor());
         assertEquals(300, completed.failedMinor());

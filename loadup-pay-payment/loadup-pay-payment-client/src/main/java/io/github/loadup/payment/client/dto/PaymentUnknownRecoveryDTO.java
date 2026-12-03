@@ -28,13 +28,17 @@ public record PaymentUnknownRecoveryDTO(
         @Schema(description = "Original payment id or individual child refund id; keyset tie breaker")
         String recordId,
 
-        @Schema(description = "Original payment id or refund REQUEST id; use with recoveryGeneration for task detail")
+        @Schema(description = "Original payment or child refund id; use with recoveryGeneration for task detail")
         String subjectId,
 
         String orderId,
         String payeeMerchantId,
         Money amount,
+        @Schema(description = "UNKNOWN or CLOSING") String state,
+
+        @Schema(description = "First unknown observation or start of unresolved closing")
         OffsetDateTime firstUnknownAt,
+
         long ageSeconds,
         PaymentRecoveryAttentionLevel attentionLevel,
         long rowVersion,

@@ -65,6 +65,11 @@ public class PaymentChannelGatewayImpl implements PaymentChannelGateway {
     }
 
     @Override
+    public ChannelPaymentSubmission restoreAlipayH5Action(PreparedChannelPayment payment) {
+        return channels.submit(context(payment.identity()), requests.createLocalAlipayH5(payment));
+    }
+
+    @Override
     public PaymentObservation query(ChannelPaymentTarget target) {
         return channels.query(context(target.identity()), target);
     }

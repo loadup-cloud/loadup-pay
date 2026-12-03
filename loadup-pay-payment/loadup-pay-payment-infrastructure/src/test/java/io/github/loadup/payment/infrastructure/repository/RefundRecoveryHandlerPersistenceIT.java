@@ -40,6 +40,7 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.JdbcTaskRepository;
 import io.github.loadup.components.task.TaskProperties;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
@@ -279,7 +280,8 @@ class RefundRecoveryHandlerPersistenceIT {
         var fixture = seedSubmittedRefund();
         try {
             faults.next.set(point);
-            assertThrows(IllegalStateException.class, () -> execution.progress(fixture.requestId()));
+            assertThrows(
+                    IllegalStateException.class, () -> execution.progress(fixture.requestId(), fixture.refundId()));
             assertNull(faults.next.get());
             assertSubmitted(fixture, db);
             assertRefundCounts(fixture, 0L, 0L, 8L);
@@ -293,7 +295,7 @@ class RefundRecoveryHandlerPersistenceIT {
             var receipt = resultService.record(original);
             assertEquals(RefundReceiptDisposition.APPLIED, receipt.disposition());
             assertEquals(receipt, resultService.record(original));
-            execution.progress(fixture.requestId());
+            execution.progress(fixture.requestId(), fixture.refundId());
             assertSucceeded(fixture, 2L, false, 1L, db);
             verify(remote.channels, times(2)).recoverRefund(eq(fixture.prepared()));
         } finally {
@@ -506,17 +508,17 @@ class RefundRecoveryHandlerPersistenceIT {
                 assertEquals(REFUND_MINOR, refund.nominalAmountMinor());
                 assertEquals(firstUnknownAt, refund.oldestUnknownAt());
                 var queue = unknowns.list(
-                        PaymentRecoveryKind.REFUND_REQUEST, new UnknownRecoveryWindow(firstUnknownAt, null, null, 10));
+                        PaymentRecoveryKind.REFUND_CHILD, new UnknownRecoveryWindow(firstUnknownAt, null, null, 10));
                 assertEquals(1, queue.size());
                 var child = queue.getFirst();
                 assertEquals(fixture.refundId(), child.recordId());
-                assertEquals(fixture.requestId(), child.subjectId());
+                assertEquals(fixture.refundId(), child.subjectId());
                 assertEquals(firstUnknownAt, child.firstUnknownAt());
                 assertEquals(REFUND_MINOR, child.amount().getCent());
                 assertEquals(0L, child.recoveryGeneration());
                 assertFalse(child.recoveryCompleted());
                 assertTrue(unknowns.list(
-                                PaymentRecoveryKind.REFUND_REQUEST,
+                                PaymentRecoveryKind.REFUND_CHILD,
                                 new UnknownRecoveryWindow(firstUnknownAt, child.firstUnknownAt(), child.recordId(), 10))
                         .isEmpty());
                 assertEquals(
@@ -543,7 +545,7 @@ class RefundRecoveryHandlerPersistenceIT {
                                 .findFirst()
                                 .orElseThrow());
                 assertTrue(unknowns.list(
-                                PaymentRecoveryKind.REFUND_REQUEST, new UnknownRecoveryWindow(now(), null, null, 10))
+                                PaymentRecoveryKind.REFUND_CHILD, new UnknownRecoveryWindow(now(), null, null, 10))
                         .isEmpty());
                 return true;
             });
@@ -751,7 +753,7 @@ class RefundRecoveryHandlerPersistenceIT {
         var nextAt = AT.plusSeconds(1);
         transactions.writeLocal(() -> {
             // Keep the old failed row to verify that only the current generation is projected.
-            var before = cursors.lock(fixture.requestId()).orElseThrow();
+            var before = cursors.lock(fixture.refundId()).orElseThrow();
             cursors.update(before, before.schedule(nextAt, 0));
             tasks.submit(TaskSubmission.scheduled(RefundRecoveryService.TYPE, currentBiz, nextAt));
             jdbc.update("""
@@ -773,18 +775,47 @@ class RefundRecoveryHandlerPersistenceIT {
             assertTrue(failedRecoveryTasks
                     .find(PaymentRecoveryKind.COLLECTION, null, 2, nextAt)
                     .isEmpty());
-            var rows = failedRecoveryTasks.find(PaymentRecoveryKind.REFUND_REQUEST, null, 2, nextAt);
+            var rows = failedRecoveryTasks.find(PaymentRecoveryKind.REFUND_CHILD, null, 2, nextAt);
             assertEquals(1, rows.size());
             var item = rows.getFirst();
-            assertEquals(fixture.requestId(), item.subjectId());
+            assertEquals(fixture.refundId(), item.subjectId());
             assertEquals(1, item.generation());
             assertEquals(currentBiz, item.task().bizId());
             assertTrue(item.retryable());
             assertTrue(failedRecoveryTasks
-                    .find(PaymentRecoveryKind.REFUND_REQUEST, item.task().id(), 2, nextAt)
+                    .find(PaymentRecoveryKind.REFUND_CHILD, item.task().id(), 2, nextAt)
                     .isEmpty());
             return true;
         });
+    }
+
+    @Test
+    void financialDeliveryInventoryAndRowLockExcludeOtherTasksAndPreserveThePayload() {
+        String payload = "{\"immutable\":true}";
+        var delivery = transactions.writeLocal(() -> {
+            String id = tasks.submit(new TaskSubmission(PaymentDeliveryRoutes.LIMIT, id("delivery"), payload, AT));
+            String other = tasks.submit(new TaskSubmission(PaymentDeliveryRoutes.REALTIME, id("view"), payload, AT));
+            jdbc.update(
+                    "UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts WHERE id IN (?, ?)", id, other);
+            assertFalse(failedRecoveryTasks.lockFinancialDelivery(other));
+            return id;
+        });
+        transactions.readSnapshot(() -> {
+            var list = failedRecoveryTasks.find(PaymentRecoveryKind.FINANCIAL_DELIVERY, null, 100, AT);
+            assertEquals(
+                    List.of(delivery),
+                    list.stream().map(item -> item.task().id()).toList());
+            assertTrue(list.getFirst().retryable());
+            return true;
+        });
+        transactions.writeLocal(() -> {
+            assertTrue(failedRecoveryTasks.lockFinancialDelivery(delivery));
+            tasks.retryFailed(delivery, "test-operator", "Replay original limit result");
+            return true;
+        });
+        var replay = tasks.find(delivery).orElseThrow();
+        assertEquals(TaskStatus.PENDING, replay.status());
+        assertEquals(payload, replay.payload());
     }
 
     private RefundFixture seedSubmittedRefund() {
@@ -1038,7 +1069,7 @@ class RefundRecoveryHandlerPersistenceIT {
 
     private void assertCursor(RefundFixture fixture, long generation, boolean completed) {
         transactions.readSnapshot(() -> {
-            var cursor = cursors.find(fixture.requestId()).orElseThrow();
+            var cursor = cursors.find(fixture.refundId()).orElseThrow();
             assertEquals(generation, cursor.generation());
             assertEquals(completed, cursor.completed());
             var task = tasks.find(RefundRecoveryService.TYPE, key(fixture, generation));
@@ -1075,7 +1106,7 @@ class RefundRecoveryHandlerPersistenceIT {
     }
 
     private String key(RefundFixture fixture, long generation) {
-        return new RefundRecoveryKey(fixture.requestId(), generation).bizId();
+        return new RefundRecoveryKey(fixture.refundId(), generation).bizId();
     }
 
     private LocalDateTime now() {

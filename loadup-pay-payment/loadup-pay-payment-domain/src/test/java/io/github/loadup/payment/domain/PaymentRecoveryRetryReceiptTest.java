@@ -52,10 +52,10 @@ class PaymentRecoveryRetryReceiptTest {
         assertEquals("RETRIED", receipt("COLLECTION", 0L, "RETRIED", at).result());
         assertEquals(
                 "NO_LONGER_NEEDED",
-                receipt("REFUND_REQUEST", 0L, "NO_LONGER_NEEDED", at).result());
+                receipt("REFUND_CHILD", 0L, "NO_LONGER_NEEDED", at).result());
         assertThrows(DomainViolation.class, () -> receipt("ORDER_DEADLINE", 0L, "RETRIED", at));
         assertThrows(DomainViolation.class, () -> receipt("COLLECTION", -1L, "RETRIED", at));
-        assertThrows(DomainViolation.class, () -> receipt("REFUND_REQUEST", 0L, "SUCCEEDED", at));
+        assertThrows(DomainViolation.class, () -> receipt("REFUND_CHILD", 0L, "SUCCEEDED", at));
         assertThrows(DomainViolation.class, () -> receipt("COLLECTION", 0L, "RETRIED", at.plusNanos(1)));
         assertFalse(receipt("COLLECTION", 0L, "RETRIED", at).toString().contains("Private audited reason"));
     }

@@ -31,6 +31,8 @@ import org.mapstruct.Mapping;
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRecoveryOperationsConverter {
     @Mapping(target = "nativeTaskId", source = "task.id")
+    @Mapping(target = "taskType", source = "task.taskType")
+    @Mapping(target = "businessKey", source = "task.bizId")
     @Mapping(target = "nativeStatus", source = "task.status")
     @Mapping(target = "attempts", source = "task.attempts")
     @Mapping(target = "maxAttempts", source = "task.maxAttempts")

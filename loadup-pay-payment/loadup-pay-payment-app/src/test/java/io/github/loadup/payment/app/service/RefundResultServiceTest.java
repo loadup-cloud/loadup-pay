@@ -192,9 +192,7 @@ class RefundResultServiceTest {
         assertEquals(0, capacity.get().reservedMinor());
         assertEquals(4000, capacity.get().succeededAmount().getCent());
         assertEquals(RefundState.SUCCEEDED, facts.get().child().refund().state());
-        assertEquals(
-                "refund2",
-                request.get().request().nextExecutable().orElseThrow().id());
+        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
         assertEquals(1000, request.get().request().succeededMinor());
         assertEquals(1, manager.commits);
         assertEquals(result.receiptId(), claim.get().receiptId());
@@ -218,11 +216,11 @@ class RefundResultServiceTest {
     }
 
     @Test
-    void unknownKeepsCapacityAndBlocksTheNextChildWhileAcceptedCannotRegressIt() {
+    void unknownKeepsItsOwnCapacityAndCannotRegressToAccepted() {
         service.record(observation(ChannelRefundOutcome.Kind.UNKNOWN, "unknown"));
         assertEquals(1000, capacity.get().reservedMinor());
         assertEquals(0, capacity.get().refundedMinor());
-        assertTrue(request.get().request().nextExecutable().isEmpty());
+        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
         assertEquals(1, request.get().request().unknownCount());
         assertEquals(
                 IGNORED,
@@ -237,9 +235,7 @@ class RefundResultServiceTest {
         assertEquals(0, capacity.get().reservedMinor());
         assertEquals(0, capacity.get().refundedMinor());
         assertEquals(1000, request.get().request().failedMinor());
-        assertEquals(
-                "refund2",
-                request.get().request().nextExecutable().orElseThrow().id());
+        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
         assertEquals(
                 CONFLICT,
                 service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "late-success"))

@@ -18,9 +18,9 @@ package io.github.loadup.payment.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 
 /** Typed refund continuation identity; canonical parsing belongs to the module-local protocol. */
-public record RefundRecoveryKey(String requestId, long generation) {
+public record RefundRecoveryKey(String refundId, long generation) {
     public RefundRecoveryKey {
-        new RecoveryTaskKey(requestId, generation);
+        new RecoveryTaskKey(refundId, generation);
     }
 
     public static RefundRecoveryKey parse(String value) {
@@ -29,7 +29,7 @@ public record RefundRecoveryKey(String requestId, long generation) {
     }
 
     public RecoveryTaskKey taskKey() {
-        return new RecoveryTaskKey(requestId, generation);
+        return new RecoveryTaskKey(refundId, generation);
     }
 
     public String bizId() {

@@ -72,7 +72,7 @@ CREATE TABLE payment_order
     PRIMARY KEY (id),
     CHECK (amount_minor > 0 AND currency = 'CNY'),
     CHECK (state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'CLOSING', 'SUCCEEDED', 'FAILED', 'CLOSED')),
-    CHECK (state <> 'UNKNOWN' OR first_unknown_at IS NOT NULL),
+    CHECK (state NOT IN ('UNKNOWN', 'CLOSING') OR first_unknown_at IS NOT NULL),
     CHECK ((state = 'SUCCEEDED' AND successful_attempt_id IS NOT NULL AND active_attempt_id IS NOT NULL AND
             active_attempt_id = successful_attempt_id)
         OR (state <> 'SUCCEEDED' AND successful_attempt_id IS NULL)),
@@ -694,7 +694,7 @@ CREATE TABLE payment_recovery_retry_receipt
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     CHECK (NOT deleted AND generation >= 0 AND expected_attempts > 0),
-    CHECK (kind IN ('COLLECTION', 'REFUND_REQUEST')),
+    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 );
 

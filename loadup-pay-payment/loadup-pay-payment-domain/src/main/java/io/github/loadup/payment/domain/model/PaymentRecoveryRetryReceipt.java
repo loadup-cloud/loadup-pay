@@ -66,7 +66,11 @@ public record PaymentRecoveryRetryReceipt(
                         && generation >= 0
                         && expectedAttempts > 0,
                 INVALID_ARGUMENT);
-        require(kind != null && Set.of("COLLECTION", "REFUND_REQUEST").contains(kind), INVALID_ARGUMENT);
+        require(
+                kind != null
+                        && Set.of("COLLECTION", "REFUND_CHILD", "FINANCIAL_DELIVERY")
+                                .contains(kind),
+                INVALID_ARGUMENT);
         require(result != null && Set.of("RETRIED", "NO_LONGER_NEEDED").contains(result), INVALID_ARGUMENT);
         for (var time : List.of(expectedNextExecuteAt, acceptedAt)) {
             require(time.getNano() % 1000 == 0 && time.getYear() >= 1970 && time.getYear() <= 9998, INVALID_ARGUMENT);

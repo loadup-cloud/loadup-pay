@@ -62,22 +62,23 @@ public class UnknownRecoveryReaderImpl implements UnknownRecoveryReader {
         String base = switch (kind) {
             case COLLECTION -> """
                         SELECT p.id AS record_id, p.id AS subject_id, p.order_id, p.payee_merchant_id,
-                               p.amount_minor, p.currency, p.first_unknown_at, p.row_version,
+                               p.amount_minor, p.currency, p.state, p.first_unknown_at, p.row_version,
                                c.generation AS recovery_generation, c.completed AS recovery_completed
                         FROM payment_order p LEFT JOIN payment_recovery_cursor c
                           ON c.id = p.id AND c.deleted = FALSE
-                        WHERE p.deleted = FALSE AND p.state = 'UNKNOWN'
+                        WHERE p.deleted = FALSE AND p.state IN ('UNKNOWN', 'CLOSING')
                         """;
-            case REFUND_REQUEST -> """
-                        SELECT p.id AS record_id, p.refund_request_id AS subject_id, r.order_id, r.payee_merchant_id,
-                               p.amount_minor, p.currency, p.first_unknown_at, p.row_version,
+            case REFUND_CHILD -> """
+                        SELECT p.id AS record_id, p.id AS subject_id, r.order_id, r.payee_merchant_id,
+                               p.amount_minor, p.currency, p.state, p.first_unknown_at, p.row_version,
                                c.generation AS recovery_generation, c.completed AS recovery_completed
                         FROM refund_order p LEFT JOIN refund_request r
                           ON r.id = p.refund_request_id AND r.deleted = FALSE
                         LEFT JOIN refund_recovery_cursor c
-                          ON c.id = p.refund_request_id AND c.deleted = FALSE
+                          ON c.id = p.id AND c.deleted = FALSE
                         WHERE p.deleted = FALSE AND p.state = 'UNKNOWN'
                         """;
+            case FINANCIAL_DELIVERY -> throw new CommonException(INVALID_ARGUMENT);
         };
         var sql = new StringBuilder(base);
         if (window.cutoff() != null) {

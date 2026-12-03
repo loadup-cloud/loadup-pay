@@ -50,7 +50,7 @@ public class PaymentRecoveryManagementController {
 
     @PostMapping("/failed")
     @PreAuthorize("hasAuthority('pay:payment:recovery:read')")
-    @Operation(summary = "List current failed payment or refund recovery tasks")
+    @Operation(summary = "List failed payment, child refund, or financial delivery tasks")
     public ResponseEntity<SuccessResponse<PaymentFailedRecoveryPageDTO>> failed(
             @Valid @RequestBody PaymentFailedRecoveryQuery query) {
         var result = responses.required(() -> payment.failed(query));

@@ -34,6 +34,9 @@ public interface PaymentChannelGateway {
 
     ChannelPaymentSubmission submit(PreparedChannelPayment payment);
 
+    /** Rebuilds only the local signed Alipay H5 URL for an existing attempt. */
+    ChannelPaymentSubmission restoreAlipayH5Action(PreparedChannelPayment payment);
+
     PaymentObservation query(ChannelPaymentTarget target);
 
     /** Read-only channel recovery; an original attempt snapshot never grants another submission. */

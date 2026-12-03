@@ -48,8 +48,8 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
     }
 
     @Override
-    public Optional<RefundRecoveryCursor> find(String requestId) {
-        var row = row(requestId, false);
+    public Optional<RefundRecoveryCursor> find(String refundId) {
+        var row = row(refundId, false);
         try {
             return Optional.ofNullable(row).map(converter::toDomain);
         } catch (RuntimeException corrupt) {
@@ -58,9 +58,9 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
     }
 
     @Override
-    public Optional<RefundRecoveryCursor> lock(String requestId) {
+    public Optional<RefundRecoveryCursor> lock(String refundId) {
         writable();
-        var row = row(requestId, true);
+        var row = row(refundId, true);
         try {
             return Optional.ofNullable(row).map(converter::toDomain);
         } catch (RuntimeException corrupt) {
@@ -96,12 +96,12 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
                 && before.generation() != Long.MAX_VALUE
                 && after.generation() == before.generation() + 1
                 && after.dueAt().isAfter(before.dueAt());
-        if (!before.requestId().equals(after.requestId()) || (!completed && !rescheduled)) {
+        if (!before.refundId().equals(after.refundId()) || (!completed && !rescheduled)) {
             throw new CommonException(INVALID_STATE);
         }
 
         var args = new MapSqlParameterSource()
-                .addValue("id", before.requestId())
+                .addValue("id", before.refundId())
                 .addValue("expected", before.generation())
                 .addValue("generation", after.generation())
                 .addValue("due", after.dueAt())
@@ -117,8 +117,8 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
         }
     }
 
-    private RefundRecoveryCursorDO row(String requestId, boolean lock) {
-        var args = new MapSqlParameterSource().addValue("id", requestId);
+    private RefundRecoveryCursorDO row(String refundId, boolean lock) {
+        var args = new MapSqlParameterSource().addValue("id", refundId);
         return jdbc
                 .query(
                         "SELECT id, created_at, updated_at, generation, due_at, completed "

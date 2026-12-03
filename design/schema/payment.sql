@@ -58,6 +58,7 @@ CREATE TABLE payment_order
     successful_attempt_id VARCHAR(64) NULL,
     limit_operation_id    VARCHAR(64) NOT NULL,
     initiated_at          DATETIME(6) NOT NULL,
+    first_unknown_at      DATETIME(6) NULL,
     succeeded_at          DATETIME(6) NULL,
     terminal_evidence_id  VARCHAR(64) NULL,
     order_terms           JSON        NOT NULL,
@@ -67,7 +68,8 @@ CREATE TABLE payment_order
     UNIQUE KEY uk_payment_limit_op (limit_operation_id),
     KEY                   ix_payment_order(order_id, id),
     KEY                   ix_payment_payee_page(payee_merchant_id, created_at, id),
-    CHECK (amount_minor > 0)
+    CHECK (amount_minor > 0),
+    CHECK (state NOT IN ('UNKNOWN', 'CLOSING') OR first_unknown_at IS NOT NULL)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_bin;
@@ -425,7 +427,7 @@ CREATE TABLE payment_recovery_retry_receipt
     UNIQUE KEY uk_payment_recovery_retry (caller_scope_hash, request_key),
     KEY                      ix_payment_recovery_retry_order(order_id, accepted_at),
     CHECK (deleted = 0 AND generation >= 0 AND expected_attempts > 0),
-    CHECK (kind IN ('COLLECTION', 'REFUND_REQUEST')),
+    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4

@@ -30,7 +30,7 @@ import java.time.OffsetDateTime;
 public record PaymentRecoveryRetryCommand(
         @Schema(description = "Allow-listed payment recovery task kind") @NotNull PaymentRecoveryKind kind,
 
-        @Schema(description = "Original payment id for COLLECTION, or original refund request id for REFUND_REQUEST")
+        @Schema(description = "Payment id, child refund id, or native task id for FINANCIAL_DELIVERY")
         @NotBlank @Size(max = 64) String subjectId,
 
         @Schema(description = "Observed original recovery generation") @NotNull @PositiveOrZero Long generation,

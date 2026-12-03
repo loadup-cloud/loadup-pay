@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.dispatch;
 
 import io.github.loadup.contracts.event.BusinessEventTypes;
+import java.util.Set;
 
 /** Persisted target queue routes, deliberately independent of EventEnvelope.eventType. */
 public final class PaymentDeliveryRoutes {
@@ -28,6 +29,8 @@ public final class PaymentDeliveryRoutes {
     public static final String REFUND_FEE = "pay.payment.refund.fee.v1";
     public static final String REFUND_LIMIT = "pay.payment.refund.limit.v1";
     public static final String REFUND_MERCHANT = "pay.payment.refund.merchant.v1";
+
+    public static final Set<String> FINANCIAL_REPLAY_ROUTES = Set.of(ACQUIRE, LIMIT, RISK, REFUND_LIMIT, REFUND_FEE);
 
     private PaymentDeliveryRoutes() {}
 

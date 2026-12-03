@@ -24,28 +24,28 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /** Only business continuation identity; scheduling claims and leases belong to TaskExecution. */
-public record RefundRecoveryCursor(String requestId, long generation, LocalDateTime dueAt, boolean completed) {
+public record RefundRecoveryCursor(String refundId, long generation, LocalDateTime dueAt, boolean completed) {
     public RefundRecoveryCursor {
-        DomainChecks.id(requestId);
+        DomainChecks.id(refundId);
         Objects.requireNonNull(dueAt);
         require(generation >= 0, INVALID_ARGUMENT);
     }
 
-    public static RefundRecoveryCursor init(String requestId, LocalDateTime dueAt) {
-        return new RefundRecoveryCursor(requestId, 0, dueAt, false);
+    public static RefundRecoveryCursor init(String refundId, LocalDateTime dueAt) {
+        return new RefundRecoveryCursor(refundId, 0, dueAt, false);
     }
 
     public RecoveryPosition position() {
-        return new RecoveryPosition(requestId, generation, dueAt, completed);
+        return new RecoveryPosition(refundId, generation, dueAt, completed);
     }
 
     public RefundRecoveryCursor schedule(LocalDateTime nextAt, long expectedGeneration) {
         var next = position().schedule(nextAt, expectedGeneration);
-        return new RefundRecoveryCursor(requestId, next.generation(), next.dueAt(), next.completed());
+        return new RefundRecoveryCursor(refundId, next.generation(), next.dueAt(), next.completed());
     }
 
     public RefundRecoveryCursor finish() {
-        return completed ? this : new RefundRecoveryCursor(requestId, generation, dueAt, true);
+        return completed ? this : new RefundRecoveryCursor(refundId, generation, dueAt, true);
     }
 
     @Override

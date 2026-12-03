@@ -73,16 +73,17 @@ public class RefundExecutionService {
         this.projections = projections;
     }
 
-    public void progress(String requestId) {
+    public void progress(String requestId, String refundId) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         DomainChecks.id(requestId);
+        DomainChecks.id(refundId);
         var channel = channels.getIfAvailable();
         if (channel == null) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        var work = transactions.writeLocal(() -> prepare(requestId, channel));
+        var work = transactions.writeLocal(() -> prepare(requestId, refundId, channel));
         if (work.isEmpty()) {
             return;
         }
@@ -113,24 +114,22 @@ public class RefundExecutionService {
         }
     }
 
-    private Optional<RefundExecutionWork> prepare(String requestId, PaymentChannelGateway channel) {
+    private Optional<RefundExecutionWork> prepare(String requestId, String refundId, PaymentChannelGateway channel) {
         var stored = locks.request(requestId);
-        var first = stored.allocations().stream()
-                .filter(c -> !c.refund().terminal())
-                .findFirst();
-        if (first.isEmpty()) {
+        var locked = locks.child(stored, refundId);
+        var current = locked.child().child().refund();
+        if (current.terminal()) {
             return Optional.empty();
         }
-        var locked = locks.child(stored, first.get().refund().id());
         var prepared = converter.toPrepared(locked.child().child(), locked.capacity());
         // Strictly a local registry lookup. Capability checks must not load credentials or make network
         // requests.
         if (!channel.canRefund(prepared)) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        boolean winner = first.get().refund().state() == RefundState.INIT;
+        boolean winner = current.state() == RefundState.INIT;
         if (winner) {
-            var started = first.get().refund().beginSubmission();
+            var started = current.beginSubmission();
             var change = new RefundProgressChange(
                     locked.child(),
                     started,

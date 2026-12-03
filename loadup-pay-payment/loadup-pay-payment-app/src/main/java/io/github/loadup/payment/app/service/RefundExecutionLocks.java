@@ -28,6 +28,7 @@ import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.gateway.RefundResultGateway;
 import io.github.loadup.payment.domain.model.GateState;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
+import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import org.springframework.stereotype.Component;
 
@@ -50,6 +51,17 @@ public class RefundExecutionLocks {
         this.payments = payments;
         this.collections = collections;
         this.attempts = attempts;
+    }
+
+    public String originalRequestId(String refundId) {
+        return results.requestId(refundId).orElseThrow(() -> new CommonException(NOT_FOUND));
+    }
+
+    public RefundOrder refund(StoredRefundRequest request, String refundId) {
+        return request.request().children().stream()
+                .filter(child -> child.id().equals(refundId))
+                .findFirst()
+                .orElseThrow(() -> new CommonException(NOT_FOUND));
     }
 
     public StoredRefundRequest request(String requestId) {
