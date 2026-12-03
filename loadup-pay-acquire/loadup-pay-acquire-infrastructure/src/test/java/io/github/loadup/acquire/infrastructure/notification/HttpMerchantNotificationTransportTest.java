@@ -167,6 +167,7 @@ class HttpMerchantNotificationTransportTest {
                 BODY,
                 digest(BODY_BYTES),
                 policy,
+                NOW,
                 NOW);
         String route;
         try {

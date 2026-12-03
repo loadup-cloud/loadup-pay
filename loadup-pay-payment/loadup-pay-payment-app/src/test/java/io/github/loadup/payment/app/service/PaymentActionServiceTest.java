@@ -142,6 +142,7 @@ class PaymentActionServiceTest {
                 template.executionPermitHash(),
                 template.preparedAt(),
                 template.submissionStartedAt(),
+                template.riskConsultationStarted(),
                 template.rowVersion());
         var acceptance = AttemptFixtures.accepted(true);
         var locked = locked(acceptance.payment(), AttemptFixtures.gate(true), AttemptFixtures.gate(false));
@@ -242,6 +243,7 @@ class PaymentActionServiceTest {
                 source.executionPermitHash(),
                 source.preparedAt(),
                 source.submissionStartedAt(),
+                source.riskConsultationStarted(),
                 source.rowVersion());
     }
 

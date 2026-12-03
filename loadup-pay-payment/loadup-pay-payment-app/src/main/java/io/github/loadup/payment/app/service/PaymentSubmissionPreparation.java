@@ -136,16 +136,16 @@ public class PaymentSubmissionPreparation {
             }
             PaymentExecutionBindings.submittable(accepted, stored);
             var original = codec.decode(accepted);
-            var decision = risk.consult(converter.toConsultation(accepted, stored));
+            var decision = consult(accepted, attemptId);
             if (decision == null) {
-                throw new CommonException(DEPENDENCY_UNAVAILABLE);
+                return Optional.empty();
             }
             if (decision.decision() == RiskDecisionType.DENY) {
-                rejectUnsubmitted(accepted, attemptId, decision);
+                rejectUnsubmitted(accepted, attemptId);
                 return Optional.empty();
             }
             if (!clock.instant().isBefore(original.payableUntil().toInstant())) {
-                rejectUnsubmitted(accepted, attemptId, decision);
+                rejectUnsubmitted(accepted, attemptId);
                 throw new CommonException(PAYMENT_EXPIRED);
             }
             try {
@@ -157,7 +157,7 @@ public class PaymentSubmissionPreparation {
                         || code == ChannelResultCodeEnum.INVALID_ARGUMENT
                         || code == ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY
                         || code == ChannelResultCodeEnum.CHANNEL_BINDING_MISMATCH) {
-                    rejectUnsubmitted(accepted, attemptId, decision);
+                    rejectUnsubmitted(accepted, attemptId);
                 }
                 throw rejected;
             }
@@ -176,7 +176,7 @@ public class PaymentSubmissionPreparation {
                 if (rejected.getResultCode() == LIMIT_EXCEEDED
                         || rejected.getResultCode() == LIMIT_RESERVATION_EXPIRED
                         || rejected.getResultCode() == EXECUTION_FENCED) {
-                    rejectUnsubmitted(accepted, attemptId, decision);
+                    rejectUnsubmitted(accepted, attemptId);
                 }
                 throw rejected;
             }
@@ -194,14 +194,15 @@ public class PaymentSubmissionPreparation {
                         throw new CommonException(PAYMENT_EXPIRED);
                     }
                     inputs.bindToAttempt(locked.payment(), attemptId, now());
-                    var started = current.beginSubmission(permit.executionEpoch(), permitHash, decision, now());
+                    var started =
+                            current.beginSubmission(permit.executionEpoch(), permitHash, current.riskDecision(), now());
                     attempts.update(started, current.rowVersion());
                     return Optional.of(
                             new PaymentSubmissionTicket(paymentId, attemptId, converter.toPrepared(started)));
                 });
             } catch (CommonException rejected) {
                 if (rejected.getResultCode() == INPUT_EXPIRED || rejected.getResultCode() == PAYMENT_EXPIRED) {
-                    rejectUnsubmitted(accepted, attemptId, decision);
+                    rejectUnsubmitted(accepted, attemptId);
                 }
                 throw rejected;
             }
@@ -256,7 +257,55 @@ public class PaymentSubmissionPreparation {
                 original.preparedInputRef());
     }
 
-    private void rejectUnsubmitted(StoredPaymentAcceptance original, String attemptId, RiskDecision decision) {
+    private RiskDecision consult(StoredPaymentAcceptance accepted, String attemptId) {
+        var registered = transactions.writeLocal(() -> {
+            var locked = locks.lock(accepted.payment().id(), accepted.callerServiceId());
+            var current = attempts.lock(attemptId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+            requireBinding(locked.payment(), current);
+            if (current.attempt().state() != PaymentAttemptState.INIT) {
+                return current;
+            }
+            PaymentExecutionBindings.submittableContext(locked, current);
+            if (current.riskConsultationStarted()) {
+                return current;
+            }
+            var started = current.startRiskConsultation();
+            attempts.update(started, current.rowVersion());
+            return started;
+        });
+        if (registered.attempt().state() != PaymentAttemptState.INIT) {
+            return null;
+        }
+        if (registered.riskDecision() != null) {
+            return registered.riskDecision();
+        }
+        var decision = risk.consult(converter.toConsultation(accepted, registered));
+        if (decision == null) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return transactions
+                .writeLocal(() -> {
+                    var locked = locks.lock(accepted.payment().id(), accepted.callerServiceId());
+                    var current = attempts.lock(attemptId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+                    requireBinding(locked.payment(), current);
+                    if (current.attempt().state() != PaymentAttemptState.INIT
+                            || locked.payment().payment().state() != PaymentState.PROCESSING) {
+                        return Optional.<RiskDecision>empty();
+                    }
+                    PaymentExecutionBindings.submittableContext(locked, current);
+                    if (current.riskDecision() == null) {
+                        attempts.update(current.recordRiskDecision(decision), current.rowVersion());
+                        return Optional.of(decision);
+                    }
+                    if (!current.riskDecision().equals(decision)) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    return Optional.of(current.riskDecision());
+                })
+                .orElse(null);
+    }
+
+    private void rejectUnsubmitted(StoredPaymentAcceptance original, String attemptId) {
         transactions.writeLocal(() -> {
             var locked = locks.lock(original.payment().id(), original.callerServiceId());
             var current = attempts.lock(attemptId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
@@ -276,7 +325,7 @@ public class PaymentSubmissionPreparation {
                         gate, gate.gate().fence(Math.max(1, gate.gate().fenceEpoch())));
                 changes.updateGate(fenced, gate.rowVersion());
             }
-            var closed = current.closeBeforeSubmission(evidence, decision);
+            var closed = current.closeBeforeSubmission(evidence);
             attempts.update(closed, current.rowVersion());
             var proof = new NoCollectionEvidence(evidence, order.id(), true);
             var failed = order.state() == PaymentState.CLOSING ? order.close(proof) : order.fail(proof);

@@ -43,7 +43,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
     private static final String COLUMNS = "id, created_at, updated_at, payment_id, attempt_no, amount_minor, currency,"
             + " binding_revision_id, channel, access_mode, account_scope_hash, method, channel_request_no, state,"
             + " execution_epoch, no_collection_evidence_id, limit_operation_id, caller_service_id, request_key,"
-            + " request_digest, payment_request_digest, prepared_input_ref, risk_decision, risk_reason,"
+            + " request_digest, payment_request_digest, prepared_input_ref, risk_consultation_started, risk_decision, risk_reason,"
             + " risk_consultation_ref, execution_permit_hash, prepared_at, submission_started_at, row_version";
     private final NamedParameterJdbcTemplate jdbc;
     private final ChannelBindingGateway bindings;
@@ -151,11 +151,11 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
                 amount_minor, currency, binding_revision_id, channel, access_mode, account_scope_hash, method,
                 channel_request_no, state, execution_epoch, no_collection_evidence_id, limit_operation_id,
                 caller_service_id, request_key, request_digest, payment_request_digest, prepared_input_ref,
-                risk_decision, risk_reason, risk_consultation_ref, execution_permit_hash, prepared_at, submission_started_at, row_version)
+                risk_consultation_started, risk_decision, risk_reason, risk_consultation_ref, execution_permit_hash, prepared_at, submission_started_at, row_version)
             VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptNo, :amountMinor, :currency,
                 :bindingRevisionId, :channel, :accessMode, :accountScopeHash, :method, :channelRequestNo, :state,
                 :executionEpoch, :noCollectionEvidenceId, :limitOperationId, :callerServiceId, :requestKey, :requestDigest,
-                :paymentRequestDigest, :preparedInputRef, :riskDecision, :riskReason, :riskConsultationRef,
+                :paymentRequestDigest, :preparedInputRef, :riskConsultationStarted, :riskDecision, :riskReason, :riskConsultationRef,
                 :executionPermitHash, :preparedAt, :submissionStartedAt, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -180,6 +180,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
                 .addValue("state", row.getState())
                 .addValue("epoch", row.getExecutionEpoch())
                 .addValue("evidence", row.getNoCollectionEvidenceId())
+                .addValue("consultationStarted", row.isRiskConsultationStarted())
                 .addValue("decision", row.getRiskDecision())
                 .addValue("reason", row.getRiskReason())
                 .addValue("consultation", row.getRiskConsultationRef())
@@ -189,7 +190,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
             UPDATE payment_attempt SET state = :state, execution_epoch = :epoch, no_collection_evidence_id = :evidence,
-                risk_decision = :decision, risk_reason = :reason, risk_consultation_ref = :consultation,
+                risk_consultation_started = :consultationStarted, risk_decision = :decision, risk_reason = :reason, risk_consultation_ref = :consultation,
                 execution_permit_hash = :permit, submission_started_at = :started, row_version = :version, updated_at = :updated
             WHERE id = :id AND payment_id = :payment AND row_version = :expected AND deleted = FALSE
             """, args);

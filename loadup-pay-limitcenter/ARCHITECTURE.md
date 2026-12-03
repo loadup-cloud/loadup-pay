@@ -53,7 +53,7 @@ LIMIT_CONCURRENT_UPDATE，调用方以相同意图重试。
 
 同一 operationId/paymentId 唯一；重复请求逐项核对付款、订单、商户、金额/币种、policyId/version/hash、原
 initiatedAt、requestDigest 与调用服务。相同请求返回已存 reservation，不重复占额或刷新过期时间。预占有效期默认首次成功建单时间加120秒，可配置1至86400秒；该值用于
-BeginExecution 门禁；当前提供显式 expire 入口，自动扫描器尚待接入。FENCED gate 不得被迟到 Reserve 重新打开。
+BeginExecution 门禁，并由 LimitCenter 自动回收超期预占。FENCED gate 不得被迟到 Reserve 重新打开。
 
 compiled_rules 使用 TEXT 保存并校验完整 payload，诊断中隐藏；表、约束及组件快照以本应用迁移为准。
 
@@ -83,7 +83,7 @@ Reserve只返回原终态；新付款须使用新的权威payment/operation。
 
 Begin 在过期边界返回 LIMIT_RESERVATION_EXPIRED，不在抛异常的事务中偷偷释放；调用方可显式 expire 并确认
 EXPIRED。不存在的operation返回 NOT_FOUND，不等于持久无扣款证明，也不替代后续 Release-before-Reserve 的 FENCED tombstone
-协议。自动过期扫描、到期事件/历史与 payment 释放订单占用联动仍待后续实施。
+协议。LimitCenter 定时分页扫描到期的 RESERVED，逐笔持有原 operation_gate 锁复核状态并释放额度。默认每 15 秒执行，可用 `LIMITCENTER_EXPIRY_CRON` 调整。付款终态与订单占用仍由各自的结算流程处理。
 
 ## 付款终态确认与安全释放
 
@@ -133,7 +133,7 @@ bucket CAS、item restored 高水位和 `limit_refund_receipt` 同事务保存�
 
 ## 能力限制与待验收
 
-不支持父商户共享桶、规则身份/历法迁移、跨 attempt 安全替换或自动过期扫描；显式 expire 不释放 EXECUTING。confirm 的 succeededAt 只保留来源元数据，归桶取原 initiatedAt。
+不支持父商户共享桶、规则身份/历法迁移或跨 attempt 安全替换；显式 expire 不释放 EXECUTING。confirm 的 succeededAt 只保留来源元数据，归桶取原 initiatedAt。
 
 待验收：激活/预占竞争、全桶原子回滚、许可签名及旧键重放、Release-before-Reserve 围栏、权威事实查询与退款高水位幂等；不能用内存事务夹具替代真实数据库证明。
 

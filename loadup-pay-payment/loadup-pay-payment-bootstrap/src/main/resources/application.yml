@@ -115,13 +115,22 @@ loadup:
       registrations:
         acquire:
           scopes:
-            - internal
+            - pay:acquire:payment:outcome
+            - pay:acquire:fee:refund
+            - pay:acquire:refund:notification
         limitcenter:
           scopes:
-            - internal
+            - pay:limit:reserve
+            - pay:limit:execute
+            - pay:limit:verify
+            - pay:limit:confirm
+            - pay:limit:release
+            - pay:limit:refund:restore
         realtime:
           scopes:
-            - internal
+            - pay:realtime:projection:payment
+            - pay:realtime:projection:refund
+            - pay:realtime:projection:refund-summary
     resource-server:
       enabled: true
       permit-all:

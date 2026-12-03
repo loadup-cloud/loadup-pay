@@ -258,7 +258,7 @@ public class PaymentExecutionService {
                 if (neverSubmitted) {
                     evidence = ids.generate();
                     if (stored != null) {
-                        attempts.update(stored.closeBeforeSubmission(evidence, null), stored.rowVersion());
+                        attempts.update(stored.closeBeforeSubmission(evidence), stored.rowVersion());
                     }
                 } else if (unexposedH5 && closing) {
                     evidence = ids.generate();

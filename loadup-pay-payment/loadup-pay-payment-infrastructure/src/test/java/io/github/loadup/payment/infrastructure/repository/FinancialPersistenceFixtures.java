@@ -149,6 +149,7 @@ final class FinancialPersistenceFixtures {
                 null,
                 AT,
                 null,
+                false,
                 0L);
         var aggregate = PaymentOrder.init(
                         payment, order, command.allocationId(), merchant, attempt.amount(), operation, AT)

@@ -314,7 +314,7 @@ class FinancialPersistenceIT {
             var persisted = attempts.find(fixture.attempt().attempt().id()).orElseThrow();
             assertEquals(PaymentAttemptState.SUBMITTING, persisted.attempt().state());
             assertEquals(1L, persisted.attempt().executionEpoch());
-            assertEquals(1L, persisted.rowVersion());
+            assertEquals(3L, persisted.rowVersion());
             assertEquals(
                     fixture.attempt().attempt().channelRequestNo(),
                     persisted.attempt().channelRequestNo());
@@ -343,7 +343,7 @@ class FinancialPersistenceIT {
             assertEquals(
                     fixture.attempt().attempt().channelRequestNo(),
                     persisted.attempt().channelRequestNo());
-            assertEquals(1L, persisted.rowVersion());
+            assertEquals(3L, persisted.rowVersion());
             assertEquals(PaymentAttemptState.SUBMITTING, persisted.attempt().state());
             return true;
         });

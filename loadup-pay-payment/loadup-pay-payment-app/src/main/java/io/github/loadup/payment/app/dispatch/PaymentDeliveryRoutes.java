@@ -30,7 +30,8 @@ public final class PaymentDeliveryRoutes {
     public static final String REFUND_LIMIT = "pay.payment.refund.limit.v1";
     public static final String REFUND_MERCHANT = "pay.payment.refund.merchant.v1";
 
-    public static final Set<String> FINANCIAL_REPLAY_ROUTES = Set.of(ACQUIRE, LIMIT, RISK, REFUND_LIMIT, REFUND_FEE);
+    public static final Set<String> FINANCIAL_REPLAY_ROUTES =
+            Set.of(ACQUIRE, LIMIT, RISK, REFUND_LIMIT, REFUND_FEE, REFUND_MERCHANT);
 
     private PaymentDeliveryRoutes() {}
 

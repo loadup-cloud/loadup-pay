@@ -23,6 +23,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentTimes;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -70,7 +71,9 @@ public record PaymentFinancialEvidence(
                 INVALID_ARGUMENT);
         require(
                 state == PaymentState.SUCCEEDED
-                        ? activeAttemptId != null && succeededAt != null && !succeededAt.isBefore(initiatedAt)
+                        ? activeAttemptId != null
+                                && succeededAt != null
+                                && PaymentTimes.successWithinAcceptance(initiatedAt, succeededAt)
                         : executionFenced && succeededAt == null,
                 INVALID_ARGUMENT);
         initiatedAt = initiatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();

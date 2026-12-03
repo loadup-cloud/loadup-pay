@@ -108,6 +108,7 @@ class PaymentChannelRequestFactoryTest {
                 source.executionPermitHash(),
                 source.preparedAt(),
                 source.submissionStartedAt(),
+                source.riskConsultationStarted(),
                 source.rowVersion());
     }
 

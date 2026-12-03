@@ -45,11 +45,13 @@ import io.github.loadup.components.testcontainers.annotation.EnableTestContainer
 import io.github.loadup.components.webmvc.DeploymentCodeProperties;
 import io.github.loadup.modules.audit.client.facade.AuditFacade;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
@@ -66,6 +68,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -75,6 +78,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -220,6 +224,54 @@ class OAuth2AuthorizationFlowIT {
                 .getContentAsString();
         Assertions.assertThat(JWKSet.parse(jwks).getKeys())
                 .allSatisfy(key -> Assertions.assertThat(key.isPrivate()).isFalse());
+    }
+
+    @Test
+    void defaultPaymentRegistrationsIssueTokensWithTheirDestinationPermissions() throws Exception {
+        var config = new FileSystemResource(Path.of(
+                "..",
+                "loadup-pay-payment",
+                "loadup-pay-payment-bootstrap",
+                "src",
+                "main",
+                "resources",
+                "application.yml"));
+        var properties =
+                new YamlPropertySourceLoader().load("payment-bootstrap", config).getFirst();
+        for (var destination : List.of("limitcenter", "acquire", "realtime")) {
+            var prefix = "loadup.security.service-auth.registrations." + destination + ".scopes";
+            var requested = new ArrayList<String>();
+            for (int index = 0; properties.containsProperty(prefix + "[" + index + "]"); index++) {
+                requested.add((String) properties.getProperty(prefix + "[" + index + "]"));
+            }
+            var required = switch (destination) {
+                case "limitcenter" -> List.of("pay:limit:reserve", "pay:limit:confirm", "pay:limit:release");
+                case "acquire" -> List.of("pay:acquire:payment:outcome", "pay:acquire:refund:notification");
+                default -> List.of("pay:realtime:projection:payment");
+            };
+            Assertions.assertThat(requested).containsAll(required).doesNotContain("internal");
+            var id = "payment.default." + destination;
+            new JdbcRegisteredClientRepository(jdbc)
+                    .save(RegisteredClient.withId(id)
+                            .clientId(id)
+                            .clientSecret(PasswordEncoderFactories.createDelegatingPasswordEncoder()
+                                    .encode(SECRET))
+                            .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                            .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                            .scopes(scopes -> scopes.addAll(requested))
+                            .clientSettings(ClientSettings.builder()
+                                    .setting(OAuthClientSettings.ENABLED, true)
+                                    .setting(OAuthClientSettings.AUDIENCE, destination)
+                                    .setting(PayOAuthClientSettings.SERVICE, "payment")
+                                    .setting(PayOAuthClientSettings.PRINCIPAL_TYPE, "SERVICE")
+                                    .build())
+                            .build());
+            var jwt = decoder(destination).decode(issue(id, SECRET, String.join(" ", requested)));
+            Assertions.assertThat(jwt.getSubject()).isEqualTo("payment");
+            Assertions.assertThat(jwt.getAudience()).containsExactly(destination);
+            Assertions.assertThat(jwt.getClaimAsStringList("permissions"))
+                    .containsExactlyInAnyOrderElementsOf(requested);
+        }
     }
 
     @Test

@@ -38,7 +38,9 @@ import io.github.loadup.payment.app.converter.PaymentOutcomeDeliveryConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
+import io.github.loadup.payment.domain.gateway.RiskConsultGateway;
 import io.github.loadup.payment.domain.gateway.RiskOutcomeGateway;
+import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.RiskDecisionType;
 import io.github.loadup.payment.domain.model.RiskOutcome;
 import java.time.LocalDateTime;
@@ -53,11 +55,13 @@ class PaymentRiskOutcomeDeliveryTest {
             new AnnotationConfigApplicationContext(PaymentOutcomeDeliveryConverter.class.getPackageName());
     final PaymentOutcomeDeliverySupport support = mock(PaymentOutcomeDeliverySupport.class);
     final RiskOutcomeGateway risk = mock(RiskOutcomeGateway.class);
+    final RiskConsultGateway consult = mock(RiskConsultGateway.class);
     final PaymentRiskOutcomeDelivery delivery = new PaymentRiskOutcomeDelivery(
             support,
             context.getBean(PaymentOutcomeDeliveryConverter.class),
             context.getBean(PaymentSubmissionConverter.class),
-            risk);
+            risk,
+            consult);
     final TaskExecution event = new TaskExecution(
             "queue-event",
             new TaskSubmission(PaymentDeliveryRoutes.RISK, "payment", "{}", LocalDateTime.now()),
@@ -102,6 +106,27 @@ class PaymentRiskOutcomeDeliveryTest {
                 .confirm(argThat(value -> value.decision().decision() == RiskDecisionType.DENY
                         && value.decision().consultationRef().equals("consultation")
                         && value.paymentState() == PaymentState.FAILED));
+    }
+
+    @Test
+    void recoversConsultationThatWasInFlightWhenTheAttemptWasClosed() {
+        var original = OutcomeDeliveryFixtures.snapshot(false, false, PaymentDeliveryRoutes.RISK);
+        var closed = AttemptFixtures.prepared().startRiskConsultation().closeBeforeSubmission("evidence");
+        when(support.load(event, PaymentDeliveryRoutes.RISK))
+                .thenReturn(new PaymentDeliverySnapshot(original.envelope(), original.payment(), closed, null));
+        var decision = new RiskDecision(RiskDecisionType.ALLOW, "RULE_ACCEPTED", "original-consultation");
+        when(consult.consult(any())).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            return decision;
+        });
+
+        delivery.deliver(event);
+
+        verify(consult).consult(argThat(value -> value.operationId().equals("attempt")));
+        verify(risk)
+                .confirm(argThat(value -> value.decision().equals(decision)
+                        && value.consultation().operationId().equals("attempt")
+                        && value.evidenceId().equals("evidence")));
     }
 
     @Test

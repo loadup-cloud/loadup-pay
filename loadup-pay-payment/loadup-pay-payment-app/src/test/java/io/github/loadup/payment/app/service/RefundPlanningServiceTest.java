@@ -203,6 +203,7 @@ class RefundPlanningServiceTest {
                 null,
                 at.minusMinutes(1),
                 null,
+                false,
                 0);
         var submitted = stored.beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), at);
         var success = submitted.applyOutcome(

@@ -46,9 +46,11 @@ final class OutcomeDeliveryFixtures {
                     false);
             payment = original.payment().applyAttempt(attempt.attempt());
         } else {
-            attempt = prepared.closeBeforeSubmission(
-                    "evidence",
-                    consulted ? new RiskDecision(RiskDecisionType.DENY, "RULE_REJECTED", "consultation") : null);
+            if (consulted) {
+                prepared = prepared.startRiskConsultation()
+                        .recordRiskDecision(new RiskDecision(RiskDecisionType.DENY, "RULE_REJECTED", "consultation"));
+            }
+            attempt = prepared.closeBeforeSubmission("evidence");
             payment = original.payment().fail(new NoCollectionEvidence("evidence", "payment", true));
         }
         var stored = new StoredPaymentAcceptance(

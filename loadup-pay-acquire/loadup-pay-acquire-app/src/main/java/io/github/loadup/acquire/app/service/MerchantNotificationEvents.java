@@ -116,7 +116,8 @@ public class MerchantNotificationEvents {
                 payment.amount().getCent());
     }
 
-    public MerchantNotificationRegistration refund(EventEnvelope<RefundMerchantEventDTO> source) {
+    public MerchantNotificationRegistration refund(
+            EventEnvelope<RefundMerchantEventDTO> source, LocalDateTime receivedAt) {
         writable();
         source.data().requireEnvelope(source);
         var data = source.data();
@@ -125,7 +126,7 @@ public class MerchantNotificationEvents {
         if (!order.id().equals(data.orderId())
                 || !order.payeeMerchantId().equals(data.payeeMerchantId())
                 || !order.amount().getCurrencyValue().equals(data.currency())
-                || data.amountMinor() > order.paidAmountMinor()) {
+                || data.amountMinor() > order.amount().getCent()) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         String type = data.merchantEventType();
@@ -155,7 +156,8 @@ public class MerchantNotificationEvents {
                 eventId,
                 JsonUtil.toJson(envelope),
                 policy.get(),
-                occurredAt);
+                occurredAt,
+                receivedAt.isAfter(occurredAt) ? receivedAt : occurredAt);
         return new MerchantNotificationRegistration(eventId, "ENQUEUED");
     }
 
@@ -199,6 +201,7 @@ public class MerchantNotificationEvents {
                 eventId,
                 JsonUtil.toJson(envelope),
                 policy.get(),
+                header.sourceUpdatedAt(),
                 header.sourceUpdatedAt());
     }
 
@@ -233,7 +236,8 @@ public class MerchantNotificationEvents {
             String eventId,
             String body,
             MerchantNotificationPolicy policy,
-            LocalDateTime occurredAt) {
+            LocalDateTime occurredAt,
+            LocalDateTime firstAttemptAt) {
         String digest = DigestUtils.sha256(body);
         var prior = deliveries.findEvent(eventId, policy.targetRef());
         if (prior.isPresent()) {
@@ -258,7 +262,8 @@ public class MerchantNotificationEvents {
                 body,
                 digest,
                 policy,
-                occurredAt);
+                occurredAt,
+                firstAttemptAt);
         deliveries.insert(delivery);
         tasks.submit(TaskSubmission.scheduled(
                 MerchantNotificationService.TYPE,

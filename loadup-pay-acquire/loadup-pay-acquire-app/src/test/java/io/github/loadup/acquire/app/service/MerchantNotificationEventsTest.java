@@ -361,12 +361,15 @@ class MerchantNotificationEventsTest {
         enableNotifications(TARGET, "signing-v1");
         var source = refundEvent("RefundOrder", "SUCCEEDED", 1000, 1000, 0);
         var original = storedOrder.get();
-        var registered = transactions.writeLocal(() -> events.refund(source));
-        var replay = transactions.writeLocal(() -> events.refund(source));
+        var receivedAt = BusinessTime.local(source.occurredAt()).plusDays(1);
+        var registered = transactions.writeLocal(() -> events.refund(source, receivedAt));
+        var replay = transactions.writeLocal(() -> events.refund(source, receivedAt.plusSeconds(5)));
 
         assertEquals(registered, replay);
         assertEquals("ENQUEUED", registered.disposition());
         var delivery = onlyDelivery();
+        assertEquals(receivedAt, delivery.nextAttemptAt());
+        assertEquals(receivedAt.plusSeconds(delivery.policy().retryWindowSeconds()), delivery.expiresAt());
         var body = json(delivery.body());
         var data = (Map<?, ?>) body.get("data");
         assertEquals("payment", body.get("producer"));
@@ -387,7 +390,7 @@ class MerchantNotificationEventsTest {
     void completedPartialRefundRequestKeepsFixedTotalAndDistinctEventType() {
         enableNotifications(TARGET, "signing-v1");
         var source = refundEvent("RefundRequest", "PARTIAL_SUCCEEDED", 1500, 1000, 500);
-        transactions.writeLocal(() -> events.refund(source));
+        transactions.writeLocal(() -> events.refund(source, BusinessTime.local(source.occurredAt())));
         var body = json(onlyDelivery().body());
         var data = (Map<?, ?>) body.get("data");
         assertEquals("RefundRequestCompleted", body.get("eventType"));
@@ -400,7 +403,8 @@ class MerchantNotificationEventsTest {
     @Test
     void disabledRefundPolicyReturnsStableDispositionWithoutATask() {
         var source = refundEvent("RefundOrder", "FAILED", 1000, 0, 1000);
-        var registration = transactions.writeLocal(() -> events.refund(source));
+        var registration =
+                transactions.writeLocal(() -> events.refund(source, BusinessTime.local(source.occurredAt())));
         assertEquals("DISABLED", registration.disposition());
         assertEquals(64, registration.merchantEventId().length());
         verifyNoInteractions(deliveries, tasks, ids);

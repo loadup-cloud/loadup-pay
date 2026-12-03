@@ -42,6 +42,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-components-scheduler-binder-local</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-pay-limitcenter-adapter</artifactId>
         </dependency>
         <dependency>

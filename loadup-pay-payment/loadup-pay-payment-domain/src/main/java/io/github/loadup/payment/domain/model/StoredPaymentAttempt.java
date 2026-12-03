@@ -38,6 +38,7 @@ public record StoredPaymentAttempt(
         @DiagnosticHidden String executionPermitHash,
         LocalDateTime preparedAt,
         LocalDateTime submissionStartedAt,
+        boolean riskConsultationStarted,
         long rowVersion) {
     public StoredPaymentAttempt {
         Objects.requireNonNull(attempt);
@@ -55,6 +56,7 @@ public record StoredPaymentAttempt(
         if (preparedInputRef != null) {
             DomainChecks.id(preparedInputRef);
         }
+        require(riskDecision == null || riskConsultationStarted, INVALID_ARGUMENT);
         if (attempt.executionEpoch() == 0) {
             require(
                     executionPermitHash == null
@@ -63,7 +65,7 @@ public record StoredPaymentAttempt(
                                     || attempt.state() == PaymentAttemptState.CLOSED),
                     INVALID_ARGUMENT);
             if (attempt.state() == PaymentAttemptState.INIT) {
-                require(riskDecision == null && rowVersion == 0, INVALID_ARGUMENT);
+                require(riskConsultationStarted == (rowVersion > 0), INVALID_ARGUMENT);
             } else {
                 require(rowVersion > 0, INVALID_ARGUMENT);
             }
@@ -80,9 +82,42 @@ public record StoredPaymentAttempt(
         }
     }
 
+    public StoredPaymentAttempt startRiskConsultation() {
+        require(attempt.state() == PaymentAttemptState.INIT && !riskConsultationStarted, INVALID_ARGUMENT);
+        return withRiskDecision(null);
+    }
+
+    public StoredPaymentAttempt recordRiskDecision(RiskDecision decision) {
+        require(
+                attempt.state() == PaymentAttemptState.INIT && riskConsultationStarted && riskDecision == null,
+                INVALID_ARGUMENT);
+        return withRiskDecision(Objects.requireNonNull(decision));
+    }
+
+    private StoredPaymentAttempt withRiskDecision(RiskDecision decision) {
+        return new StoredPaymentAttempt(
+                attempt,
+                limitOperationId,
+                callerServiceId,
+                requestKey,
+                requestDigest,
+                paymentRequestDigest,
+                preparedInputRef,
+                decision,
+                null,
+                preparedAt,
+                null,
+                true,
+                Math.incrementExact(rowVersion));
+    }
+
     public StoredPaymentAttempt beginSubmission(
             long epoch, String permitHash, RiskDecision decision, LocalDateTime now) {
-        require(decision != null && decision.decision() != RiskDecisionType.DENY, INVALID_ARGUMENT);
+        require(
+                decision != null
+                        && decision.decision() != RiskDecisionType.DENY
+                        && (riskDecision == null || riskDecision.equals(decision)),
+                INVALID_ARGUMENT);
         return new StoredPaymentAttempt(
                 attempt.beginSubmission(epoch),
                 limitOperationId,
@@ -95,10 +130,11 @@ public record StoredPaymentAttempt(
                 permitHash,
                 preparedAt,
                 now,
+                true,
                 Math.incrementExact(rowVersion));
     }
 
-    public StoredPaymentAttempt closeBeforeSubmission(String evidenceId, RiskDecision decision) {
+    public StoredPaymentAttempt closeBeforeSubmission(String evidenceId) {
         return new StoredPaymentAttempt(
                 attempt.closeBeforeSubmission(evidenceId),
                 limitOperationId,
@@ -107,10 +143,11 @@ public record StoredPaymentAttempt(
                 requestDigest,
                 paymentRequestDigest,
                 preparedInputRef,
-                decision,
+                riskDecision,
                 null,
                 preparedAt,
                 null,
+                riskConsultationStarted,
                 Math.incrementExact(rowVersion));
     }
 
@@ -131,6 +168,7 @@ public record StoredPaymentAttempt(
                 executionPermitHash,
                 preparedAt,
                 submissionStartedAt,
+                riskConsultationStarted,
                 Math.incrementExact(rowVersion));
     }
 

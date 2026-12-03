@@ -21,6 +21,7 @@ import io.github.loadup.limitcenter.domain.model.LimitExecutionGrant;
 import io.github.loadup.limitcenter.domain.model.LimitOperationGate;
 import io.github.loadup.limitcenter.domain.model.LimitReservationItem;
 import io.github.loadup.limitcenter.domain.model.StoredLimitReservation;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +30,10 @@ import java.util.Optional;
  * together.
  */
 public interface MerchantLimitGateway {
+    record ExpiryCandidate(String id, String operationId, LocalDateTime expiresAt) {}
+
+    List<ExpiryCandidate> dueReservations(LocalDateTime cutoff, ExpiryCandidate after, int limit);
+
     LimitOperationGate lockOrCreateGate(String operationId, String paymentId);
 
     Optional<LimitOperationGate> lockGate(String operationId);

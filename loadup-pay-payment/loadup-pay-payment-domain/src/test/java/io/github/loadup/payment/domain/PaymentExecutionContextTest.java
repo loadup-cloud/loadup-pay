@@ -73,6 +73,7 @@ class PaymentExecutionContextTest {
             null,
             at,
             null,
+            false,
             0L);
     final StoredPaymentAttempt submitted =
             prepared.beginSubmission(1L, "e".repeat(64), RiskDecision.notConnected(), at.plusSeconds(1));

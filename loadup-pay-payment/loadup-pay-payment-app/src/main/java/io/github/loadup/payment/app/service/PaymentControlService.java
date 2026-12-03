@@ -267,7 +267,7 @@ public class PaymentControlService implements PaymentControlFacade {
                     PaymentExecutionBindings.closableContext(
                             PaymentExecutionBindings.locked(previous, parent, fenced), attempt);
                     evidence = ids.generate();
-                    attempts.update(attempt.closeBeforeSubmission(evidence, null), attempt.rowVersion());
+                    attempts.update(attempt.closeBeforeSubmission(evidence), attempt.rowVersion());
                     updatedOrder = updatedOrder.close(new NoCollectionEvidence(evidence, order.id(), true));
                 }
                 var updated = converter.withPayment(

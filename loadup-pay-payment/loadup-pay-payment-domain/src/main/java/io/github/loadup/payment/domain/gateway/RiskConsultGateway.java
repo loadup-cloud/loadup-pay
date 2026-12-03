@@ -22,5 +22,9 @@ import io.github.loadup.payment.domain.model.RiskDecision;
  * Persistence or integration port; implementations own transactions and trusted tenant isolation.
  */
 public interface RiskConsultGateway {
+    /**
+     * An operationId identifies one consultation. Concurrent calls and retries for that operation
+     * must return the same decision and reference, including after a lost response.
+     */
     RiskDecision consult(RiskConsultation consultation);
 }

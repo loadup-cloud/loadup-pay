@@ -79,10 +79,10 @@ loadup:
       registrations:
         merchantcenter:
           scopes:
-            - internal
+            - pay:merchant:profile:read
         limitcenter:
           scopes:
-            - internal
+            - pay:limit:activate
     resource-server:
       enabled: true
       issuer-uri: ${JWT_ISSUER_URI:}

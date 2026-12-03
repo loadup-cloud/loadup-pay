@@ -101,6 +101,8 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 PaymentSucceeded、OrderFullyPaid、OrderClosed、RefundSucceeded、RefundFailed、RefundRequestCompleted 各自使用原冻结通知条款、固定正文与独立 eventId；不保证互相送达顺序。退款通知只登记投递，不改变资金账。内部受理 ACK 与商户送达 ACK 独立。
 
+退款通知接收校验原订单及付款分配，允许已绑定的 HELD 随后由付款结算收敛。首次成功登记时开始计算商户投递窗口，通知正文保留原事件发生时间。重投使用同一个事件 ID 和已登记的投递窗口。
+
 投递行和首轮 Task 与来源业务同事务。短事务先登记发送许可/计数和后继任务，再事务外联网；重试沿原事件、代次、次数和期限，EXHAUSTED 不重新授予窗口。框架失败重试不替代业务退避，商户必须按 eventId 去重。
 
 targets/signing-identities 是受控不可变版本且绑定商户，首次解析后冻结路由指纹。只允许审核过的固定 HTTPS 443 目标、POST、无 query/userinfo/fragment；禁止私网放行、代理、自动重定向和任意 credential-ref。请求容量至少 65536 字节，响应不超过 4096 字节，各阶段超时及签名总耗时不得突破原合约预算。

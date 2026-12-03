@@ -193,7 +193,10 @@ class PaymentSubmissionPreparationTest {
         assertEquals("b".repeat(64), stored.get().executionPermitHash());
         assertFalse(stored.get().toString().contains("e".repeat(64)));
         var calls = inOrder(risk, inputs, channels, limits, locks, attempts);
+        calls.verify(attempts)
+                .update(argThat(value -> value.riskConsultationStarted() && value.riskDecision() == null), eq(0L));
         calls.verify(risk).consult(any());
+        calls.verify(attempts).update(argThat(value -> value.riskDecision() != null), eq(1L));
         calls.verify(inputs).openForPreparation(any(), eq("attempt"));
         calls.verify(channels)
                 .validate(argThat(validation -> validation.input() instanceof NoChannelInput
@@ -205,7 +208,7 @@ class PaymentSubmissionPreparationTest {
         calls.verify(limits).verify(any());
         calls.verify(locks).lock("payment", "acquire");
         calls.verify(inputs).bindToAttempt(any(), eq("attempt"), any());
-        calls.verify(attempts).update(any(), eq(0L));
+        calls.verify(attempts).update(any(), eq(2L));
     }
 
     @Test
@@ -225,7 +228,8 @@ class PaymentSubmissionPreparationTest {
             return new LimitExecutionVerificationDTO(true, "VALID");
         });
         assertTrue(service.prepare("payment", "attempt").isEmpty());
-        verify(attempts, never()).update(any(), anyLong());
+        verify(attempts, never())
+                .update(argThat(value -> value.attempt().state() == PaymentAttemptState.SUBMITTING), anyLong());
         verify(inputs, never()).bindToAttempt(any(), eq("attempt"), any());
     }
 
@@ -347,7 +351,8 @@ class PaymentSubmissionPreparationTest {
         assertEquals(PaymentState.FAILED, accepted.get().payment().state());
         assertEquals(0, stored.get().attempt().executionEpoch());
         assertEquals(1, manager.rollbacks);
-        assertEquals(1, manager.commits);
+        assertEquals(RiskDecision.notConnected(), stored.get().riskDecision());
+        assertEquals(3, manager.commits);
     }
 
     @Test

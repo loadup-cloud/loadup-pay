@@ -260,7 +260,7 @@ class PaymentOutcomeDeliverySupportTest {
     void negativeOutcomeCannotReuseAnotherNoCollectionProof() {
         source(false);
         var initial = source.get();
-        var wrong = AttemptFixtures.prepared().closeBeforeSubmission("another-evidence", null);
+        var wrong = AttemptFixtures.prepared().closeBeforeSubmission("another-evidence");
         source.set(new PaymentDeliverySnapshot(initial.envelope(), initial.payment(), wrong, null));
         assertThrows(CommonException.class, this::load);
     }

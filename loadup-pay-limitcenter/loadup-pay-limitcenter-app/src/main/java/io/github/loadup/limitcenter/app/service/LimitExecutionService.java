@@ -177,54 +177,75 @@ public class LimitExecutionService implements LimitExecutionFacade {
     @Override
     public LimitReservationDTO expire(LimitExpireCommand command) {
         var actor = transactions.authorize(command, "pay:limit:expire");
-        return transactions.writeLocal(IDEMPOTENCY_CONFLICT, () -> {
-            var stored = lockOperation(actor, command.operationId());
+        return transactions.writeLocal(
+                IDEMPOTENCY_CONFLICT,
+                () -> converter.toDTO(expireReserved(lockOperation(actor, command.operationId()), now())));
+    }
+
+    /** A discovered row may already have begun execution, settled, or expired on another worker. */
+    public void expireDue(String operationId, LocalDateTime cutoff) {
+        transactions.writeLocal(IDEMPOTENCY_CONFLICT, () -> {
+            var gate = reservations.lockGate(operationId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+            var stored =
+                    reservations.findByOperation(operationId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             var value = stored.reservation();
-            LocalDateTime now = now();
-            // No TTL recovery is ever applied to EXECUTING, including UNKNOWN channel outcomes.
-            if (value.state() != LimitReservationState.RESERVED || now.isBefore(value.reserveExpiresAt())) {
-                return converter.toDTO(value);
-            }
-            var items = reservations.loadItems(value.id());
-            var policy = policies.findRevision(value.policyId(), value.policyVersion())
-                    .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-            if (!policy.policyHash().equals(stored.policyHash())
-                    || !policy.payeeMerchantId().equals(value.payeeMerchantId())) {
+            if (!value.operationId().equals(operationId) || !value.paymentId().equals(gate.paymentId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            Map<LimitBucketKey, Long> expected = new HashMap<>();
-            for (var rule : policy.rules()) {
-                expected.put(
-                        new LimitBucketKey(
-                                rule.ruleScopeId(),
-                                rule.merchantId(),
-                                rule.metric(),
-                                rule.currency(),
-                                rule.window(),
-                                windows.at(rule.window(), value.initiatedAt(), rule.weekStart())),
-                        rule.metric() == LimitMetric.AMOUNT ? value.amount().getCent() : 1L);
+            if (value.state() == LimitReservationState.RESERVED) {
+                gate.requireOpen();
+                validatePolicyHead(value);
+                expireReserved(stored, cutoff);
             }
-            var seen = new HashSet<LimitBucketKey>();
-            if (items.size() != expected.size()) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            for (var item : items) {
-                if (!item.reservationId().equals(value.id())
-                        || !seen.add(item.bucket())
-                        || !Objects.equals(expected.get(item.bucket()), item.reserved())
-                        || item.consumed() != 0
-                        || item.restored() != 0) {
-                    throw new CommonException(SNAPSHOT_INVALID);
-                }
-            }
-            var before = reservations.lockExistingBuckets(
-                    items.stream().map(LimitReservationItem::bucket).toList());
-            var after = before.releaseReserved(items);
-            var next = stored.transitionTo(value.expire(now));
-            reservations.updateBuckets(before, after);
-            reservations.updateReservation(next, value.version());
-            return converter.toDTO(next.reservation());
+            return Boolean.TRUE;
         });
+    }
+
+    private LimitReservation expireReserved(StoredLimitReservation stored, LocalDateTime now) {
+        var value = stored.reservation();
+        // The operation gate is held. Expiry can only undo a reservation that never began execution.
+        if (value.state() != LimitReservationState.RESERVED || now.isBefore(value.reserveExpiresAt())) {
+            return value;
+        }
+        var items = reservations.loadItems(value.id());
+        var policy = policies.findRevision(value.policyId(), value.policyVersion())
+                .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        if (!policy.policyHash().equals(stored.policyHash())
+                || !policy.payeeMerchantId().equals(value.payeeMerchantId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        Map<LimitBucketKey, Long> expected = new HashMap<>();
+        for (var rule : policy.rules()) {
+            expected.put(
+                    new LimitBucketKey(
+                            rule.ruleScopeId(),
+                            rule.merchantId(),
+                            rule.metric(),
+                            rule.currency(),
+                            rule.window(),
+                            windows.at(rule.window(), value.initiatedAt(), rule.weekStart())),
+                    rule.metric() == LimitMetric.AMOUNT ? value.amount().getCent() : 1L);
+        }
+        var seen = new HashSet<LimitBucketKey>();
+        if (items.size() != expected.size()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        for (var item : items) {
+            if (!item.reservationId().equals(value.id())
+                    || !seen.add(item.bucket())
+                    || !Objects.equals(expected.get(item.bucket()), item.reserved())
+                    || item.consumed() != 0
+                    || item.restored() != 0) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+        }
+        var before = reservations.lockExistingBuckets(
+                items.stream().map(LimitReservationItem::bucket).toList());
+        var after = before.releaseReserved(items);
+        var next = stored.transitionTo(value.expire(now));
+        reservations.updateBuckets(before, after);
+        reservations.updateReservation(next, value.version());
+        return next.reservation();
     }
 
     private StoredLimitReservation lockOperation(LimitActor actor, String operation) {
@@ -249,13 +270,17 @@ public class LimitExecutionService implements LimitExecutionFacade {
         if (!operation.equals(value.operationId()) || !gate.paymentId().equals(value.paymentId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        validatePolicyHead(value);
+        return stored;
+    }
+
+    private void validatePolicyHead(LimitReservation value) {
         var head = policies.lockHead(value.policyId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         if (!value.policyId().equals(head.policyId())
                 || !value.payeeMerchantId().equals(head.payeeMerchantId())
                 || value.policyVersion() > head.latestVersion()) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        return stored;
     }
 
     private LimitExecutionGrant grant(LimitReservation value) {

@@ -16,7 +16,6 @@
 package io.github.loadup.acquire.app.service;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ACTION_FORBIDDEN;
-import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
@@ -128,14 +127,10 @@ public class RefundNotificationService implements RefundNotificationFacade {
                         || data.amountMinor() > order.amount().getCent()) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
-                // The payment-success projection may arrive after the refund projection; retry
-                // until it is durable.
-                if (data.amountMinor() > order.paidAmountMinor()) {
-                    throw new CommonException(DEPENDENCY_UNAVAILABLE);
-                }
+                // Payment emits refund progress from committed facts. Acquire's payment projection may lag.
                 if ("RefundOrder".equals(data.aggregateType())) {
                     var allocation = payments.lockPayment(data.orderId(), data.paymentId())
-                            .orElseThrow(() -> new CommonException(DEPENDENCY_UNAVAILABLE))
+                            .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID))
                             .allocation();
                     if (!allocation.orderId().equals(data.orderId())
                             || !allocation.paymentId().equals(data.paymentId())
@@ -143,18 +138,14 @@ public class RefundNotificationService implements RefundNotificationFacade {
                             || data.amountMinor() > allocation.amount().getCent()) {
                         throw new CommonException(SNAPSHOT_INVALID);
                     }
-                    if (allocation.state() != AllocationState.CONSUMED) {
-                        throw new CommonException(DEPENDENCY_UNAVAILABLE);
+                    if (allocation.state() != AllocationState.CONSUMED && allocation.state() != AllocationState.HELD) {
+                        throw new CommonException(SNAPSHOT_INVALID);
                     }
                 }
-                var registration = notifications.refund(event);
-                var receipt = converter.toReceipt(
-                        ids.generate(),
-                        event,
-                        registration,
-                        digest,
-                        actor.serviceId(),
-                        LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
+                var receivedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+                var registration = notifications.refund(event, receivedAt);
+                var receipt =
+                        converter.toReceipt(ids.generate(), event, registration, digest, actor.serviceId(), receivedAt);
                 receipts.insert(receipt);
                 return converter.toAck(receipt);
             });

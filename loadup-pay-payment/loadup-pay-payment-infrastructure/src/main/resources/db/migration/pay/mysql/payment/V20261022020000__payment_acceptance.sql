@@ -259,6 +259,7 @@ CREATE TABLE payment_attempt
     request_digest            CHAR(64)     NOT NULL,
     payment_request_digest    CHAR(64)     NOT NULL,
     prepared_input_ref        VARCHAR(64)  NULL,
+    risk_consultation_started BOOLEAN                  NOT NULL DEFAULT FALSE,
     risk_decision             VARCHAR(24)  NULL,
     risk_reason               VARCHAR(64)  NULL,
     risk_consultation_ref     VARCHAR(128) NULL,
@@ -274,8 +275,10 @@ CREATE TABLE payment_attempt
         OR (execution_epoch > 0 AND execution_permit_hash IS NOT NULL AND submission_started_at IS NOT NULL
             AND submission_started_at >= prepared_at AND risk_decision IN ('DEFAULT_ALLOW', 'ALLOW') AND
             risk_reason IS NOT NULL)),
+    CHECK (risk_decision IS NULL OR risk_consultation_started),
     CHECK (state <> 'INIT' OR
-           (risk_decision IS NULL AND risk_reason IS NULL AND risk_consultation_ref IS NULL AND row_version = 0)),
+           ((risk_consultation_started AND row_version > 0)
+            OR (NOT risk_consultation_started AND row_version = 0))),
     CHECK (state NOT IN ('FAILED', 'CLOSED') OR no_collection_evidence_id IS NOT NULL),
     CHECK (state <> 'CLOSED' OR row_version > 0),
     CHECK ((risk_decision IS NULL AND risk_reason IS NULL AND risk_consultation_ref IS NULL)

@@ -177,6 +177,7 @@ class PaymentResultServiceTest {
                 previous.executionPermitHash(),
                 previous.preparedAt(),
                 previous.submissionStartedAt(),
+                previous.riskConsultationStarted(),
                 previous.rowVersion());
         attempt.set(stored);
         return new PreparedChannelPayment(channelAttempt.identity(), amount, method, 1, stored.preparedInputRef());
@@ -629,6 +630,7 @@ class PaymentResultServiceTest {
                 previous.executionPermitHash(),
                 previous.preparedAt(),
                 previous.submissionStartedAt(),
+                previous.riskConsultationStarted(),
                 previous.rowVersion()));
         assertEquals(CONFLICT, service.record(wrong).disposition());
         assertEquals("PAYMENT_IDENTITY_MISMATCH", anomalies.getFirst().reasonCode());

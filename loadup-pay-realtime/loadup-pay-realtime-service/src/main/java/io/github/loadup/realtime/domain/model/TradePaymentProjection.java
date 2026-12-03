@@ -21,10 +21,12 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
+import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentTimes;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
@@ -51,7 +53,10 @@ public record TradePaymentProjection(
         Objects.requireNonNull(initiatedAt);
         require("SUCCEEDED".equals(state) == (succeededAt != null), INVALID_STATE);
         if (succeededAt != null) {
-            require(!succeededAt.isBefore(initiatedAt), INVALID_ARGUMENT);
+            require(
+                    PaymentTimes.successWithinAcceptance(
+                            BusinessTime.external(initiatedAt), BusinessTime.external(succeededAt)),
+                    INVALID_ARGUMENT);
         }
         require(
                 amount.getCent() > 0

@@ -28,6 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
@@ -45,6 +46,7 @@ import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +97,7 @@ class PaymentEventsTest {
     @BeforeEach
     void setup() {
         when(attempts.find("attempt"))
-                .thenReturn(Optional.of(AttemptFixtures.prepared().closeBeforeSubmission("evidence", null)));
+                .thenReturn(Optional.of(AttemptFixtures.prepared().closeBeforeSubmission("evidence")));
     }
 
     @Test
@@ -226,7 +228,7 @@ class PaymentEventsTest {
     }
 
     @Test
-    void completeSuccessSnapshotUsesOriginalChannelIdentityAndClaimTime() {
+    void sameSecondChannelSuccessPublishesSnapshotAndFinancialEvidence() {
         var submitted = AttemptFixtures.prepared()
                 .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
         var succeeded = submitted.applyOutcome(
@@ -243,7 +245,7 @@ class PaymentEventsTest {
                         succeeded.attempt().identity(),
                         succeeded.attempt().amount(),
                         "channel-transaction",
-                        AttemptFixtures.NOW.plusSeconds(1),
+                        AttemptFixtures.NOW.withNano(0),
                         "evidence")));
         var original = AttemptFixtures.accepted(true);
         var payment = context.getBean(PaymentControlConverter.class)
@@ -260,7 +262,11 @@ class PaymentEventsTest {
         var data = (Map<?, ?>) envelope.get("data");
         assertEquals("WECHAT", data.get("channel"));
         assertEquals("DIRECT", data.get("accessMode"));
-        assertNotNull(data.get("succeededAt"));
-        assertNotNull(data.get("initiatedAt"));
+        assertEquals(
+                BusinessTime.external(AttemptFixtures.NOW.withNano(0)).toInstant(),
+                OffsetDateTime.parse((String) data.get("succeededAt")).toInstant());
+        assertEquals(
+                BusinessTime.external(AttemptFixtures.NOW).toInstant(),
+                OffsetDateTime.parse((String) data.get("initiatedAt")).toInstant());
     }
 }

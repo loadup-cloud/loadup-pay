@@ -89,6 +89,7 @@ final class AttemptFixtures {
                 null,
                 NOW,
                 null,
+                false,
                 0);
     }
 

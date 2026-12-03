@@ -30,6 +30,7 @@ import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.contracts.payment.PaymentTimes;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -69,7 +70,9 @@ public record PaymentSnapshotEventDTO(
         require((state == PaymentState.SUCCEEDED) == (succeededAt != null), INVALID_STATE);
         Objects.requireNonNull(initiatedAt);
         if (succeededAt != null) {
-            require(channel != null && !succeededAt.isBefore(initiatedAt), INVALID_ARGUMENT);
+            require(
+                    channel != null && PaymentTimes.successWithinAcceptance(initiatedAt, succeededAt),
+                    INVALID_ARGUMENT);
         }
         if (initiatedAt != null) {
             initiatedAt = initiatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();

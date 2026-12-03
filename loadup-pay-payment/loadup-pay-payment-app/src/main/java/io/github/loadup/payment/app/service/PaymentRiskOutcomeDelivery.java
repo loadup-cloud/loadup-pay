@@ -15,10 +15,14 @@
  */
 package io.github.loadup.payment.app.service;
 
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.payment.app.converter.PaymentOutcomeDeliveryConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
+import io.github.loadup.payment.domain.gateway.RiskConsultGateway;
 import io.github.loadup.payment.domain.gateway.RiskOutcomeGateway;
 import org.springframework.stereotype.Component;
 
@@ -28,29 +32,40 @@ public class PaymentRiskOutcomeDelivery {
     private final PaymentOutcomeDeliveryConverter converter;
     private final PaymentSubmissionConverter consultations;
     private final RiskOutcomeGateway risk;
+    private final RiskConsultGateway riskConsult;
 
     public PaymentRiskOutcomeDelivery(
             PaymentOutcomeDeliverySupport support,
             PaymentOutcomeDeliveryConverter converter,
             PaymentSubmissionConverter consultations,
-            RiskOutcomeGateway risk) {
+            RiskOutcomeGateway risk,
+            RiskConsultGateway riskConsult) {
         this.support = support;
         this.converter = converter;
         this.consultations = consultations;
         this.risk = risk;
+        this.riskConsult = riskConsult;
     }
 
     public void deliver(TaskExecution event) {
         var snapshot = support.load(event, PaymentDeliveryRoutes.RISK);
-        // A local close may precede any consultation. Never invent DEFAULT_ALLOW/a consultation for
-        // that case.
-        if (snapshot.attempt() == null || snapshot.attempt().riskDecision() == null) {
+        var attempt = snapshot.attempt();
+        if (attempt == null || !attempt.riskConsultationStarted()) {
             return;
+        }
+        var consultation = consultations.toConsultation(snapshot.payment(), attempt);
+        var decision = attempt.riskDecision();
+        if (decision == null) {
+            // Recover an in-flight consultation using the same provider idempotency key.
+            decision = riskConsult.consult(consultation);
+            if (decision == null) {
+                throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            }
         }
         var outcome = converter.toRisk(
                 snapshot.envelope().businessEventId(),
-                consultations.toConsultation(snapshot.payment(), snapshot.attempt()),
-                snapshot.attempt().riskDecision(),
+                consultation,
+                decision,
                 snapshot.payment().payment().state(),
                 snapshot.payment().payment().version(),
                 snapshot.payment().terminalEvidenceId());

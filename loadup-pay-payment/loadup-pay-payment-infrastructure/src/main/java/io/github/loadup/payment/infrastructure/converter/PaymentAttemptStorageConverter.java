@@ -43,6 +43,8 @@ public interface PaymentAttemptStorageConverter {
     RiskDecision toRisk(PaymentAttemptDO row);
 
     @Mapping(target = "attempt", source = "attempt")
+    @Mapping(target = "recordRiskDecision", ignore = true)
+    @Mapping(target = "closeBeforeSubmission", ignore = true)
     @Mapping(target = "riskDecision", source = "risk")
     StoredPaymentAttempt toStored(PaymentAttemptDO row, PaymentAttempt attempt, RiskDecision risk);
 
@@ -71,6 +73,7 @@ public interface PaymentAttemptStorageConverter {
     @Mapping(target = "state", source = "attempt.state")
     @Mapping(target = "executionEpoch", source = "attempt.executionEpoch")
     @Mapping(target = "noCollectionEvidenceId", source = "attempt.noCollectionEvidenceId")
+    @Mapping(target = "riskConsultationStarted", source = "riskConsultationStarted")
     @Mapping(target = "riskDecision", source = "riskDecision.decision")
     @Mapping(target = "riskReason", source = "riskDecision.reasonCode")
     @Mapping(target = "riskConsultationRef", source = "riskDecision.consultationRef")

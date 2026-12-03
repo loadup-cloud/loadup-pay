@@ -88,7 +88,18 @@ class MerchantNotificationServiceTest {
 
     private static MerchantNotificationDelivery delivery(MerchantNotificationPolicy policy) {
         return MerchantNotificationDelivery.init(
-                "delivery", "event", "order", "merchant", "PaymentSucceeded", "payment", 7, BODY, DIGEST, policy, NOW);
+                "delivery",
+                "event",
+                "order",
+                "merchant",
+                "PaymentSucceeded",
+                "payment",
+                7,
+                BODY,
+                DIGEST,
+                policy,
+                NOW,
+                NOW);
     }
 
     private static MerchantNotificationPolicy policy(long initialSeconds, int maxAttempts, long windowSeconds) {

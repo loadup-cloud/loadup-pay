@@ -45,6 +45,7 @@ public class PaymentAttemptDO extends BaseDO {
     @DiagnosticHidden
     private String preparedInputRef;
 
+    private boolean riskConsultationStarted;
     private String riskDecision;
     private String riskReason;
 
@@ -208,6 +209,14 @@ public class PaymentAttemptDO extends BaseDO {
 
     public void setPreparedInputRef(String value) {
         preparedInputRef = value;
+    }
+
+    public boolean isRiskConsultationStarted() {
+        return riskConsultationStarted;
+    }
+
+    public void setRiskConsultationStarted(boolean riskConsultationStarted) {
+        this.riskConsultationStarted = riskConsultationStarted;
     }
 
     public String getRiskDecision() {

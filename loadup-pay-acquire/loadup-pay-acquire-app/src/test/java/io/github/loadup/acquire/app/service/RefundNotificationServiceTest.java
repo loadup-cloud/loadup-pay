@@ -106,7 +106,7 @@ class RefundNotificationServiceTest {
                     return new MerchantNotificationRegistration("f".repeat(64), "ENQUEUED");
                 })
                 .when(notifications)
-                .refund(any());
+                .refund(any(), any());
         doAnswer(c -> {
                     assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
                     var receipt = c.<RefundNotificationReceipt>getArgument(0);
@@ -180,7 +180,7 @@ class RefundNotificationServiceTest {
         assertEquals(3, first.sourceVersion());
         when(orders.lockOrder(anyString())).thenThrow(new CommonException(DEPENDENCY_UNAVAILABLE));
         assertEquals(first, service.accept(child()));
-        verify(notifications, times(1)).refund(any());
+        verify(notifications, times(1)).refund(any(), any());
         verify(receipts, times(1)).insert(any());
         verify(payments, never()).apply(any(), any(), any(), anyLong());
         assertEquals(1, manager.commits);
@@ -204,19 +204,18 @@ class RefundNotificationServiceTest {
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.accept(changed))
                         .getResultCode());
-        verify(notifications, times(1)).refund(any());
+        verify(notifications, times(1)).refund(any(), any());
     }
 
     @Test
-    void latePaymentProjectionRetriesWithoutCreatingAReceiptOrNotification() {
+    void refundNotificationRegistersWhileOriginalPaymentIsStillHeld() {
+        when(orders.lockOrder("order"))
+                .thenReturn(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10)));
         when(payments.lockPayment("order", "payment")).thenReturn(Optional.of(allocation(AllocationState.HELD)));
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> service.accept(child()))
-                        .getResultCode());
-        verifyNoInteractions(notifications);
-        assertTrue(accepted.isEmpty());
-        assertEquals(1, manager.rollbacks);
+        assertEquals("ENQUEUED", service.accept(child()).disposition());
+        verify(notifications).refund(any(), any());
+        assertEquals("ENQUEUED", accepted.get("delivery").disposition());
+        assertEquals(1, manager.commits);
     }
 
     @Test
@@ -244,7 +243,7 @@ class RefundNotificationServiceTest {
     void originalDisabledPolicyIsDurablyAcknowledged() {
         doReturn(new MerchantNotificationRegistration("f".repeat(64), "DISABLED"))
                 .when(notifications)
-                .refund(any());
+                .refund(any(), any());
         assertEquals("DISABLED", service.accept(child()).disposition());
         assertEquals("DISABLED", accepted.get("delivery").disposition());
     }
@@ -292,7 +291,7 @@ class RefundNotificationServiceTest {
 
     @Test
     void registrationAndReceiptFailuresReturnNoAck() {
-        doThrow(new CommonException(CONCURRENT_UPDATE)).when(notifications).refund(any());
+        doThrow(new CommonException(CONCURRENT_UPDATE)).when(notifications).refund(any(), any());
         assertThrows(CommonException.class, () -> service.accept(child()));
         assertTrue(accepted.isEmpty());
         verify(receipts, never()).insert(any());

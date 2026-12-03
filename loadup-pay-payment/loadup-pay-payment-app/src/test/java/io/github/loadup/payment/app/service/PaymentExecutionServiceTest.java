@@ -264,6 +264,7 @@ class PaymentExecutionServiceTest {
                 previous.executionPermitHash(),
                 previous.preparedAt(),
                 previous.submissionStartedAt(),
+                previous.riskConsultationStarted(),
                 previous.rowVersion());
     }
 

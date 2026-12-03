@@ -25,7 +25,10 @@ import org.mapstruct.Mapping;
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentAttemptConverter {
     @Mapping(target = "attempt", source = "attempt")
+    @Mapping(target = "recordRiskDecision", ignore = true)
+    @Mapping(target = "closeBeforeSubmission", ignore = true)
     @Mapping(target = "riskDecision", ignore = true)
+    @Mapping(target = "riskConsultationStarted", constant = "false")
     @Mapping(target = "executionPermitHash", ignore = true)
     @Mapping(target = "submissionStartedAt", ignore = true)
     @Mapping(target = "rowVersion", constant = "0L")

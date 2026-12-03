@@ -22,9 +22,18 @@ Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDI
 
 admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
 
+在 OAuth server 为业务服务登记 `<caller>.default.<audience>`，令牌身份设为调用服务，audience 设为被调用服务。为每个注册授予对应应用 `loadup.security.service-auth.registrations.<audience>.scopes` 中列出的权限。升级原来仅授权 `internal` 的注册时，先同步这些 scope，再启动使用新配置的调用方。
+
+| 调用服务 | Audience | 配置 |
+| --- | --- | --- |
+| acquire | payment、realtime | [Acquire application.yml](../../loadup-pay-acquire/loadup-pay-acquire-bootstrap/src/main/resources/application.yml) |
+| payment | acquire、limitcenter、realtime | [Payment application.yml](../../loadup-pay-payment/loadup-pay-payment-bootstrap/src/main/resources/application.yml) |
+| limitcenter | payment | [LimitCenter application.yml](../../loadup-pay-limitcenter/loadup-pay-limitcenter-bootstrap/src/main/resources/application.yml) |
+| productcenter | limitcenter、merchantcenter | [ProductCenter application.yml](../../loadup-pay-productcenter/loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) |
+
 Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable|expire|rotate`。到 OAuth server 的内部调用使用 `admin.default.oauth2-server`。OAuth server 校验服务身份、目标受众和管理 scope。创建或轮换响应丢失时先查询详情，再显式轮换。
 
-在首个 Admin 实例启动前，通过现有 OAuth 服务库登记流程预置以下 client_credentials 注册。以上注册均使用 `CLIENT_SECRET_BASIC`，令牌身份配置为 `pay.service.identity=admin` 和 `pay.service.principal-type=SERVICE`。将 Admin 的 `SERVICE_AUTH_CLIENT_SECRET` 以密码散列形式登记到三条记录，scope 列表与 [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) 的 registrations 一致。
+在首个 Admin 实例启动前，通过现有 OAuth 服务库登记流程预置以下 client_credentials 注册。以上注册均使用 `CLIENT_SECRET_BASIC`，令牌身份配置为 `pay.service.identity=admin` 和 `pay.service.principal-type=SERVICE`。将 Admin 的 `SERVICE_AUTH_CLIENT_SECRET` 以密码散列形式登记到下列记录，scope 列表与 [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) 的 registrations 一致。
 
 | Client ID | Audience |
 | --- | --- |

@@ -217,6 +217,7 @@ class PaymentExecutionBindingsTest {
                 value.executionPermitHash(),
                 value.preparedAt(),
                 value.submissionStartedAt(),
+                value.riskConsultationStarted(),
                 value.rowVersion());
     }
 

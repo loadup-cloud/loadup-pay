@@ -138,6 +138,27 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
     }
 
     @Override
+    public List<ExpiryCandidate> dueReservations(LocalDateTime cutoff, ExpiryCandidate after, int limit) {
+        var args = new MapSqlParameterSource("cutoff", cutoff).addValue("limit", limit);
+        String cursor = "";
+        if (after != null) {
+            cursor = " AND (reserve_expires_at > :after OR (reserve_expires_at = :after AND id > :id))";
+            args.addValue("after", after.expiresAt()).addValue("id", after.id());
+        }
+        return jdbc.query(
+                """
+            SELECT id, operation_id, reserve_expires_at
+            FROM limit_reservation
+            WHERE deleted = FALSE AND state = 'RESERVED' AND reserve_expires_at <= :cutoff
+            """ + cursor + " ORDER BY reserve_expires_at, id LIMIT :limit",
+                args,
+                (row, index) -> new ExpiryCandidate(
+                        row.getString("id"),
+                        row.getString("operation_id"),
+                        row.getObject("reserve_expires_at", LocalDateTime.class)));
+    }
+
+    @Override
     public Optional<StoredLimitReservation> findByOperation(String operation) {
         try {
             return Optional.ofNullable(

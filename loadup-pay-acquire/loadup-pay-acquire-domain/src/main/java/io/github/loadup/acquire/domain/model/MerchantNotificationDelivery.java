@@ -76,7 +76,7 @@ public record MerchantNotificationDelivery(
         require(
                 !nextAttemptAt.isBefore(occurredAt)
                         && !nextAttemptAt.isAfter(expiresAt)
-                        && expiresAt.equals(occurredAt.plusSeconds(policy.retryWindowSeconds())),
+                        && !expiresAt.isBefore(occurredAt.plusSeconds(policy.retryWindowSeconds())),
                 INVALID_ARGUMENT);
         require(
                 acknowledgedAt == null || !acknowledgedAt.isBefore(occurredAt) && acknowledgedAt.isBefore(expiresAt),
@@ -94,7 +94,9 @@ public record MerchantNotificationDelivery(
             String body,
             String digest,
             MerchantNotificationPolicy policy,
-            LocalDateTime occurredAt) {
+            LocalDateTime occurredAt,
+            LocalDateTime firstAttemptAt) {
+        require(!firstAttemptAt.isBefore(occurredAt), INVALID_ARGUMENT);
         return new MerchantNotificationDelivery(
                 id,
                 eventId,
@@ -107,8 +109,8 @@ public record MerchantNotificationDelivery(
                 digest,
                 policy,
                 occurredAt,
-                occurredAt.plusSeconds(policy.retryWindowSeconds()),
-                occurredAt,
+                firstAttemptAt.plusSeconds(policy.retryWindowSeconds()),
+                firstAttemptAt,
                 0,
                 MerchantNotificationState.INIT,
                 null,

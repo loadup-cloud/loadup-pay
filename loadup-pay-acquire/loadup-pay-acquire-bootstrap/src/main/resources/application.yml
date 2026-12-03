@@ -86,10 +86,19 @@ loadup:
       registrations:
         payment:
           scopes:
-            - internal
+            - pay:payment:accept
+            - pay:payment:read
+            - pay:payment:input:prepare
+            - pay:payment:input:read
+            - pay:payment:input:expire
+            - pay:payment:fence
+            - pay:payment:fence:read
+            - pay:payment:close
+            - pay:payment:acquire-facts
+            - pay:payment:refund-summary:read
         realtime:
           scopes:
-            - internal
+            - pay:realtime:projection:order
     resource-server:
       enabled: true
       issuer-uri: ${JWT_ISSUER_URI:}

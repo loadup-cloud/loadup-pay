@@ -116,6 +116,7 @@ class MerchantNotificationOperationsServiceTest {
                 "frozen-body",
                 "a".repeat(64),
                 new MerchantNotificationPolicy("original-target", "original-key", 1000, 5, BigDecimal.ONE, 60, 3, 3600),
+                at,
                 at);
     }
 

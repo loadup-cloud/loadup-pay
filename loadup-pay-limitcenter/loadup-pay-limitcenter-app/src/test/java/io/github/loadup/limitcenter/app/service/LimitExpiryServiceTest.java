@@ -139,6 +139,16 @@ class LimitExpiryServiceTest {
     }
 
     @Test
+    void scheduledExpiryRechecksTheOperationAfterExecutionWinsTheRace() {
+        var original = reserved(f.now.minusSeconds(1));
+        stored(original.transitionTo(original.reservation().beginExecution("attempt", f.now.minusSeconds(2))));
+        service.expireDue("operation", f.now);
+        verify(f.reservations).lockGate("operation");
+        verify(f.reservations, never()).loadItems(anyString());
+        verify(f.reservations, never()).updateBuckets(any(), any());
+    }
+
+    @Test
     void anEarlyExpiryRequestIsAnUnchangedObservation() {
         stored(reserved(f.now.plusSeconds(1)));
         assertEquals(
