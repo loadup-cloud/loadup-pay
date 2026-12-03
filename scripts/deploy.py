@@ -112,7 +112,7 @@ def main(argv=None):
         print("Requires CONFIG_VERSION and SECRET_VERSION of existing immutable configuration snapshots.")
         print(
             "For previously built images: SKIP_BUILD=1 IMAGE_TAG=<existing-tag> "
-            "CONFIG_VERSION=<version> SECRET_VERSION=<version> scripts/deploy.py [scope]"
+            "CONFIG_VERSION=<version> SECRET_VERSION=<version> python3 scripts/deploy.py [scope]"
         )
         return
     if len(args) > 1:
@@ -127,6 +127,7 @@ def main(argv=None):
     if os.environ.get("SKIP_BUILD") == "1" and not os.environ.get("IMAGE_TAG"):
         common.fail("SKIP_BUILD=1 requires the existing IMAGE_TAG.")
     common.prepare_image_tag()
+    common.require_ready_cluster()
     common.require_supported_kubectl()
     with tempfile.TemporaryDirectory(prefix="pay-release-") as temporary:
         release_temp = Path(temporary)
@@ -139,17 +140,6 @@ def main(argv=None):
             os.environ["SECRET_VERSION"],
         )
         (release_temp / "manifest.json").write_text(manifest, encoding="utf-8")
-        common.run(
-            [
-                "kubectl",
-                "--context",
-                common.kube_context(),
-                "--request-timeout=10s",
-                "get",
-                "--raw=/readyz",
-            ],
-            capture=True,
-        )
         for app in apps:
             for reference in (
                 f"configmap/{app}-config-{os.environ['CONFIG_VERSION']}",
@@ -200,7 +190,7 @@ def main(argv=None):
             apply_all(manifest, release_temp, apps)
         else:
             common.run(["kubectl", "--context", common.kube_context(), "apply", "-f", str(release_file)])
-        verify(scope)
+            verify(scope)
 
 
 if __name__ == "__main__":

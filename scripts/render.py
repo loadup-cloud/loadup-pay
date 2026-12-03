@@ -47,6 +47,7 @@ def main(argv=None):
         common.fail("Rendering requires an explicit IMAGE_TAG.")
     common.prepare_image_tag()
     common.require_command("kubectl")
+    common.require_ready_cluster()
     sys.stdout.write(
         render_deploy.render(
             source_manifest(),

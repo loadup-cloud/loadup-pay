@@ -85,7 +85,7 @@ def require_command(name: str) -> None:
 def prepare_java() -> None:
     mise = shutil.which("mise")
     if mise is not None:
-        java_home = run([mise, "where", "java"], capture=True, cwd=PAY_ROOT).stdout.strip()
+        java_home = run([mise, "where", "java"], capture=True, check=False, cwd=PAY_ROOT).stdout.strip()
         if java_home:
             os.environ["JAVA_HOME"] = java_home
     java_home = os.environ.get("JAVA_HOME")
@@ -96,6 +96,8 @@ def prepare_java() -> None:
     match = re.search(r'version "([0-9]+)', output)
     if match is None or match.group(1) != "25":
         fail("Java 25 is required; install the pinned mise runtime or set JAVA_HOME.")
+    if java_home:
+        os.environ["MVND_JAVA_HOME"] = java_home
 
 
 def prepare_image_tag() -> None:
@@ -133,6 +135,19 @@ def require_supported_kubectl() -> None:
     minor = lambda version: int(re.match(r"[0-9]+", version["minor"]).group())
     if client["major"] != server["major"] or abs(minor(client) - minor(server)) > 1:
         fail("kubectl must be within one minor version of the target API server; update the client before deployment")
+
+
+def require_ready_cluster() -> None:
+    context = kube_context()
+    result = run(
+        ["kubectl", "--context", context, "--request-timeout=10s", "get", "--raw=/readyz"],
+        capture=True,
+        check=False,
+    )
+    if result.returncode:
+        if result.stderr:
+            sys.stderr.write(result.stderr)
+        fail(f"Kubernetes API is not ready for context {context}.")
 
 
 def kube_context() -> str:

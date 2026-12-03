@@ -5,8 +5,43 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 
 import common
+
+
+def wait_for_endpoint(app: str) -> None:
+    deadline = time.monotonic() + 30
+    while True:
+        data = json.loads(
+            common.run(
+                [
+                    "kubectl",
+                    "--context",
+                    common.kube_context(),
+                    "-n",
+                    common.NAMESPACE,
+                    "--request-timeout=10s",
+                    "get",
+                    "endpointslices",
+                    "-l",
+                    f"kubernetes.io/service-name={app}",
+                    "-o",
+                    "json",
+                ],
+                capture=True,
+            ).stdout
+        )
+        if any(
+            endpoint.get("conditions", {}).get("ready") and endpoint.get("addresses")
+            for slice_ in data["items"]
+            for endpoint in slice_.get("endpoints", [])
+        ):
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            common.fail(f"No ready service endpoint for {app}.")
+        time.sleep(min(2, remaining))
 
 
 def main(argv=None):
@@ -15,6 +50,8 @@ def main(argv=None):
         print("Usage: scripts/verify.py [all|application]")
         print("Checks selected Deployment rollout status and ready HTTP EndpointSlice addresses.")
         return
+    if len(args) > 1:
+        common.fail("Expected one application name or all.")
     scope = args[0] if args else "all"
     apps = common.select_apps(scope)
     common.require_command("kubectl")
@@ -32,30 +69,7 @@ def main(argv=None):
                 "--timeout=660s",
             ]
         )
-        output = common.run(
-            [
-                "kubectl",
-                "--context",
-                common.kube_context(),
-                "-n",
-                common.NAMESPACE,
-                "get",
-                "endpointslices",
-                "-l",
-                f"kubernetes.io/service-name={app}",
-                "-o",
-                "json",
-            ],
-            capture=True,
-        ).stdout
-        data = json.loads(output)
-        ready = any(
-            endpoint.get("conditions", {}).get("ready") and endpoint.get("addresses")
-            for slice_ in data["items"]
-            for endpoint in slice_.get("endpoints", [])
-        )
-        if not ready:
-            common.fail("No ready service endpoint")
+        wait_for_endpoint(app)
     print(f"PASS: {' '.join(apps)} are ready and their Services have ready endpoints.")
 
 
