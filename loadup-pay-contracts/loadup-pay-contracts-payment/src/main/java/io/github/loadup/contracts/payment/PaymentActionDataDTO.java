@@ -26,5 +26,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = WechatJsapiActionDTO.class, name = "WECHAT_JSAPI"),
     @JsonSubTypes.Type(value = AlipayJsapiActionDTO.class, name = "ALIPAY_JSAPI")
 })
+/**
+ * Sealed action payload discriminated by the {@code type} JSON property.
+ *
+ * <p>The permitted implementations are the only action shapes consumers must understand; new
+ * action types require a new permitted subtype and a matching JSON type name.
+ */
 public sealed interface PaymentActionDataDTO
         permits NoActionDTO, WaitActionDTO, RedirectActionDTO, WechatJsapiActionDTO, AlipayJsapiActionDTO {}

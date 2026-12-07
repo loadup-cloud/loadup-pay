@@ -20,6 +20,13 @@ import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundExecutionFacts;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
 
+/**
+ * Refund locked for execution together with its child facts and payment capacity.
+ *
+ * @param request stored refund request
+ * @param child locked child refund facts
+ * @param capacity original payment refund capacity
+ */
 public record LockedRefund(StoredRefundRequest request, RefundExecutionFacts child, PaymentRefundCapacity capacity) {
     @Override
     public String toString() {

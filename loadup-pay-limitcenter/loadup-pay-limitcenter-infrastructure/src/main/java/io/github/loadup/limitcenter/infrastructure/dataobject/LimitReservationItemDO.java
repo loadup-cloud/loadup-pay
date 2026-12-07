@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted reservation amount allocated to a limit bucket. */
 @Table("limit_reservation_item")
 public class LimitReservationItemDO extends BaseDO {
     private String reservationId;

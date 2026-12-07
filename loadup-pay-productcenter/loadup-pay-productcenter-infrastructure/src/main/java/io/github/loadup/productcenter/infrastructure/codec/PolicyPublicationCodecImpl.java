@@ -26,6 +26,7 @@ import jakarta.validation.Validator;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for limit policy activation commands. */
 @Component
 public class PolicyPublicationCodecImpl implements PolicyPublicationCodec {
     private final JsonMapper json;

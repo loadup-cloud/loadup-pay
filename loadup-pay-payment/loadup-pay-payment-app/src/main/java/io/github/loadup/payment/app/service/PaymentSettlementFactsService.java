@@ -37,6 +37,7 @@ import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Application service serving verified payment settlement facts. */
 @Service
 public class PaymentSettlementFactsService implements PaymentSettlementFactsFacade {
     private final PaymentActorProvider actors;

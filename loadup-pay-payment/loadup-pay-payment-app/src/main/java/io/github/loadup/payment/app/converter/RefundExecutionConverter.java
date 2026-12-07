@@ -33,6 +33,7 @@ import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds channel refund execution types from stored refunds and observations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundExecutionConverter {
     @Mapping(target = "refund", source = "refund")

@@ -22,6 +22,7 @@ import io.github.loadup.commons.validation.DomainChecks;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+/** Resolves the actor and permission checks for reading or operating merchant notifications. */
 @Component
 public class MerchantNotificationAccess {
     private final MerchantNotificationActorProvider actors;

@@ -18,6 +18,7 @@ package io.github.loadup.limitcenter.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted limit policy head. */
 public class LimitPolicyHeadDO extends BaseDO {
     private String policyId;
     private String payeeMerchantId;

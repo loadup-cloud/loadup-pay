@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Pages the revocation audit records of one checkout session.
+ *
+ * @param sessionId original checkout session id
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record CheckoutSessionRevocationPageQuery(
         @Schema(description = "Original checkout session id") @NotBlank @Size(max = 64) String sessionId,
 

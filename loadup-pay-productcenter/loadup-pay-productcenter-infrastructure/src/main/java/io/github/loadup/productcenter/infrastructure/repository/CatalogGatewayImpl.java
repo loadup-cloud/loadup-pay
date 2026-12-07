@@ -34,6 +34,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** JDBC-backed implementation of the catalog gateway. */
 @Repository
 public class CatalogGatewayImpl implements CatalogGateway {
     private final JdbcClient queries;

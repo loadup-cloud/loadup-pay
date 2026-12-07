@@ -23,6 +23,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps stored payment state and recovery intents to client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRecoveryConverter {
     @Mapping(target = "orderId", source = "command.orderId")

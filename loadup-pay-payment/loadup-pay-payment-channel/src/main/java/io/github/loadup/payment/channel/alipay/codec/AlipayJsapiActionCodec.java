@@ -21,6 +21,7 @@ import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Encodes and decodes Alipay JSAPI channel actions. */
 public final class AlipayJsapiActionCodec implements ChannelActionTypeCodec<AlipayJsapiChannelAction> {
     private final JsonMapper json;
 

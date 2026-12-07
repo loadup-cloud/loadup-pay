@@ -22,6 +22,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment recovery cursor rows to and from their domain representation. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRecoveryStorageConverter {
     @Mapping(target = "paymentId", source = "id")

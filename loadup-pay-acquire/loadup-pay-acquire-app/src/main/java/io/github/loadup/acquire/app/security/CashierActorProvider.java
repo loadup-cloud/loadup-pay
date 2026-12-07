@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.security;
 
+/** Provides the cashier actor bound to the current checkout session. */
 public interface CashierActorProvider {
     CashierActor current();
 }

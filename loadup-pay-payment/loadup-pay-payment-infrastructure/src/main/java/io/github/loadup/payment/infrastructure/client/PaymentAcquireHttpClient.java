@@ -34,6 +34,7 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of the acquire client facade. */
 @Component
 public class PaymentAcquireHttpClient implements PaymentAcquireClient {
     private final AcquireHttpService acquireHttp;

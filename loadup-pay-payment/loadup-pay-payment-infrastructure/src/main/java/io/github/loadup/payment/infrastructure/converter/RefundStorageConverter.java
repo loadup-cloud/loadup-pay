@@ -32,6 +32,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps refund request, allocation and child refund rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundStorageConverter {
     RefundRequestReference toReference(RefundRequestDO row);

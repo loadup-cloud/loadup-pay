@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one order extension. */
 public class OrderExtensionReceiptDO extends BaseDO {
     private String orderId;
     private String callerScopeHash;

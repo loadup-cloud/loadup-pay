@@ -28,6 +28,7 @@ import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of the acquire realtime client facade. */
 @Component
 public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
     private final RealtimeHttpService realtimeHttp;

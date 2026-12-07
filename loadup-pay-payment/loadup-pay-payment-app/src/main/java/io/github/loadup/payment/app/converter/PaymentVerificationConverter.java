@@ -30,6 +30,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
+/** Maps verified payment facts to verification DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentVerificationConverter {
     @Mapping(target = "disposition", constant = "OBSERVED")

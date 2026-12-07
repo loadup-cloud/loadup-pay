@@ -20,6 +20,7 @@ import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.util.HashMap;
 import java.util.Map;
 
+/** Resolves configuration values and their provenance across configuration layers. */
 public final class ConfigurationResolver {
     public ResolvedConfiguration defaults(ProductVersion product) {
         var values = new HashMap<String, TypedValue>();

@@ -20,6 +20,16 @@ import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.productcenter.domain.model.ValueOrigin;
 import java.util.Map;
 
+/**
+ * Acquiring terms compiled from a commercial policy.
+ *
+ * @param compilerVersion terms compiler version
+ * @param contractId contract id
+ * @param revision contract revision
+ * @param snapshotHash contract snapshot hash
+ * @param terms compiled acquiring terms
+ * @param origins provenance of each compiled value
+ */
 public record CompiledAcquiringTerms(
         int compilerVersion,
         String contractId,

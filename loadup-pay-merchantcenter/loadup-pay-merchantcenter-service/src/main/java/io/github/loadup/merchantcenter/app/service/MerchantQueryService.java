@@ -22,6 +22,7 @@ import io.github.loadup.merchantcenter.domain.gateway.MerchantGateway;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
+/** Implements merchant profile queries. */
 @Service
 public class MerchantQueryService implements MerchantQueryFacade {
     private final MerchantGateway gateway;

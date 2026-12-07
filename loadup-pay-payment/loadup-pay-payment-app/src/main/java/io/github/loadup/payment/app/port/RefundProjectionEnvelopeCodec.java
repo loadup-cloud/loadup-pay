@@ -21,6 +21,7 @@ import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
 import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 
+/** Decodes refund projection event envelopes. */
 public interface RefundProjectionEnvelopeCodec {
     EventEnvelope<RefundSnapshotEventDTO> child(String payload);
 

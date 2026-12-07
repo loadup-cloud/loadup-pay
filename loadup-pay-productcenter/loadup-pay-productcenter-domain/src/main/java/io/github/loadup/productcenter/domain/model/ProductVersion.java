@@ -21,6 +21,17 @@ import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Versioned product and its configurable parameters.
+ *
+ * @param productCode product code
+ * @param version product version
+ * @param capabilityCode capability the product provides
+ * @param parameters parameter definitions keyed by parameter key
+ * @param usageCondition condition that gates product usage
+ * @param dependencies products this product depends on
+ * @param exclusions products this product cannot be combined with
+ */
 public record ProductVersion(
         String productCode,
         int version,

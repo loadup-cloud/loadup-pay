@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** Selects and validates the payment options offered to a cashier. */
 @Component
 public class CashierChoices {
     private final CashierCapabilities hosted;

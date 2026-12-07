@@ -20,6 +20,22 @@ import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * Operational snapshot of one payment-owned native recovery task.
+ *
+ * @param kind recovery task kind
+ * @param subjectId payment id, child refund id, or native task id for delivery recovery
+ * @param generation original business generation
+ * @param nativeTaskId native task id
+ * @param taskType native task route
+ * @param businessKey original task business key, or the delivery id
+ * @param nativeStatus native task state
+ * @param attempts observed native attempts
+ * @param maxAttempts native attempts allowed per retry cycle
+ * @param nextExecuteAt observed native next execution time; use as the retry precondition
+ * @param businessCurrent whether this generation still has payment work
+ * @param retryable whether the task is failed and due; this snapshot can change
+ */
 public record PaymentRecoveryTaskDTO(
         @Schema(description = "Payment recovery task kind") PaymentRecoveryKind kind,
 

@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Checks a cashier actor against a checkout session and the required permission. */
 @Component
 public class CashierAccess {
     private final CheckoutSessionGateway sessions;

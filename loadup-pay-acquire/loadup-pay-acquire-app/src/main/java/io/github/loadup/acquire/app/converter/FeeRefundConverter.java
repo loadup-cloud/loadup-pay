@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps fee refund commands and receipts to their client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface FeeRefundConverter {
     @Mapping(target = "orderId", source = "event.data.orderId")

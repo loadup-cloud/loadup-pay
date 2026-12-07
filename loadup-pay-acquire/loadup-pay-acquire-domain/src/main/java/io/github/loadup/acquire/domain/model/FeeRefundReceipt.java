@@ -23,6 +23,19 @@ import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Durable receipt for one fee refund delivery.
+ *
+ * @param id receipt id
+ * @param deliveryId source delivery id
+ * @param businessEventId source business event id
+ * @param orderId order id
+ * @param sourceVersion source version received
+ * @param appliedVersion version applied to the fee
+ * @param requestDigest digest of the delivery
+ * @param callerServiceId caller that delivered the receipt
+ * @param acceptedAt acceptance time in the business zone
+ */
 public record FeeRefundReceipt(
         String id,
         String deliveryId,

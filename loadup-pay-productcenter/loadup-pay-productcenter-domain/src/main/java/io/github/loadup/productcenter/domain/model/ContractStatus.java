@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Lifecycle status of a merchant contract. */
 public enum ContractStatus {
     NORMAL,
     SUSPENDED,

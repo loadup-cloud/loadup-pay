@@ -18,6 +18,12 @@ package io.github.loadup.productcenter.app.model;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Encoded acquiring terms together with their digest.
+ *
+ * @param hash digest of the encoded terms
+ * @param json serialized acquiring terms
+ */
 public record EncodedAcquiringTerms(
         String hash, @DiagnosticHidden String json) {
     @Override

@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Identifies one trade detail within a merchant's query scope.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param orderId order id
+ */
 public record TradeDetailQuery(
         @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

@@ -22,6 +22,7 @@ import io.github.loadup.acquire.domain.model.OrderCreateIntent;
 import io.github.loadup.acquire.domain.model.OrderFeePolicy;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 
+/** Encodes and decodes order creation intents for idempotent recovery. */
 public interface OrderCreationCodec {
     String encodeIntent(AcquireOrderCreateCommand command);
 

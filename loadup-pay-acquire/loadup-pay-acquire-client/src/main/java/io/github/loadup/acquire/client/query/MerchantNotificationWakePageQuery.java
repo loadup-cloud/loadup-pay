@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Pages the wake-up audit records of one merchant notification delivery.
+ *
+ * @param deliveryId original notification delivery id
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record MerchantNotificationWakePageQuery(
         @Schema(description = "Original notification delivery id") @NotBlank @Size(max = 64) String deliveryId,
 

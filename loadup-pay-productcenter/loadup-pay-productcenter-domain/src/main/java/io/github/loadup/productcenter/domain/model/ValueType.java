@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Type of a policy value. */
 public enum ValueType {
     STRING,
     INTEGER,

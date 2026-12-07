@@ -33,6 +33,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Transactional helpers shared by payment acceptance flows. */
 @Component
 public class PaymentAcceptanceTransactions {
     private final TransactionTemplate transaction;

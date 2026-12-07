@@ -53,6 +53,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of channel binding management and lookup. */
 @Repository
 public class ChannelBindingGatewayImpl implements ChannelBindingManagementGateway, ChannelBindingGateway {
     private final NamedParameterJdbcTemplate jdbc;

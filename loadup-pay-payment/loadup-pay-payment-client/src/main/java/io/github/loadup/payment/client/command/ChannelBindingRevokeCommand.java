@@ -21,6 +21,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Permanently revokes a channel account binding.
+ *
+ * @param payeeMerchantId collecting merchant id
+ * @param bindingCode merchant-local binding code
+ * @param requestKey revoke idempotency key
+ * @param expectedVersion expected current head version
+ */
 public record ChannelBindingRevokeCommand(
         @Schema(description = "Collecting merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

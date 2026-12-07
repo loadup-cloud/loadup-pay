@@ -25,6 +25,13 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.util.Set;
 
+/**
+ * Payment capability advertised by one channel under the compiled terms.
+ *
+ * @param channel payment channel
+ * @param accessMode access mode supported by the channel
+ * @param methods payment methods available for this channel
+ */
 public record ChannelCapabilityDTO(
         @Schema(description = "Channel") @NotNull PaymentBrand channel,
         @Schema(description = "Access mode") @NotNull AccessMode accessMode,

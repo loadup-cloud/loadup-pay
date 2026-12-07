@@ -19,6 +19,7 @@ import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import java.util.Optional;
 
+/** Persistence port for payment initiations. */
 public interface PaymentInitiationGateway {
     Optional<StoredPaymentAllocation> findAction(String orderId, String actorScope, String actionKey);
 

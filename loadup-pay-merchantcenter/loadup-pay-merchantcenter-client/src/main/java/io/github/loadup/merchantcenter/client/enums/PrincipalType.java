@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.enums;
 
+/** Kind of principal a grant is issued to. */
 public enum PrincipalType {
     MERCHANT_APP,
     MERCHANT

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.domain.model;
 
+/** Fee lifecycle: {@code INIT} until confirmed, then {@code CONFIRMED}. */
 public enum FeeState {
     INIT,
     CONFIRMED

@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted refund capacity for one successful payment. */
 @Table("payment_refund_capacity")
 public class PaymentRefundCapacityDO extends BaseDO {
     private String paymentId;

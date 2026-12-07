@@ -21,6 +21,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Action payload instructing the cashier to redirect the payer.
+ *
+ * @param redirectUrl URL to redirect the payer to; hidden from diagnostics
+ */
 public record RedirectActionDTO(
         @Schema(description = "Redirect url") @NotBlank @Size(max = 8192) @DiagnosticHidden
         String redirectUrl) implements PaymentActionDataDTO {

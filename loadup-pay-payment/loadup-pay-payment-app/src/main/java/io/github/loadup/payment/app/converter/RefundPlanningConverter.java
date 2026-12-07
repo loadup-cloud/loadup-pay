@@ -29,6 +29,7 @@ import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds refund allocations and request DTOs from planned children. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundPlanningConverter {
     @Mapping(target = "request", source = "request")

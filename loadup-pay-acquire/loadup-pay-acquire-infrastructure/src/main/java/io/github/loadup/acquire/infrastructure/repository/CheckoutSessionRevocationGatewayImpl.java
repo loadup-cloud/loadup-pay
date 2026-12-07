@@ -39,6 +39,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the checkout session revocation gateway. */
 @Repository
 public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevocationGateway {
     private final NamedParameterJdbcTemplate jdbc;

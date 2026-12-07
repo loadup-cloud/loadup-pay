@@ -22,6 +22,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Payer identity resolved by the merchant's server for a channel JSAPI payment.
+ *
+ * @param channel payment channel
+ * @param identifier resolved channel payer identifier; never an OAuth authorization code, and
+ *     hidden from diagnostics
+ * @param appScope application scope the identifier belongs to
+ * @param identityType type of the resolved payer identifier
+ */
 public record ChannelIdentityInteractionDTO(
         @Schema(description = "Channel") @NotNull PaymentBrand channel,
 

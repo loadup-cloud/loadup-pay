@@ -20,6 +20,7 @@ import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import java.util.List;
 
+/** Reads pages of unknown recoveries of one kind. */
 public interface UnknownRecoveryReader {
     /**
      * Read-only RR, at most limit + 1 rows ordered by time/id. Null cutoff means all UNKNOWN; no

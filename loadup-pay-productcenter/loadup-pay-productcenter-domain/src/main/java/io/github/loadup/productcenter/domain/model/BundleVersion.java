@@ -23,6 +23,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Versioned bundle of catalog items.
+ *
+ * @param bundleCode bundle code
+ * @param version bundle version
+ * @param items items contained in the bundle
+ */
 public record BundleVersion(String bundleCode, int version, List<Item> items) {
     public BundleVersion {
         bundleCode = ContractChecks.code(bundleCode);

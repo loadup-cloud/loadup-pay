@@ -18,6 +18,7 @@ package io.github.loadup.payment;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Payment service application entry point. */
 @SpringBootApplication
 public class PaymentApplication {
     public static void main(String[] args) {

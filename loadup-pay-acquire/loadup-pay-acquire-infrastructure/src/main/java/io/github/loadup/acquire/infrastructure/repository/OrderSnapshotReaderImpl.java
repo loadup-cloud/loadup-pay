@@ -29,6 +29,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the order snapshot reader. */
 @Repository
 public class OrderSnapshotReaderImpl implements OrderSnapshotReader {
     private final NamedParameterJdbcTemplate jdbc;

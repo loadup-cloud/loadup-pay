@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+/** Scheduled task that expires limit reservations past their deadline. */
 @Component
 public class LimitReservationExpiryTask implements ScheduledTask {
     private static final Logger LOGGER = LoggerFactory.getLogger(LimitReservationExpiryTask.class);

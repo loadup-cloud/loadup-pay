@@ -19,6 +19,13 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 
+/**
+ * Merchant facts consulted by catalog eligibility conditions.
+ *
+ * @param merchantId merchant id
+ * @param active whether the merchant is active
+ * @param facts typed fact values keyed by fact name
+ */
 public record MerchantProfileDTO(
         @Schema(description = "Merchant identifier") String merchantId,
         @Schema(description = "Active") boolean active,

@@ -21,6 +21,7 @@ import io.github.loadup.payment.domain.model.PaymentCaptureRead;
 import io.github.loadup.payment.domain.model.PaymentLedgerLine;
 import java.util.Optional;
 
+/** Persistence port for reconciliation captures and their lines. */
 public interface PaymentCaptureGateway {
     Optional<PaymentCapture> findRequest(String caller, String requestKey);
 

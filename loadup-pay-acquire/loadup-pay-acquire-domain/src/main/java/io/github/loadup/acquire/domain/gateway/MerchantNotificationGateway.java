@@ -20,6 +20,7 @@ import io.github.loadup.acquire.domain.model.MerchantNotificationFilter;
 import io.github.loadup.commons.domain.PageResult;
 import java.util.Optional;
 
+/** Persistence port for merchant notifications and deliveries. */
 public interface MerchantNotificationGateway {
     Optional<MerchantNotificationDelivery> find(String deliveryId);
 

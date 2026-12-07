@@ -31,6 +31,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the recovery inventory reader. */
 @Repository
 public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
     private final NamedParameterJdbcTemplate jdbc;

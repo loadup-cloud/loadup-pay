@@ -15,9 +15,14 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** Action the cashier must perform to continue a payment. */
 public enum PaymentActionType {
+    /** No further action is required. */
     NONE,
+    /** Wait for an asynchronous result. */
     WAIT,
+    /** Redirect the payer to an external page. */
     REDIRECT,
+    /** Invoke the channel's JavaScript bridge. */
     INVOKE_JSAPI
 }

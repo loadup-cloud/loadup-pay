@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** Shared mapping helpers for contract converters. */
 @Component
 public class ContractMappingSupport {
     private final ContractCodec codec;

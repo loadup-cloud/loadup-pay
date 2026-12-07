@@ -19,6 +19,16 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 
+/**
+ * Result of releasing a payment's limit reservation without collection.
+ *
+ * @param operationId original operation id
+ * @param paymentId original payment id
+ * @param fenced whether the operation is persistently fenced
+ * @param reservation current reservation, or {@code null} when release preceded reserve
+ * @param paymentVersion authoritative terminal payment version
+ * @param noCollectionEvidenceId authoritative no-collection evidence id
+ */
 public record LimitReleaseDTO(
         @Schema(description = "Original operation id") String operationId,
         @Schema(description = "Original payment id") String paymentId,

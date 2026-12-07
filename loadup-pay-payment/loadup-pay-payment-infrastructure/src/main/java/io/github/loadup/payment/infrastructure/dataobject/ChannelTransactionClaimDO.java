@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted claim that one channel transaction was matched to a payment. */
 public class ChannelTransactionClaimDO extends BaseDO {
     private String paymentId;
     private String attemptId;

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Reason a payment capture cannot be sealed. */
 public enum PaymentCaptureBlocker {
     UNRESOLVED_COLLECTION,
     REFUND_ACCEPTANCE_MISSING,

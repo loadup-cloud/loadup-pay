@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 @Configuration(proxyBeanMethods = false)
+/** Registers limit center persistence and transport beans. */
 @EnableConfigurationProperties(LimitPermitProperties.class)
 public class LimitCenterPersistenceConfiguration {
     @Bean

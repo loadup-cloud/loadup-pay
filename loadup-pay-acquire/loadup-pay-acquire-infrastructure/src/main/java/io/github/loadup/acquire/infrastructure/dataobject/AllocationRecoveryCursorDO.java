@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted recovery cursor that paces allocation recovery scans. */
 public class AllocationRecoveryCursorDO extends BaseDO {
     private String orderId;
     private Long generation;

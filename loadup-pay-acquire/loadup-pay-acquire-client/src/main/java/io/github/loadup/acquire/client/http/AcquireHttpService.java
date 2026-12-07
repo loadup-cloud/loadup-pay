@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the acquire service's internal event endpoints.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface AcquireHttpService {
     String PAYMENT_OUTCOME_PATH = "/api/internal/v1/acquire/events/payment-outcome";

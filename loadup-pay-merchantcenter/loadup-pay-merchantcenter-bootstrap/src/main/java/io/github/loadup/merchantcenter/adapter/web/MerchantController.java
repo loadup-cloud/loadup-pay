@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant basic information management endpoints. */
 @RestController
 @RequestMapping("/api/internal/v1/merchantcenter/management/merchants")
 @Tag(name = "Merchants", description = "Merchant basic information")

@@ -21,6 +21,12 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 
+/**
+ * Active channel binding selected for routing, with its current revision.
+ *
+ * @param head binding header
+ * @param revision current binding revision
+ */
 public record RoutableChannelBinding(ChannelMerchantBinding head, StoredChannelBindingRevision revision) {
     public RoutableChannelBinding {
         require(

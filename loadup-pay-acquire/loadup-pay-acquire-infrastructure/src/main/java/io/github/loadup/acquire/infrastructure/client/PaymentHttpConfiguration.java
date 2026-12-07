@@ -22,6 +22,7 @@ import io.github.loadup.payment.client.http.PaymentHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configures the HTTP client used to reach the payment service. */
 @Configuration(proxyBeanMethods = false)
 public class PaymentHttpConfiguration {
     @Bean

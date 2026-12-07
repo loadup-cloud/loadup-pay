@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Targets one catalog version for a lifecycle action.
+ *
+ * @param id catalog version id
+ * @param expectedRowVersion expected catalog row version
+ */
 public record CatalogActionCommand(
         @Schema(description = "Resource identifier") @NotBlank String id,
 

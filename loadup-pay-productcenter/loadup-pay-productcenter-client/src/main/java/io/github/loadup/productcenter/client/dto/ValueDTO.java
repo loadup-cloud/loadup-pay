@@ -18,6 +18,12 @@ package io.github.loadup.productcenter.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * One typed configuration value.
+ *
+ * @param type value type
+ * @param value serialized value
+ */
 public record ValueDTO(
         @Schema(description = "Type") String type,
         @Schema(description = "Value") String value) {

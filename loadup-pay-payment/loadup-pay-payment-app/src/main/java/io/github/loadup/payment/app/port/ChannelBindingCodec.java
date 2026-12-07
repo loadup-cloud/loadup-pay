@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
 
+/** Encodes channel account identities and computes their digests and scope hashes. */
 public interface ChannelBindingCodec {
     String encodeIdentity(ChannelAccountIdentity identity);
 

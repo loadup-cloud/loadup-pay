@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment action gateway. */
 @Repository
 public class PaymentActionGatewayImpl implements PaymentActionGateway {
     private static final int MAX_PAYLOAD_LENGTH = 8192;

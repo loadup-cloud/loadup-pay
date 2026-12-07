@@ -23,6 +23,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Releases a reservation after a trusted no-collection outcome.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param paymentVersion authoritative payment version
+ * @param businessEventId business event id
+ * @param noCollectionEvidenceId trusted no-collection evidence id
+ * @param reasonCode reason code
+ * @param financialEvidence optional signed payment evidence
+ */
 public record LimitReleaseCommand(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId,
 

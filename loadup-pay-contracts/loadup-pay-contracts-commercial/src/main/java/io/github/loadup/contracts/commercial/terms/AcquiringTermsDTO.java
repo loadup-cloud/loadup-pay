@@ -25,6 +25,23 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/**
+ * Compiled acquiring terms offered to an admitted order.
+ *
+ * <p>This is an immutable cross-service contract: consumers must interpret the content according
+ * to {@code schemaVersion} and must not mutate or re-derive the nested sections.
+ *
+ * @param schemaVersion version of the terms schema
+ * @param order order constraints
+ * @param payment payment constraints
+ * @param fee fee calculation terms
+ * @param refund refund constraints
+ * @param notification notification delivery terms
+ * @param limits referenced limit policy revision
+ * @param capabilities channels and payment methods the merchant may use
+ * @param routingProfileRef reference to the versioned channel routing profile
+ * @param returnTargetCode approved cashier return target code
+ */
 public record AcquiringTermsDTO(
         @Schema(description = "Schema version") @Positive int schemaVersion,
         @Schema(description = "Order") @Valid @NotNull OrderTermsDTO order,

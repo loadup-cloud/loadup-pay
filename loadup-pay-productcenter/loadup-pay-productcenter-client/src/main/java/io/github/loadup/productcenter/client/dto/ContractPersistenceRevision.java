@@ -15,6 +15,13 @@
  */
 package io.github.loadup.productcenter.client.dto;
 
+/**
+ * Immutable snapshot of one contract revision.
+ *
+ * @param revision revision number
+ * @param snapshot serialized contract snapshot
+ * @param snapshotHash SHA-256 of {@code snapshot}
+ */
 public record ContractPersistenceRevision(int revision, String snapshot, String snapshotHash) {
     @Override
     public String toString() {

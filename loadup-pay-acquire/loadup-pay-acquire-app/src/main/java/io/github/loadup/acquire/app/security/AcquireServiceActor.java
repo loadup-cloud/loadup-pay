@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.util.Set;
 
+/** Authenticated service identity together with its granted permissions. */
 public record AcquireServiceActor(String serviceId, Set<String> permissions) {
     public AcquireServiceActor {
         DomainChecks.id(serviceId);

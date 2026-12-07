@@ -25,6 +25,18 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Filtered page of merchant notification deliveries.
+ *
+ * @param payeeMerchantId collecting merchant; must match the merchant token scope
+ * @param orderId order filter
+ * @param eventId merchant event identity filter
+ * @param state delivery state filter
+ * @param occurredFrom inclusive source event time
+ * @param occurredTo exclusive source event time
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record MerchantNotificationPageQuery(
         @Schema(description = "Collecting merchant; must match merchant JWT scope") @NotBlank @Size(max = 64) String payeeMerchantId,
 

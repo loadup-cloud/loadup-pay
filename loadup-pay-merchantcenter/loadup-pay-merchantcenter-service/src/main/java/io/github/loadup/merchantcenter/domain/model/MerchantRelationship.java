@@ -25,6 +25,17 @@ import io.github.loadup.merchantcenter.client.enums.GrantState;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Management relationship between a parent and a child merchant.
+ *
+ * @param id relationship id
+ * @param parentMerchantId parent merchant id
+ * @param childMerchantId child merchant id
+ * @param state relationship state
+ * @param validFrom start of the validity period
+ * @param validTo end of the validity period
+ * @param version optimistic-lock version
+ */
 public record MerchantRelationship(
         String id,
         String parentMerchantId,

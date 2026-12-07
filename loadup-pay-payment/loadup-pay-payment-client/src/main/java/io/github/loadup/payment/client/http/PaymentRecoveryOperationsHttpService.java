@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for audited payment recovery task operations.
+ */
 @HttpExchange(url = PaymentRecoveryOperationsHttpService.BASE_PATH, contentType = "application/json")
 public interface PaymentRecoveryOperationsHttpService {
     String BASE_PATH = "/api/payment/operations/recovery/tasks";

@@ -21,6 +21,15 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Immutable Alipay channel account identity.
+ *
+ * @param appId signing application id
+ * @param sellerId actual collecting seller id
+ * @param operatorAppId JSAPI operating application id when distinct from {@code appId}
+ * @param authorizationReference versioned merchant authorization resource reference; write-only
+ * @param authorizationVersion immutable authorization resource version; write-only
+ */
 public record AlipayAccountIdentityDTO(
         @Schema(description = "Signing application id") @NotBlank @Size(max = 32) String appId,
 

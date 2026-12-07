@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.app.security;
 
+/** Provides the authenticated product actor for the current request. */
 @FunctionalInterface
 public interface ProductActorProvider {
     ProductActor current();

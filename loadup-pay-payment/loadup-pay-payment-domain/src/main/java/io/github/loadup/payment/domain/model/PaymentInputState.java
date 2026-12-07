@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.domain.model;
 
+/** Payment input lifecycle: {@code INIT} until bound, then {@code BOUND} to an attempt. */
 public enum PaymentInputState {
     INIT,
     BOUND

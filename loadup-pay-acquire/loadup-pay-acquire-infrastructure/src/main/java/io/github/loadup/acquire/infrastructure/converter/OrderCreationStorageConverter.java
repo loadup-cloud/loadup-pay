@@ -30,6 +30,7 @@ import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps acquire order and allocation rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderCreationStorageConverter {
     @Mapping(target = "entryMode", source = "row.entryMode")

@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted reconciliation capture of one channel statement. */
 @Table("payment_reconciliation_capture")
 public class PaymentCaptureDO extends BaseDO {
     private String callerServiceId;

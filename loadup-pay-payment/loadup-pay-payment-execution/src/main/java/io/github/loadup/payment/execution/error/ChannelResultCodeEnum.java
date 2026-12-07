@@ -18,6 +18,7 @@ package io.github.loadup.payment.execution.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes returned by channel adapters. */
 public enum ChannelResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("CHANNEL_INVALID_ARGUMENT", "Invalid channel request"),
     INVALID_STATE("CHANNEL_INVALID_STATE", "External channel calls cannot run inside a local transaction"),

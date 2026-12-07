@@ -23,6 +23,19 @@ import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Claim that one channel refund transaction belongs to a refund.
+ *
+ * @param id claim id
+ * @param refundId refund id
+ * @param original original channel payment identity
+ * @param channelRefundNo channel refund number
+ * @param originalChannelTransactionNo original channel transaction number
+ * @param amount refund amount
+ * @param channelRefundTransactionNo channel refund transaction number
+ * @param succeededAt refund success time in the business zone
+ * @param receiptId receipt that recorded the claim
+ */
 public record RefundTransactionClaim(
         String id,
         String refundId,

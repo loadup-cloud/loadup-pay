@@ -20,6 +20,7 @@ import io.github.loadup.merchantcenter.domain.model.Merchant;
 import io.github.loadup.merchantcenter.domain.model.MerchantStatus;
 import java.util.Optional;
 
+/** Persistence port for merchant profiles. */
 public interface MerchantGateway {
     Optional<Merchant> find(String id);
 

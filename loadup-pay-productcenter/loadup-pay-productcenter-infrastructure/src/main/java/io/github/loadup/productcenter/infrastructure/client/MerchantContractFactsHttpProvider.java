@@ -28,6 +28,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Loads merchant facts from the merchant center over HTTP. */
 @Component
 public class MerchantContractFactsHttpProvider implements MerchantFactsProvider {
     private final MerchantProfileHttpService merchants;

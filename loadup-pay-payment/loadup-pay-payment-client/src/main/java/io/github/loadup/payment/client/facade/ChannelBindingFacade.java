@@ -22,6 +22,9 @@ import io.github.loadup.payment.client.dto.ChannelBindingChangeDTO;
 import io.github.loadup.payment.client.dto.ChannelBindingDTO;
 import io.github.loadup.payment.client.query.ChannelBindingDetailQuery;
 
+/**
+ * Merchant channel account binding operations; each mutation returns the revision it applied.
+ */
 public interface ChannelBindingFacade {
     ChannelBindingChangeDTO publish(ChannelBindingPublishCommand command);
 

@@ -15,7 +15,10 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+/** Whether a refunded amount is restored to limit usage. */
 public enum RefundAmountRestorePolicy {
+    /** The refunded amount stays consumed. */
     NO_RESTORE,
+    /** The refunded amount is restored to the limit buckets that recorded it. */
     ORIGINAL_BUCKETS
 }

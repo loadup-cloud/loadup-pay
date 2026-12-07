@@ -24,6 +24,7 @@ import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.util.Optional;
 
+/** Persistence port for refund receipt, claim and outcome records. */
 public interface RefundResultGateway {
     Optional<String> requestId(String refundId);
 

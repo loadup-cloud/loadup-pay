@@ -17,6 +17,7 @@ package io.github.loadup.contracts.payment;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/** Action payload indicating that no cashier action is required. */
 public record NoActionDTO() implements PaymentActionDataDTO {
     @Override
     public String toString() {

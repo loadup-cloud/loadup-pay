@@ -21,6 +21,40 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+/**
+ * Merchant contract with its current revision metadata.
+ *
+ * @param id contract id
+ * @param merchantId merchant id
+ * @param scopeKey product scope key
+ * @param planVersionId plan version id
+ * @param status contract status
+ * @param generation contract generation
+ * @param createdAt creation time in the application local zone
+ * @param updatedAt last update time in the application local zone
+ * @param revision current revision number
+ * @param effectiveFrom effective start instant
+ * @param effectiveTo effective end instant
+ * @param snapshotHash hash of the current snapshot
+ * @param items granted products keyed by product code, when included
+ */
+/**
+ * Merchant contract view with its current revision and items.
+ *
+ * @param id resource identifier
+ * @param merchantId merchant identifier
+ * @param scopeKey scope key
+ * @param planVersionId plan version id
+ * @param status current lifecycle status
+ * @param generation generation
+ * @param createdAt creation time in the application local time zone
+ * @param updatedAt last update time in the application local time zone
+ * @param revision current revision
+ * @param effectiveFrom start of the revision effective period
+ * @param effectiveTo end of the revision effective period
+ * @param snapshotHash snapshot hash of the current revision
+ * @param items contract items keyed by item key
+ */
 public record MerchantContractDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Merchant identifier") String merchantId,

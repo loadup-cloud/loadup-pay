@@ -23,6 +23,7 @@ import io.github.loadup.contracts.payment.PaymentInteractionDTO;
  * Produces trusted payer interaction from the server request or an authenticated channel
  * authorization flow.
  */
+/** Prepares the channel interaction for a cashier's chosen payment method. */
 public interface CashierInteractionProvider {
     PaymentInteractionDTO prepare(CashierActor actor, PaymentChoiceDTO choice);
 }

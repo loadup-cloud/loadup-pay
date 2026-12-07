@@ -24,6 +24,15 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
+/**
+ * Registers a reconciliation source capture for one channel statement.
+ *
+ * @param requestKey stable source capture request key
+ * @param channel statement channel
+ * @param accountScopeHash SHA-256 of the actual collecting account
+ * @param billDate channel statement date
+ * @param statementProfile provider-owned statement profile
+ */
 public record PaymentCaptureCreateCommand(
         @Schema(description = "Stable source capture request key") @NotBlank @Size(max = 128) String requestKey,
 

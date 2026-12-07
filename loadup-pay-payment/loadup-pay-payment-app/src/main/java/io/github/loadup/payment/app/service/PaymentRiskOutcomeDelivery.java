@@ -26,6 +26,7 @@ import io.github.loadup.payment.domain.gateway.RiskConsultGateway;
 import io.github.loadup.payment.domain.gateway.RiskOutcomeGateway;
 import org.springframework.stereotype.Component;
 
+/** Delivers payment risk outcomes. */
 @Component
 public class PaymentRiskOutcomeDelivery {
     private final PaymentOutcomeDeliverySupport support;

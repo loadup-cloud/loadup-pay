@@ -25,6 +25,7 @@ import java.time.OffsetDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Objects;
 
+/** Computes limit window bounds for day, week and month windows. */
 public final class LimitWindowPolicy {
     public WindowBounds at(LimitWindowType type, LocalDateTime initiatedAt, DayOfWeek weekStart) {
         Objects.requireNonNull(type);

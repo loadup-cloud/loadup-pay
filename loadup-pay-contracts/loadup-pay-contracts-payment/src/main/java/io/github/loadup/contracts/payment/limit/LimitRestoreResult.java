@@ -15,6 +15,7 @@
  */
 package io.github.loadup.contracts.payment.limit;
 
+/** Outcome of restoring refund capacity to a settled payment's reservation. */
 public enum LimitRestoreResult {
     RESTORED,
     NO_ACTION

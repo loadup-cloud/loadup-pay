@@ -15,6 +15,7 @@
  */
 package io.github.loadup.limitcenter.app.security;
 
+/** Provides the authenticated limit center actor for the current request. */
 public interface LimitActorProvider {
     LimitActor current();
 }

@@ -17,6 +17,16 @@ package io.github.loadup.productcenter.domain.model;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Result of evaluating a contract for one catalog item.
+ *
+ * @param allowed whether the contract permits the item
+ * @param reason evaluation outcome
+ * @param contractId contract id, when a contract was found
+ * @param revision contract revision that produced the decision
+ * @param snapshotHash snapshot hash of the evaluated contract
+ * @param configuration resolved configuration of the item
+ */
 public record ContractDecision(
         boolean allowed,
         Reason reason,

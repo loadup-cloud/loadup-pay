@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the fee refund receipt gateway. */
 @Repository
 public class FeeRefundReceiptGatewayImpl implements FeeRefundReceiptGateway {
     private final NamedParameterJdbcTemplate jdbc;

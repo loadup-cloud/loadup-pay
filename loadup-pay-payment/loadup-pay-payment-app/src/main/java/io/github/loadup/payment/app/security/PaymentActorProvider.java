@@ -15,6 +15,8 @@
  */
 package io.github.loadup.payment.app.security;
 
+/** Supplies the caller identity used for payment operations. */
 public interface PaymentActorProvider {
+    /** Returns the current payment actor. */
     PaymentActor current();
 }

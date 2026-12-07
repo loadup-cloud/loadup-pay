@@ -27,6 +27,7 @@ import io.github.loadup.limitcenter.domain.model.LimitSettlementReceipt;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps settlement commands and payment evidence to settlement receipts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitSettlementConverter {
     LimitSettlementReceipt toReceipt(

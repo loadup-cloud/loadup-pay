@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Lifecycle state of a refund request. */
 public enum RefundRequestState {
     INIT,
     PROCESSING,

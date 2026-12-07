@@ -29,6 +29,18 @@ import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Refund capacity of a successful payment.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param succeededAt payment success time in the business zone
+ * @param succeededAmount successful payment amount
+ * @param refundedMinor already refunded amount in minor units
+ * @param reservedMinor amount reserved for in-flight refunds
+ * @param version capacity version for optimistic concurrency
+ */
 public record PaymentRefundCapacity(
         String paymentId,
         String orderId,

@@ -18,6 +18,7 @@ package io.github.loadup.payment.domain.gateway;
 import io.github.loadup.payment.domain.model.PaymentInput;
 import java.util.Optional;
 
+/** Persistence port for prepared payment input. */
 public interface PaymentInputGateway {
     Optional<PaymentInput> findByPayment(String paymentId);
 

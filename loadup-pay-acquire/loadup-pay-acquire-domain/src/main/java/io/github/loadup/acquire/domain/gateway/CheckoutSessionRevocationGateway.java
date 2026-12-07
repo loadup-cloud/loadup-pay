@@ -19,6 +19,7 @@ import io.github.loadup.acquire.domain.model.CheckoutSessionRevocationReceipt;
 import io.github.loadup.commons.domain.PageResult;
 import java.util.Optional;
 
+/** Persistence port for checkout session revocations. */
 public interface CheckoutSessionRevocationGateway {
     Optional<CheckoutSessionRevocationReceipt> find(String callerScopeHash, String requestKey);
 

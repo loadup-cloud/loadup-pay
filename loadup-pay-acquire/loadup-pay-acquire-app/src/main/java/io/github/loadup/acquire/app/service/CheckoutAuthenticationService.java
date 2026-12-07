@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 
+/** Authenticates checkout requests against stored checkout sessions. */
 @Service
 public class CheckoutAuthenticationService {
     private final CheckoutSessionGateway sessions;

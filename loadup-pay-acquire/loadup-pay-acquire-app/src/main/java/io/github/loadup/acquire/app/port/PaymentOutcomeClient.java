@@ -19,6 +19,7 @@ import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 
+/** Outbound client that reads payment outcomes, settlement facts and refund summaries. */
 public interface PaymentOutcomeClient {
     PaymentOutcomeDTO outcome(String paymentId);
 

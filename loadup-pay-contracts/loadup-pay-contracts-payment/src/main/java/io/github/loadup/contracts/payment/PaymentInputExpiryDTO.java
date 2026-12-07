@@ -21,6 +21,15 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Result of resolving an expired or still-active payment input.
+ *
+ * @param paymentId original payment id
+ * @param orderId original order id
+ * @param disposition atomic input/payment resolution, independent of financial success
+ * @param closed durable closure proof; present only for
+ *     {@link PaymentInputExpiryDisposition#EXPIRED_CLOSED}
+ */
 public record PaymentInputExpiryDTO(
         @Schema(description = "Original payment id") @NotBlank String paymentId,
 

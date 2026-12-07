@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** HTTP client configuration for merchant center lookups. */
 @Configuration(proxyBeanMethods = false)
 public class CustomerHttpConfiguration {
     @Bean

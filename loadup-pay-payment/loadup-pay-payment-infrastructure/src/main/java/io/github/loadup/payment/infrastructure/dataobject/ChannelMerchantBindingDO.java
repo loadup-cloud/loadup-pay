@@ -18,6 +18,7 @@ package io.github.loadup.payment.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted merchant-to-channel binding header pointing at its current revision. */
 public class ChannelMerchantBindingDO extends BaseDO {
     private String payeeMerchantId;
     private String bindingCode;

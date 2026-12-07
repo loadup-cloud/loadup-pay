@@ -18,6 +18,7 @@ package io.github.loadup.realtime.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes returned by the realtime projection client. */
 public enum RealtimeResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("REALTIME_INVALID_ARGUMENT", "Invalid argument"),
     INVALID_PAGE("REALTIME_INVALID_PAGE", "Invalid page"),

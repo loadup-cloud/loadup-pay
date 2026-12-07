@@ -37,6 +37,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Runs one reconciliation statement capture against a channel. */
 @Service
 public class PaymentCaptureExecutionService {
     public static final String TYPE = "payment.reconciliation.capture";

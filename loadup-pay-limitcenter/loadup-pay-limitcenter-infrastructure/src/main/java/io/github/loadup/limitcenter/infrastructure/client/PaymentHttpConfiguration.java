@@ -22,6 +22,7 @@ import io.github.loadup.payment.client.http.PaymentHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** HTTP client configuration for payment evidence calls. */
 @Configuration(proxyBeanMethods = false)
 public class PaymentHttpConfiguration {
     @Bean

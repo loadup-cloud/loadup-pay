@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Published immutable sales plan version with compiled items. */
 public final class SalesPlanVersion {
     private final String planCode;
     private final int version;

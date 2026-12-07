@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Looks up one channel binding by merchant and binding code.
+ *
+ * @param payeeMerchantId collecting merchant id
+ * @param bindingCode merchant-local binding code
+ */
 public record ChannelBindingDetailQuery(
         @Schema(description = "Collecting merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

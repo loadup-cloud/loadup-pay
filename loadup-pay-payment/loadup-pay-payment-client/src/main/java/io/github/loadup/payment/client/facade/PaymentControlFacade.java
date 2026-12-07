@@ -23,6 +23,9 @@ import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 
+/**
+ * Payment control operations: input expiry, durable close and parent close fencing.
+ */
 public interface PaymentControlFacade {
     PaymentInputExpiryDTO expireInput(PaymentInputExpireCommand command);
 

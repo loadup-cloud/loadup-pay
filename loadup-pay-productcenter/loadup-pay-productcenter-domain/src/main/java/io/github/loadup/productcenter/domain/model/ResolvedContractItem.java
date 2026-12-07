@@ -20,6 +20,16 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.util.Objects;
 
+/**
+ * Contract item resolved to a product version and configuration.
+ *
+ * @param productCode product code
+ * @param productVersion product version
+ * @param capabilityCode capability the item provides
+ * @param configuration resolved item configuration
+ * @param usageCondition condition that gates item usage
+ * @param bundleOrigin bundle that supplied the item, when any
+ */
 public record ResolvedContractItem(
         String productCode,
         int productVersion,

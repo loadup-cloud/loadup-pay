@@ -40,6 +40,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Runs limit operations in transactions bound to the authenticated actor. */
 @Component
 public class LimitTransactions {
     private final LimitActorProvider actors;

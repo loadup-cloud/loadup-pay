@@ -22,6 +22,7 @@ import java.util.Set;
  * Hosted interactions explicitly enabled by deployment; the frozen contract remains an independent
  * upper bound.
  */
+/** Exposes the payment choices available to a cashier session. */
 public interface CashierCapabilities {
     Set<PaymentChoiceDTO> choices();
 }

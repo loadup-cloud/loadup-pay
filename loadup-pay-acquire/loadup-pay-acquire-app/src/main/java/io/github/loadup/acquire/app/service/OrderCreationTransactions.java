@@ -34,6 +34,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Runs order creation intents inside their own transactions. */
 @Component
 public class OrderCreationTransactions {
     private final TransactionTemplate transaction;

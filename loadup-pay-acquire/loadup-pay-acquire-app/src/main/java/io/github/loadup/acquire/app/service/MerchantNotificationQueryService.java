@@ -32,6 +32,7 @@ import io.github.loadup.commons.validation.DomainChecks;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 
+/** Implements merchant notification queries over stored deliveries. */
 @Service
 public class MerchantNotificationQueryService implements MerchantNotificationQueryFacade {
     private final MerchantNotificationAccess access;

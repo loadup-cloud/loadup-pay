@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** JDBC-backed implementation of the policy publication gateway. */
 @Repository
 public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     public static final String COLUMNS = "id, created_at, updated_at, contract_id, contract_revision, policy_id,"

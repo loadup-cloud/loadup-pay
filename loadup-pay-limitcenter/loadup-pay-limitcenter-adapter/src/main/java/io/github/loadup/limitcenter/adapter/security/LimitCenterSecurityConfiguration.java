@@ -19,6 +19,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+/** Verifies that the limit center HTTP API runs behind the JWT resource server. */
 @Component
 public class LimitCenterSecurityConfiguration implements InitializingBean {
     private final Environment environment;

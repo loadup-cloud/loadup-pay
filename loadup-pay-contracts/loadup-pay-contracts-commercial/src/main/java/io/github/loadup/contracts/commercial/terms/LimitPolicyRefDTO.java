@@ -24,6 +24,19 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Reference to the limit policy revision bundled with acquiring terms.
+ *
+ * <p>When parent aggregation is enabled, {@code parentPolicyRef} is required.
+ *
+ * @param policyId policy id
+ * @param policyVersion policy revision number
+ * @param policyHash canonical lower-case SHA-256 of the policy
+ * @param parentAggregationEnabled whether usage is also aggregated into a parent policy
+ * @param parentPolicyRef versioned parent policy reference; required with parent aggregation
+ * @param amountRestore amount restoration policy for future refunds
+ * @param countRestore count restoration policy for future refunds
+ */
 public record LimitPolicyRefDTO(
         @Schema(description = "Policy id") @Size(max = 64) @NotBlank String policyId,
 

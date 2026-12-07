@@ -21,6 +21,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Changes a merchant's lifecycle status.
+ *
+ * @param id merchant id
+ * @param expectedRowVersion expected merchant version
+ * @param status new lifecycle status
+ */
 public record MerchantStatusCommand(
         @Schema(description = "Resource identifier") @NotBlank @Size(max = 64) String id,
 

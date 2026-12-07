@@ -18,6 +18,7 @@ package io.github.loadup.acquire.domain.gateway;
 import io.github.loadup.acquire.domain.model.RefundNotificationReceipt;
 import java.util.Optional;
 
+/** Persistence port for refund notification receipts. */
 public interface RefundNotificationReceiptGateway {
     Optional<RefundNotificationReceipt> find(String deliveryId);
 

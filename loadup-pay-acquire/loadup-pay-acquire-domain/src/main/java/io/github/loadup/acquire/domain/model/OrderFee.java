@@ -27,6 +27,19 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.Objects;
 
+/**
+ * Fee charged for an acquire order and its refund basis.
+ *
+ * @param id fee id
+ * @param orderId order id
+ * @param baseAmount amount the fee was computed from
+ * @param feeAmount computed fee amount
+ * @param policy fee policy applied
+ * @param state fee state
+ * @param refundBasisVersion version of the refund basis
+ * @param refundBasisMinor refund basis in minor units
+ * @param adjustedMinor accumulated adjustment in minor units
+ */
 public record OrderFee(
         String id,
         String orderId,

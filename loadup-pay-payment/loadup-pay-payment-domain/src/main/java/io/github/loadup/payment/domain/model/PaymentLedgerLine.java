@@ -29,6 +29,21 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
+/**
+ * One reconciled statement line of a payment or refund.
+ *
+ * @param ordinal line ordinal within the capture
+ * @param kind line kind
+ * @param channelTransactionNo channel payment transaction number
+ * @param channelRefundNo channel refund number
+ * @param merchantPaymentNo channel merchant payment number
+ * @param amount line amount
+ * @param status reconciliation status
+ * @param sourceAt time reported by the source statement
+ * @param sourceId source record id
+ * @param evidenceId evidence id matched to the line
+ * @param sourceVersion source version
+ */
 public record PaymentLedgerLine(
         long ordinal,
         PaymentLedgerKind kind,

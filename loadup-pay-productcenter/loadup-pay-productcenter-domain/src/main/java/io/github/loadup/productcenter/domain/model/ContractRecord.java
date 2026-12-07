@@ -18,6 +18,20 @@ package io.github.loadup.productcenter.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Persisted contract header and lifecycle state.
+ *
+ * @param id contract id
+ * @param merchantId merchant id
+ * @param scopeKey scope key the contract applies to
+ * @param planVersionId sales plan version the contract was signed from
+ * @param status contract status
+ * @param generation optimistic-lock generation
+ * @param requestKey idempotency key of the creating request
+ * @param requestDigest digest of the creating request
+ * @param createdBy actor that created the contract
+ * @param createdAt time the contract was created
+ */
 public record ContractRecord(
         String id,
         String merchantId,

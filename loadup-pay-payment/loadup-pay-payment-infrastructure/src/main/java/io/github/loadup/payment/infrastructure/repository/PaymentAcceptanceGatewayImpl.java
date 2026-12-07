@@ -41,6 +41,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment acceptance gateway. */
 @Repository
 public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
     private static final String PAYMENT_COLUMNS = "id, created_at, updated_at, order_id, allocation_id, admission_id,"

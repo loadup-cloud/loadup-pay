@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted receipt for one payment control mutation, used for idempotent replay. */
 @Table("payment_control_receipt")
 public class PaymentControlReceiptDO extends BaseDO {
     private String kind;

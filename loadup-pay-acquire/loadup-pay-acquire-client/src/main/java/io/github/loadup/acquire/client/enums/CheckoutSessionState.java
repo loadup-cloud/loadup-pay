@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.client.enums;
 
+/** Business lifecycle of a checkout session, independent of security revocation. */
 public enum CheckoutSessionState {
     INIT,
     ACTIVE,

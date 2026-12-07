@@ -22,6 +22,14 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 
+/**
+ * Page window over unknown recoveries ordered by first unknown time and record id.
+ *
+ * @param cutoff upper bound for the first unknown time; {@code null} means unbounded
+ * @param afterFirstUnknownAt keyset cursor time; paired with {@code afterRecordId}
+ * @param afterRecordId keyset cursor record id; paired with {@code afterFirstUnknownAt}
+ * @param limit page size, from 1 to 100
+ */
 public record UnknownRecoveryWindow(
         LocalDateTime cutoff, LocalDateTime afterFirstUnknownAt, String afterRecordId, int limit) {
     public UnknownRecoveryWindow {

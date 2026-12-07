@@ -21,6 +21,11 @@ import io.github.loadup.payment.app.model.ChannelCallbackEndpoint;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Channel callback endpoints keyed by endpoint reference.
+ *
+ * @param endpoints callback endpoints by endpoint reference
+ */
 @ConfigurationProperties("loadup.modules.payment.channel-callback")
 public record PaymentChannelCallbackProperties(Map<String, ChannelCallbackEndpoint> endpoints) {
     public PaymentChannelCallbackProperties {

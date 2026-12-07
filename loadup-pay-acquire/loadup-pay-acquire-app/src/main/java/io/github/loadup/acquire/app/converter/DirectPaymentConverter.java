@@ -34,6 +34,7 @@ import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps direct payment commands and stored orders to acquire client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface DirectPaymentConverter {
     @Mapping(target = "interactionKind", source = "interaction")

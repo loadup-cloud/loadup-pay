@@ -20,6 +20,7 @@ import io.github.loadup.acquire.domain.model.PaymentOutcomeReceipt;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import java.util.Optional;
 
+/** Persistence port for order payment outcomes. */
 public interface PaymentOutcomeGateway {
     Optional<StoredPaymentAllocation> findPayment(String orderId, String paymentId);
 

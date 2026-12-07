@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant profile. */
 @Table("merchant_profile")
 public class MerchantDO extends BaseDO {
     private String merchantCode;

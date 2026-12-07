@@ -18,6 +18,7 @@ package io.github.loadup.merchantcenter.app.service;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 
+/** Validates the authenticated actor for merchant operations. */
 final class MerchantIdentity {
     private MerchantIdentity() {}
 

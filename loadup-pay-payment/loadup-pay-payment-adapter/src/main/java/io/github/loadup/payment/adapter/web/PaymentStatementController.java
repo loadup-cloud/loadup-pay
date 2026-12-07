@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for internal payment statements. */
 @RestController
 @Tag(name = "Internal statements")
 public class PaymentStatementController {

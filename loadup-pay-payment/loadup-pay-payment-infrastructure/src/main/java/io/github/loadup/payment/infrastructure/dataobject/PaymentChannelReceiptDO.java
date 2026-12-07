@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted channel receipt that records one payment push notification. */
 public class PaymentChannelReceiptDO extends BaseDO {
     private String paymentId;
     private String attemptId;

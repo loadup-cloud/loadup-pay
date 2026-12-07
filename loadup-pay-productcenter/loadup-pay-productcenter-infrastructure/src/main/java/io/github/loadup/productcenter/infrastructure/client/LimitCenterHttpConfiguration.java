@@ -22,6 +22,7 @@ import io.github.loadup.productcenter.infrastructure.config.PolicyPublicationTra
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** HTTP client configuration for limit center calls. */
 @Configuration(proxyBeanMethods = false)
 public class LimitCenterHttpConfiguration {
     @Bean

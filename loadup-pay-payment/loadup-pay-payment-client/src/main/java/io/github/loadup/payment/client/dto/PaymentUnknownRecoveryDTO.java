@@ -22,6 +22,24 @@ import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * One payment or child refund whose collection outcome is unresolved.
+ *
+ * @param kind payment-owned record kind
+ * @param recordId original payment id or child refund id; keyset tie breaker
+ * @param subjectId original payment or child refund id
+ * @param orderId order id
+ * @param payeeMerchantId collecting merchant id
+ * @param amount payment or refund amount in CNY
+ * @param state {@code UNKNOWN} or {@code CLOSING}
+ * @param firstUnknownAt first unknown observation or start of unresolved closing
+ * @param ageSeconds seconds elapsed since {@code firstUnknownAt}
+ * @param attentionLevel operational age band
+ * @param rowVersion row version observed in the local snapshot
+ * @param recoveryGeneration observed cursor generation; {@code null} means missing, never
+ *     permission to recreate it
+ * @param recoveryCompleted observed cursor completion; {@code null} means missing
+ */
 public record PaymentUnknownRecoveryDTO(
         PaymentRecoveryKind kind,
 

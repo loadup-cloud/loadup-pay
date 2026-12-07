@@ -18,6 +18,9 @@ package io.github.loadup.productcenter.client.facade;
 import io.github.loadup.productcenter.client.dto.ContractDecisionDTO;
 import io.github.loadup.productcenter.client.query.ContractResolveQuery;
 
+/**
+ * Resolves one item's effective configuration and admission decision for a merchant.
+ */
 public interface ContractResolveFacade {
     ContractDecisionDTO resolve(ContractResolveQuery query);
 }

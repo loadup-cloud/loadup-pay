@@ -23,6 +23,15 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Hosted checkout session created for an order.
+ *
+ * @param order order
+ * @param sessionId session id
+ * @param checkoutUrl checkout URL carrying the capability only in its fragment; hidden from
+ *     diagnostics
+ * @param sessionExpiresAt session expiry in the business zone
+ */
 public record CheckoutDTO(
         @Schema(description = "Order") @Valid AcquireOrderDTO order,
         @Schema(description = "Session id") @Size(max = 64) String sessionId,

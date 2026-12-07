@@ -24,6 +24,7 @@ import io.github.loadup.merchantcenter.infrastructure.converter.MerchantFactsCon
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
+/** Transactional implementation of the merchant facts gateway. */
 @Repository
 public class MerchantFactsGatewayImpl implements MerchantFactsGateway {
     private final MerchantPersistenceFacade merchants;

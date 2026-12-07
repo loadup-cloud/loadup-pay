@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted anomalous payment result observation awaiting operator review. */
 public class PaymentResultAnomalyDO extends BaseDO {
     private String paymentId;
     private String attemptId;

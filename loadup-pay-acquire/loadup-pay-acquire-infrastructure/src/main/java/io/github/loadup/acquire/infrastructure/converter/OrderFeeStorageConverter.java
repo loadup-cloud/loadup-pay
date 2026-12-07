@@ -24,6 +24,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order fee and fee adjustment rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderFeeStorageConverter {
     @Mapping(

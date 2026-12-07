@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Replays a failed limit policy publication.
+ *
+ * @param publicationId publication id
+ * @param reason reviewed replay reason persisted in the audit record
+ */
 public record LimitPolicyReplayCommand(
         @Schema(description = "Publication identifier") @NotBlank @Size(max = 64) String publicationId,
 

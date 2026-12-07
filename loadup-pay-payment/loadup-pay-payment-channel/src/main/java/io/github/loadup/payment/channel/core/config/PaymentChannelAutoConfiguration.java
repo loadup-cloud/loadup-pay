@@ -34,6 +34,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
+/** Auto-configures shared payment channel infrastructure. */
 @AutoConfiguration
 public class PaymentChannelAutoConfiguration {
     @Bean

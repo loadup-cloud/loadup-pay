@@ -21,6 +21,14 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.Objects;
 
+/**
+ * Payment outcome reported by a channel.
+ *
+ * @param kind outcome kind
+ * @param identity channel payment identity
+ * @param amount payment amount
+ * @param evidenceId outcome evidence id
+ */
 public record ChannelPaymentOutcome(Kind kind, ChannelPaymentIdentity identity, Money amount, String evidenceId) {
     public ChannelPaymentOutcome {
         Objects.requireNonNull(kind);

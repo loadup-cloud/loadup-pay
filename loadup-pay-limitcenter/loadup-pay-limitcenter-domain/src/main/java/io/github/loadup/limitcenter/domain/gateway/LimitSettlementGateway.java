@@ -21,6 +21,7 @@ import io.github.loadup.limitcenter.domain.model.LimitSettlementReceipt;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence port for settlement receipts, operation gates and reservation items. */
 public interface LimitSettlementGateway {
     Optional<LimitSettlementReceipt> findReceipt(String operationId);
 

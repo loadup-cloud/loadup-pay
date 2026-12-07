@@ -25,6 +25,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order close intent and receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderClosureStorageConverter {
     @Mapping(target = "advanceCursor", ignore = true)

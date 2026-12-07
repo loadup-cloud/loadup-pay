@@ -22,6 +22,23 @@ import io.github.loadup.commons.masking.Masked;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import java.util.Objects;
 
+/**
+ * Basic merchant information.
+ *
+ * @param merchantCode merchant code
+ * @param name merchant name
+ * @param shortName short name
+ * @param type merchant type
+ * @param industry industry
+ * @param country ISO 3166-1 alpha-2 country code
+ * @param province province
+ * @param city city
+ * @param address full address
+ * @param registrationNo business registration number
+ * @param contactName contact name
+ * @param contactPhone contact phone number
+ * @param contactEmail contact email
+ */
 public record MerchantBasicInfo(
         String merchantCode,
         String name,

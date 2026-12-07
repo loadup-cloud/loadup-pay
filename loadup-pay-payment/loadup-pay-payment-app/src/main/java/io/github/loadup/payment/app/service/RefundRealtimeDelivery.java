@@ -33,6 +33,7 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Delivers refund projections, refund summaries and refund outcomes to the realtime service. */
 @Component
 public class RefundRealtimeDelivery {
     private final TaskTemplate outbox;

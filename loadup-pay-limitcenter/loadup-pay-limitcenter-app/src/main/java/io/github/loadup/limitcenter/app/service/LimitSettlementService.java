@@ -62,6 +62,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements limit consumption from committed payment settlements. */
 @Service
 public class LimitSettlementService implements LimitSettlementFacade {
     private final LimitTransactions transactions;

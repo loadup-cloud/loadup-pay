@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for trusted channel binding operations. */
 @RestController
 @RequestMapping("/api/payment/channel-bindings")
 @Tag(name = "Trusted channel binding operations")

@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Map;
 
+/**
+ * Resolved configuration values together with their origins.
+ *
+ * @param values resolved values keyed by configuration key
+ * @param origins origin of each value keyed by configuration key
+ */
 public record ConfigurationDTO(
         @Schema(description = "Values") Map<String, ValueDTO> values,
         @Schema(description = "Origins") Map<String, OriginDTO> origins) {

@@ -23,6 +23,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Keyset page of failed native tasks for one recovery kind.
+ *
+ * @param kind recovery task kind
+ * @param afterTaskId native task cursor from the previous page
+ * @param limit maximum number of tasks to return, between 1 and 100
+ */
 public record PaymentFailedRecoveryQuery(
         @NotNull PaymentRecoveryKind kind,
 

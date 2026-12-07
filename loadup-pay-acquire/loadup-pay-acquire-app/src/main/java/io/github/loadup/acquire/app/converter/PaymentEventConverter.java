@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment outcome facts and events to their client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentEventConverter {
     PaymentOutcomeDTO toObserved(PaymentSettlementFactsDTO facts);

@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+/** Read port for trade order, payment, refund and summary projections. */
 public interface TradeQueryGateway {
     Optional<TradeOrderProjection> findOrder(String payee, String orderId);
 

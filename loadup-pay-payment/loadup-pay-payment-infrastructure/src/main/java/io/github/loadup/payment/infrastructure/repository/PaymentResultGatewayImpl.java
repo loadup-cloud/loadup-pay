@@ -46,6 +46,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment result gateway. */
 @Repository
 public class PaymentResultGatewayImpl implements PaymentResultGateway {
     private static final String CLAIM_COLUMNS = "id, created_at, updated_at, payment_id, attempt_id, channel,"

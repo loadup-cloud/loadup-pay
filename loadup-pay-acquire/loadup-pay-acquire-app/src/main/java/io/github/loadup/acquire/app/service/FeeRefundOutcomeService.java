@@ -51,6 +51,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Applies fee refund outcomes to acquire orders. */
 @Service
 public class FeeRefundOutcomeService implements FeeRefundOutcomeFacade {
     public static final String TYPE = BusinessEventTypes.ORDER_REFUND_SUMMARY;

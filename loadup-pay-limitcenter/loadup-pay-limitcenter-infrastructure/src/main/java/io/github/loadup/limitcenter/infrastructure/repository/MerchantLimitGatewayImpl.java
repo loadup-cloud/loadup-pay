@@ -54,6 +54,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the merchant limit gateway. */
 @Repository
 public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
     private static final String BUCKET_COLUMNS = "id, created_at, updated_at, rule_scope_id, merchant_id, metric, "

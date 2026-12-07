@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted execution permit grant. */
 @Table("limit_execution_grant")
 public class LimitExecutionGrantDO extends BaseDO {
     private String operationId;

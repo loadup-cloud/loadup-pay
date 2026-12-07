@@ -20,6 +20,7 @@ import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.util.List;
 import java.util.Objects;
 
+/** Boolean condition tree used to evaluate product contract rules. */
 public sealed interface Condition
         permits Condition.All, Condition.Any, Condition.Not, Condition.Exists, Condition.Compare {
     static Condition always() {

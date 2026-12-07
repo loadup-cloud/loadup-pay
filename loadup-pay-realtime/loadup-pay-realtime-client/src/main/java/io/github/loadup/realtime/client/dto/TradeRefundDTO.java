@@ -23,6 +23,22 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Projected trade refund.
+ *
+ * @param refundId refund id
+ * @param refundRequestId refund request id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor amount in CNY minor units
+ * @param currency currency code
+ * @param state refund state
+ * @param refundCreatedAt child refund creation time in the business zone
+ * @param succeededAt success time in the business zone
+ * @param sourceVersion refund source version
+ * @param snapshotAt snapshot time in the business zone
+ */
 public record TradeRefundDTO(
         @Schema(description = "Refund id") @Size(max = 64) String refundId,
 

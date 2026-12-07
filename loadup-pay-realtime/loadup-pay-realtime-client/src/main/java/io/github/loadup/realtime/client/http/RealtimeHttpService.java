@@ -26,6 +26,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the realtime service's internal projection endpoints.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface RealtimeHttpService {
     String ORDER_PATH = "/api/internal/v1/realtime/projections/order";

@@ -22,6 +22,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Payer-side context for an H5 payment.
+ *
+ * @param payerClientIp actual payer terminal IPv4 or IPv6 literal supplied by the authenticated
+ *     merchant server, not a forwarding-header chain; hidden from diagnostics
+ * @param sceneType payer environment
+ */
 public record H5SceneInteractionDTO(
         @Schema(
                 description =

@@ -15,6 +15,8 @@
  */
 package io.github.loadup.payment.app.security;
 
+/** Supplies the caller identity used for refund operations. */
 public interface RefundActorProvider {
+    /** Returns the current refund actor. */
     RefundActor current();
 }

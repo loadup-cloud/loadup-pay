@@ -20,6 +20,12 @@ import io.github.loadup.payment.domain.model.OrderRefundSummary;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Order refund summary paired with the time its source was updated.
+ *
+ * @param summary order refund summary
+ * @param sourceUpdatedAt source update time in the business zone
+ */
 public record RefundSummaryFacts(OrderRefundSummary summary, LocalDateTime sourceUpdatedAt) {
     public RefundSummaryFacts {
         Objects.requireNonNull(summary);

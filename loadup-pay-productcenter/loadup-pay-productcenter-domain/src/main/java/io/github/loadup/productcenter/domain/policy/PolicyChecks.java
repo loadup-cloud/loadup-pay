@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.domain.policy;
 
 import io.github.loadup.commons.error.DomainViolation;
 
+/** Shared validation helpers for commercial policy values. */
 final class PolicyChecks {
     private PolicyChecks() {}
 

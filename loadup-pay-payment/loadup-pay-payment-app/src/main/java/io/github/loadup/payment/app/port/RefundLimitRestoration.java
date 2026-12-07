@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 
+/** Port for restoring limit capacity after successful refunds. */
 public interface RefundLimitRestoration {
     LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command);
 }

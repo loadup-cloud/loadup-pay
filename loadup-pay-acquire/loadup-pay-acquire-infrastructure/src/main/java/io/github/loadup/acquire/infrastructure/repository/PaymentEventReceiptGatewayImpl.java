@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment event receipt gateway. */
 @Repository
 public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGateway {
     private final NamedParameterJdbcTemplate jdbc;

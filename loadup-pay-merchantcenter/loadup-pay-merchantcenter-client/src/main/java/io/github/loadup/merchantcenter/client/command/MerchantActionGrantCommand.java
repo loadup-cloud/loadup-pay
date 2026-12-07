@@ -25,6 +25,18 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Grants one merchant action to a principal.
+ *
+ * @param principalType principal type
+ * @param principalId principal id
+ * @param payeeMerchantId payee merchant id
+ * @param relationshipId relationship the grant derives from, or {@code null}
+ * @param action granted action
+ * @param validFrom validity start in the business zone
+ * @param validTo validity end in the business zone
+ * @param requestKey idempotency key
+ */
 public record MerchantActionGrantCommand(
         @Schema(description = "Principal type") @NotNull PrincipalType principalType,
 

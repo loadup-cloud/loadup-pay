@@ -32,6 +32,7 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of the realtime client facade. */
 @Component
 public class PaymentRealtimeHttpClient implements PaymentRealtimeClient {
     private final RealtimeHttpService realtimeHttp;

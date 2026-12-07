@@ -21,6 +21,14 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 
+/**
+ * Minimal reference to a refund request.
+ *
+ * @param id refund request id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param requestDigest digest of the original request
+ */
 public record RefundRequestReference(String id, String orderId, String payeeMerchantId, String requestDigest) {
     public RefundRequestReference {
         DomainChecks.id(id);

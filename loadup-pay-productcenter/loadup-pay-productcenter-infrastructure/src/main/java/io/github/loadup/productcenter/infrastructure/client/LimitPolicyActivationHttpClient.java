@@ -27,6 +27,7 @@ import io.github.loadup.productcenter.app.port.PolicyActivationClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Outbound client that activates limit policies in the limit center. */
 @Component
 public class LimitPolicyActivationHttpClient implements PolicyActivationClient {
     private final LimitCenterHttpService limitCenterHttp;

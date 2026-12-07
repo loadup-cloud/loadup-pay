@@ -21,6 +21,7 @@ import io.github.loadup.payment.infrastructure.dataobject.PaymentControlReceiptD
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment control receipt rows to and from their domain representation. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentControlStorageConverter {
     PaymentControlReceipt toReceipt(PaymentControlReceiptDO row);

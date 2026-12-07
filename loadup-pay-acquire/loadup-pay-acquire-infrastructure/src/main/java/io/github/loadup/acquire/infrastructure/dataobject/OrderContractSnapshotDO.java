@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted snapshot of the merchant contract an order was created under. */
 public class OrderContractSnapshotDO extends BaseDO {
     private String orderId;
     private String contractId;

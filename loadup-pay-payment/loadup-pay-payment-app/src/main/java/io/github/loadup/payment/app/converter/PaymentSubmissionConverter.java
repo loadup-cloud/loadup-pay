@@ -33,6 +33,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
+/** Builds limit, risk and channel submission commands from stored payments. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentSubmissionConverter {
     @Mapping(target = "operationId", source = "value.payment.limitOperationId")

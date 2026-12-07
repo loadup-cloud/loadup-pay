@@ -25,6 +25,7 @@ import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
+/** Loads trusted merchant facts from the available fact providers. */
 @Component
 public class MerchantFacts {
     private final ObjectProvider<MerchantFactsProvider> providers;

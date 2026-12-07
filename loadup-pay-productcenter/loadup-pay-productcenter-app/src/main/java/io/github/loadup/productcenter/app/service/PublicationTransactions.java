@@ -33,6 +33,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Runs policy publication work in its own read-committed transaction. */
 @Component
 public class PublicationTransactions {
     private final TransactionTemplate transaction;

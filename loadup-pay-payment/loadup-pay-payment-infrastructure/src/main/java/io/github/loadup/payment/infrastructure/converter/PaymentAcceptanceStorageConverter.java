@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment order and execution gate rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentAcceptanceStorageConverter {
     @Mapping(

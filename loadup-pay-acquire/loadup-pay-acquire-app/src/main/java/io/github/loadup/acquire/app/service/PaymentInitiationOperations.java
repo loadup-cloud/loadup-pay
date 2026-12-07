@@ -62,6 +62,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Shared reservation and acceptance workflow for payment initiation. */
 @Service
 public class PaymentInitiationOperations {
     private final OrderCreationGateway orders;

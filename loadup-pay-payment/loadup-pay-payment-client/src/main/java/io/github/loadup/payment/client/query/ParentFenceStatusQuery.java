@@ -21,6 +21,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Reads the close fence status of an order.
+ *
+ * @param orderId order id
+ * @param closeEpoch close epoch to report on
+ */
 public record ParentFenceStatusQuery(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

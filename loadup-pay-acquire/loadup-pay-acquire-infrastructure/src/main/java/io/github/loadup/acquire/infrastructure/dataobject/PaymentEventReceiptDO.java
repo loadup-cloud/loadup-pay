@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one payment event delivered to acquire. */
 public class PaymentEventReceiptDO extends BaseDO {
     private String deliveryId;
     private String businessEventId;

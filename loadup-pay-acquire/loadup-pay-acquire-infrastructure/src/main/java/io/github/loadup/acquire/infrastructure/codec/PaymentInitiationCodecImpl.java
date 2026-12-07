@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for payment initiation payloads. */
 @Component
 public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
     private final JsonMapper mapper;

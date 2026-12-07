@@ -29,6 +29,25 @@ import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Limit reservation held for one payment.
+ *
+ * @param id reservation id
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amount reserved amount
+ * @param policyId limit policy id
+ * @param policyVersion limit policy version
+ * @param initiatedAt time the payment was initiated
+ * @param state reservation state
+ * @param reserveExpiresAt time the reservation expires
+ * @param activeAttemptId id of the active execution attempt
+ * @param executionEpoch execution epoch of the active attempt
+ * @param paymentSourceVersion payment source version at reservation
+ * @param version optimistic-lock version
+ */
 public record LimitReservation(
         String id,
         String operationId,

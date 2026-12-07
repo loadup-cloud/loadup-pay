@@ -25,6 +25,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order admission models and terms to admission DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderAdmissionConverter {
     @Mapping(target = "terms", source = "terms")

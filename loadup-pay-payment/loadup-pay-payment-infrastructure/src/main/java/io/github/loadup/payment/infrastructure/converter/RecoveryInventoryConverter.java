@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps aggregated inventory rows to recovery inventory cells. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RecoveryInventoryConverter {
     @Mapping(target = "kind", source = "kind")

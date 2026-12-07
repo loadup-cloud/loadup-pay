@@ -24,6 +24,18 @@ import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+/**
+ * Fee calculation terms for a successful payment.
+ *
+ * <p>The compact constructor rejects negative values and a maximum below the minimum.
+ *
+ * @param rate proportional fee rate, at least zero
+ * @param fixedMinor fixed fee in CNY minor units
+ * @param rounding rounding mode applied to the computed fee
+ * @param minimumMinor minimum fee in CNY minor units
+ * @param maximumMinor maximum fee in CNY minor units, or {@code null} for no cap
+ * @param refundPolicy fee handling when the order is refunded
+ */
 public record FeeTermsDTO(
         @Schema(description = "Rate") @DecimalMin("0") @NotNull BigDecimal rate,
 

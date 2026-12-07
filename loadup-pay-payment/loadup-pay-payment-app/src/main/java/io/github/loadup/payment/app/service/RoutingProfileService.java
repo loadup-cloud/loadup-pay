@@ -52,6 +52,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service for publishing and reading routing profiles. */
 @Service
 public class RoutingProfileService implements RoutingProfileFacade {
     private final PaymentActorProvider actors;

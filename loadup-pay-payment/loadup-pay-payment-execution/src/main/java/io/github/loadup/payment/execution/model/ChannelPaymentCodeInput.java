@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 
+/** Prepared payment input that carries a channel payment code. */
 public record ChannelPaymentCodeInput(@DiagnosticHidden String paymentCode) implements ChannelPaymentInput {
     public ChannelPaymentCodeInput {
         DomainChecks.text(paymentCode, 4096);

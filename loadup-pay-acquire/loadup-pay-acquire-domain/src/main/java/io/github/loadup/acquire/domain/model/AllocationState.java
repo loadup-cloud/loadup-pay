@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.domain.model;
 
+/** Payment allocation lifecycle: {@code INIT}, {@code HELD}, {@code CONSUMED} or {@code RELEASED}. */
 public enum AllocationState {
     INIT,
     HELD,

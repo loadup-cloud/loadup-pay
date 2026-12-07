@@ -28,6 +28,18 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Activated version of a limit policy.
+ *
+ * @param policyId policy id
+ * @param policyVersion policy version
+ * @param policyHash policy content hash
+ * @param payeeMerchantId payee merchant id
+ * @param refundAmountRestore how refunds restore amounts
+ * @param refundCountRestore how refunds restore counts
+ * @param rules limit rules of the policy
+ * @param activatedAt time the version was activated
+ */
 public record ActivatedLimitPolicy(
         String policyId,
         int policyVersion,

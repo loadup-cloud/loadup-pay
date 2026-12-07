@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the projection receipt gateway. */
 @Repository
 public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
     private final JdbcClient queries;

@@ -21,6 +21,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Result of activating a limit policy revision.
+ *
+ * @param policyId activated policy id
+ * @param policyVersion activated revision number
+ * @param policyHash canonical SHA-256 of the activated revision
+ * @param activatedAt activation timestamp in the business zone
+ */
 public record LimitPolicyActivationDTO(
         @Schema(description = "Policy id") @Size(max = 64) String policyId,
         @Schema(description = "Policy version") int policyVersion,

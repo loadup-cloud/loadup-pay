@@ -23,6 +23,22 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/**
+ * Refund request aggregate with its allocation plan and progress.
+ *
+ * @param refundRequestId refund request id
+ * @param orderId order id
+ * @param merchantRefundNo merchant refund number
+ * @param currency currency code
+ * @param amountMinor requested amount in CNY minor units
+ * @param state request state
+ * @param succeededMinor amount already refunded successfully
+ * @param failedMinor amount that failed
+ * @param unknownCount number of allocations in an unknown state
+ * @param planVersion version of the allocation plan
+ * @param allocations allocations; never {@code null}
+ * @param version request version
+ */
 public record RefundRequestDTO(
         @Schema(description = "Refund request id") @Size(max = 64) String refundRequestId,
 

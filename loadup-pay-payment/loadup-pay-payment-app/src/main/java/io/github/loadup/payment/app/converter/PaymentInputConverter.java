@@ -27,6 +27,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment input models to their client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentInputConverter {
     default PaymentInputLookupDTO toLookup(boolean found, PaymentInputDTO input) {

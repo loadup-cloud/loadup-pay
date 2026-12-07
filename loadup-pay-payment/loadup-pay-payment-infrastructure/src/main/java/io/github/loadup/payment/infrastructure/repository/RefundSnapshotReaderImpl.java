@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the refund snapshot reader. */
 @Repository
 public class RefundSnapshotReaderImpl implements RefundSnapshotReader {
     private final NamedParameterJdbcTemplate jdbc;

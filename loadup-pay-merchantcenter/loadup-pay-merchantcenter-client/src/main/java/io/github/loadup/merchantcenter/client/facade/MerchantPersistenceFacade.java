@@ -18,6 +18,10 @@ package io.github.loadup.merchantcenter.client.facade;
 import io.github.loadup.merchantcenter.client.dto.MerchantPersistenceFacts;
 import java.util.Optional;
 
+/**
+ * Internal persistence checks for dependent modules; {@link #lock} takes a row lock for the
+ * duration of the caller's transaction.
+ */
 public interface MerchantPersistenceFacade {
     Optional<MerchantPersistenceFacts> find(String merchantId);
 

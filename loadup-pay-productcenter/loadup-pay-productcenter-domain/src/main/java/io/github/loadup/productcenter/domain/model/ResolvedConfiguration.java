@@ -20,6 +20,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.util.Map;
 
+/**
+ * Resolved configuration values keyed by parameter, with their provenance.
+ *
+ * @param values resolved values keyed by parameter key
+ * @param origins provenance of each resolved value
+ */
 public record ResolvedConfiguration(Map<String, TypedValue> values, Map<String, ValueOrigin> origins) {
     public ResolvedConfiguration {
         values = ContractChecks.map(values);

@@ -19,6 +19,22 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Result of restoring refund capacity after a successful refund.
+ *
+ * @param operationId original operation id
+ * @param paymentId original payment id
+ * @param refundId refund id
+ * @param refundVersion original successful refund version
+ * @param businessEventId original business event id
+ * @param refundEvidenceId original refund evidence id
+ * @param cumulativePaymentRefundedMinor cumulative payment refund carried by the delivery
+ * @param verifiedPaymentRefundedMinor verified cumulative payment refund accepted
+ * @param verifiedPaymentRefundVersion source version of the verified refund capacity
+ * @param result restore outcome
+ * @param restoredAmountMinor logical payment amount restored, not a sum across time windows
+ * @param restoredPaymentCount whether one payment count was restored
+ */
 public record LimitRestoreDTO(
         @Schema(description = "Original operation id") String operationId,
         @Schema(description = "Original payment id") String paymentId,

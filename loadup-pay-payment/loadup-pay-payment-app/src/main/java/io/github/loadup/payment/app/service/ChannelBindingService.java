@@ -50,6 +50,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service managing channel bindings and their revisions. */
 @Service
 public class ChannelBindingService implements ChannelBindingFacade {
     private final PaymentActorProvider actors;

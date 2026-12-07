@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.RefundFeeDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers refund fee events. */
 @Component
 public class RefundFeeTaskHandler implements TaskHandler {
     private final RefundFeeDelivery delivery;

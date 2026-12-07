@@ -26,6 +26,19 @@ import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Durable admission decision for an order.
+ *
+ * @param id admission id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param requestDigest digest of the admitted request
+ * @param decision admission decision
+ * @param reasonCode reason code of the decision
+ * @param contract contract reference the decision was based on
+ * @param admittedAt time the order was admitted
+ * @param materializeBefore deadline for materializing the order
+ */
 public record OrderAdmission(
         String id,
         String orderId,

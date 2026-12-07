@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+/** Signs a sales plan into an immutable merchant contract revision. */
 public final class ContractSigner {
     public MerchantContractRevision sign(
             String merchantId,

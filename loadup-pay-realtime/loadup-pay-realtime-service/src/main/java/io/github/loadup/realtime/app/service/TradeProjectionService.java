@@ -48,6 +48,7 @@ import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Implements idempotent order, payment and refund projection updates. */
 @Service
 public class TradeProjectionService implements TradeProjectionFacade {
     private final RealtimeActorProvider actors;

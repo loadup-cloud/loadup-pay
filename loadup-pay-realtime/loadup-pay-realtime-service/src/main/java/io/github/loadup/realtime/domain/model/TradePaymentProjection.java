@@ -31,6 +31,21 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Projected payment.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amount payment amount
+ * @param state payment state
+ * @param channel payment channel
+ * @param accessMode channel access mode
+ * @param initiatedAt time the payment was initiated
+ * @param succeededAt time the payment succeeded, when applicable
+ * @param source source version of the projection
+ * @param snapshotAt time of the source snapshot
+ */
 public record TradePaymentProjection(
         String paymentId,
         String orderId,

@@ -19,6 +19,14 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 
+/**
+ * Published routing profile with its immutable definition.
+ *
+ * @param id resource id
+ * @param spec immutable routing definition
+ * @param contentHash canonical definition SHA-256
+ * @param publishedAt instant the profile was published
+ */
 public record RoutingProfileDTO(
         @Schema(description = "Resource id") String id,
 

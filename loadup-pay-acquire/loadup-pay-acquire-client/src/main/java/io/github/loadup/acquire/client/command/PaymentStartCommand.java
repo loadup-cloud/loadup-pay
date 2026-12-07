@@ -27,6 +27,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Starts one merchant payment action.
+ *
+ * @param orderId order id
+ * @param actionKey action key
+ * @param amountMinor amount in CNY minor units
+ * @param choice channel and method
+ * @param interaction sensitive payer input; hidden from diagnostics, defaults to none
+ */
 public record PaymentStartCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

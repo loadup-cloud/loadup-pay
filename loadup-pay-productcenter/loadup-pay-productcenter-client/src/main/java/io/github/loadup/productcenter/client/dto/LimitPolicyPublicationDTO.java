@@ -19,6 +19,42 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * Publication of a contract's limit policy to the limit center.
+ *
+ * @param publicationId publication id
+ * @param contractId source contract id
+ * @param contractRevision source contract revision
+ * @param snapshotHash framework source snapshot hash
+ * @param payeeMerchantId payee merchant id
+ * @param productScopeKey source product scope
+ * @param policyId immutable limit policy id
+ * @param policyVersion immutable limit policy revision
+ * @param policyHash canonical policy SHA-256
+ * @param state local publication state: {@code INIT}, {@code PUBLISHING} or {@code ACTIVE}
+ * @param activatedAt authenticated limit center activation time
+ * @param outboxEventId stable framework outbox id
+ * @param deliveryStatus outbox delivery status
+ * @param attempts delivery attempts while the task is retained
+ */
+/**
+ * Published limit policy together with its activation state.
+ *
+ * @param publicationId publication identifier
+ * @param contractId source contract
+ * @param contractRevision source contract revision
+ * @param snapshotHash framework source snapshot hash
+ * @param payeeMerchantId payee merchant
+ * @param productScopeKey source product scope
+ * @param policyId immutable limit policy id
+ * @param policyVersion immutable limit policy revision
+ * @param policyHash canonical policy SHA-256
+ * @param state local INIT, PUBLISHING or ACTIVE state
+ * @param activatedAt original authenticated limitcenter activation time
+ * @param outboxEventId stable framework outbox identifier
+ * @param deliveryStatus outbox PENDING, RUNNING, SUCCEEDED or FAILED status
+ * @param attempts delivery attempts while the task is retained
+ */
 public record LimitPolicyPublicationDTO(
         @Schema(description = "Publication identifier") String publicationId,
         @Schema(description = "Source contract") String contractId,

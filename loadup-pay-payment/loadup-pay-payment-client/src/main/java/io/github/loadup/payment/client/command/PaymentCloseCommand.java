@@ -21,6 +21,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Durably closes a payment that was never accepted.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param requestKey idempotency key
+ * @param fenceEpoch fence epoch the close is issued at
+ * @param reasonCode reason code recorded on the close
+ */
 public record PaymentCloseCommand(
         @Schema(description = "Payment id") @NotBlank @Size(max = 64) String paymentId,
 

@@ -18,6 +18,7 @@ package io.github.loadup.payment.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted parent gate that fences all payments of an order. */
 public class PaymentParentGateDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

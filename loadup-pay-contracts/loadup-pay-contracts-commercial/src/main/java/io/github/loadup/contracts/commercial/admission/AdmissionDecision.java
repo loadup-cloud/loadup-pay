@@ -15,8 +15,12 @@
  */
 package io.github.loadup.contracts.commercial.admission;
 
+/** Lifecycle state of an order admission decision. */
 public enum AdmissionDecision {
+    /** Admission recorded but not yet decided. */
     INIT,
+    /** Order accepted; acquiring terms are available for materialization. */
     ADMITTED,
+    /** Order rejected; no terms are offered. */
     DENIED
 }

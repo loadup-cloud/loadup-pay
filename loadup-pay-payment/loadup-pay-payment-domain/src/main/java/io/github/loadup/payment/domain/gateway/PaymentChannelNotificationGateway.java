@@ -25,6 +25,7 @@ import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.VerifiedChannelNotification;
 import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 
+/** Port for receiving and normalizing channel payment notifications. */
 public interface PaymentChannelNotificationGateway {
     ChannelNotificationHint identify(PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input);
 

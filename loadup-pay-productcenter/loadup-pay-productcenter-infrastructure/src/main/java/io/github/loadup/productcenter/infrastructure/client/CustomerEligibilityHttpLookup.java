@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Looks up merchant eligibility from the merchant center over HTTP. */
 @Component
 public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup {
     private final AdmissionEligibilityConverter contracts;

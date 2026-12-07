@@ -25,6 +25,20 @@ import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Durable record of one refund observation received from a channel or query.
+ *
+ * @param id receipt id
+ * @param refundId refund id
+ * @param source observation source
+ * @param receiptKey channel receipt key
+ * @param factsDigest digest of the observed facts
+ * @param sourceDigest digest of the raw source payload
+ * @param observationPayload raw observation payload
+ * @param disposition how the observation was applied
+ * @param reasonCode reason code when ignored or conflicting
+ * @param receivedAt receipt time in the business zone
+ */
 public record RefundChannelReceipt(
         String id,
         String refundId,

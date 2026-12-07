@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.enums;
 
+/** Lifecycle state shared by merchant grants and relationships. */
 public enum GrantState {
     INIT,
     ACTIVE,

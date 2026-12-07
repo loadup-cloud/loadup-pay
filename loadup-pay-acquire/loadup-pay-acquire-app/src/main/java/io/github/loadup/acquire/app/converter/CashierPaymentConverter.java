@@ -32,6 +32,7 @@ import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps cashier payments and prepared interactions to their client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CashierPaymentConverter {
     PaymentRecoveryState toRecoveryState(PaymentIntentRecovery.State value);

@@ -24,6 +24,24 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Current acquiring order aggregate with its monetary progress.
+ *
+ * @param orderId order id
+ * @param merchantOrderNo merchant order number
+ * @param payeeMerchantId collecting merchant id
+ * @param currency currency code
+ * @param amountMinor total order amount in CNY minor units
+ * @param paidAmountMinor successfully collected amount
+ * @param paymentReservedMinor amount reserved by open payments
+ * @param outstandingAmountMinor amount still outstanding
+ * @param availableToPayMinor amount that may be paid now
+ * @param state order state
+ * @param progress payment progress band
+ * @param canAcceptNewPayment whether the order accepts a new payment
+ * @param orderDueAt order deadline in the business zone
+ * @param version order version
+ */
 public record AcquireOrderDTO(
         @Schema(description = "Order id") @Size(max = 64) String orderId,
 

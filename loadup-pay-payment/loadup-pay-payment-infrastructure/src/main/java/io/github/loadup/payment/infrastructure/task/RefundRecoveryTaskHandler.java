@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
 import io.github.loadup.payment.app.service.RefundRecoveryService;
 import org.springframework.stereotype.Component;
 
+/** Scheduled task handler that drives refund recovery scans. */
 @Component
 public class RefundRecoveryTaskHandler implements TaskHandler {
     private final RefundRecoveryService recovery;

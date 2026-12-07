@@ -18,6 +18,7 @@ package io.github.loadup.acquire.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes returned by acquire client facades and HTTP services. */
 public enum AcquireResultCodeEnum implements ResultCode {
     UNSUPPORTED_CAPABILITY("ACQUIRE_UNSUPPORTED_CAPABILITY", "Payment input or method is not implemented"),
     PAYMENT_INPUT_EXPIRED(

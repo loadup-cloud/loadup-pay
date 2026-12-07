@@ -29,6 +29,25 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Accepts a frozen acquiring intent for execution.
+ *
+ * <p>The command is durable acceptance only; it does not imply a channel submission.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param allocationId acquiring allocation id
+ * @param admissionId admission id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor amount in CNY minor units
+ * @param currency currency code
+ * @param requestDigest SHA-256 digest of the acquiring action
+ * @param choice channel and method selected by the payer
+ * @param preparedInputRef prepared input reference; hidden from diagnostics
+ * @param admittedTerms terms admitted for the order
+ * @param subject original order subject
+ * @param payableUntil frozen payment deadline in the business zone
+ */
 public record PaymentExecuteCommand(
         @Schema(description = "Payment id") @NotBlank @Size(max = 64) String paymentId,
 

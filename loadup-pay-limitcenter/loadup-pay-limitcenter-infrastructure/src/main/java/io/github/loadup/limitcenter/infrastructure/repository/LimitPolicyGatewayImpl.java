@@ -46,6 +46,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the limit policy gateway. */
 @Repository
 public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
     private static final String HEAD =

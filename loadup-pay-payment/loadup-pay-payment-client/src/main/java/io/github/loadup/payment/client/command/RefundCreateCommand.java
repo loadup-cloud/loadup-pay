@@ -24,6 +24,16 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/**
+ * Creates a refund request for an order.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param merchantRefundNo merchant refund number
+ * @param amountMinor fixed requested amount in CNY minor units (fen)
+ * @param reasonCode reason code
+ * @param explicitAllocations explicit allocations; must be empty for the supported FIFO policy
+ */
 public record RefundCreateCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

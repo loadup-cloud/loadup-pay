@@ -24,6 +24,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Recovers an existing merchant payment action without reserving another amount.
+ *
+ * @param orderId order id
+ * @param actionKey original action key
+ * @param amountMinor amount in CNY minor units
+ * @param choice original payment choice; never supplies or replaces payer interaction
+ */
 public record PaymentRecoverCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

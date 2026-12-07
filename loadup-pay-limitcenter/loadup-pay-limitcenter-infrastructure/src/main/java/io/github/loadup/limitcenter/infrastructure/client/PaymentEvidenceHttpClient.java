@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Reads payment and refund settlement facts from the payment service over HTTP. */
 @Component
 public class PaymentEvidenceHttpClient implements PaymentEvidenceClient {
     private final PaymentHttpService paymentHttp;

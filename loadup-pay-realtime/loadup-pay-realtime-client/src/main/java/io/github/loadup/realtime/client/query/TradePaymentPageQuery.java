@@ -25,6 +25,17 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Filtered page of projected trade payments.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param orderId order id filter
+ * @param state payment state filter
+ * @param createdFrom creation lower bound in the business zone
+ * @param createdTo creation upper bound in the business zone
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record TradePaymentPageQuery(
         @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

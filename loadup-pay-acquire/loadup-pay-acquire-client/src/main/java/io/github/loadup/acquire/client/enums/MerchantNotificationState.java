@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.client.enums;
 
+/** Delivery state of a merchant notification. */
 public enum MerchantNotificationState {
     INIT,
     PENDING,

@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service serving verified channel statements. */
 @Service
 public class PaymentStatementService implements PaymentStatementFacade {
     private final PaymentActorProvider actors;

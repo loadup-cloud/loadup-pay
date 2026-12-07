@@ -18,6 +18,16 @@ package io.github.loadup.productcenter.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Admission decision for an order against a merchant contract.
+ *
+ * @param allowed whether the order is admitted
+ * @param reason reason for the decision
+ * @param contractId contract the decision used
+ * @param revision contract revision the decision used
+ * @param snapshotHash hash of the contract snapshot
+ * @param configuration resolved configuration
+ */
 public record ContractDecisionDTO(
         @Schema(description = "Allowed") boolean allowed,
         @Schema(description = "Reason") String reason,

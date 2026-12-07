@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one channel binding mutation, used for idempotent replay. */
 public class ChannelBindingChangeReceiptDO extends BaseDO {
     private String bindingId;
     private String kind;

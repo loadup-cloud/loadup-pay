@@ -18,6 +18,7 @@ package io.github.loadup.payment.domain.gateway;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
 import java.util.Optional;
 
+/** Persistence port for refund acceptances. */
 public interface RefundAcceptanceGateway {
     /**
      * Parent/request/capacity/child locks already held. False preserves the first timestamp and

@@ -20,6 +20,7 @@ import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
 import java.util.Optional;
 
+/** Persistence port for publishing and mutating channel bindings. */
 public interface ChannelBindingManagementGateway {
     Optional<ChannelMerchantBinding> find(String payee, String bindingCode);
 

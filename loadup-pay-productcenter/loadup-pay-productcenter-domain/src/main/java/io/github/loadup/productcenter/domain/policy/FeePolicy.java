@@ -19,6 +19,16 @@ import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+/**
+ * Fee calculation policy.
+ *
+ * @param rate proportional fee rate
+ * @param fixedMinor fixed fee in minor units
+ * @param rounding rounding applied to computed fees
+ * @param minimumMinor minimum fee in minor units
+ * @param maximumMinor maximum fee in minor units, when bounded
+ * @param refundPolicy fee refund policy
+ */
 public record FeePolicy(
         BigDecimal rate,
         long fixedMinor,

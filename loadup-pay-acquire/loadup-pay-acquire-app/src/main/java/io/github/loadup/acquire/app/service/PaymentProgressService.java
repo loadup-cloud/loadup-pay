@@ -29,6 +29,7 @@ import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Reports payment progress for an order. */
 @Service
 public class PaymentProgressService implements PaymentProgressFacade {
     private final AcquireActorProvider actors;

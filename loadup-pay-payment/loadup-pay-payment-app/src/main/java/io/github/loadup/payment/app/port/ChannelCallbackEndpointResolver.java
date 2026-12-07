@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.payment.app.model.ChannelCallbackEndpoint;
 import java.util.Optional;
 
+/** Resolves configured channel callback endpoints by reference. */
 public interface ChannelCallbackEndpointResolver {
     Optional<ChannelCallbackEndpoint> resolve(String endpointRef);
 }

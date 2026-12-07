@@ -17,6 +17,7 @@ package io.github.loadup.contracts.payment;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/** Interaction payload indicating that no extra payer context is required. */
 public record NoInteractionDTO() implements PaymentInteractionDTO {
     @Override
     public String toString() {

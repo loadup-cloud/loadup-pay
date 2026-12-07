@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Kind of entry recorded in the payment ledger. */
 public enum PaymentLedgerKind {
     PAYMENT,
     REFUND

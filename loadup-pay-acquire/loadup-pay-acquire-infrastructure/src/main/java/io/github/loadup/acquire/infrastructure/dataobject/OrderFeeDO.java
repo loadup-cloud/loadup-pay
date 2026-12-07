@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted fee charged for an acquire order. */
 public class OrderFeeDO extends BaseDO {
     private String orderId;
     private String feeType;

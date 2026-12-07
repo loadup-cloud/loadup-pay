@@ -23,6 +23,22 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
+/**
+ * Notification delivery terms for payment outcomes.
+ *
+ * <p>Delivery settings are validated even when notifications are disabled; when enabled, the
+ * target and signing identity references are required and the retry multiplier is bounded.
+ *
+ * @param enabled whether outcome notifications are delivered
+ * @param targetRef endpoint reference; required when enabled
+ * @param signingIdentityRef signing identity reference; required when enabled
+ * @param timeoutMillis delivery timeout in milliseconds
+ * @param retryInitialSeconds initial retry delay in seconds
+ * @param retryMultiplier multiplier applied to the retry delay, at least one
+ * @param retryMaximumSeconds maximum retry delay in seconds
+ * @param retryMaxAttempts maximum number of delivery attempts
+ * @param retryWindowSeconds overall retry window in seconds
+ */
 public record NotificationTermsDTO(
         @Schema(description = "Enabled") boolean enabled,
         @Schema(description = "Target ref") @Size(max = 128) String targetRef,

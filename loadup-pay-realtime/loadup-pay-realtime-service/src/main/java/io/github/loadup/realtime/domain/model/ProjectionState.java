@@ -15,6 +15,7 @@
  */
 package io.github.loadup.realtime.domain.model;
 
+/** State of a trade projection. */
 public enum ProjectionState {
     INIT,
     ACTIVE,

@@ -18,6 +18,18 @@ package io.github.loadup.merchantcenter.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Non-sensitive profile facts used for commercial admission.
+ *
+ * @param id resource id
+ * @param merchantCode merchant code
+ * @param type merchant type
+ * @param industry merchant industry
+ * @param country ISO 3166-1 alpha-2 country code
+ * @param province province
+ * @param city city
+ * @param active whether the merchant is active
+ */
 public record MerchantProfileDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Merchant code") String merchantCode,

@@ -46,6 +46,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Recovers direct payments and re-drives their pending steps. */
 @Service
 public class DirectPaymentRecoveryService implements DirectPaymentRecoveryFacade {
     private final AcquireActorProvider actors;

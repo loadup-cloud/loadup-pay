@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes for order admission and limit policy publication. */
 public enum ProductResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("PRODUCT_INVALID_ARGUMENT", "Invalid argument"),
     ACTION_FORBIDDEN("PRODUCT_ACTION_FORBIDDEN", "Product action is not authorized"),

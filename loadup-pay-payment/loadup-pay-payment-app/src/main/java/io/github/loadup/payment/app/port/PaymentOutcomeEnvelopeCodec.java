@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 
+/** Decodes payment outcome event envelopes. */
 public interface PaymentOutcomeEnvelopeCodec {
     EventEnvelope<PaymentOutcomeEventDTO> decode(String payload);
 }

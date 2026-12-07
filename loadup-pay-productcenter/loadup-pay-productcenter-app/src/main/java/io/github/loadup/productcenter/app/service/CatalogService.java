@@ -37,6 +37,7 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Implements catalog management operations. */
 @Service
 public class CatalogService implements CatalogFacade {
     private final CatalogGateway gateway;

@@ -42,6 +42,7 @@ import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Loads Alipay credentials and authorization material from configured paths. */
 public class AlipayCredentialReader {
     private final AlipayProperties properties;
     private final JsonMapper json;

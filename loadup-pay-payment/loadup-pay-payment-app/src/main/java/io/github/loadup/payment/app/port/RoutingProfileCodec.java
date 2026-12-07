@@ -17,6 +17,7 @@ package io.github.loadup.payment.app.port;
 
 import io.github.loadup.payment.domain.model.RoutingProfileSpec;
 
+/** Encodes routing profile specs and computes their checksums and request digests. */
 public interface RoutingProfileCodec {
     String encode(RoutingProfileSpec spec);
 

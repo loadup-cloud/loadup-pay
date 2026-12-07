@@ -24,6 +24,14 @@ import io.github.loadup.contracts.event.payment.RefundState;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Execution facts of one child refund.
+ *
+ * @param child stored child refund
+ * @param submissionStartedAt time submission to the channel started
+ * @param channelRefundTransactionNo channel refund transaction number
+ * @param succeededAt refund success time in the business zone
+ */
 public record RefundExecutionFacts(
         StoredRefundChild child,
         LocalDateTime submissionStartedAt,

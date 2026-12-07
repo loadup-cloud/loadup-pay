@@ -26,6 +26,21 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Projected order header.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param merchantOrderNo merchant order number
+ * @param amount total order amount
+ * @param paidMinor gross paid amount in minor units
+ * @param reservedMinor held payment amount in minor units
+ * @param state order state
+ * @param orderCreatedAt time the order was created
+ * @param sourceUpdatedAt time the source record was last updated
+ * @param source source version of the projection
+ * @param snapshotAt time of the source snapshot
+ */
 public record TradeOrderProjection(
         String orderId,
         String payeeMerchantId,

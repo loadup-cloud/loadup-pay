@@ -55,6 +55,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service that accepts payments and serves their execution outcomes. */
 @Service
 public class PaymentAcceptanceService implements PaymentAcceptanceFacade, PaymentOutcomeFacade {
     private final PaymentActorProvider actors;

@@ -23,6 +23,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Filtered page of merchants.
+ *
+ * @param merchantCode merchant code filter
+ * @param name name filter
+ * @param status lifecycle status filter
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record MerchantPageQuery(
         @Schema(description = "Merchant code") @Size(max = 64) String merchantCode,
 

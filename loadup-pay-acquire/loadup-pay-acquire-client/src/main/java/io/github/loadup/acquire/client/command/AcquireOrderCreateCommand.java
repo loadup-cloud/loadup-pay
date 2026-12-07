@@ -25,6 +25,17 @@ import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 import java.util.Locale;
 
+/**
+ * Creates a payable acquiring order under the merchant's product scope.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param merchantOrderNo merchant order number
+ * @param productScopeKey product scope key
+ * @param amountMinor order amount in CNY minor units
+ * @param currency currency code; defaults to {@code CNY}
+ * @param subject order subject
+ * @param requestedDueAt requested deadline in the business zone
+ */
 public record AcquireOrderCreateCommand(
         @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

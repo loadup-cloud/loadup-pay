@@ -21,6 +21,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Revokes a merchant relationship.
+ *
+ * @param id relationship id
+ * @param requestKey idempotency key
+ * @param expectedVersion expected relationship version
+ */
 public record MerchantRelationshipRevokeCommand(
         @Schema(description = "Resource id") @NotBlank @Size(max = 64) String id,
 

@@ -50,6 +50,7 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of the payment acceptance client facade. */
 @Component
 public class PaymentAcceptanceHttpClient
         implements PaymentAcceptanceClient, PaymentOutcomeClient, PaymentClosureClient {

@@ -18,6 +18,7 @@ package io.github.loadup.realtime.domain.gateway;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import java.util.Optional;
 
+/** Persistence port for projection delivery receipts. */
 public interface ProjectionReceiptGateway {
     Optional<ProjectionReceipt> find(String producer, String deliveryId);
 

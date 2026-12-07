@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.infrastructure.exception;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 
+/** Signals a duplicate policy publication key. */
 public final class PublicationKeyConflictException extends CommonException {
     public PublicationKeyConflictException(Throwable cause) {
         super(ProductResultCodeEnum.POLICY_PUBLICATION_CONFLICT, cause);

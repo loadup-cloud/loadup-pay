@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted immutable routing profile identified by its reference. */
 public class RoutingProfileDO extends BaseDO {
     private String profileRef;
     private String payeeMerchantId;

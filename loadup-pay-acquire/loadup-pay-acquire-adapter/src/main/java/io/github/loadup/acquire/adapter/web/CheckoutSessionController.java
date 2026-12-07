@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Checkout session endpoints used by the hosted page. */
 @RestController
 @RequestMapping("/api/acquire/session")
 public class CheckoutSessionController {

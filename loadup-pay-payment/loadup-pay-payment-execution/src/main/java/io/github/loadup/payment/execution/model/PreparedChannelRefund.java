@@ -24,6 +24,16 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.Objects;
 
+/**
+ * Refund prepared for submission to a channel.
+ *
+ * @param original original channel payment identity
+ * @param refundId refund id
+ * @param channelRefundNo channel refund number
+ * @param amount refund amount
+ * @param originalAmount original payment amount
+ * @param originalChannelTransactionNo original channel transaction number
+ */
 public record PreparedChannelRefund(
         ChannelPaymentIdentity original,
         String refundId,

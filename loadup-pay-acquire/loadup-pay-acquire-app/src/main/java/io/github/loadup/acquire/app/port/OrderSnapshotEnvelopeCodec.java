@@ -18,6 +18,7 @@ package io.github.loadup.acquire.app.port;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 
+/** Decodes order snapshot event envelopes. */
 public interface OrderSnapshotEnvelopeCodec {
     EventEnvelope<OrderSnapshotEventDTO> decode(String payload);
 }

@@ -21,6 +21,14 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.Objects;
 
+/**
+ * Refund outcome reported by a channel.
+ *
+ * @param refundId refund id
+ * @param kind outcome kind
+ * @param amount refund amount
+ * @param evidenceId outcome evidence id
+ */
 public record ChannelRefundOutcome(String refundId, Kind kind, Money amount, String evidenceId) {
     public ChannelRefundOutcome {
         DomainChecks.id(refundId);

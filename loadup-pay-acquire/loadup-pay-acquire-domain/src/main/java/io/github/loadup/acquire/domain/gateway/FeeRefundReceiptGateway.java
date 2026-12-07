@@ -18,6 +18,7 @@ package io.github.loadup.acquire.domain.gateway;
 import io.github.loadup.acquire.domain.model.FeeRefundReceipt;
 import java.util.Optional;
 
+/** Persistence port for fee refund receipts. */
 public interface FeeRefundReceiptGateway {
     Optional<FeeRefundReceipt> find(String deliveryId);
 

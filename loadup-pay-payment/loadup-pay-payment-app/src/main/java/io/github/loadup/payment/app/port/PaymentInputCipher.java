@@ -21,6 +21,7 @@ import io.github.loadup.payment.domain.model.EncryptedPaymentInput;
 import io.github.loadup.payment.domain.model.PaymentInput;
 import java.time.Duration;
 
+/** Encrypts payment input for storage and derives its fingerprints and interactions. */
 public interface PaymentInputCipher {
     String activeFingerprintKeyId();
 

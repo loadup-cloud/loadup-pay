@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Retries the native task of a blocked capture.
+ *
+ * @param captureId original capture id
+ * @param expectedTaskId expected original native task id
+ */
 public record PaymentCaptureRetryCommand(
         @Schema(description = "Original capture id") @NotBlank @Size(max = 64) String captureId,
 

@@ -25,6 +25,7 @@ import java.util.Map;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant eligibility results to admission eligibility models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AdmissionEligibilityConverter {
     @Mapping(target = "payeeMerchantId", source = "payee")

@@ -20,6 +20,12 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Aggregated status of a refund request's child refunds.
+ *
+ * @param unconvergedCount children not yet in a terminal state
+ * @param unknownCount children in an unknown state
+ */
 public record PaymentChildrenStatus(long unconvergedCount, long unknownCount) {
     public PaymentChildrenStatus {
         require(unconvergedCount >= 0 && unknownCount >= 0 && unknownCount <= unconvergedCount, INVALID_ARGUMENT);

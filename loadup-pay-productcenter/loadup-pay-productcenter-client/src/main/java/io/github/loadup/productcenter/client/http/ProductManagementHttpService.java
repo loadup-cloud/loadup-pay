@@ -33,6 +33,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for internal catalog, contract and limit publication management.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface ProductManagementHttpService {
     String BASE_PATH = "/api/internal/v1/productcenter/management";

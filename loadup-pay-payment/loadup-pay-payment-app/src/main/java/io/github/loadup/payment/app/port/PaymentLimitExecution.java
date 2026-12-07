@@ -22,6 +22,7 @@ import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
 import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
 import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 
+/** Port for reserving, beginning and verifying limit-backed payment executions. */
 public interface PaymentLimitExecution {
     LimitReservationDTO reserve(LimitReserveCommand command);
 

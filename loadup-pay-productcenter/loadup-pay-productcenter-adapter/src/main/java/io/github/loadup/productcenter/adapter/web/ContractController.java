@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Product catalog, sales plan and merchant contract management endpoints. */
 @RestController
 @RequestMapping("/api/internal/v1/productcenter/management")
 @Tag(name = "Contract", description = "Product catalog, sales plans and merchant contracts")

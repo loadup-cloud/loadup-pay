@@ -19,6 +19,13 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.payment.client.dto.RefundRequestDTO;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
 
+/**
+ * Outcome of applying one refund observation to the stored refund.
+ *
+ * @param disposition how the receipt was applied
+ * @param receiptId receipt id that recorded the observation
+ * @param request refund request state after application
+ */
 public record RefundResultApplication(
         RefundReceiptDisposition disposition, String receiptId, RefundRequestDTO request) {
     @Override

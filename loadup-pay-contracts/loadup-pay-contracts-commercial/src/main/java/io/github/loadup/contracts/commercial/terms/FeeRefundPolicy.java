@@ -15,8 +15,12 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+/** How the transaction fee is handled when an order is refunded. */
 public enum FeeRefundPolicy {
+    /** The fee is not returned. */
     NO_RETURN,
+    /** The fee is returned proportionally, accumulated across partial refunds. */
     PRO_RATA_CUMULATIVE,
+    /** The fee is returned only when the order is fully refunded. */
     FULL_ON_FULL_REFUND
 }

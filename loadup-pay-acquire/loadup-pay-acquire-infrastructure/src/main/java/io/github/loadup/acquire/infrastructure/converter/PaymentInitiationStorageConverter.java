@@ -25,6 +25,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment initiation rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentInitiationStorageConverter {
     @Mapping(

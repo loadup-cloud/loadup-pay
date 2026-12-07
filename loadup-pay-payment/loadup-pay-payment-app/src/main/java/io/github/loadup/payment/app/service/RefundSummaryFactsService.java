@@ -34,6 +34,7 @@ import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Application service serving order refund summaries. */
 @Service
 public class RefundSummaryFactsService implements RefundSummaryFactsFacade {
     private final PaymentActorProvider actors;

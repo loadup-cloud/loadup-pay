@@ -32,6 +32,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for routing profile specifications. */
 @Component
 public class RoutingProfileCodecImpl implements RoutingProfileCodec {
     private final JsonMapper mapper;

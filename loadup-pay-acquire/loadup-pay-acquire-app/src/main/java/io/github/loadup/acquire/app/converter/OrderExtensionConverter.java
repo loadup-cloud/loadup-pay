@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order extension commands and order state to extension receipts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderExtensionConverter {
     @Mapping(target = "id", source = "receiptId")

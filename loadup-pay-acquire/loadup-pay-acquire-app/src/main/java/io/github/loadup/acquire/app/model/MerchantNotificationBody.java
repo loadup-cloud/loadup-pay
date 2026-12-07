@@ -18,6 +18,20 @@ package io.github.loadup.acquire.app.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.OffsetDateTime;
 
+/**
+ * Merchant notification envelope carrying an event body of type {@code T}.
+ *
+ * @param eventId unique event id
+ * @param eventType event type discriminator
+ * @param schemaVersion payload schema version
+ * @param producer producing service name
+ * @param aggregateType aggregate type the event belongs to
+ * @param aggregateId aggregate identifier
+ * @param aggregateVersion aggregate version at emission
+ * @param occurredAt time the event occurred
+ * @param data event body
+ * @param <T> notification payload type
+ */
 public record MerchantNotificationBody<T>(
         String eventId,
         String eventType,

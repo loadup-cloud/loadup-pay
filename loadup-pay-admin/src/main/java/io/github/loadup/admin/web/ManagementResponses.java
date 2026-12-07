@@ -30,6 +30,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
+/** Builds shared management response payloads. */
 @Component
 public class ManagementResponses {
     public <T> T required(Supplier<SuccessResponse<T>> request) {

@@ -45,6 +45,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Shared order closure workflow used by the closure facade and recovery. */
 @Service
 public class OrderClosureOperations {
     private static final int BATCH_SIZE = 16;

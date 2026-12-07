@@ -23,6 +23,7 @@ import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Declares the management HTTP client beans. */
 @Configuration(proxyBeanMethods = false)
 public class ManagementHttpConfiguration {
     @Bean

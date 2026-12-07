@@ -23,6 +23,7 @@ import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps WeChat statement rows to reconciliation ledger lines. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface WechatStatementConverter {
     @Mapping(target = "bindingRevisionId", source = "context.binding.id")

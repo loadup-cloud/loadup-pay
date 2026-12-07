@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
+/** Evaluates a merchant contract against trusted business facts. */
 public final class ContractRuntimeResolver {
     public ContractDecision resolve(
             MerchantContract contract,

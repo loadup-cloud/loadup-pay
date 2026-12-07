@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Receives and acknowledges channel payment callbacks. */
 @RestController
 @ProtocolResponse
 @RequestMapping("/api/payment/channel-callbacks")

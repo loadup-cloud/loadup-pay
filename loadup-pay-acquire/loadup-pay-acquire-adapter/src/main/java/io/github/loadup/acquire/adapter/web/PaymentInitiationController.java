@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant payment initiation endpoints. */
 @RestController
 @RequestMapping("/api/acquire/payments")
 @Tag(name = "Merchant payment initiation")

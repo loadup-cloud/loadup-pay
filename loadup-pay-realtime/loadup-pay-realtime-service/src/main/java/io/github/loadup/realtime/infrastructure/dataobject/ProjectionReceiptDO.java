@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted projection delivery receipt. */
 @Table("trade_projection_receipt")
 public class ProjectionReceiptDO extends BaseDO {
     private String deliveryId;

@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the merchant notification gateway. */
 @Repository
 public class MerchantNotificationGatewayImpl implements MerchantNotificationGateway {
     private static final String COLUMNS = "id, created_at, updated_at, event_id, order_id, payee_merchant_id,"

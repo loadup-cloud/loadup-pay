@@ -50,6 +50,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service preparing, reading and expiring encrypted payment input. */
 @Service
 public class PaymentInputService implements PaymentInputFacade {
     private final PaymentActorProvider actors;

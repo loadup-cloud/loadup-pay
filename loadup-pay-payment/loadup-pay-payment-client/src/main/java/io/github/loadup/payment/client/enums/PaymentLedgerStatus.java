@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Settlement status of a payment ledger entry. */
 public enum PaymentLedgerStatus {
     PROCESSING,
     SUCCEEDED,

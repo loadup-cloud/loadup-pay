@@ -21,6 +21,7 @@ import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Encodes and decodes WeChat H5 channel actions. */
 public final class WechatH5ActionCodec implements ChannelActionTypeCodec<WechatH5ChannelAction> {
     private final JsonMapper json;
 

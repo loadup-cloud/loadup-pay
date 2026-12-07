@@ -23,6 +23,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Creates a parent-child relationship between two merchants.
+ *
+ * @param parentMerchantId parent merchant id
+ * @param childMerchantId child merchant id
+ * @param validFrom validity start in the business zone
+ * @param validTo validity end in the business zone
+ * @param requestKey idempotency key
+ */
 public record MerchantRelationshipCreateCommand(
         @Schema(description = "Parent merchant id") @NotBlank @Size(max = 64) String parentMerchantId,
 

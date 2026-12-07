@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Implements merchant profile creation and updates. */
 @Service
 public class MerchantService implements MerchantFacade {
     private final MerchantGateway gateway;

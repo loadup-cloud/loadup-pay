@@ -33,6 +33,20 @@ import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * One attempt to collect a payment through a bound channel.
+ *
+ * @param id attempt id
+ * @param paymentId payment id
+ * @param attemptNo attempt number within the payment
+ * @param amount payment amount
+ * @param binding channel binding revision frozen for the attempt
+ * @param method payment method
+ * @param channelRequestNo channel request number
+ * @param state attempt state
+ * @param executionEpoch execution epoch fencing channel submissions
+ * @param noCollectionEvidenceId evidence id proving no funds were collected
+ */
 public record PaymentAttempt(
         String id,
         String paymentId,

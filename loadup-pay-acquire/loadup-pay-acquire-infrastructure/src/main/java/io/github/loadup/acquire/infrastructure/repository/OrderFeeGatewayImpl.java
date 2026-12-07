@@ -43,6 +43,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** MyBatis-backed implementation of the order fee gateway. */
 @Repository
 public class OrderFeeGatewayImpl implements OrderFeeGateway {
     private final NamedParameterJdbcTemplate jdbc;

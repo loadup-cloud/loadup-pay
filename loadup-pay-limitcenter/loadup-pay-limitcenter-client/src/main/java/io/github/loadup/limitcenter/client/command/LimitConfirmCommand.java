@@ -27,6 +27,19 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Confirms a collected payment against its limit reservation.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param paymentVersion authoritative payment version
+ * @param businessEventId business event id
+ * @param successEvidenceId payment success evidence id
+ * @param amountMinor collected amount in CNY minor units
+ * @param currency currency code
+ * @param succeededAt payment success time in the business zone
+ * @param financialEvidence optional signed financial evidence
+ */
 public record LimitConfirmCommand(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId,
 

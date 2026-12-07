@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps refund notification facts and commands to their client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundNotificationConverter {
     @Mapping(target = "id", source = "id")

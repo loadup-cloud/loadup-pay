@@ -68,6 +68,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service planning merchant refunds with the FIFO allocation policy. */
 @Service
 public class RefundPlanningService implements RefundFacade {
     private final RefundActorProvider actors;

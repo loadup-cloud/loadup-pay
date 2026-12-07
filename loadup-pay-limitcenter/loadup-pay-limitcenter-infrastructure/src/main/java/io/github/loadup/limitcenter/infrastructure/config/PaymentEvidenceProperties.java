@@ -20,6 +20,12 @@ import io.github.loadup.commons.validation.DomainChecks;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Transport settings for payment evidence lookups.
+ *
+ * @param serviceId service id used when requesting an access token
+ * @param audience audience requested for the access token
+ */
 public record PaymentEvidenceProperties(
         @NotBlank @Size(max = 64) String serviceId,
         @NotBlank @Size(max = 128) String audience) {

@@ -29,6 +29,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant relationships, grants and eligibility facts to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CustomerConverter {
     MerchantRelationshipDTO toDTO(MerchantRelationship model);

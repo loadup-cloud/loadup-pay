@@ -22,6 +22,7 @@ import io.github.loadup.merchantcenter.client.command.MerchantUpdateCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantDTO;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 
+/** Merchant resource management; mutations record the authenticated actor. */
 public interface MerchantFacade {
     MerchantDTO create(MerchantCreateCommand command, String actor);
 

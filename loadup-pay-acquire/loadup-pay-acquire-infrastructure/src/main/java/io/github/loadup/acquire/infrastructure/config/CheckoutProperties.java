@@ -24,6 +24,14 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Checkout page and token settings.
+ *
+ * @param pageUrl checkout page URL
+ * @param keyRef KMS key reference used to sign checkout tokens
+ * @param activeKeyVersion key version used for new checkout tokens
+ * @param keys checkout token keys by version
+ */
 @ConfigurationProperties("loadup.modules.acquire.checkout")
 public record CheckoutProperties(
         URI pageUrl,

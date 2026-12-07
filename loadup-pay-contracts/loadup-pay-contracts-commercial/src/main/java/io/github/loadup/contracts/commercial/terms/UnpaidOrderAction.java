@@ -15,7 +15,10 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+/** Action taken when an order reaches its payment deadline unpaid. */
 public enum UnpaidOrderAction {
+    /** Close the order. */
     CLOSE,
+    /** Leave the order pending for later payment. */
     KEEP_PENDING
 }

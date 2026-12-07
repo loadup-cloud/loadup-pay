@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.RefundLimitDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers refund limit restoration requests. */
 @Component
 public class RefundLimitTaskHandler implements TaskHandler {
     private final RefundLimitDelivery delivery;

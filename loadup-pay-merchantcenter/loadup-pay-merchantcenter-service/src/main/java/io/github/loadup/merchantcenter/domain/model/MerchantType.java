@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.domain.model;
 
+/** Legal type of a merchant. */
 public enum MerchantType {
     ENTERPRISE,
     SELF_EMPLOYED,

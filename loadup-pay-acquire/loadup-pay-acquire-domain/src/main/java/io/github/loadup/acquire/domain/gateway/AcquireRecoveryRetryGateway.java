@@ -18,6 +18,7 @@ package io.github.loadup.acquire.domain.gateway;
 import io.github.loadup.acquire.domain.model.AcquireRecoveryRetryReceipt;
 import java.util.Optional;
 
+/** Persistence port for acquire recovery retries. */
 public interface AcquireRecoveryRetryGateway {
     Optional<AcquireRecoveryRetryReceipt> find(String callerScopeHash, String requestKey);
 

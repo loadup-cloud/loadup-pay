@@ -21,6 +21,7 @@ import io.github.loadup.productcenter.domain.model.CatalogKind;
 import io.github.loadup.productcenter.domain.model.CatalogStatus;
 import java.util.Optional;
 
+/** Persistence port for catalog entries. */
 public interface CatalogGateway {
     Optional<CatalogEntry> find(String id);
 

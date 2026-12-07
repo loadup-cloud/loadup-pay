@@ -26,6 +26,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps refund summary rows and their source rows to refund projection read models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundProjectionStorageConverter {
     @Mapping(

@@ -24,6 +24,18 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Persists a new fixed channel attempt for an accepted payment.
+ *
+ * <p>The returned execution describes the attempt only; it does not establish channel submission or
+ * collection.
+ *
+ * @param paymentId payment id
+ * @param requestKey idempotency key
+ * @param choice channel and method for this attempt
+ * @param preparedInputRef prepared input reference; hidden from diagnostics
+ * @param previousAttemptEvidenceId verified previous attempt evidence; absent for the first attempt
+ */
 public record PaymentAttemptStartCommand(
         @Schema(description = "Payment id") @NotBlank @Size(max = 64) String paymentId,
 

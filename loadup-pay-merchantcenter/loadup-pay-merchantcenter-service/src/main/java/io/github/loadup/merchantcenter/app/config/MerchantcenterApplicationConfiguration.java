@@ -17,5 +17,6 @@ package io.github.loadup.merchantcenter.app.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Registers the merchant center application beans. */
 @Configuration(proxyBeanMethods = false)
 public class MerchantcenterApplicationConfiguration {}

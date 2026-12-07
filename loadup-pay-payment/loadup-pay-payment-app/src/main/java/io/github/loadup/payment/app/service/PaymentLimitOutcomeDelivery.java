@@ -30,6 +30,7 @@ import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
 import org.springframework.stereotype.Component;
 
+/** Delivers payment limit outcomes to the limit center. */
 @Component
 public class PaymentLimitOutcomeDelivery {
     private final PaymentOutcomeDeliverySupport support;

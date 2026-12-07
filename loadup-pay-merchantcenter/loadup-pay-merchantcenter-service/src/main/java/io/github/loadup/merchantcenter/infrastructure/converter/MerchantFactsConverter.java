@@ -21,6 +21,7 @@ import io.github.loadup.merchantcenter.domain.model.MerchantFacts;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant persistence facts to merchant facts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantFactsConverter {
     @Mapping(target = "merchantId", source = "id")

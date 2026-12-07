@@ -22,6 +22,7 @@ import io.github.loadup.payment.infrastructure.dataobject.PaymentCloseEvidenceDO
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps close evidence rows to channel identity and close evidence models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCloseEvidenceStorageConverter {
     ChannelPaymentIdentity toIdentity(PaymentCloseEvidenceDO row);

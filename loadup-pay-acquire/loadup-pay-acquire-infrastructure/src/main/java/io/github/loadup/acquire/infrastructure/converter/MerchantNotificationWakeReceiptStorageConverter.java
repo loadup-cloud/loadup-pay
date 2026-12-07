@@ -21,6 +21,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant notification wake receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantNotificationWakeReceiptStorageConverter {
     MerchantNotificationWakeReceipt toDomain(MerchantNotificationWakeReceiptDO row);

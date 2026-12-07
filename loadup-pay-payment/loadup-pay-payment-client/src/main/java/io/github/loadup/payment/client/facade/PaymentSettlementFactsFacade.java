@@ -18,6 +18,7 @@ package io.github.loadup.payment.client.facade;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 
+/** Internal authority query for the facts needed to settle one payment. */
 public interface PaymentSettlementFactsFacade {
     PaymentSettlementFactsDTO paymentFacts(IdQuery query);
 }

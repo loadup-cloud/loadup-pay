@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/** Evaluates policy conditions and validates their configuration references. */
 public final class ConditionEvaluator {
     private static boolean compatible(TypedValue left, TypedValue right) {
         return left.type() == right.type() || left.numeric() && right.numeric();

@@ -15,10 +15,16 @@
  */
 package io.github.loadup.contracts.event.acquire;
 
+/** Lifecycle state of an acquire order. */
 public enum AcquireOrderState {
+    /** Order created but not yet opened for payment. */
     INIT,
+    /** Order is open and waiting for payment. */
     PENDING,
+    /** Closing was requested and is being processed. */
     CLOSING,
+    /** Order has been paid. */
     PAID,
+    /** Order is closed without payment. */
     CLOSED
 }

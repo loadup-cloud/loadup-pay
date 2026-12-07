@@ -53,6 +53,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Implements limit reservation for payments. */
 @Service
 public class LimitReservationService implements LimitReservationFacade {
     private final LimitTransactions transactions;

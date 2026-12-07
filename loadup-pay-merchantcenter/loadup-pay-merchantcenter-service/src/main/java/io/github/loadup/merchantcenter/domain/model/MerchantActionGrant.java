@@ -27,6 +27,20 @@ import io.github.loadup.merchantcenter.client.enums.PrincipalType;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Action grant allowing a principal to act on a payee merchant.
+ *
+ * @param id grant id
+ * @param principalType principal type
+ * @param principalId principal id
+ * @param payeeMerchantId payee merchant id
+ * @param relationshipId merchant relationship the grant derives from
+ * @param action granted action
+ * @param state grant state
+ * @param validFrom start of the validity period
+ * @param validTo end of the validity period
+ * @param version optimistic-lock version
+ */
 public record MerchantActionGrant(
         String id,
         PrincipalType principalType,

@@ -23,6 +23,16 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentState;
 import java.util.Objects;
 
+/**
+ * Risk outcome that moves an attempt out of risk consultation.
+ *
+ * @param businessEventId originating business event id
+ * @param consultation risk consultation that was decided
+ * @param decision risk decision
+ * @param paymentState payment state after the decision
+ * @param sourceVersion source version of the outcome
+ * @param evidenceId outcome evidence id
+ */
 public record RiskOutcome(
         String businessEventId,
         RiskConsultation consultation,

@@ -32,6 +32,19 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Merchant refund request aggregate spanning one or more original payments.
+ *
+ * @param id refund request id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param merchantRefundNo merchant refund number
+ * @param amount requested refund amount
+ * @param planVersion allocation plan version
+ * @param children child refunds
+ * @param state refund request state
+ * @param version request version for optimistic concurrency
+ */
 public record RefundRequest(
         String id,
         String orderId,

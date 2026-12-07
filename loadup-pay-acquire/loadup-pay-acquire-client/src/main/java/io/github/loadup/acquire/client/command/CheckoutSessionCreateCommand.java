@@ -20,6 +20,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Creates a hosted checkout session for an existing order.
+ *
+ * @param orderId order id
+ * @param requestKey idempotency key
+ * @param returnTargetCode return target code
+ */
 public record CheckoutSessionCreateCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

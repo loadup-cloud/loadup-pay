@@ -23,6 +23,17 @@ import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Published routing profile with its content hash and publication metadata.
+ *
+ * @param id profile id
+ * @param spec routing profile specification
+ * @param contentHash hash of the encoded specification
+ * @param callerServiceId caller that published the profile
+ * @param requestKey idempotency key of the publication
+ * @param requestDigest digest of the publication request
+ * @param publishedAt publication time in the business zone
+ */
 public record RoutingProfile(
         String id,
         RoutingProfileSpec spec,

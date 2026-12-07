@@ -25,6 +25,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 
+/**
+ * Verified facts required to settle one refund against its successful payment.
+ *
+ * @param refund verified refund together with the payment's latest successful refund cumulative
+ * @param paymentAmountMinor original successful payment amount
+ * @param paymentVersion original successful payment version
+ * @param paymentEvidenceId original successful payment evidence id
+ * @param paymentAttemptId original successful payment attempt id
+ * @param paymentInitiatedAt original payment acceptance time
+ * @param paymentRefundVersion latest payment refund-capacity source version
+ */
 public record RefundSettlementFactsDTO(
         @Schema(description = "Verified refund and latest successful refund cumulative for its payment")
         RefundOutcomeEventDTO refund,

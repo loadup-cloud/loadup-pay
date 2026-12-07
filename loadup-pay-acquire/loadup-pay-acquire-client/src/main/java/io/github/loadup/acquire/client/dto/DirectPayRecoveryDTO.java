@@ -20,6 +20,16 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 
+/**
+ * Recovery result for a direct-pay request whose order may not be materialized yet.
+ *
+ * @param merchantOrderNo original merchant order number
+ * @param orderId reserved original order id
+ * @param creationState original creation outcome, independent of collection
+ * @param resultCode validated original creation result code; absent before a decision
+ * @param order materialized order; absent unless creation completed
+ * @param payment first payment recovery; absent unless creation completed
+ */
 public record DirectPayRecoveryDTO(
         @Schema(description = "Original merchant order number")
         String merchantOrderNo,

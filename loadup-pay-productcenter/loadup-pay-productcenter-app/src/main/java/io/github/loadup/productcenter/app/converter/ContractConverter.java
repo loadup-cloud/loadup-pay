@@ -35,6 +35,7 @@ import io.github.loadup.productcenter.domain.model.TypedValue;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps catalog and contract models to their client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class, uses = ContractMappingSupport.class)
 public interface ContractConverter {
     @Mapping(target = "definition", source = "content")

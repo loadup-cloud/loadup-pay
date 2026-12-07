@@ -22,6 +22,7 @@ import io.github.loadup.payment.infrastructure.config.PaymentLimitProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configures the HTTP client used to reach the limit center. */
 @Configuration(proxyBeanMethods = false)
 public class LimitCenterHttpConfiguration {
     @Bean

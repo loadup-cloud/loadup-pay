@@ -15,9 +15,12 @@
  */
 package io.github.loadup.contracts.commercial.limit;
 
+/** Aggregation window of a limit rule. */
 public enum LimitWindowType {
     DAY,
+    /** Weekly window; the first day is configured by {@code weekStart}. */
     WEEK,
     MONTH,
+    /** Never resets; usage accumulates for the lifetime of the scope. */
     LIFETIME
 }

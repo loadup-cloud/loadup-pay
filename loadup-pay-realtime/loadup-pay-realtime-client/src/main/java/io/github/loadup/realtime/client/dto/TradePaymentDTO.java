@@ -25,6 +25,22 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Projected trade payment.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor amount in CNY minor units
+ * @param currency currency code
+ * @param state payment state
+ * @param channel payment channel
+ * @param accessMode direct or service-provider access mode
+ * @param initiatedAt payment acceptance time in the business zone
+ * @param succeededAt success time in the business zone
+ * @param sourceVersion payment source version
+ * @param snapshotAt snapshot time in the business zone
+ */
 public record TradePaymentDTO(
         @Schema(description = "Payment id") @Size(max = 64) String paymentId,
         @Schema(description = "Order id") @Size(max = 64) String orderId,

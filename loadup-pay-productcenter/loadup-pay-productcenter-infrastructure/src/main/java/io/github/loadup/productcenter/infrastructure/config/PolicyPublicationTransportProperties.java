@@ -18,6 +18,12 @@ package io.github.loadup.productcenter.infrastructure.config;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 
+/**
+ * Transport settings for limit policy publication.
+ *
+ * @param serviceId service id used when requesting an access token
+ * @param audience audience requested for the access token
+ */
 public record PolicyPublicationTransportProperties(String serviceId, String audience) {
     public PolicyPublicationTransportProperties {
         DomainChecks.id(serviceId);

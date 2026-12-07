@@ -21,5 +21,6 @@ import io.github.loadup.commons.result.Result;
 import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import java.util.Collection;
 
+/** Wire shape of one capture-lines page, including the transport-level result envelope. */
 @JsonIgnoreProperties({"traceId"})
 public record PaymentCapturePageResponse(Result result, Collection<PaymentLedgerLineDTO> data, PageInfo pageInfo) {}

@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted evidence that a payment was closed without collecting funds. */
 @Table("payment_close_evidence")
 public class PaymentCloseEvidenceDO extends BaseDO {
     private String paymentId;

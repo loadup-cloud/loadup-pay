@@ -15,6 +15,14 @@
  */
 package io.github.loadup.productcenter.domain.policy;
 
+/**
+ * Payment amount and count policy.
+ *
+ * @param minAmountMinor minimum payment amount in minor units
+ * @param maxAmountMinor maximum payment amount in minor units
+ * @param maxSuccessfulPayments maximum number of successful payments, when bounded
+ * @param allowExactRemainderBelowMin whether an exact remainder below the minimum is accepted
+ */
 public record PaymentPolicy(
         long minAmountMinor, long maxAmountMinor, Integer maxSuccessfulPayments, boolean allowExactRemainderBelowMin) {
     public PaymentPolicy {

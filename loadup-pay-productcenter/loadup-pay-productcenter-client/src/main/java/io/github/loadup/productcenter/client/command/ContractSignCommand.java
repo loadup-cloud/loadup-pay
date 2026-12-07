@@ -24,6 +24,18 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Signs or previews a merchant contract from a plan version.
+ *
+ * @param merchantId merchant id
+ * @param scopeKey product scope key
+ * @param planVersionId plan version id
+ * @param requestKey idempotency key
+ * @param selectedItems selected item keys
+ * @param values configuration values keyed by item and parameter
+ * @param effectiveFrom effective start instant
+ * @param effectiveTo effective end instant
+ */
 public record ContractSignCommand(
         @Schema(description = "Merchant identifier") @NotBlank @Size(max = 64) String merchantId,
 

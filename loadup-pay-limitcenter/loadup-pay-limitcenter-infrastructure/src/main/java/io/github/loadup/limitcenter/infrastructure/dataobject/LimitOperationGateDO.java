@@ -18,6 +18,7 @@ package io.github.loadup.limitcenter.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted settlement operation gate. */
 public class LimitOperationGateDO extends BaseDO {
     private String operationId;
     private String paymentId;

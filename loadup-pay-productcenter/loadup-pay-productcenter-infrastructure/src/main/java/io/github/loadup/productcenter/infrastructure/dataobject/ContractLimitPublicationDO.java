@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted limit policy publication. */
 @Table("contract_limit_publication")
 public class ContractLimitPublicationDO extends BaseDO {
     private String contractId;

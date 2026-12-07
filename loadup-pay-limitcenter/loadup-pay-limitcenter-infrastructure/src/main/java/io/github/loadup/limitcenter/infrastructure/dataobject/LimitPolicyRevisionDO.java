@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted limit policy revision with compiled rules. */
 @Table("limit_policy_revision")
 public class LimitPolicyRevisionDO extends BaseDO {
     private String policyId;

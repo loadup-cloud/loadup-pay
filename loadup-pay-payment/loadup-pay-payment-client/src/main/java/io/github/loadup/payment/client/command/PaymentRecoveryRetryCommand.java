@@ -27,6 +27,21 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Auditor-initiated retry of one payment recovery task.
+ *
+ * <p>The observed task metadata acts as a compare-and-set precondition; retries never change the
+ * original financial or business attempt identities.
+ *
+ * @param kind allow-listed recovery task kind
+ * @param subjectId payment id, child refund id, or native task id for delivery recovery
+ * @param generation observed original recovery generation
+ * @param expectedTaskId observed native task id; replacement ids are rejected
+ * @param expectedAttempts observed native failed-task attempts
+ * @param expectedNextExecuteAt observed next execution time in the business zone
+ * @param requestKey stable operation key
+ * @param reason audited operational reason; hidden from diagnostics
+ */
 public record PaymentRecoveryRetryCommand(
         @Schema(description = "Allow-listed payment recovery task kind") @NotNull PaymentRecoveryKind kind,
 

@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment action rows to stored actions and channel identities. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentActionStorageConverter {
     @Mapping(target = "identity", source = "row")

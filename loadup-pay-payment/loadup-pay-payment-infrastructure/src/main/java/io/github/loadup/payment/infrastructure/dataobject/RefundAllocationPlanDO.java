@@ -18,6 +18,7 @@ package io.github.loadup.payment.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** One line of a versioned refund allocation plan. */
 public class RefundAllocationPlanDO extends BaseDO {
     private String refundRequestId;
     private Integer planVersion;

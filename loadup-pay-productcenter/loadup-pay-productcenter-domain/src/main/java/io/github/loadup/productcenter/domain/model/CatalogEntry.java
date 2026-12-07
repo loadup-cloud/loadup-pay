@@ -18,6 +18,20 @@ package io.github.loadup.productcenter.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Persisted catalog entry for a product, condition, bundle or sales plan.
+ *
+ * @param id entry id
+ * @param kind kind of catalog entry
+ * @param code business code of the entry
+ * @param version entry version
+ * @param status publication status
+ * @param rowVersion row version for optimistic concurrency
+ * @param content serialized entry content
+ * @param updatedBy actor that last updated the entry
+ * @param createdAt time the entry was created
+ * @param updatedAt time the entry was last updated
+ */
 public record CatalogEntry(
         String id,
         CatalogKind kind,

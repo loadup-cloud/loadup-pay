@@ -30,6 +30,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Set;
 
+/**
+ * Validation helpers enforcing the invariants shared by capture DTO and HTTP page responses.
+ */
 public final class PaymentCaptureContracts {
     private PaymentCaptureContracts() {}
 

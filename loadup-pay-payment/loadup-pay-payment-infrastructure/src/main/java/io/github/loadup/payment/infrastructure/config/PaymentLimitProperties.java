@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Service identity used when calling the limit center.
+ *
+ * @param serviceId configured service id
+ * @param audience token audience expected by the limit center
+ */
 public record PaymentLimitProperties(
         @NotBlank @Size(max = 64) String serviceId,
         @NotBlank @Size(max = 128) String audience) {

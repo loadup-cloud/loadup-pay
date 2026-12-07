@@ -26,6 +26,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Validates WeChat binding parameters before they are used. */
 public final class WechatBindingGuard {
     private WechatBindingGuard() {}
 

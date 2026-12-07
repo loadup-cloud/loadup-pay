@@ -19,6 +19,11 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Immutable channel account identity, discriminated by the {@code type} JSON property.
+ *
+ * <p>Secrets are referenced, never supplied inline.
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = AlipayAccountIdentityDTO.class, name = "ALIPAY_V1"),

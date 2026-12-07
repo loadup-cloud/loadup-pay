@@ -25,6 +25,7 @@ import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant notification facts and deliveries to their outbound payloads. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantNotificationConverter {
     MerchantNotificationPolicy toPolicy(NotificationTermsDTO value);

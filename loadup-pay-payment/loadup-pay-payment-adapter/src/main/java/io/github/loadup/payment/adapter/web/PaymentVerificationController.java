@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for internal payment verifications. */
 @RestController
 @Tag(name = "Internal verifications")
 public class PaymentVerificationController {

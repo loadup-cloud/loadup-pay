@@ -19,6 +19,14 @@ import io.github.loadup.acquire.client.enums.PaymentRecoveryState;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Session-safe recovery result for one cashier payment action.
+ *
+ * @param orderId original order id
+ * @param actionKey original fixed action key
+ * @param state intent lookup result; {@code NOT_OBSERVED} is not evidence of non-payment
+ * @param payment original payment after convergence; present only for {@code RESOLVED}
+ */
 public record CashierPaymentRecoveryDTO(
         @Schema(description = "Original order id") String orderId,
         @Schema(description = "Original fixed action key") String actionKey,

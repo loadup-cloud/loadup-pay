@@ -17,5 +17,6 @@ package io.github.loadup.acquire.app.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Registers the acquire application beans. */
 @Configuration(proxyBeanMethods = false)
 public class AcquireApplicationConfiguration {}

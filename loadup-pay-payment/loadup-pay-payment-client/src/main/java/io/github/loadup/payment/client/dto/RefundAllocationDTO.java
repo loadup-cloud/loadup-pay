@@ -20,6 +20,15 @@ import io.github.loadup.contracts.event.payment.RefundState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
+/**
+ * One payment's share of a refund request.
+ *
+ * @param sequenceNo allocation sequence within the plan
+ * @param paymentId payment id
+ * @param refundId refund id created for this allocation
+ * @param amountMinor allocated amount in CNY minor units
+ * @param state refund state of the allocated refund
+ */
 public record RefundAllocationDTO(
         @Schema(description = "Sequence no") int sequenceNo,
         @Schema(description = "Payment id") @Size(max = 64) String paymentId,

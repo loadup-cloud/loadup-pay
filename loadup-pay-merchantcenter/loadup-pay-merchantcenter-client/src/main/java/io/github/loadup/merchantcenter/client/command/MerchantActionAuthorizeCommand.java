@@ -22,6 +22,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Asks whether the caller may perform an action for a payee merchant.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param action action to authorize
+ */
 public record MerchantActionAuthorizeCommand(
         @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

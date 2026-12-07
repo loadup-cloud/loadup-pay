@@ -22,6 +22,16 @@ import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Stored channel binding revision with its identity digest and publication metadata.
+ *
+ * @param binding binding revision content
+ * @param bindingId binding header id
+ * @param revision revision number
+ * @param identityHash digest of the stored identity payload
+ * @param callerServiceId caller that published the revision
+ * @param publishedAt publication time in the business zone
+ */
 public record StoredChannelBindingRevision(
         ChannelBindingRevision binding,
         String bindingId,

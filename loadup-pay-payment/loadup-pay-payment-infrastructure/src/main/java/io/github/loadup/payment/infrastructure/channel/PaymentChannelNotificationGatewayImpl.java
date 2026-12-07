@@ -36,6 +36,7 @@ import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotificatio
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Channel-backed implementation of payment channel notifications. */
 @Component
 public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNotificationGateway {
     private final ChannelNotificationFacade notifications;

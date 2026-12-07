@@ -26,6 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/** Resolves the customer actor from the current JWT. */
 @Component
 public class JwtCustomerActorProvider implements CustomerActorProvider {
 

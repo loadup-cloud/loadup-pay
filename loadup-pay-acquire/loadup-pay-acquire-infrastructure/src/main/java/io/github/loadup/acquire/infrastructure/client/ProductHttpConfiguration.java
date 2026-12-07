@@ -20,6 +20,7 @@ import io.github.loadup.productcenter.client.http.ProductHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configures the HTTP client used to reach the product center. */
 @Configuration(proxyBeanMethods = false)
 public class ProductHttpConfiguration {
     @Bean

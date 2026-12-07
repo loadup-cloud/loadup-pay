@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Requests convergence of one payment's trusted facts into the order progress.
+ *
+ * @param orderId order id
+ * @param paymentId payment id
+ */
 public record PaymentProgressRefreshCommand(
         @Schema(description = "Original order id") @NotBlank @Size(max = 64) String orderId,
 

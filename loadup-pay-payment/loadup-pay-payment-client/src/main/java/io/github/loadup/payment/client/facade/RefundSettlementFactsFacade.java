@@ -18,6 +18,7 @@ package io.github.loadup.payment.client.facade;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 
+/** Internal authority query for the facts needed to settle one refund. */
 public interface RefundSettlementFactsFacade {
     RefundSettlementFactsDTO refundFacts(IdQuery query);
 }

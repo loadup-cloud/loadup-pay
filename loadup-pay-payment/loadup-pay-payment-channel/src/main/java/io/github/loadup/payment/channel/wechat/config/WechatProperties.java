@@ -22,6 +22,12 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * WeChat channel settings.
+ *
+ * @param enabled whether the WeChat channel is enabled
+ * @param credentials credential file paths keyed by credential reference
+ */
 @ConfigurationProperties("loadup.payment.channel.wechat")
 public record WechatProperties(
         boolean enabled, @DiagnosticHidden Map<String, Map<String, Path>> credentials) {

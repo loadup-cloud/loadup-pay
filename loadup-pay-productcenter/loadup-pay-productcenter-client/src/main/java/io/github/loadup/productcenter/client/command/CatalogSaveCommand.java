@@ -23,6 +23,16 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 
+/**
+ * Creates or updates one catalog definition version.
+ *
+ * @param id catalog version id; {@code null} when creating
+ * @param expectedRowVersion expected row version; required when updating
+ * @param kind task or catalog category
+ * @param code business code
+ * @param version definition version
+ * @param definition definition payload
+ */
 public record CatalogSaveCommand(
         @Schema(description = "Resource identifier") String id,
 

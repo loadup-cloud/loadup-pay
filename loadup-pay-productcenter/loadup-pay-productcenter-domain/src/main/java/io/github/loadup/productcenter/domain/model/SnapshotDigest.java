@@ -23,6 +23,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.TreeMap;
 
+/** Incremental SHA-256 digest builder for contract snapshots. */
 final class SnapshotDigest {
     private final MessageDigest digest;
 

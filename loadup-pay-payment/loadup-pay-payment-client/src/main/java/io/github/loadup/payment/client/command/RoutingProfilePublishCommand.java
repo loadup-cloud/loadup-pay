@@ -23,6 +23,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Publishes a new immutable routing profile version.
+ *
+ * @param spec immutable routing definition
+ * @param requestKey caller-scoped publish idempotency key
+ */
 public record RoutingProfilePublishCommand(
         @Schema(description = "Immutable routing definition") @NotNull @Valid RoutingProfileSpecDTO spec,
 

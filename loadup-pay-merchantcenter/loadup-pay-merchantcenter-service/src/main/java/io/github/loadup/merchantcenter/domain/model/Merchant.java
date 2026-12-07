@@ -21,6 +21,18 @@ import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Merchant profile aggregate.
+ *
+ * @param id merchant id
+ * @param info basic merchant information
+ * @param status merchant status
+ * @param rowVersion optimistic-lock version
+ * @param createdBy actor that created the merchant
+ * @param updatedBy actor that last updated the merchant
+ * @param createdAt time the merchant was created
+ * @param updatedAt time the merchant was last updated
+ */
 public record Merchant(
         String id,
         MerchantBasicInfo info,

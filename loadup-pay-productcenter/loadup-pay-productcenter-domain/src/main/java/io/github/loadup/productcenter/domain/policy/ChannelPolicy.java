@@ -23,6 +23,12 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Channel routing policy with supported capabilities and a routing profile.
+ *
+ * @param capabilities supported channel capabilities
+ * @param routingProfileRef reference to the routing profile
+ */
 public record ChannelPolicy(List<Capability> capabilities, String routingProfileRef) {
     public ChannelPolicy {
         PolicyChecks.require(

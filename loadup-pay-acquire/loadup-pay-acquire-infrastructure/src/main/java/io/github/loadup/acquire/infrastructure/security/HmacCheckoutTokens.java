@@ -32,6 +32,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import org.springframework.stereotype.Component;
 
+/** HMAC-signed checkout tokens. */
 @Component
 public class HmacCheckoutTokens implements CheckoutTokens {
     private final CheckoutProperties properties;

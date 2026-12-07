@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Channel and method selected by the payer for one payment.
+ *
+ * @param channel payment channel
+ * @param method payment method
+ */
 public record PaymentChoiceDTO(
         @Schema(description = "Channel") @NotNull PaymentBrand channel,
         @Schema(description = "Method") @NotNull PaymentMethod method) {

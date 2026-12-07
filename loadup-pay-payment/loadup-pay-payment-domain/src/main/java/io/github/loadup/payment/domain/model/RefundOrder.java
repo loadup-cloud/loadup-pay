@@ -28,6 +28,18 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.util.Objects;
 
+/**
+ * One child refund of a refund request, issued against one original payment.
+ *
+ * @param id refund id
+ * @param refundRequestId refund request id
+ * @param paymentId original payment id
+ * @param amount refund amount
+ * @param channelRefundNo channel refund number
+ * @param state child refund state
+ * @param terminalEvidenceId evidence id of the terminal outcome
+ * @param version refund version for optimistic concurrency
+ */
 public record RefundOrder(
         String id,
         String refundRequestId,

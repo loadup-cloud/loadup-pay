@@ -24,6 +24,17 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Requests admission of one order under the merchant's commercial contract.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param productScopeKey product scope key
+ * @param requestDigest canonical lower-case SHA-256 of the request
+ * @param amountMinor fixed total order amount in CNY fen
+ * @param currency currency code
+ * @param requestedDueAt requested order checkpoint in the business zone
+ */
 public record OrderAdmissionAuthorizeCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

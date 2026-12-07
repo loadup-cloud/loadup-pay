@@ -21,6 +21,17 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 
+/**
+ * Recovery result for one merchant payment action.
+ *
+ * @param orderId original order id
+ * @param actionKey original fixed merchant action key
+ * @param state intent recovery status; absence is not financial evidence
+ * @param paymentId original payment id; present only when resolved
+ * @param accepted whether the payment was accepted; {@code null} while unresolved, {@code false}
+ *     only after a trusted never-accepted receipt converged
+ * @param progress converged payment and order; present only when resolved
+ */
 public record PaymentRecoveryDTO(
         @Schema(description = "Original order id") String orderId,
 

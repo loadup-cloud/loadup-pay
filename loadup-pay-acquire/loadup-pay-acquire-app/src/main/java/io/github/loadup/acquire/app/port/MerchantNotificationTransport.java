@@ -20,6 +20,7 @@ import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 /**
  * Resolution is local configuration only; sending must never run in a local database transaction.
  */
+/** Delivers merchant notifications to the merchant endpoint. */
 public interface MerchantNotificationTransport {
     String fingerprint(MerchantNotificationDelivery delivery);
 

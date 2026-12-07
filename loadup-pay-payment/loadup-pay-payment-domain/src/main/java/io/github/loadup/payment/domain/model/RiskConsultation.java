@@ -22,6 +22,17 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Objects;
 
+/**
+ * Risk consultation request for one payment attempt.
+ *
+ * @param operationId operation id
+ * @param orderId order id
+ * @param paymentId payment id
+ * @param attemptId attempt id
+ * @param payeeMerchantId payee merchant id
+ * @param amount payment amount
+ * @param channel payment brand
+ */
 public record RiskConsultation(
         String operationId,
         String orderId,

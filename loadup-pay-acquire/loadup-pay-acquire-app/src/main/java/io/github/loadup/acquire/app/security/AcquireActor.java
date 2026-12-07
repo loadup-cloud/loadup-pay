@@ -18,6 +18,7 @@ package io.github.loadup.acquire.app.security;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Set;
 
+/** Authenticated acquirer scope together with its granted permissions. */
 public record AcquireActor(String scopeHash, Set<String> permissions) {
     public AcquireActor {
         if (scopeHash == null || !scopeHash.matches("[0-9a-f]{64}")) {

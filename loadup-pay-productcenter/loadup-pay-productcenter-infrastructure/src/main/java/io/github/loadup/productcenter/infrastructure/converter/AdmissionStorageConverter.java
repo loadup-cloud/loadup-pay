@@ -26,6 +26,7 @@ import io.github.loadup.productcenter.infrastructure.dataobject.OrderAdmissionDO
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order admission rows to and from domain models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AdmissionStorageConverter {
     @Mapping(target = "intent", source = "row")

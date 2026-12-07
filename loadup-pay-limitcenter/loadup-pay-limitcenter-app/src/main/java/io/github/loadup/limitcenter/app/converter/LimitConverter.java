@@ -32,6 +32,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps limit policies, rules and reservations to their command and DTO forms. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitConverter {
     ActivatedLimitPolicy toPolicy(LimitPolicyActivateCommand command, LocalDateTime activatedAt);

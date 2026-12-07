@@ -15,12 +15,20 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** Lifecycle state of a payment attempt. */
 public enum PaymentState {
+    /** Payment recorded but not yet submitted. */
     INIT,
+    /** Payment submitted and awaiting a channel result. */
     PROCESSING,
+    /** Channel result is unknown and must be reconciled. */
     UNKNOWN,
+    /** Close was requested for the payment. */
     CLOSING,
+    /** Payment succeeded. */
     SUCCEEDED,
+    /** Payment failed. */
     FAILED,
+    /** Payment was closed without success. */
     CLOSED
 }

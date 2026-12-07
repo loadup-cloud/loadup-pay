@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted order admission row. */
 @Table("order_admission")
 public class OrderAdmissionDO extends BaseDO {
     private String orderId;

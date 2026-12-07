@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.domain.model;
 
+/** How a refund receipt was applied: {@code APPLIED}, {@code IGNORED} or {@code CONFLICT}. */
 public enum RefundReceiptDisposition {
     APPLIED,
     IGNORED,

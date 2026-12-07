@@ -20,6 +20,16 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Objects;
 
+/**
+ * Channel-facing identity of a payment attempt.
+ *
+ * @param paymentId payment id
+ * @param attemptId attempt id
+ * @param channel payment brand
+ * @param bindingRevisionId frozen binding revision id
+ * @param accountScopeHash hash of the channel account scope
+ * @param channelRequestNo channel request number
+ */
 public record ChannelPaymentIdentity(
         String paymentId,
         String attemptId,

@@ -26,6 +26,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds realtime payment projection events from stored payments. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRealtimeConverter {
     @Mapping(target = "paymentId", source = "value.payment.id")

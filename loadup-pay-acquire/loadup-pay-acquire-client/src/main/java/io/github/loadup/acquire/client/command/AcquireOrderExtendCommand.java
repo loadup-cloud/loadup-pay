@@ -24,6 +24,14 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Extends an order's payable deadline.
+ *
+ * @param id order id
+ * @param requestKey extension idempotency key
+ * @param requestedDueAt new deadline in the business zone
+ * @param expectedVersion expected order version; retain it on retries
+ */
 public record AcquireOrderExtendCommand(
         @Schema(description = "Original order id") @NotBlank @Size(max = 64) String id,
 

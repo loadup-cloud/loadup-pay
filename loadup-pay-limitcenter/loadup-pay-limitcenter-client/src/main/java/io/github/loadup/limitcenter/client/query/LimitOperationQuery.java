@@ -20,6 +20,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Identifies one limit operation.
+ *
+ * @param operationId operation id
+ */
 public record LimitOperationQuery(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId) {
     @Override

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.port;
 
+/** Renders checkout session URLs for the allowed origin. */
 public interface CheckoutPresentation {
     String allowedOrigin();
 

@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.RefundMerchantDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers refund events to merchant notifications. */
 @Component
 public class RefundMerchantTaskHandler implements TaskHandler {
     private final RefundMerchantDelivery delivery;

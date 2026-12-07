@@ -30,6 +30,7 @@ import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements checkout session creation and lookup operations. */
 @Service
 public class CheckoutSessionService implements CheckoutSessionFacade {
     private final AcquireActorProvider actors;

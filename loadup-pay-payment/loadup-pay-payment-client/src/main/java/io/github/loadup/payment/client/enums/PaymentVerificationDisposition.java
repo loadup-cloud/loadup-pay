@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** How a payment verification request matched local execution state. */
 public enum PaymentVerificationDisposition {
     OBSERVED,
     NO_LOCAL_TARGET,

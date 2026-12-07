@@ -25,6 +25,19 @@ import io.github.loadup.contracts.commercial.limit.LimitWindowType;
 import java.time.DayOfWeek;
 import java.util.Objects;
 
+/**
+ * Limit rule applied to one merchant scope.
+ *
+ * @param ruleScopeId rule scope id
+ * @param merchantId merchant id
+ * @param metric metered metric
+ * @param currency ISO 4217 currency code
+ * @param window counting window
+ * @param weekStart weekday the counting week starts on
+ * @param threshold limit threshold
+ * @param enforcementEnabled whether the threshold blocks operations
+ * @param meteringEnabled whether usage is metered
+ */
 public record LimitRule(
         String ruleScopeId,
         String merchantId,

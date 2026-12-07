@@ -18,6 +18,7 @@ package io.github.loadup.payment.client.facade;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 
+/** Authoritative terminal outcome read for one payment. */
 public interface PaymentOutcomeFacade {
     PaymentOutcomeDTO outcome(IdQuery query);
 }

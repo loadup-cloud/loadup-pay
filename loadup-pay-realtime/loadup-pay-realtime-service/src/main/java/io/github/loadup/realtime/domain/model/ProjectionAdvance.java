@@ -19,6 +19,12 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Set;
 
+/**
+ * Result of advancing a projection with one delivery.
+ *
+ * @param disposition {@code APPLIED}, {@code DUPLICATE} or {@code STALE}
+ * @param projectedVersion version of the projection after the advance
+ */
 public record ProjectionAdvance(String disposition, long projectedVersion) {
     public ProjectionAdvance {
         DomainViolation.require(

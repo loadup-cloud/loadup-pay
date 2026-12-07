@@ -25,6 +25,36 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Reserves merchant limit quota for one payment intent.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor amount in CNY minor units
+ * @param currency currency code
+ * @param initiatedAt initiation time in the business zone
+ * @param policyId id of the policy to apply
+ * @param policyVersion version of that policy
+ * @param policyHash frozen policy SHA-256
+ * @param requestDigest SHA-256 of the original payment intent
+ */
+/**
+ * Request to reserve limit for a payment.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor amount in minor units
+ * @param currency ISO 4217 currency code
+ * @param initiatedAt time the payment was initiated
+ * @param policyId limit policy id
+ * @param policyVersion limit policy version
+ * @param policyHash frozen policy SHA-256
+ * @param requestDigest original payment intent SHA-256
+ */
 public record LimitReserveCommand(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId,
 

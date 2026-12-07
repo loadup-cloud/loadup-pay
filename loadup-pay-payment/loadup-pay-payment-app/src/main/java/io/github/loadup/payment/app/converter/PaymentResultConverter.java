@@ -30,6 +30,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds claims, capacities and outcome events from accepted payment facts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentResultConverter {
     @Mapping(target = "identity", source = "observation.identity")

@@ -20,6 +20,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Looks up one routing profile by merchant and immutable reference.
+ *
+ * @param payeeMerchantId collecting merchant id
+ * @param profileRef immutable profile reference
+ */
 public record RoutingProfileDetailQuery(
         @Schema(description = "Collecting merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

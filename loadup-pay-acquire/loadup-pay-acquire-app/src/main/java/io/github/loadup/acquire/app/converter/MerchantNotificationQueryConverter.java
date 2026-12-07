@@ -31,6 +31,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps stored merchant notification deliveries to query results. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantNotificationQueryConverter {
     @Mapping(target = "maxAttempts", source = "policy.retryMaxAttempts")

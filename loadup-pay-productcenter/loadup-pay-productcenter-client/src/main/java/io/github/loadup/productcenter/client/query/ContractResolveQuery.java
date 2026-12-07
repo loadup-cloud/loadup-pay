@@ -23,6 +23,14 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 
+/**
+ * Resolves one contract item against transaction facts.
+ *
+ * @param merchantId merchant id
+ * @param scopeKey product scope key
+ * @param itemKey item key to resolve
+ * @param transactionFacts typed transaction facts
+ */
 public record ContractResolveQuery(
         @Schema(description = "Merchant identifier") @NotBlank String merchantId,
 

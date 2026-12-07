@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.security;
 
+/** Provides the authenticated service actor for the current request. */
 public interface AcquireServiceActorProvider {
     AcquireServiceActor current();
 }

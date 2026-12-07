@@ -20,6 +20,7 @@ import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 
+/** Settlement slice: confirm a collected payment or release a reservation without collection. */
 public interface LimitSettlementFacade {
     LimitReservationDTO confirm(LimitConfirmCommand command);
 

@@ -21,6 +21,21 @@ import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Receipt recorded for one applied projection delivery.
+ *
+ * @param id receipt id
+ * @param deliveryId delivery id
+ * @param businessEventId business event id
+ * @param producer delivering service
+ * @param aggregateId aggregate the delivery applies to
+ * @param sourceVersion source version of the delivery
+ * @param projectedVersion projected version after the delivery
+ * @param disposition {@code APPLIED}, {@code DUPLICATE} or {@code STALE}
+ * @param requestDigest digest of the delivery request
+ * @param callerServiceId authenticated caller service
+ * @param acceptedAt time the delivery was accepted
+ */
 public record ProjectionReceipt(
         String id,
         String deliveryId,

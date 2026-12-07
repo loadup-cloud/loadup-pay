@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps fee adjustment rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface FeeAdjustmentStorageConverter {
     @Mapping(target = "feeId", source = "fee.id")

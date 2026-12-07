@@ -18,6 +18,7 @@ package io.github.loadup.merchantcenter;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Bootstrap entry point for the merchant center service. */
 @SpringBootApplication
 public class MerchantcenterApplication {
     public static void main(String[] args) {

@@ -27,6 +27,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for refund observations and their fact digests. */
 @Component
 public class RefundResultCodecImpl implements RefundResultCodec {
     private final JsonMapper json;

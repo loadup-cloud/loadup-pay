@@ -25,6 +25,7 @@ import io.github.loadup.productcenter.app.service.PolicyPublicationService;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Outbox task handler that activates published limit policies. */
 @Component
 public class PolicyActivationTaskHandler implements TaskHandler {
     private final PolicyPublicationService service;

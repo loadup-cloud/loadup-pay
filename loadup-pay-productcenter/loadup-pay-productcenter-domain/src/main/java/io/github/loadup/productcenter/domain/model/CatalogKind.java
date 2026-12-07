@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Kind of catalog entry. */
 public enum CatalogKind {
     PRODUCT,
     CONDITION,

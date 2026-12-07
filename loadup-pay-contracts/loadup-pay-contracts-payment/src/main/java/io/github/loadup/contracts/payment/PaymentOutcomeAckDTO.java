@@ -18,6 +18,17 @@ package io.github.loadup.contracts.payment;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Acknowledgement that a payment outcome event was durably processed.
+ *
+ * @param deliveryId original target delivery id
+ * @param businessEventId original payment business event id
+ * @param paymentId original payment id
+ * @param paymentVersion authoritative terminal payment version
+ * @param evidenceId authoritative terminal evidence id
+ * @param orderVersion order version observed in the committed receipt
+ * @param accepted whether the original event was durably accepted
+ */
 public record PaymentOutcomeAckDTO(
         @Schema(description = "Original target delivery id") String deliveryId,
 

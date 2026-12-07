@@ -20,6 +20,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Result of checking whether a principal may perform an action for a merchant.
+ *
+ * @param allowed whether the action is allowed
+ * @param reasonCode reason code when not allowed
+ * @param merchant merchant profile observed
+ * @param merchantFactVersion merchant fact version observed
+ * @param grantId matching grant id, or {@code null}
+ * @param grantVersion matching grant version, or {@code null}
+ */
 public record MerchantEligibilityDTO(
         @Schema(description = "Allowed") boolean allowed,
         @Schema(description = "Reason code") @Size(max = 64) String reasonCode,

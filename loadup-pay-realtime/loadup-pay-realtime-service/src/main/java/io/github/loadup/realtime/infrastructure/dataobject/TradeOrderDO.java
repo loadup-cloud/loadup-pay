@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted trade order projection. */
 @Table("trade_order_projection")
 public class TradeOrderDO extends BaseDO {
     private String orderId;

@@ -26,6 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/** Resolves the realtime actor from the current JWT. */
 @Component
 public class JwtRealtimeActorProvider implements RealtimeActorProvider {
 

@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted statement line captured during payment reconciliation. */
 public class PaymentCaptureLineDO extends BaseDO {
     private String captureId;
     private Long ordinal;

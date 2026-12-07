@@ -27,6 +27,21 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Projected refund.
+ *
+ * @param refundId refund id
+ * @param refundRequestId refund request id
+ * @param paymentId payment id the refund belongs to
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amount refund amount
+ * @param state refund state
+ * @param refundCreatedAt time the refund was created
+ * @param succeededAt time the refund succeeded, when applicable
+ * @param source source version of the projection
+ * @param snapshotAt time of the source snapshot
+ */
 public record TradeRefundProjection(
         String refundId,
         String refundRequestId,

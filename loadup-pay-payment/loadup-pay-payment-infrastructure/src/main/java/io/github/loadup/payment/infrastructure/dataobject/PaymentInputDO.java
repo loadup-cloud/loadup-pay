@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted encrypted channel input prepared for a single payment attempt. */
 @Table("payment_input")
 public class PaymentInputDO extends BaseDO {
     private String paymentId;

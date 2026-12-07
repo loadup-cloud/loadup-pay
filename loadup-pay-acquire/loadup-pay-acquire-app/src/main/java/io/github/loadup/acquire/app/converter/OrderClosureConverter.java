@@ -30,6 +30,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
+/** Maps order closure commands and intents to their client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderClosureConverter {
     @Mapping(target = "id", source = "intentId")

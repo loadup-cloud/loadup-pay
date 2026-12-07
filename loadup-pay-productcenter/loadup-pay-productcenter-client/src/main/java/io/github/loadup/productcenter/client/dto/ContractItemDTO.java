@@ -18,6 +18,14 @@ package io.github.loadup.productcenter.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * One product granted by a merchant contract.
+ *
+ * @param productCode product code
+ * @param productVersion product version
+ * @param capabilityCode capability code
+ * @param configuration resolved configuration for this product
+ */
 public record ContractItemDTO(
         @Schema(description = "Product code") String productCode,
         @Schema(description = "Product version") int productVersion,

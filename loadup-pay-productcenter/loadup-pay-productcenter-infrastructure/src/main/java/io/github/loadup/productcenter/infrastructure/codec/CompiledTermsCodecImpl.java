@@ -34,6 +34,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for compiled acquiring terms. */
 @Component
 public class CompiledTermsCodecImpl implements CompiledTermsCodec {
     private final ContractCodec codec;

@@ -20,6 +20,12 @@ import io.github.loadup.commons.validation.DomainChecks;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Service identity used when calling the acquire service.
+ *
+ * @param serviceId configured service id
+ * @param audience token audience expected by the acquire service
+ */
 public record PaymentAcquireProperties(
         @NotBlank @Size(max = 64) String serviceId,
         @NotBlank @Size(max = 128) String audience) {

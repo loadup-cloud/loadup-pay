@@ -20,6 +20,19 @@ import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
 import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import java.util.List;
 
+/**
+ * Limit policy definition with its counting and restoration rules.
+ *
+ * @param currency currency the limits are expressed in
+ * @param countingBasis basis used to count usage
+ * @param policyId policy id
+ * @param weekStart weekday the counting week starts on
+ * @param parentAggregationEnabled whether usage aggregates into a parent policy
+ * @param parentPolicyRef reference to the parent policy, when aggregating
+ * @param amountRestore how refunds restore amounts
+ * @param countRestore how refunds restore counts
+ * @param rules limit rules
+ */
 public record LimitPolicy(
         String currency,
         String countingBasis,

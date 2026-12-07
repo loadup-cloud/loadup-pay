@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Converts between payment observations and close evidence. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCloseEvidenceConverter {
     PaymentCloseEvidence toEvidence(PaymentObservation observation, long executionEpoch, LocalDateTime recordedAt);

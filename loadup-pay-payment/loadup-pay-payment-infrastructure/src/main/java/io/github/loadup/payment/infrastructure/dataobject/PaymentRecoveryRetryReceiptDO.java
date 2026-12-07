@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one operator-initiated recovery retry, used for idempotent replay. */
 public class PaymentRecoveryRetryReceiptDO extends BaseDO {
     private String requestKey;
     private String callerScopeHash;

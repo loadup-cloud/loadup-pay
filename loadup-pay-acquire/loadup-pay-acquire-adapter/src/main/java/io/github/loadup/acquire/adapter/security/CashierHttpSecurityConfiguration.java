@@ -31,6 +31,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Security filter chain for cashier checkout endpoints. */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class CashierHttpSecurityConfiguration {

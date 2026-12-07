@@ -24,6 +24,15 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 
+/**
+ * Alipay account identity bound to a channel account.
+ *
+ * @param appId Alipay app id
+ * @param sellerId Alipay seller id
+ * @param operatorAppId operator app id for service-provider access
+ * @param authorizationReference reference to the stored authorization
+ * @param authorizationVersion version of the stored authorization
+ */
 public record AlipayAccountIdentity(
         String appId,
         String sellerId,

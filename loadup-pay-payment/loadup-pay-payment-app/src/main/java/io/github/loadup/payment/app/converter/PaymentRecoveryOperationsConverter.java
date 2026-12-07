@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps recovery inspections and retry receipts to operator DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRecoveryOperationsConverter {
     @Mapping(target = "nativeTaskId", source = "task.id")

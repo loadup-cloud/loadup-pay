@@ -36,6 +36,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for order creation snapshots. */
 @Component
 public class OrderCreationCodecImpl implements OrderCreationCodec {
     private final JsonMapper mapper;

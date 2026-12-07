@@ -56,6 +56,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Implements merchant contract creation, revision and lifecycle operations. */
 @Service
 public class MerchantContractService implements MerchantContractFacade {
     private final CatalogGateway catalog;

@@ -26,6 +26,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps unknown recovery entries and escalation levels to operator DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UnknownRecoveryOperationsConverter {
     @Mapping(target = "attentionLevel", source = "level")

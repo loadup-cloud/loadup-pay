@@ -24,6 +24,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order extension receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderExtensionStorageConverter {
     OrderExtensionReceipt toReceipt(OrderExtensionReceiptDO row);

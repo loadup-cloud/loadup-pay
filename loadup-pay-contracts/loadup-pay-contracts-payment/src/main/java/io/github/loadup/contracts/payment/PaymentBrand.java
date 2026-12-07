@@ -15,6 +15,7 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** Payment channel brand. */
 public enum PaymentBrand {
     ALIPAY,
     WECHAT,

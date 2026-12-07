@@ -27,6 +27,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps checkout session management commands and stored sessions to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CheckoutSessionManagementConverter {
     @Mapping(target = "id", source = "session.id")

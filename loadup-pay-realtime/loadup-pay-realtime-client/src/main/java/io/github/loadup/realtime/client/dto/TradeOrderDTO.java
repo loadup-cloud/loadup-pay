@@ -21,6 +21,25 @@ import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * Projected trade order with source versions and amount consistency.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param merchantOrderNo merchant order number
+ * @param currency currency code
+ * @param amountMinor original total amount in CNY minor units
+ * @param paidAmountMinor gross successful amount
+ * @param paymentReservedMinor held payment amount
+ * @param state original order state
+ * @param orderCreatedAt order creation time in the business zone
+ * @param refundedMinor refunded amount; {@code null} before the refund summary arrives
+ * @param netReceivedMinor observed net amount; {@code null} without the refund summary
+ * @param orderSourceVersion order source version
+ * @param refundSourceVersion refund source version; {@code null} when unavailable
+ * @param amountsConsistent whether the independent source amounts currently agree
+ * @param snapshotAt snapshot time in the business zone
+ */
 public record TradeOrderDTO(
         @Schema(description = "Order id") String orderId,
         @Schema(description = "Payee merchant id") String payeeMerchantId,

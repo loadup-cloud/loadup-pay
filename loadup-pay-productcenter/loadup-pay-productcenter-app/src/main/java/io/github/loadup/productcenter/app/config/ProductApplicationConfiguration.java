@@ -17,5 +17,6 @@ package io.github.loadup.productcenter.app.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Registers the product center application beans. */
 @Configuration(proxyBeanMethods = false)
 public class ProductApplicationConfiguration {}

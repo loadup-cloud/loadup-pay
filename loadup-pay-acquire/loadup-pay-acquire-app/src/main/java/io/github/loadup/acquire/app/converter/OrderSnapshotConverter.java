@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order snapshots and order state to outbound snapshot events and facts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderSnapshotConverter {
     @Mapping(target = "amountMinor", source = "amount.cent")

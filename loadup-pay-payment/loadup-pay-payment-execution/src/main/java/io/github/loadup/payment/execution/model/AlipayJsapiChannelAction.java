@@ -25,6 +25,12 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
+/**
+ * Alipay JSAPI action exposing the trade number the cashier must pass to the SDK.
+ *
+ * @param tradeNo Alipay trade number
+ * @param expiresAt action expiry time
+ */
 public record AlipayJsapiChannelAction(@DiagnosticHidden String tradeNo, OffsetDateTime expiresAt)
         implements ChannelPaymentAction {
     public AlipayJsapiChannelAction {

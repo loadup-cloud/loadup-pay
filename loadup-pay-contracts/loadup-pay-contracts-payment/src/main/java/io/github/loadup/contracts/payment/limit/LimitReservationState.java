@@ -15,11 +15,18 @@
  */
 package io.github.loadup.contracts.payment.limit;
 
+/** Lifecycle state of a limit reservation. */
 public enum LimitReservationState {
+    /** Reservation recorded but not yet applied. */
     INIT,
+    /** Usage is held for the payment. */
     RESERVED,
+    /** Payment execution has started against the reservation. */
     EXECUTING,
+    /** Held usage became consumed usage. */
     CONFIRMED,
+    /** Held usage was released. */
     RELEASED,
+    /** Reservation expired and was released. */
     EXPIRED
 }

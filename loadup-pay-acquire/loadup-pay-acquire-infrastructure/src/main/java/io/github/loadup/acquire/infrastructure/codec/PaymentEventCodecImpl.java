@@ -25,6 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
+/** JSON codec for payment events. */
 @Component
 public class PaymentEventCodecImpl implements PaymentEventCodec {
     @Override

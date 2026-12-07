@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Comparison operators supported in policy conditions. */
 public enum ComparisonOperator {
     EQ,
     NE,

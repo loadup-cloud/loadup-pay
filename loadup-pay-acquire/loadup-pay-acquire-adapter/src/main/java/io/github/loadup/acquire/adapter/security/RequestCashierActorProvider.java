@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import org.springframework.stereotype.Component;
 
+/** Resolves the cashier actor bound to the current checkout request. */
 @Component
 public class RequestCashierActorProvider implements CashierActorProvider {
     private final HttpServletRequest request;

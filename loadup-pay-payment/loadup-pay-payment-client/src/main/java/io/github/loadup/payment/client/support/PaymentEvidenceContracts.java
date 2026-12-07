@@ -19,6 +19,9 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 
+/**
+ * Validation helpers for statement and verification evidence returned by the payment service.
+ */
 public final class PaymentEvidenceContracts {
     private PaymentEvidenceContracts() {}
 

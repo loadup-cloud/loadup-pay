@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
+/** Resolves merchant contracts and evaluates them for catalog items. */
 @Service
 public class ContractResolveService implements ContractResolveFacade {
     private final MerchantContractGateway gateway;

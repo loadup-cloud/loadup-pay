@@ -18,6 +18,7 @@ package io.github.loadup.limitcenter.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted runtime limit rule. */
 public class LimitRuleRuntimeDO extends BaseDO {
     private String ownerPolicyId;
     private Integer policyVersion;

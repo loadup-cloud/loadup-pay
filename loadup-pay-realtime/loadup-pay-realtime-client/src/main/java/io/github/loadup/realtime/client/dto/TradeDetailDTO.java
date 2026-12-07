@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.time.OffsetDateTime;
 
+/**
+ * Trade detail combining the order projection and its independent refund summary.
+ *
+ * @param order order projection
+ * @param refundSummary complete refund summary
+ * @param snapshotAt snapshot time in the business zone
+ */
 public record TradeDetailDTO(
         @Schema(description = "Order") @Valid TradeOrderDTO order,
 

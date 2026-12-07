@@ -38,6 +38,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for channel binding identity payloads and digests. */
 @Component
 public class ChannelBindingCodecImpl implements ChannelBindingCodec {
     private final JsonMapper mapper;

@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
+/** Shared validation helpers for contract domain values. */
 final class ContractChecks {
     private ContractChecks() {}
 

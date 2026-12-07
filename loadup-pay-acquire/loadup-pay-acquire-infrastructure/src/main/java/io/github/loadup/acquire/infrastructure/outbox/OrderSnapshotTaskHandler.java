@@ -21,6 +21,7 @@ import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers order snapshots to the realtime service. */
 @Component
 public class OrderSnapshotTaskHandler implements TaskHandler {
     private final OrderSnapshotDelivery delivery;

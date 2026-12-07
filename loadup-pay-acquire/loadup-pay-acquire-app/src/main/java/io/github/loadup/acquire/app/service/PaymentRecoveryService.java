@@ -32,6 +32,7 @@ import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Recovers uncertain payments by reconciling them with the payment service. */
 @Service
 public class PaymentRecoveryService implements PaymentRecoveryFacade {
     private final AcquireActorProvider actors;

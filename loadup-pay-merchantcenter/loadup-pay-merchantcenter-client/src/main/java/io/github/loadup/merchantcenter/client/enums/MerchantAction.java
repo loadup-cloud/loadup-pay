@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.enums;
 
+/** Merchant action that can be granted to a principal. */
 public enum MerchantAction {
     CREATE_ORDER,
     REFUND,

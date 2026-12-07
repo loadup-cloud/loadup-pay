@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Lifecycle state of a payment capture. */
 public enum PaymentCaptureState {
     INIT,
     SEALED,

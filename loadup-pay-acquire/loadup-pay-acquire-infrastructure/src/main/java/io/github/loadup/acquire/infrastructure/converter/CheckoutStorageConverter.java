@@ -24,6 +24,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps checkout session rows to and from their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CheckoutStorageConverter {
     // These one-argument domain transitions are not fluent setters.

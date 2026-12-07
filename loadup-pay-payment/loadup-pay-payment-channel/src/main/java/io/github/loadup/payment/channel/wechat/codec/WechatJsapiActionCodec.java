@@ -21,6 +21,7 @@ import io.github.loadup.payment.execution.model.WechatJsapiChannelAction;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Encodes and decodes WeChat JSAPI channel actions. */
 public final class WechatJsapiActionCodec implements ChannelActionTypeCodec<WechatJsapiChannelAction> {
     private final JsonMapper json;
 

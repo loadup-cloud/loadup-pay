@@ -81,6 +81,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Implements durable order admission against contracts and merchant eligibility. */
 @Service
 public class OrderAdmissionService implements OrderAdmissionFacade {
     private final CommercialPolicyParser policies = new CommercialPolicyParser();

@@ -26,6 +26,7 @@ import java.time.ZoneId;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps reconciliation ledger lines to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCaptureConverter {
     @Mapping(target = "captureId", source = "value.id")

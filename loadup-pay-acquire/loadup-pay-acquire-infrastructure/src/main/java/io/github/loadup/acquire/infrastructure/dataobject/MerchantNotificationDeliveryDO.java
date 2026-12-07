@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Persisted merchant notification delivery attempt. */
 public class MerchantNotificationDeliveryDO extends BaseDO {
     private String eventId;
     private String orderId;

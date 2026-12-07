@@ -26,6 +26,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for order snapshot envelopes. */
 @Component
 public class OrderSnapshotEnvelopeCodecImpl implements OrderSnapshotEnvelopeCodec {
     private final JsonMapper mapper;

@@ -49,6 +49,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment capture gateway. */
 @Repository
 public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
     private static final String CAPTURE_COLUMNS =

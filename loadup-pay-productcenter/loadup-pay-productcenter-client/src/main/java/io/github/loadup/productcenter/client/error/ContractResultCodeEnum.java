@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes for catalog and merchant contract operations. */
 public enum ContractResultCodeEnum implements ResultCode {
     NOT_FOUND("CONTRACT_NOT_FOUND", "Contract resource not found"),
     CONFLICT("CONTRACT_CONFLICT", "Contract resource changed or already exists"),

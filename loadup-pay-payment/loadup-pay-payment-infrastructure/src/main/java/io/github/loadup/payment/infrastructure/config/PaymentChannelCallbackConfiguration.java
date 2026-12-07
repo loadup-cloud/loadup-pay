@@ -21,6 +21,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Registers channel callback endpoint configuration. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PaymentChannelCallbackProperties.class)
 public class PaymentChannelCallbackConfiguration {

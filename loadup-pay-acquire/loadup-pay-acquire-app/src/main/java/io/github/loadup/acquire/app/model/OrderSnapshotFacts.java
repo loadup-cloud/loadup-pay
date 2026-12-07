@@ -27,6 +27,20 @@ import java.util.Objects;
  * Actual persisted header metadata, including original audit creation time, read inside the order
  * transaction.
  */
+/**
+ * Current order facts read from the order source.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param merchantOrderNo merchant-assigned order number
+ * @param amount total order amount
+ * @param paidMinor paid amount in minor units
+ * @param reservedMinor amount reserved by pending payments in minor units
+ * @param state order state
+ * @param orderCreatedAt time the order was created
+ * @param sourceUpdatedAt time the source record was last updated
+ * @param sourceVersion source record version
+ */
 public record OrderSnapshotFacts(
         String orderId,
         String payeeMerchantId,

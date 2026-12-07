@@ -23,6 +23,16 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 
+/**
+ * Adjustment applied to an order fee.
+ *
+ * @param id adjustment id
+ * @param feeId fee id
+ * @param orderId order id
+ * @param triggerKey key of the event that triggered the adjustment
+ * @param adjustment adjustment amount
+ * @param refundSourceVersion source version of the refund that triggered the adjustment
+ */
 public record FeeAdjustment(
         String id, String feeId, String orderId, String triggerKey, Money adjustment, long refundSourceVersion) {
     public FeeAdjustment {

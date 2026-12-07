@@ -18,6 +18,36 @@ package io.github.loadup.productcenter.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Persistence header of a merchant contract.
+ *
+ * @param id contract id
+ * @param merchantId merchant id
+ * @param scopeKey product scope key
+ * @param planVersionId plan version id the contract was created from
+ * @param status contract status
+ * @param generation contract generation
+ * @param requestKey idempotency key of the originating request
+ * @param requestDigest digest of the originating request
+ * @param createdBy creator
+ * @param createdAt creation time in the application local zone
+ * @param updatedAt last update time in the application local zone
+ */
+/**
+ * Persisted contract header used by transactional contract operations.
+ *
+ * @param id contract id
+ * @param merchantId merchant id
+ * @param scopeKey scope key the contract applies to
+ * @param planVersionId sales plan version the contract was signed from
+ * @param status contract status
+ * @param generation optimistic-lock generation
+ * @param requestKey idempotency key of the creating request
+ * @param requestDigest digest of the creating request
+ * @param createdBy actor that created the contract
+ * @param createdAt creation time in the application local time zone
+ * @param updatedAt last update time in the application local time zone
+ */
 public record ContractPersistenceHeader(
         String id,
         String merchantId,

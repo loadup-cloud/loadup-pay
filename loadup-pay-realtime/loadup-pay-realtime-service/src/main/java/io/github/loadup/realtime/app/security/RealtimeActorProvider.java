@@ -15,6 +15,7 @@
  */
 package io.github.loadup.realtime.app.security;
 
+/** Provides the authenticated realtime actor for the current request. */
 public interface RealtimeActorProvider {
     RealtimeActor current();
 }

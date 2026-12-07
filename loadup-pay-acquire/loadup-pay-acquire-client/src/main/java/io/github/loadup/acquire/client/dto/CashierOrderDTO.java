@@ -27,6 +27,26 @@ import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 import java.util.Set;
 
+/**
+ * Session-safe cashier view of an order and its frozen payment limits.
+ *
+ * @param orderId order id
+ * @param merchantDisplayName merchant display name
+ * @param subject order subject
+ * @param currency currency code
+ * @param amountMinor total order amount in CNY minor units
+ * @param paidAmountMinor successfully collected amount
+ * @param paymentReservedMinor amount reserved by open payments
+ * @param availableToPayMinor amount that may be paid now
+ * @param minimumPaymentMinor frozen minimum amount for one payment
+ * @param maximumPaymentMinor frozen maximum amount for one payment
+ * @param allowExactRemainderBelowMin whether the exact remainder may be below the minimum
+ * @param remainingPaymentCount remaining successful-or-reserved slots; {@code null} when unlimited
+ * @param state order state
+ * @param progress payment progress band
+ * @param choices payment choices offered to the payer; never {@code null}
+ * @param sessionExpiresAt session expiry in the business zone
+ */
 public record CashierOrderDTO(
         @Schema(description = "Order id") @Size(max = 64) String orderId,
 

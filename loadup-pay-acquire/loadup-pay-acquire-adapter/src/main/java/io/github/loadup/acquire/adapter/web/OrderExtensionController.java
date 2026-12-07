@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant order deadline extension endpoints. */
 @RestController
 @RequestMapping("/api/acquire/orders")
 @Tag(name = "Merchant order deadline extension")

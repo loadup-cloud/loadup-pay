@@ -22,6 +22,20 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Signed revision of a merchant contract.
+ *
+ * @param merchantId merchant id
+ * @param scopeKey scope key the contract applies to
+ * @param contractId contract id
+ * @param revision revision number
+ * @param planCode sales plan code
+ * @param planVersion sales plan version
+ * @param signedAt time the revision was signed
+ * @param effectiveFrom start of the effective period
+ * @param effectiveTo end of the effective period
+ * @param items resolved contract items keyed by item key
+ */
 public record MerchantContractRevision(
         String merchantId,
         String scopeKey,

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.domain.model;
 
+/** Lifecycle status of a merchant. */
 public enum MerchantStatus {
     ACTIVE,
     INACTIVE

@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant action grant. */
 @Table("merchant_action_grant")
 public class MerchantActionGrantDO extends BaseDO {
     private String principalType;

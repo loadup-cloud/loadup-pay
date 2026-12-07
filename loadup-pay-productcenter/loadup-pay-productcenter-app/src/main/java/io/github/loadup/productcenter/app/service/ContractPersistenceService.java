@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Implements transactional contract persistence operations. */
 @Service
 public class ContractPersistenceService implements ContractPersistenceFacade {
     private final MerchantContractGateway gateway;

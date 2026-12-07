@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** OAuth client management endpoints. */
 @RestController
 @RequestMapping("/api/oauth/clients")
 public class OAuthClientManagementController {

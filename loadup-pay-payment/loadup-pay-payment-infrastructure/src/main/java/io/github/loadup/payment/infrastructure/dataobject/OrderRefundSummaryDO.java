@@ -18,6 +18,7 @@ package io.github.loadup.payment.infrastructure.dataobject;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted per-order refund summary kept consistent with payment refunds. */
 public class OrderRefundSummaryDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

@@ -24,6 +24,14 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+/**
+ * Settings for encrypted, expiring payment input storage.
+ *
+ * @param lifetimeSeconds input lifetime in seconds, from 1 to 600
+ * @param encryptionKey KMS key reference used to encrypt input payloads
+ * @param activeFingerprintKeyId fingerprint key used for new input digests
+ * @param fingerprintKeys fingerprint keys by id; values are at least 32 bytes
+ */
 @ConfigurationProperties("loadup.modules.payment.input")
 public record PaymentInputProperties(
         @DefaultValue("120") int lifetimeSeconds,

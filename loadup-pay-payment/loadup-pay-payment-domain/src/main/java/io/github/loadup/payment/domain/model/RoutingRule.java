@@ -22,6 +22,14 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import java.util.Objects;
 
+/**
+ * One rule that maps a channel, access mode and method to a binding code.
+ *
+ * @param bindingCode target binding code
+ * @param channel payment brand
+ * @param accessMode direct or service-provider access mode
+ * @param method payment method
+ */
 public record RoutingRule(String bindingCode, PaymentBrand channel, AccessMode accessMode, PaymentMethod method) {
     public RoutingRule {
         DomainChecks.id(bindingCode);

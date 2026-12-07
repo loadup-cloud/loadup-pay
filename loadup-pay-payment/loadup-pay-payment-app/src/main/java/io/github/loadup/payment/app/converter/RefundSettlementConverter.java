@@ -31,6 +31,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds refund limit restoration commands from refund outcome events. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundSettlementConverter {
     @Mapping(target = "operationId", source = "data.operationId")

@@ -23,6 +23,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Identifies one acquiring recovery task by kind, subject and generation.
+ *
+ * @param kind allow-listed acquiring recovery task kind
+ * @param subjectId original payment id for {@code PAYMENT_ALLOCATION}, otherwise the order id
+ * @param generation original task generation; deadline versions begin at one
+ */
 public record AcquireRecoveryTaskQuery(
         @Schema(description = "Allow-listed acquiring recovery task kind") @NotNull AcquireRecoveryKind kind,
 

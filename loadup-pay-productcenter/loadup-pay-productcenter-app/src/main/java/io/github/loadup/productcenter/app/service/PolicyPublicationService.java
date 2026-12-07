@@ -61,6 +61,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements limit policy publication and activation. */
 @Service
 public class PolicyPublicationService implements LimitPolicyPublicationFacade {
     private final CommercialPolicyParser policies = new CommercialPolicyParser();

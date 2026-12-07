@@ -48,6 +48,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Shared checkout session state transitions used by the checkout facades. */
 @Service
 public class CheckoutSessionOperations {
     private final CheckoutSessionGateway sessions;

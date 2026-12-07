@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
+/** Cashier capabilities derived from configuration. */
 @Component
 public class ConfiguredCashierCapabilities implements CashierCapabilities {
     private final Set<PaymentChoiceDTO> choices;

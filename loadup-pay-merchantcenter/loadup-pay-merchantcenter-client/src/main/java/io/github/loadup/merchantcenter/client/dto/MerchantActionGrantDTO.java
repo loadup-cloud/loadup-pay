@@ -25,6 +25,20 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Grant that allows a principal to perform an action for a payee merchant.
+ *
+ * @param id grant id
+ * @param principalType principal type
+ * @param principalId principal id
+ * @param payeeMerchantId payee merchant id
+ * @param relationshipId relationship the grant derives from, or {@code null}
+ * @param action granted action
+ * @param state lifecycle state
+ * @param validFrom validity start in the business zone
+ * @param validTo validity end in the business zone
+ * @param version grant version
+ */
 public record MerchantActionGrantDTO(
         @Schema(description = "Id") @Size(max = 64) String id,
         @Schema(description = "Principal type") PrincipalType principalType,

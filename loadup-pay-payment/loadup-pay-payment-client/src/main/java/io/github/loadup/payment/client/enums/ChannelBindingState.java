@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Lifecycle state of a merchant channel account binding. */
 public enum ChannelBindingState {
     INIT,
     ACTIVE,

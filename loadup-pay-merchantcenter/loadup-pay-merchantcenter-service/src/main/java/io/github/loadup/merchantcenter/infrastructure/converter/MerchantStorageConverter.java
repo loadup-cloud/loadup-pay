@@ -22,6 +22,7 @@ import io.github.loadup.merchantcenter.infrastructure.dataobject.MerchantDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant profiles to and from their persistence rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantStorageConverter {
 

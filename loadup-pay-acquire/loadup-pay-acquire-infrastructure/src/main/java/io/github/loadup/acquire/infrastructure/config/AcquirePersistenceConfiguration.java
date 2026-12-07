@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
+/** Registers acquire persistence and checkout configuration properties. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({CheckoutProperties.class, MerchantNotificationProperties.class, CashierProperties.class
 })

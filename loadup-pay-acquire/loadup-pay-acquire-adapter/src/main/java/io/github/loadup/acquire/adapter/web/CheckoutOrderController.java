@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Checkout order creation endpoint. */
 @RestController
 @RequestMapping("/api/acquire/checkout")
 @Tag(name = "Checkout orders")

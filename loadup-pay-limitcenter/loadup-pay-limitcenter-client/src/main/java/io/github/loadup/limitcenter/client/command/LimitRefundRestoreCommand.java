@@ -24,6 +24,20 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Restores refund capacity after a successful refund.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param refundId refund id
+ * @param refundVersion authoritative refund version
+ * @param businessEventId business event id
+ * @param refundAmountMinor refunded amount in CNY minor units
+ * @param cumulativePaymentRefundedMinor cumulative refunded amount for the payment
+ * @param currency currency code
+ * @param refundEvidenceId refund evidence id
+ * @param financialEvidence optional signed refund evidence
+ */
 public record LimitRefundRestoreCommand(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId,
 

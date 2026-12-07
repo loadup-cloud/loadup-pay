@@ -45,6 +45,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** KMS-backed cipher that encrypts stored payment input and verifies fingerprints. */
 @Component
 public class KmsPaymentInputCipher implements PaymentInputCipher, SmartInitializingSingleton {
     private final KmsTemplate kms;

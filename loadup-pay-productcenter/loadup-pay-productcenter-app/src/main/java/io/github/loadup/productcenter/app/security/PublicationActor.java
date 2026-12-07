@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.util.Set;
 
+/**
+ * Authenticated actor that publishes limit policies.
+ *
+ * @param principalId authenticated principal id
+ * @param permissions granted permissions
+ */
 public record PublicationActor(String principalId, Set<String> permissions) {
     public PublicationActor {
         DomainChecks.id(principalId);

@@ -32,6 +32,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** JDBC-backed implementation of the order admission gateway. */
 @Repository
 public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
     private final JdbcClient queries;

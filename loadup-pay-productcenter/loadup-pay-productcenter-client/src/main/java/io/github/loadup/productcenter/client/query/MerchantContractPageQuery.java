@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+/**
+ * Filtered page of merchant contracts.
+ *
+ * @param merchantId merchant id filter
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record MerchantContractPageQuery(
         @Schema(description = "Merchant identifier") String merchantId,
 

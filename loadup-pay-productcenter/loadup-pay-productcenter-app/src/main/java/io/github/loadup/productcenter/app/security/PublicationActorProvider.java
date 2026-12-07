@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.app.security;
 
+/** Provides the authenticated publication actor for the current request. */
 public interface PublicationActorProvider {
     PublicationActor current();
 }

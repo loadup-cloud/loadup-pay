@@ -20,6 +20,7 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds payment observations from callback queries and receipt metadata. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCallbackObservationConverter {
     @Mapping(target = "identity", source = "query.identity")

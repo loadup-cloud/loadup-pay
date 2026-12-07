@@ -19,6 +19,13 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.util.Objects;
 
+/**
+ * Decision produced by a risk consultation.
+ *
+ * @param decision decision type
+ * @param reasonCode decision reason code
+ * @param consultationRef reference of the consultation that produced the decision
+ */
 public record RiskDecision(RiskDecisionType decision, String reasonCode, String consultationRef) {
     public RiskDecision {
         Objects.requireNonNull(decision);

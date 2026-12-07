@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.channel.alipay.protocol;
 
+/** Alipay API methods used by the channel adapter. */
 public enum AlipayMethod {
     WAP_PAY("alipay.trade.wap.pay", "wap-pay"),
     PAY("alipay.trade.pay", "trade-pay"),

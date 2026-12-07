@@ -18,6 +18,7 @@ package io.github.loadup.payment.domain.gateway;
 import io.github.loadup.payment.domain.model.PaymentRecoveryRetryReceipt;
 import java.util.Optional;
 
+/** Persistence port for operator-initiated payment recovery retries. */
 public interface PaymentRecoveryRetryGateway {
     Optional<PaymentRecoveryRetryReceipt> find(String callerScopeHash, String requestKey);
 

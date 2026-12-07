@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
 import java.util.List;
 
+/** Reads aggregated recovery inventory cells. */
 public interface RecoveryInventoryReader {
     /**
      * Actual read-only snapshot. Always returns one cell for each kind, including empty inventory.

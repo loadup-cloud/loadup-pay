@@ -39,6 +39,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order commands, admission proofs and terms into acquire order and intent models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AcquireOrderConverter {
     AcquireOrderCreateCommand toOrderCreate(DirectPayRecoverCommand command);

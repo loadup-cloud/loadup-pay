@@ -20,6 +20,17 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Positive;
 
+/**
+ * Per-payment amount and count constraints.
+ *
+ * <p>{@code maxAmountMinor} must not be below {@code minAmountMinor}.
+ *
+ * @param minAmountMinor minimum amount of a single payment in CNY minor units
+ * @param maxAmountMinor maximum amount of a single payment in CNY minor units
+ * @param maxSuccessfulPayments maximum number of successful payments, or {@code null} for no limit
+ * @param allowExactRemainderBelowMin whether the final payment may be exactly the remaining amount
+ *     even when it falls below {@code minAmountMinor}
+ */
 public record PaymentTermsDTO(
         @Schema(description = "Min amount minor") @Positive long minAmountMinor,
         @Schema(description = "Max amount minor") @Positive long maxAmountMinor,

@@ -22,6 +22,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Wire definitions of catalog parameters, products, conditions, bundles and plans.
+ *
+ * <p>The nested records mirror the catalog authoring format and are used only as transport types.
+ */
 public final class CatalogDefinitions {
     private CatalogDefinitions() {}
 

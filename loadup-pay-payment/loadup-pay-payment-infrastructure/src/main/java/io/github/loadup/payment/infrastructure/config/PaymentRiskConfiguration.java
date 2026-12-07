@@ -22,6 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Registers payment risk integration beans. */
 @Configuration(proxyBeanMethods = false)
 public class PaymentRiskConfiguration {
     @Bean

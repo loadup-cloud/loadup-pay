@@ -22,6 +22,15 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Publishes the limit policy of a signed contract at its initial revision.
+ *
+ * @param payeeMerchantId payee owning the signed acquiring contract
+ * @param productScopeKey signed contract product scope
+ * @param expectedContractId expected immutable contract id
+ * @param expectedRevision initial signed revision; only 1 is supported
+ * @param expectedSnapshotHash expected framework snapshot hash
+ */
 public record LimitPolicyPublishCommand(
         @Schema(description = "Payee owning the signed acquiring contract") @NotBlank @Size(max = 64) String payeeMerchantId,
 

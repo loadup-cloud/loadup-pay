@@ -17,5 +17,6 @@ package io.github.loadup.payment.app.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Component scan anchor for the payment application layer. */
 @Configuration(proxyBeanMethods = false)
 public class PaymentApplicationConfiguration {}

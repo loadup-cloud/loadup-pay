@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted payment outcome applied to an acquire order. */
 public class OrderPaymentOutcomeDO extends BaseDO {
     private String allocationId;
     private String orderId;

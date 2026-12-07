@@ -18,6 +18,12 @@ package io.github.loadup.contracts.payment.limit;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Observation of whether a stored execution still matches its permit.
+ *
+ * @param valid whether the stored execution and permit matched at this observation
+ * @param reasonCode {@code VALID}, {@code NOT_EXECUTING} or {@code PERMIT_MISMATCH}
+ */
 public record LimitExecutionVerificationDTO(
         @Schema(description = "Whether the stored execution and permit match at this observation")
         boolean valid,

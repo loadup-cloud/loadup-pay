@@ -23,6 +23,7 @@ import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 
+/** Port for delivering payment outcomes and refund events to the acquire service. */
 public interface PaymentAcquireClient {
     PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event);
 

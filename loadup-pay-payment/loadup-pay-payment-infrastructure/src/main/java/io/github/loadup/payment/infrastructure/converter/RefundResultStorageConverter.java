@@ -36,6 +36,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps refund receipt, claim, anomaly and progress rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundResultStorageConverter {
     RefundChannelReceipt toReceipt(RefundChannelReceiptDO row);

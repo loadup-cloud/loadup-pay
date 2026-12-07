@@ -40,6 +40,7 @@ import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** MyBatis-backed implementation of the checkout session gateway. */
 @Repository
 public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
     private final NamedParameterJdbcTemplate jdbc;

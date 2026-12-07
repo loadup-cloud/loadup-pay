@@ -21,6 +21,18 @@ import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * A payment observation that could not be applied and needs operator review.
+ *
+ * @param id anomaly id
+ * @param paymentId payment id
+ * @param attemptId attempt id
+ * @param receiptId receipt that observed the anomaly
+ * @param reasonCode anomaly reason code
+ * @param factsDigest digest of the observed facts
+ * @param observationPayload raw observation payload
+ * @param receivedAt receipt time in the business zone
+ */
 public record PaymentResultAnomaly(
         String id,
         String paymentId,

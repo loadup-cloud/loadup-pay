@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted acquire order aggregate root. */
 public class AcquireOrderDO extends BaseDO {
     private String payeeMerchantId;
     private String merchantOrderNo;

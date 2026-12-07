@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.domain.model;
 
+/** Execution gate state: {@code INIT}, {@code OPEN} or {@code FENCED}. */
 public enum GateState {
     INIT,
     OPEN,

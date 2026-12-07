@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant relationship. */
 @Table("merchant_relationship")
 public class MerchantRelationshipDO extends BaseDO {
     private String parentMerchantId;

@@ -22,6 +22,19 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Acknowledgement that a refund fee event was committed against the order fee.
+ *
+ * <p>{@code appliedVersion} may exceed {@code sourceVersion} because the stored fee can already be
+ * newer than the delivered summary.
+ *
+ * @param deliveryId original delivery id
+ * @param businessEventId original business event id
+ * @param orderId order id
+ * @param sourceVersion monetary summary version carried by the delivery
+ * @param appliedVersion verified summary version accepted; at least {@code sourceVersion}
+ * @param accepted whether the fee basis and semantic receipt were committed
+ */
 public record FeeRefundAckDTO(
         @Schema(description = "Original delivery id") String deliveryId,
         @Schema(description = "Original business event id") String businessEventId,

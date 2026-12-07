@@ -23,6 +23,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant notification delivery rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface MerchantNotificationStorageConverter {
     MerchantNotificationPolicy toPolicy(MerchantNotificationDeliveryDO row);

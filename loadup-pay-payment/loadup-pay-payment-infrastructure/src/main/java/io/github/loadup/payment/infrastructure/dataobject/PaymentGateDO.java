@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted payment gate that fences further actions for an order. */
 @Table("payment_gate")
 public class PaymentGateDO extends BaseDO {
     private String orderId;

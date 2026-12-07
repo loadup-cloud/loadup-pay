@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted limit settlement receipt. */
 @Table("limit_settlement_receipt")
 public class LimitSettlementReceiptDO extends BaseDO {
     private String operationId;

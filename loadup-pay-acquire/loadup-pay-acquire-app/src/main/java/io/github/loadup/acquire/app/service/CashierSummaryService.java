@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 
+/** Builds the cashier summary for an order and its checkout session. */
 @Service
 public class CashierSummaryService {
     private final CashierActorProvider actors;

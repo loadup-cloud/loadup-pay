@@ -26,6 +26,26 @@ import io.github.loadup.payment.client.enums.PaymentCaptureState;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Reconciliation capture of one channel statement.
+ *
+ * @param id capture id
+ * @param callerServiceId caller that requested the capture
+ * @param requestKey idempotency key of the capture
+ * @param requestDigest digest of the capture request
+ * @param scope channel, account, bill date and statement profile being captured
+ * @param state capture state
+ * @param startedAt capture start time in the business zone
+ * @param finishedAt capture finish time in the business zone
+ * @param paymentCount captured payment line count
+ * @param paymentAmountMinor captured payment amount in minor units
+ * @param refundCount captured refund line count
+ * @param refundAmountMinor captured refund amount in minor units
+ * @param contentHash hash of the captured content
+ * @param blocker blocker that prevented completion
+ * @param blockerSubjectId subject that caused the blocker
+ * @param version capture version for optimistic concurrency
+ */
 public record PaymentCapture(
         String id,
         String callerServiceId,

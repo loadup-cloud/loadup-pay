@@ -23,6 +23,21 @@ import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Set;
 
+/**
+ * Current head of a merchant channel account binding.
+ *
+ * @param bindingId binding id
+ * @param payeeMerchantId collecting merchant id
+ * @param bindingCode merchant-local code used by routing rules
+ * @param channel payment channel
+ * @param accessMode direct or service-provider access mode
+ * @param state current routing state
+ * @param bindingRevisionId current immutable revision id
+ * @param revision current revision number
+ * @param capabilities onboarded methods declared by trusted operations; never {@code null}
+ * @param priority current routing priority; lower values win
+ * @param version current head version
+ */
 public record ChannelBindingDTO(
         @Schema(description = "Binding id") String bindingId,
         @Schema(description = "Collecting merchant id") String payeeMerchantId,

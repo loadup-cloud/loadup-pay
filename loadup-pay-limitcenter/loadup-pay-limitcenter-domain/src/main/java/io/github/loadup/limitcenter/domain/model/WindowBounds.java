@@ -22,6 +22,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Inclusive start and exclusive end of a limit window.
+ *
+ * @param start window start
+ * @param end window end
+ */
 public record WindowBounds(LocalDateTime start, LocalDateTime end) {
     public WindowBounds {
         Objects.requireNonNull(start);

@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant-scoped eventual trade query endpoints. */
 @RestController
 @RequestMapping("/api/realtime/trades")
 @Tag(name = "Merchant scoped eventual trade queries")

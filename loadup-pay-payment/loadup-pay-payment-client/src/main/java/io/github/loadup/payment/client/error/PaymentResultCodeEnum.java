@@ -18,6 +18,7 @@ package io.github.loadup.payment.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes returned by payment client facades and HTTP services. */
 public enum PaymentResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("PAYMENT_INVALID_ARGUMENT", "Invalid argument"),
     DEPENDENCY_UNAVAILABLE("PAYMENT_DEPENDENCY_UNAVAILABLE", "Payment dependency is unavailable"),

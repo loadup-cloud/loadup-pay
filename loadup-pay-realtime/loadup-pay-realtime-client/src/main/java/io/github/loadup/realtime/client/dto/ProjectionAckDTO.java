@@ -18,6 +18,18 @@ package io.github.loadup.realtime.client.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Acknowledgement that one source event was durably processed by its projection.
+ *
+ * @param deliveryId original target delivery id
+ * @param businessEventId original business event id
+ * @param producer original producer
+ * @param aggregateId source aggregate id
+ * @param sourceVersion received source version
+ * @param projectedVersion projected version at acceptance; may exceed a stale received version
+ * @param disposition {@code APPLIED}, {@code DUPLICATE} or {@code STALE}
+ * @param accepted whether the source event was durably accepted
+ */
 public record ProjectionAckDTO(
         @Schema(description = "Original target delivery") String deliveryId,
         @Schema(description = "Original business event") String businessEventId,

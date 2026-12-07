@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Pages the lines of one sealed capture.
+ *
+ * @param captureId original sealed capture id
+ * @param page one-based immutable page
+ * @param size page size, at most 100
+ */
 public record PaymentCaptureLinesQuery(
         @Schema(description = "Original sealed capture") @NotBlank @Size(max = 64) String captureId,
 

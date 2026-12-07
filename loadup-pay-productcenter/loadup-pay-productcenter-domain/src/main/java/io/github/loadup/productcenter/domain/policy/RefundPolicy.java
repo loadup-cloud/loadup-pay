@@ -17,6 +17,14 @@ package io.github.loadup.productcenter.domain.policy;
 
 import io.github.loadup.contracts.commercial.terms.RefundAllocationPolicy;
 
+/**
+ * Refund enablement and allocation policy.
+ *
+ * @param enabled whether refunds are enabled
+ * @param partialAllowed whether partial refunds are allowed
+ * @param windowSeconds refund window in seconds
+ * @param allocationPolicy policy that allocates refunds across payments
+ */
 public record RefundPolicy(
         boolean enabled, boolean partialAllowed, long windowSeconds, RefundAllocationPolicy allocationPolicy) {
     public RefundPolicy {

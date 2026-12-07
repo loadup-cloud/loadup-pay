@@ -26,6 +26,7 @@ import io.github.loadup.merchantcenter.domain.model.MerchantStatus;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps merchant commands and models to their client and domain representations. */
 @Mapper(config = LoadUpMapStructConfig.class, imports = MerchantStatus.class)
 public interface MerchantConverter {
     MerchantBasicInfo toInfo(MerchantCreateCommand command);

@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant contract revision row. */
 @Table("merchant_contract_revision")
 public class ContractRevisionRow extends BaseDO {
     private String contractId;

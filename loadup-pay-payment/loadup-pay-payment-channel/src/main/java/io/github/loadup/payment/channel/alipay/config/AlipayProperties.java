@@ -22,6 +22,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Alipay channel settings.
+ *
+ * @param enabled whether the Alipay channel is enabled
+ * @param credentials credential file paths keyed by credential reference
+ * @param authorizations authorization file paths keyed by authorization reference
+ */
 @ConfigurationProperties("loadup.payment.channel.alipay")
 public record AlipayProperties(
         boolean enabled,

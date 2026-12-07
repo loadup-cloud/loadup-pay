@@ -23,6 +23,14 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.util.Objects;
 
+/**
+ * Persisted limit reservation with its policy and request digests.
+ *
+ * @param reservation reservation state
+ * @param policyHash policy content hash the reservation was made against
+ * @param requestDigest digest of the original reservation request
+ * @param callerServiceId service that requested the reservation
+ */
 public record StoredLimitReservation(
         LimitReservation reservation, String policyHash, String requestDigest, String callerServiceId) {
     public StoredLimitReservation {

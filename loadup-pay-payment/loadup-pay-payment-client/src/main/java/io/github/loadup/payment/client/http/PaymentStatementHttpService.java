@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the payment service's official statement source.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface PaymentStatementHttpService {
     String DOWNLOAD_PATH = "/api/internal/v1/payment/statements/download";

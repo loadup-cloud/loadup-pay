@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted pay action issued for a payment attempt. */
 @Table("payment_action")
 public class PaymentActionDO extends BaseDO {
     private String paymentId;

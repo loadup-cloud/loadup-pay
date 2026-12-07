@@ -25,6 +25,15 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import java.util.Objects;
 
+/**
+ * Payment prepared for submission to a channel.
+ *
+ * @param identity channel payment identity
+ * @param amount payment amount
+ * @param method payment method
+ * @param executionEpoch execution epoch fencing the submission
+ * @param preparedInputRef reference to the prepared channel input
+ */
 public record PreparedChannelPayment(
         ChannelPaymentIdentity identity,
         Money amount,

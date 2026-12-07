@@ -17,5 +17,6 @@ package io.github.loadup.realtime.infrastructure.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Registers realtime persistence beans. */
 @Configuration(proxyBeanMethods = false)
 public class RealtimePersistenceConfiguration {}

@@ -24,6 +24,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Draft sales plan with bundles, values and eligibility rules.
+ *
+ * @param planCode sales plan code
+ * @param version sales plan version
+ * @param bundles selected bundles
+ * @param values configuration values by bundle alias and parameter key
+ * @param merchantPolicies merchant override policies by bundle alias and parameter key
+ * @param eligibilityCondition condition that gates plan eligibility
+ * @param usageCondition condition that gates plan usage
+ * @param saleStartsAt start of the sale period
+ * @param saleEndsAt end of the sale period
+ */
 public record SalesPlanDraft(
         String planCode,
         int version,

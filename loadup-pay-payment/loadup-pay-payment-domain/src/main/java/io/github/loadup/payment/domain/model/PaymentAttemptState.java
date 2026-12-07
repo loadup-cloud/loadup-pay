@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.domain.model;
 
+/** Lifecycle state of a payment attempt. */
 public enum PaymentAttemptState {
     INIT,
     SUBMITTING,

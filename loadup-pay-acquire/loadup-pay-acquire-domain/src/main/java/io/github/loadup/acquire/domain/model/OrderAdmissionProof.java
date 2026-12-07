@@ -23,6 +23,15 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.commercial.ContractReference;
 import java.util.Objects;
 
+/**
+ * Proof that an order passed admission under a merchant contract.
+ *
+ * @param admissionId admission id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param requestDigest digest of the admission request
+ * @param contract merchant contract referenced by the admission
+ */
 public record OrderAdmissionProof(
         String admissionId, String orderId, String payeeMerchantId, String requestDigest, ContractReference contract) {
     public OrderAdmissionProof {

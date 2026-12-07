@@ -64,6 +64,7 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Application service backing payment control operations such as close and input expiry. */
 @Service
 public class PaymentControlService implements PaymentControlFacade {
     private final PaymentActorProvider actors;

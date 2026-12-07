@@ -18,6 +18,7 @@ package io.github.loadup.realtime;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Bootstrap entry point for the realtime projection service. */
 @SpringBootApplication
 public class RealtimeApplication {
     public static void main(String[] args) {

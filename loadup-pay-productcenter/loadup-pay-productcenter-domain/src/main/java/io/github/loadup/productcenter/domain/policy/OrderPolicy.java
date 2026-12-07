@@ -17,6 +17,16 @@ package io.github.loadup.productcenter.domain.policy;
 
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 
+/**
+ * Order timing and unpaid-order policy.
+ *
+ * @param waitSeconds default order wait in seconds
+ * @param maxWaitSeconds maximum allowed order wait in seconds
+ * @param unpaidAction action applied to unpaid orders
+ * @param extensionAllowed whether the order deadline may be extended
+ * @param extensionMaxSeconds maximum extension in seconds
+ * @param sessionSeconds checkout session duration in seconds
+ */
 public record OrderPolicy(
         long waitSeconds,
         long maxWaitSeconds,

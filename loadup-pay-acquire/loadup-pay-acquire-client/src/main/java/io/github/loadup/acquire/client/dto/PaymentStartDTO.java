@@ -22,6 +22,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Accepted payment with the next cashier action.
+ *
+ * @param orderId order id
+ * @param paymentId payment id
+ * @param allocationId acquiring allocation id
+ * @param state payment state
+ * @param action next cashier action
+ * @param version payment version
+ */
 public record PaymentStartDTO(
         @Schema(description = "Order id") @Size(max = 64) String orderId,
         @Schema(description = "Payment id") @Size(max = 64) String paymentId,

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Configuration layer that supplied a value, ordered from broadest to narrowest scope. */
 public enum ConfigurationLayer {
     PRODUCT,
     BUNDLE,

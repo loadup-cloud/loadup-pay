@@ -20,6 +20,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Permit that marks one attempt as the exclusive executor of a payment operation.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param attemptId attempt granted the permit
+ * @param executionEpoch execution epoch the permit belongs to
+ * @param permit opaque permit value; hidden from diagnostics
+ */
 public record LimitExecutionPermitDTO(
         @Schema(description = "Operation id") @Size(max = 64) String operationId,
 

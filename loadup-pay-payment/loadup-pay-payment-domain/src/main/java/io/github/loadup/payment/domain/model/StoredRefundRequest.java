@@ -26,6 +26,19 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Refund request as stored, including its accepted terms and planned allocations.
+ *
+ * @param request refund request aggregate
+ * @param reasonCode refund reason code
+ * @param requestDigest digest of the original request
+ * @param callerSubjectHash hash of the caller subject
+ * @param admissionId order admission id
+ * @param termsPayload raw accepted refund terms
+ * @param termsHash hash of the accepted refund terms
+ * @param plannedAt planning time in the business zone
+ * @param allocations planned child allocations
+ */
 public record StoredRefundRequest(
         RefundRequest request,
         String reasonCode,

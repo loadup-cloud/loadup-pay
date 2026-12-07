@@ -21,6 +21,18 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Current state of a limit reservation held for one payment operation.
+ *
+ * @param reservationId reservation id
+ * @param operationId operation id that owns the reservation
+ * @param paymentId payment id
+ * @param state reservation state
+ * @param policyId id of the policy the reservation was taken under
+ * @param policyVersion version of that policy
+ * @param initiatedAt initiation timestamp in the business zone
+ * @param version reservation version
+ */
 public record LimitReservationDTO(
         @Schema(description = "Reservation id") @Size(max = 64) String reservationId,
 

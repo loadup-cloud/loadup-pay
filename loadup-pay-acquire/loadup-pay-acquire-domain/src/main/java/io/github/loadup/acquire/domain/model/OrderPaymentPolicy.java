@@ -23,6 +23,14 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 
+/**
+ * Rules governing how an order may be paid.
+ *
+ * @param minAmountMinor minimum payment amount in minor units
+ * @param maxAmountMinor maximum payment amount in minor units
+ * @param maxSuccessfulPayments maximum number of successful payments; {@code null} means unbounded
+ * @param allowExactRemainderBelowMin whether the exact remainder may fall below the minimum
+ */
 public record OrderPaymentPolicy(
         long minAmountMinor, long maxAmountMinor, Integer maxSuccessfulPayments, boolean allowExactRemainderBelowMin) {
     public OrderPaymentPolicy {

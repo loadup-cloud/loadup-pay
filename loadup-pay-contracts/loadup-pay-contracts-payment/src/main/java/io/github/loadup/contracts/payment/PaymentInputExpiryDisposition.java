@@ -15,8 +15,12 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** Outcome of checking whether a payment input has expired. */
 public enum PaymentInputExpiryDisposition {
+    /** Input is still usable. */
     INPUT_ACTIVE,
+    /** A payment already exists for the input. */
     PAYMENT_EXISTS,
+    /** Input expired and was closed. */
     EXPIRED_CLOSED
 }

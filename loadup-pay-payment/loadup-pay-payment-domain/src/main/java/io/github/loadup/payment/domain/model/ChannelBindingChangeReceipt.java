@@ -23,6 +23,21 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Durable receipt for one channel binding mutation.
+ *
+ * @param id receipt id
+ * @param bindingId binding header id
+ * @param kind mutation kind
+ * @param requestKey idempotency key
+ * @param requestDigest digest of the mutation request
+ * @param callerServiceId caller that requested the mutation
+ * @param bindingRevisionId resulting binding revision id
+ * @param revision resulting revision number
+ * @param state binding state after the mutation
+ * @param appliedVersion version applied by the mutation
+ * @param appliedAt application time in the business zone
+ */
 public record ChannelBindingChangeReceipt(
         String id,
         String bindingId,

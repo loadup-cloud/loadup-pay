@@ -29,6 +29,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps stored order payment state to payment progress results. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentProgressConverter {
     @Mapping(target = "payment", source = "payment")

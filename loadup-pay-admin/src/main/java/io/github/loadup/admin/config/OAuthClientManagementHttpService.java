@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/** Declarative HTTP client for the OAuth client management API. */
 @HttpExchange(OAuthClientManagementPaths.BASE)
 public interface OAuthClientManagementHttpService {
     @PostExchange("/{registrationId}/create")

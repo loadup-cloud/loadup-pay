@@ -44,6 +44,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Internal limit policy, reservation, execution, settlement and refund endpoints. */
 @RestController
 @Tag(name = "Internal limit operations")
 public class LimitCenterController {

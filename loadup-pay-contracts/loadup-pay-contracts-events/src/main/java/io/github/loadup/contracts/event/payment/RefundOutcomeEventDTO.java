@@ -26,6 +26,27 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
+/**
+ * Refund outcome delivered to refund subscribers.
+ *
+ * <p>Succeeded and failed outcomes require an evidence id; a succeeded refund also requires the
+ * cumulative refunded amount to cover this refund. When financial evidence is present it must
+ * agree with the top-level fields, and only succeeded outcomes carry it.
+ *
+ * @param refundId refund id
+ * @param refundRequestId refund request id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param operationId operation id that produced the outcome
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor refunded amount in CNY minor units
+ * @param currency currency code
+ * @param state refund state
+ * @param refundVersion monotonic refund version
+ * @param cumulativePaymentRefundedMinor total refunded amount for the payment after this refund
+ * @param evidenceId terminal evidence id; required for succeeded and failed states
+ * @param financialEvidence optional financial evidence that must match the top-level fields
+ */
 public record RefundOutcomeEventDTO(
         @Schema(description = "Refund id") String refundId,
         @Schema(description = "Refund request id") String refundRequestId,
@@ -78,6 +99,11 @@ public record RefundOutcomeEventDTO(
         }
     }
 
+    /**
+     * Verifies that the envelope carries this event and an accepted source for the outcome type.
+     *
+     * @param envelope envelope to verify
+     */
     public void requireEnvelope(EventEnvelope<?> envelope) {
         DomainViolation.require(equals(envelope.data()), DomainViolation.Reason.CONFLICT);
         if (financialEvidence != null) {
@@ -93,6 +119,12 @@ public record RefundOutcomeEventDTO(
                 "pay.payment.refund.limit.v1");
     }
 
+    /**
+     * Returns a copy of this event carrying the given financial evidence.
+     *
+     * @param evidence financial evidence that must match this event's identity and amounts
+     * @return a copy with financial evidence attached
+     */
     public RefundOutcomeEventDTO withFinancialEvidence(RefundFinancialEvidence evidence) {
         return new RefundOutcomeEventDTO(
                 refundId,
@@ -110,6 +142,11 @@ public record RefundOutcomeEventDTO(
                 Objects.requireNonNull(evidence));
     }
 
+    /**
+     * Returns a copy of this event without financial evidence.
+     *
+     * @return a copy without financial evidence
+     */
     public RefundOutcomeEventDTO withoutFinancialEvidence() {
         return new RefundOutcomeEventDTO(
                 refundId,

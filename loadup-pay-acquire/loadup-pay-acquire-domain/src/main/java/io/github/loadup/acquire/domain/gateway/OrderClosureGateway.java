@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Persistence port for order closure intents and receipts. */
 public interface OrderClosureGateway {
     Optional<OrderCloseIntent> findIntent(String orderId);
 

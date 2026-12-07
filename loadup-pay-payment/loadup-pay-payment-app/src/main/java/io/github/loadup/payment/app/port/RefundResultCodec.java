@@ -17,6 +17,7 @@ package io.github.loadup.payment.app.port;
 
 import io.github.loadup.payment.execution.model.RefundObservation;
 
+/** Serializes refund observations and computes their fact digests. */
 public interface RefundResultCodec {
     String encode(RefundObservation observation);
 

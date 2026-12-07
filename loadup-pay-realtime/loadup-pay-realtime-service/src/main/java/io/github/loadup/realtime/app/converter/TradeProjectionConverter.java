@@ -37,6 +37,7 @@ import java.time.temporal.ChronoUnit;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order, payment and refund snapshot events to trade projections. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface TradeProjectionConverter {
     @Mapping(target = "paidMinor", source = "value.paidAmountMinor")

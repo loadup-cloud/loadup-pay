@@ -23,6 +23,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Filtered page of catalog definitions.
+ *
+ * @param kind task or catalog category
+ * @param status lifecycle status filter
+ * @param code business code filter
+ * @param page one-based page number
+ * @param size page size, at most 100
+ */
 public record CatalogPageQuery(
         @Schema(description = "Task or catalog category") @NotBlank String kind,
 

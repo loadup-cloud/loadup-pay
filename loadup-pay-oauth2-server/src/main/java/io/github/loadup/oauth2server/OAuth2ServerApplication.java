@@ -18,6 +18,7 @@ package io.github.loadup.oauth2server;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Bootstrap entry point for the OAuth2 authorization server. */
 @SpringBootApplication
 public class OAuth2ServerApplication {
     public static void main(String[] args) {

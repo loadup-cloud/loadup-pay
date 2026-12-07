@@ -22,6 +22,7 @@ import io.github.loadup.limitcenter.domain.model.LimitRefundReceipt;
 import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 
+/** Maps limit refund commands and payment evidence to refund receipts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitRefundConverter {
     LimitRefundReceipt toReceipt(

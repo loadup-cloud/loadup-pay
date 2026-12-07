@@ -21,6 +21,12 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Objects;
 
+/**
+ * Outcome of reserving refund capacity on an original payment.
+ *
+ * @param previous capacity before the reservation
+ * @param reserved capacity after the reservation
+ */
 public record RefundCapacityReservation(PaymentRefundCapacity previous, PaymentRefundCapacity reserved) {
     public RefundCapacityReservation {
         Objects.requireNonNull(previous);

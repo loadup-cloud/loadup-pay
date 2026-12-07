@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.enums;
 
+/** Financial outcome observed by channel verification. */
 public enum PaymentVerificationOutcome {
     ACCEPTED,
     SUCCEEDED,

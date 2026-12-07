@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.client.spi;
 
 import io.github.loadup.productcenter.client.dto.MerchantProfileDTO;
 
+/** Supplies trusted merchant facts to catalog eligibility conditions. */
 @FunctionalInterface
 public interface MerchantFactsProvider {
     MerchantProfileDTO load(String merchantId);

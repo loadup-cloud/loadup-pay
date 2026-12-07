@@ -34,6 +34,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the unknown recovery reader. */
 @Repository
 public class UnknownRecoveryReaderImpl implements UnknownRecoveryReader {
     private final NamedParameterJdbcTemplate jdbc;

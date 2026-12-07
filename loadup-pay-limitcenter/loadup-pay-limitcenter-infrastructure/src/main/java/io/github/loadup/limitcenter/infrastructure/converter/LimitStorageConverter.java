@@ -40,6 +40,7 @@ import java.time.DayOfWeek;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps limit policies, rules, buckets and reservations to and from persistence rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitStorageConverter {
     // MapStruct 1.6 treats single-argument methods returning the record type as fluent setters.

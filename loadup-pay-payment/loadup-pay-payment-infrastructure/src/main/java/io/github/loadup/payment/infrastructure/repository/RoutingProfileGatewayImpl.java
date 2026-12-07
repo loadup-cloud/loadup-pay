@@ -37,6 +37,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the routing profile gateway. */
 @Repository
 public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
     private static final String COLUMNS = "id, created_at, updated_at, profile_ref, payee_merchant_id, "

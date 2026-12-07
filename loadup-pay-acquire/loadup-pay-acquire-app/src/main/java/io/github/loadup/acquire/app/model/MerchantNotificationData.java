@@ -20,6 +20,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 /**
  * Explicit merchant projection; no channel credentials, buyer identity or internal evidence tokens.
  */
+/**
+ * Merchant notification body describing an order payment.
+ *
+ * @param orderId order id
+ * @param paymentId payment id
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor paid amount in minor units
+ * @param currency ISO 4217 currency code
+ * @param orderPaidAmountMinor total paid amount of the order in minor units
+ * @param orderAmountMinor total payable amount of the order in minor units
+ * @param orderState order state after the payment
+ */
 public record MerchantNotificationData(
         String orderId,
         String paymentId,

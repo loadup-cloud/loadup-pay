@@ -18,6 +18,7 @@ package io.github.loadup.merchantcenter.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes for merchant resource management. */
 public enum MerchantResultCodeEnum implements ResultCode {
     NOT_FOUND("MERCHANT_NOT_FOUND", "Merchant not found"),
     CONFLICT("MERCHANT_CONFLICT", "Merchant code exists or version changed"),

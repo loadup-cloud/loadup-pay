@@ -20,6 +20,19 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 
+/**
+ * Filter for paged trade projection queries.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param orderId order id filter
+ * @param merchantOrderNo merchant order number filter
+ * @param refundRequestId refund request id filter
+ * @param state state filter
+ * @param createdFrom lower bound of the creation time filter
+ * @param createdTo upper bound of the creation time filter
+ * @param page page number
+ * @param size page size
+ */
 public record TradePageFilter(
         String payeeMerchantId,
         String orderId,

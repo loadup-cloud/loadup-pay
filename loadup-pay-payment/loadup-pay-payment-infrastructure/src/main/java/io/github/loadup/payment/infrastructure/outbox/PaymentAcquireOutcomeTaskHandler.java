@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.PaymentAcquireOutcomeDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers payment outcomes to the acquire service. */
 @Component
 public class PaymentAcquireOutcomeTaskHandler implements TaskHandler {
     private final PaymentAcquireOutcomeDelivery delivery;

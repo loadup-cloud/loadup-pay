@@ -23,6 +23,18 @@ import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Definition of a configurable product parameter.
+ *
+ * @param key parameter key
+ * @param type value type
+ * @param required whether a value must be provided
+ * @param defaultValue default value, when defined
+ * @param minimum minimum allowed value for numeric types
+ * @param maximum maximum allowed value for numeric types
+ * @param allowedValues values explicitly allowed
+ * @param editableLayers layers that may override the value
+ */
 public record ParameterDefinition(
         String key,
         ValueType type,

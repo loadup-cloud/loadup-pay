@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant business notification query and operation endpoints. */
 @RestController
 @RequestMapping("/api/acquire/notifications")
 @Tag(name = "Merchant business notifications")

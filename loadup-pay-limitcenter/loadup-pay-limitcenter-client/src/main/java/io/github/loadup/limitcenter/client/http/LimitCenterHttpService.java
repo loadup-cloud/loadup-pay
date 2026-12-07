@@ -35,6 +35,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the limit center's internal operations.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface LimitCenterHttpService {
     String ACTIVATE_PATH = "/api/internal/v1/limitcenter/operations/activate";

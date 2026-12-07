@@ -24,6 +24,7 @@ import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds reconciliation ledger lines from payment claims and refund rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCaptureSourceConverter {
     @Mapping(target = "ordinal", source = "ordinal")

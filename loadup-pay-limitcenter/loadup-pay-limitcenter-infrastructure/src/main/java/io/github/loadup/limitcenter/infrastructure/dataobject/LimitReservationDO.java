@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted limit reservation. */
 @Table("limit_reservation")
 public class LimitReservationDO extends BaseDO {
     private String operationId;

@@ -30,6 +30,7 @@ import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds control commands and gate transitions for payment control. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentControlConverter {
     @Mapping(target = "paymentId", source = "command.paymentId")

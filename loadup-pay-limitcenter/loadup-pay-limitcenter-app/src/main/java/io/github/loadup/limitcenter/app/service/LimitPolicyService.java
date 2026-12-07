@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
 
+/** Implements limit policy activation and revision history. */
 @Service
 public class LimitPolicyService implements LimitPolicyFacade {
     private final LimitTransactions transactions;

@@ -18,6 +18,7 @@ package io.github.loadup.notificationcenter;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Bootstrap entry point for the notification center service. */
 @SpringBootApplication
 public class NotificationCenterApplication {
     public static void main(String[] args) {

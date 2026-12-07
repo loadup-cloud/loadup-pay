@@ -18,6 +18,7 @@ package io.github.loadup.limitcenter.domain.gateway;
 import io.github.loadup.limitcenter.domain.model.LimitRefundReceipt;
 import java.util.Optional;
 
+/** Persistence port for limit refund receipts. */
 public interface LimitRefundGateway {
     Optional<LimitRefundReceipt> find(String refundId);
 

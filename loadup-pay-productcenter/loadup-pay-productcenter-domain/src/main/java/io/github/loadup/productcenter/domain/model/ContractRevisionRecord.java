@@ -18,6 +18,17 @@ package io.github.loadup.productcenter.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
 
+/**
+ * Persisted immutable revision of a contract snapshot.
+ *
+ * @param id revision row id
+ * @param contractId contract id
+ * @param revision revision number
+ * @param snapshot serialized contract snapshot
+ * @param snapshotHash hash of the snapshot
+ * @param createdAt time the revision was created
+ * @param updatedAt time the revision row was last updated
+ */
 public record ContractRevisionRecord(
         String id,
         String contractId,

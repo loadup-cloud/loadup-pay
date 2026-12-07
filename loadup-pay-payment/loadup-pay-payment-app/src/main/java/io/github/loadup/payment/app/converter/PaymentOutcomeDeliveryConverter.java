@@ -31,6 +31,7 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Named;
 
+/** Maps delivered payment outcome events to client acknowledgements. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentOutcomeDeliveryConverter {
     @Mapping(target = "operationId", source = "value.payment.limitOperationId")

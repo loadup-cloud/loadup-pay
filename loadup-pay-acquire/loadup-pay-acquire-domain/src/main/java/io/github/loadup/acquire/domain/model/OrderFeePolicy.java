@@ -26,6 +26,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
 
+/**
+ * Rules used to compute an order fee.
+ *
+ * @param rate proportional rate
+ * @param fixedMinor fixed fee in minor units
+ * @param rounding rounding mode applied to the proportional part
+ * @param minimumMinor minimum fee in minor units
+ * @param maximumMinor maximum fee in minor units; {@code null} means unbounded
+ * @param refundPolicy fee refund policy
+ */
 public record OrderFeePolicy(
         BigDecimal rate,
         long fixedMinor,

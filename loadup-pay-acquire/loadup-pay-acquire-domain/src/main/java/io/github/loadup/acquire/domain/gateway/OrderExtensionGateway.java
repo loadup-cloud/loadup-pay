@@ -19,6 +19,7 @@ import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderExtensionReceipt;
 import java.util.Optional;
 
+/** Persistence port for order extensions. */
 public interface OrderExtensionGateway {
     Optional<OrderExtensionReceipt> findReceipt(String orderId, String requestKey);
 

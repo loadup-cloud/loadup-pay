@@ -20,6 +20,7 @@ import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.payment.app.service.PaymentCaptureExecutionService;
 import org.springframework.stereotype.Component;
 
+/** Scheduled task handler that drives channel statement reconciliation captures. */
 @Component
 public class PaymentCaptureTaskHandler implements TaskHandler {
     private final PaymentCaptureExecutionService service;

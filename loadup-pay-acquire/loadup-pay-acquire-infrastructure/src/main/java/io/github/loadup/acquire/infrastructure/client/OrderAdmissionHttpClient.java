@@ -28,6 +28,7 @@ import io.github.loadup.productcenter.client.http.ProductHttpService;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of the order admission client facade. */
 @Component
 public class OrderAdmissionHttpClient implements OrderAdmissionClient {
     private final DelegatedCredentialResolver credentials;

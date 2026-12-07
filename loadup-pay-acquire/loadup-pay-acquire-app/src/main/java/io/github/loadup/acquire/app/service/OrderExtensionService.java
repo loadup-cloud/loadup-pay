@@ -50,6 +50,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements order extension requests that move the order due date. */
 @Service
 public class OrderExtensionService implements AcquireOrderExtensionFacade {
     private final AcquireActorProvider actors;

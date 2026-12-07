@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.domain.gateway;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 
+/** Signals a duplicate request key on contract persistence. */
 public final class RequestKeyConflictException extends CommonException {
     public RequestKeyConflictException() {
         super(ContractResultCodeEnum.CONFLICT);

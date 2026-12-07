@@ -51,6 +51,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Applies payment outcome events to acquire orders. */
 @Service
 public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
     public static final String TYPE = BusinessEventTypes.PAYMENT_OUTCOME;

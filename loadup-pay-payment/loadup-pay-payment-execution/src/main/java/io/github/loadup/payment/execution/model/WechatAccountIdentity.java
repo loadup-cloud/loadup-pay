@@ -23,6 +23,14 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 
+/**
+ * WeChat merchant identity bound to a channel account.
+ *
+ * @param appId WeChat app id
+ * @param merchantId WeChat merchant id
+ * @param subAppId sub-app id for service-provider access
+ * @param subMerchantId sub-merchant id for service-provider access
+ */
 public record WechatAccountIdentity(String appId, String merchantId, String subAppId, String subMerchantId)
         implements ChannelAccountIdentity {
     public WechatAccountIdentity {

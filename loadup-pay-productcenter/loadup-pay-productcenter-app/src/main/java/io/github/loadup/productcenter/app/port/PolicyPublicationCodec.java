@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.app.port;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.productcenter.domain.model.PolicyPublication;
 
+/** Encodes and decodes limit policy activation commands. */
 public interface PolicyPublicationCodec {
     String encode(LimitPolicyActivateCommand command);
 

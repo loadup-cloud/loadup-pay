@@ -19,6 +19,7 @@ import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderFeePolicy;
 import java.time.LocalDateTime;
 
+/** Persistence port for order fees and fee adjustments. */
 public interface OrderFeeGateway {
     /** Joins the original order transaction; amount and policy remain frozen. */
     void confirmPaid(AcquireOrder paid, OrderFeePolicy expectedPolicy, LocalDateTime confirmedAt);

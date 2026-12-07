@@ -17,6 +17,7 @@ package io.github.loadup.acquire.app.model;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/** Outcome of registering a merchant notification event for processing. */
 public record MerchantNotificationRegistration(String merchantEventId, String disposition) {
     @Override
     public String toString() {

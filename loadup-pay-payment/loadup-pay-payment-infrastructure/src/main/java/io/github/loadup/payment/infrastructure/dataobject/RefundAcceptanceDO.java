@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted refund terms accepted for one original payment attempt. */
 public class RefundAcceptanceDO extends BaseDO {
     private String paymentId;
     private String attemptId;

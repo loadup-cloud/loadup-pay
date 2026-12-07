@@ -23,6 +23,24 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Result of accepting a payment for execution.
+ *
+ * <p>The record describes the payment aggregate after acceptance: the active attempt, the action
+ * the cashier must perform next, and the terminal evidence id once a terminal state is reached.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param allocationId allocation id
+ * @param amountMinor payment amount in CNY minor units
+ * @param currency currency code
+ * @param state payment state
+ * @param activeAttemptId id of the attempt currently driving the payment
+ * @param action next cashier action
+ * @param terminalEvidenceId terminal evidence id, or {@code null} while the payment is open
+ * @param version payment version
+ * @param initiatedAt initiation timestamp in the business zone
+ */
 public record PaymentExecutionDTO(
         @Schema(description = "Payment id") @Size(max = 64) String paymentId,
         @Schema(description = "Order id") @Size(max = 64) String orderId,

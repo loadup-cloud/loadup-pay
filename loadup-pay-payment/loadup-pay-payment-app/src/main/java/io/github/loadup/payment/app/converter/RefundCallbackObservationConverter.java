@@ -20,6 +20,7 @@ import io.github.loadup.payment.execution.model.RefundObservation;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds refund observations from callback queries and receipt metadata. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundCallbackObservationConverter {
     @Mapping(target = "source", constant = "CALLBACK")

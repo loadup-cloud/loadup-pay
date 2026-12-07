@@ -25,6 +25,7 @@ import java.util.HexFormat;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for payment observations and their fact digests. */
 @Component
 public class PaymentResultCodecImpl implements PaymentResultCodec {
     private final JsonMapper mapper;

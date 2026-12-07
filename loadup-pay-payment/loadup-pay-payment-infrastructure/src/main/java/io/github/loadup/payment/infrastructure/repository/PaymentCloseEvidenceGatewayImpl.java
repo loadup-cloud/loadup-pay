@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment close evidence gateway. */
 @Repository
 public class PaymentCloseEvidenceGatewayImpl implements PaymentCloseEvidenceGateway {
     private final JdbcClient queries;

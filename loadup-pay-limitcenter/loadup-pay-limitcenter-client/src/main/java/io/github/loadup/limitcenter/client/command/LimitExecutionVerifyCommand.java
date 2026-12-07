@@ -23,6 +23,17 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Asks whether a stored execution still matches the permit held by the caller.
+ *
+ * @param operationId operation id
+ * @param paymentId payment id
+ * @param attemptId current channel attempt id
+ * @param executionEpoch current execution generation
+ * @param amountMinor fixed amount in CNY minor units
+ * @param currency currency code
+ * @param permit opaque execution permit; hidden from diagnostics
+ */
 public record LimitExecutionVerifyCommand(
         @Schema(description = "Original limit operation identifier") @NotBlank @Size(max = 64) String operationId,
 

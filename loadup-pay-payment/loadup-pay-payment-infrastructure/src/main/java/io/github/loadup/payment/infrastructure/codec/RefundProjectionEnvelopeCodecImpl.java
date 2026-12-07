@@ -33,6 +33,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for refund projection envelopes. */
 @Component
 public class RefundProjectionEnvelopeCodecImpl implements RefundProjectionEnvelopeCodec {
     private final JsonMapper json;

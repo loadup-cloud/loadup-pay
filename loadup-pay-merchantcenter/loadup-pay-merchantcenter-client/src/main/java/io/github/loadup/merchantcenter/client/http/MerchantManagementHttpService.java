@@ -33,6 +33,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for internal merchant and authorization management.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface MerchantManagementHttpService {
     String BASE_PATH = "/api/internal/v1/merchantcenter/management";

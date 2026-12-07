@@ -23,6 +23,13 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 
+/**
+ * One planned refund allocation against a payment.
+ *
+ * @param sequenceNo allocation sequence number
+ * @param paymentId target payment id
+ * @param amount allocated amount
+ */
 public record RefundPlanItem(int sequenceNo, String paymentId, Money amount) {
     public RefundPlanItem {
         DomainChecks.id(paymentId);

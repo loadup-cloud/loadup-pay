@@ -25,6 +25,7 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+/** Persistence port for payment receipt, claim and outcome records. */
 public interface PaymentResultGateway {
     Optional<PaymentChannelReceipt> receipt(String attemptId, PaymentObservation.Source source, String key);
 

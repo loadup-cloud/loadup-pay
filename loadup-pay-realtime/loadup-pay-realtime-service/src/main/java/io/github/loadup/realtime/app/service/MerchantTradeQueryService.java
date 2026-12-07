@@ -45,6 +45,7 @@ import java.time.OffsetDateTime;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
+/** Implements merchant-scoped trade queries over the projections. */
 @Service
 public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     private final RealtimeActorProvider actors;

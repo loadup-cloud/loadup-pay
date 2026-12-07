@@ -21,6 +21,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Installs a close fence over an order's payment children.
+ *
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param closeEpoch close epoch to fence at
+ * @param requestKey idempotency key
+ */
 public record ParentPaymentFenceCommand(
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId,
 

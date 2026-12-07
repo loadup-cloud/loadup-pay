@@ -33,6 +33,7 @@ import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Publishes order snapshot events after committed order changes. */
 @Component
 public class OrderSnapshotEvents {
     public static final String DELIVERY_TYPE = "pay.acquire.snapshot.realtime.v1";

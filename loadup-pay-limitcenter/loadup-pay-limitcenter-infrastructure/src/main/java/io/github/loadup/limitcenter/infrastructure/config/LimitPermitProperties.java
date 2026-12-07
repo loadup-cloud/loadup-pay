@@ -22,6 +22,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Signing keys and active key id for execution permits.
+ *
+ * @param activeKeyId id of the key used to sign new permits
+ * @param keys permit secrets keyed by key id
+ */
 @ConfigurationProperties("loadup.modules.limitcenter.permit")
 public record LimitPermitProperties(
         String activeKeyId, @DiagnosticHidden Map<String, String> keys) {

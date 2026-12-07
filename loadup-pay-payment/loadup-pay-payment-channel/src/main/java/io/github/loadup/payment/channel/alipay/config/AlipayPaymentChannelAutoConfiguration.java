@@ -39,6 +39,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Auto-configures the Alipay payment channel when enabled. */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "loadup.payment.channel.alipay", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties({AlipayProperties.class, AlipayNotificationProperties.class, AlipayH5Properties.class})

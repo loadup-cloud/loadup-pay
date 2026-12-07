@@ -15,8 +15,12 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+/** How a refund is allocated across the successful payments of an order. */
 public enum RefundAllocationPolicy {
+    /** Allocate to the earliest payments first. */
     FIFO,
+    /** Allocate to the latest payments first. */
     LIFO,
+    /** Allocate to payments selected explicitly by the caller. */
     EXPLICIT
 }

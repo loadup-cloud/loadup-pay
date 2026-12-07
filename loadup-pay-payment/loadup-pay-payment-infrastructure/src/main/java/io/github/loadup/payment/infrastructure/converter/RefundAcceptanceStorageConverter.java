@@ -22,6 +22,7 @@ import io.github.loadup.payment.infrastructure.dataobject.RefundAcceptanceDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps refund acceptance rows to channel identities and acceptance evidence. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundAcceptanceStorageConverter {
     ChannelPaymentIdentity toIdentity(RefundAcceptanceDO row);

@@ -60,6 +60,7 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements order creation for both merchant-direct and checkout entry points. */
 @Service
 public class OrderCreationService implements AcquireOrderCreationFacade, CheckoutOrderFacade {
     private final AcquireActorProvider actors;

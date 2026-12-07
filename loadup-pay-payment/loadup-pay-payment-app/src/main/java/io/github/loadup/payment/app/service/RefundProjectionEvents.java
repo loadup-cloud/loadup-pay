@@ -45,6 +45,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Builds refund projection events for delivery. */
 @Component
 public class RefundProjectionEvents {
     private final RefundSummaryGateway summaries;

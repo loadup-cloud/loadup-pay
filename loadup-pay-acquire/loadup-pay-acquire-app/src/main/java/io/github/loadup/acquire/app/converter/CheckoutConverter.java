@@ -31,6 +31,7 @@ import java.util.Set;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps checkout session models and commands to their client representations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CheckoutConverter {
     @Mapping(target = "revokedAt", ignore = true)

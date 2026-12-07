@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for audited payment recovery operations. */
 @RestController
 @RequestMapping(PaymentRecoveryOperationsHttpService.BASE_PATH)
 @Tag(name = "Audited payment recovery operations")

@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
+/** Adds Pay service identity claims to issued OAuth2 access tokens. */
 final class OAuthTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
     private final OAuthClientTokenValidator clients;
     private final PayOAuthClientPolicy policy;

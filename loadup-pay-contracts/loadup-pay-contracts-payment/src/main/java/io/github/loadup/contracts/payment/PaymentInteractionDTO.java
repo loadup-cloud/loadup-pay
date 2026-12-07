@@ -25,5 +25,11 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = ChannelIdentityInteractionDTO.class, name = "CHANNEL_IDENTITY"),
     @JsonSubTypes.Type(value = H5SceneInteractionDTO.class, name = "H5_SCENE")
 })
+/**
+ * Sealed payer interaction payload discriminated by the {@code type} JSON property.
+ *
+ * <p>Each implementation carries the extra context required by one payment method; the permitted
+ * set is closed by design.
+ */
 public sealed interface PaymentInteractionDTO
         permits NoInteractionDTO, PaymentCodeInteractionDTO, ChannelIdentityInteractionDTO, H5SceneInteractionDTO {}

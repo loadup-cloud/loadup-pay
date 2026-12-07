@@ -18,6 +18,7 @@ package io.github.loadup.acquire;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** Bootstrap entry point for the acquire service. */
 @SpringBootApplication
 public class AcquireApplication {
     public static void main(String[] args) {

@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment attempt gateway. */
 @Repository
 public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
     private static final String COLUMNS = "id, created_at, updated_at, payment_id, attempt_no, amount_minor, currency,"

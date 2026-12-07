@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Reference to a prepared payment input that may be executed once.
+ *
+ * @param inputRef opaque input reference; hidden from diagnostics
+ * @param inputDigest digest of the prepared input; hidden from diagnostics
+ * @param expiresAt input expiry in the business zone
+ */
 public record PaymentInputDTO(
         @Schema(description = "Input ref") @Size(max = 64) @DiagnosticHidden
         String inputRef,

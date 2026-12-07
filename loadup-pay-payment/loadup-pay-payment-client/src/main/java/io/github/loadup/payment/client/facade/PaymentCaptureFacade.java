@@ -23,6 +23,9 @@ import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
 import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import io.github.loadup.payment.client.query.PaymentCaptureLinesQuery;
 
+/**
+ * Reconciliation source capture operations; a capture is frozen once sealed or blocked.
+ */
 public interface PaymentCaptureFacade {
     PaymentCaptureDTO create(PaymentCaptureCreateCommand command);
 

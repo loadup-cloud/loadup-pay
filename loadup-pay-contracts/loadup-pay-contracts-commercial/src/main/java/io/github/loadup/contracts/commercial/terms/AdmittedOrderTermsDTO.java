@@ -24,6 +24,24 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Admission identity bundled with the compiled terms it produced.
+ *
+ * <p>Payment acceptance treats this record as the trusted input for one admitted order; the
+ * hashes identify the exact commercial snapshot and compiled terms revision.
+ *
+ * @param admissionId admission record id
+ * @param orderId admitted order id
+ * @param payeeMerchantId payee merchant that owns the order
+ * @param orderAmountMinor order amount in CNY minor units
+ * @param currency currency code; only {@code CNY} is accepted
+ * @param contractId commercial contract id
+ * @param revision contract revision
+ * @param generation contract generation
+ * @param snapshotHash hash of the commercial snapshot
+ * @param compiledTermsHash SHA-256 of the compiled terms
+ * @param terms compiled acquiring terms
+ */
 public record AdmittedOrderTermsDTO(
         @Schema(description = "Admission id") @NotBlank @Size(max = 64) String admissionId,
 

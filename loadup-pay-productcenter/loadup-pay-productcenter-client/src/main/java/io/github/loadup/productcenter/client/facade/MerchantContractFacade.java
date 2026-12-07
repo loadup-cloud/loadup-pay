@@ -21,6 +21,7 @@ import io.github.loadup.productcenter.client.command.ContractStatusCommand;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 
+/** Merchant contract lifecycle: preview, sign, inspect and change status. */
 public interface MerchantContractFacade {
     MerchantContractDTO preview(ContractSignCommand command, String actor);
 

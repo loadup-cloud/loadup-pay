@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted payment aggregate root for one order allocation. */
 @Table("payment_order")
 public class PaymentOrderDO extends BaseDO {
     private String orderId;

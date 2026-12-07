@@ -20,6 +20,20 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * Operational snapshot of one acquiring-owned native recovery task.
+ *
+ * @param kind acquiring recovery task kind
+ * @param subjectId original payment or order id
+ * @param generation original business generation
+ * @param nativeTaskId native task id
+ * @param nativeStatus native task state
+ * @param attempts observed native attempts
+ * @param maxAttempts native attempts allowed per retry cycle
+ * @param nextExecuteAt observed native next execution time; use as the retry precondition
+ * @param businessCurrent whether this generation still has acquiring work
+ * @param retryable whether the task is failed and due; this snapshot can change
+ */
 public record AcquireRecoveryTaskDTO(
         @Schema(description = "Acquiring recovery task kind")
         AcquireRecoveryKind kind,

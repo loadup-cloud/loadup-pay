@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Admission state of a merchant contract. */
 public enum ContractAdmissionState {
     ACTIVE,
     SUSPENDED,

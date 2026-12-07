@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Publication status of a catalog entry. */
 public enum CatalogStatus {
     DRAFT,
     PUBLISHED,

@@ -18,6 +18,11 @@ package io.github.loadup.contracts.payment;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/**
+ * Action payload instructing the cashier to wait before polling again.
+ *
+ * @param recommendedPollAfterMillis recommended delay before the next status poll, in milliseconds
+ */
 public record WaitActionDTO(
         @Schema(description = "Recommended poll after millis")
         long recommendedPollAfterMillis) implements PaymentActionDataDTO {

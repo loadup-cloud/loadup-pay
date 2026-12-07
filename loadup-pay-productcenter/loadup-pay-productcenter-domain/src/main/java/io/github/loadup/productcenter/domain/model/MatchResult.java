@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.domain.model;
 
+/** Result of matching a policy condition. */
 public enum MatchResult {
     MATCH,
     NO_MATCH,

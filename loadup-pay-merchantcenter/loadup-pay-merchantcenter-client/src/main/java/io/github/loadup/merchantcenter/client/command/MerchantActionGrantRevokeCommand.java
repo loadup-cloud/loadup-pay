@@ -21,6 +21,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Revokes a merchant action grant.
+ *
+ * @param id grant id
+ * @param requestKey idempotency key
+ * @param expectedVersion expected grant version
+ */
 public record MerchantActionGrantRevokeCommand(
         @Schema(description = "Resource id") @NotBlank @Size(max = 64) String id,
 

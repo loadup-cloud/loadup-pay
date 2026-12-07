@@ -20,6 +20,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Immutable WeChat Pay channel account identity.
+ *
+ * @param appId direct merchant appid or provider sp_appid
+ * @param merchantId direct mchid or provider sp_mchid
+ * @param subAppId provider sub_appid, when using the sub-merchant application
+ * @param subMerchantId provider sub_mchid; absent in direct mode
+ */
 public record WechatAccountIdentityDTO(
         @Schema(description = "Direct merchant appid or provider sp_appid") @NotBlank @Size(max = 32) String appId,
 

@@ -22,6 +22,7 @@ import io.github.loadup.payment.infrastructure.model.UnknownRecoveryProjection;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps recovery projection rows to unknown recovery entries. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface UnknownRecoveryStorageConverter {
     @Mapping(target = "kind", source = "kind")

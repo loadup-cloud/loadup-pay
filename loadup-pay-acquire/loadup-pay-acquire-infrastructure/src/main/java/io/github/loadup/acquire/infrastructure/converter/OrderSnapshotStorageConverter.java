@@ -21,6 +21,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps contract snapshot rows to order snapshots. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface OrderSnapshotStorageConverter {
     @Mapping(target = "orderId", source = "id")

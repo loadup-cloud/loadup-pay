@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Audited operations endpoints for acquiring recovery tasks. */
 @RestController
 @RequestMapping("/api/acquire/operations/recovery/tasks")
 @Tag(name = "Audited acquiring recovery operations")

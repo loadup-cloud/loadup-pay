@@ -21,6 +21,7 @@ import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 
+/** Port for delivering payment, refund and refund summary projections to the realtime service. */
 public interface PaymentRealtimeClient {
     ProjectionAckDTO apply(EventEnvelope<PaymentSnapshotEventDTO> event);
 

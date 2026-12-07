@@ -21,6 +21,7 @@ import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Encodes and decodes Alipay H5 channel actions. */
 public final class AlipayH5ActionCodec implements ChannelActionTypeCodec<AlipayH5ChannelAction> {
     private final JsonMapper json;
 

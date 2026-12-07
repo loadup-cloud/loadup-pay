@@ -41,6 +41,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the limit settlement gateway. */
 @Repository
 public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
     private final JdbcClient queries;

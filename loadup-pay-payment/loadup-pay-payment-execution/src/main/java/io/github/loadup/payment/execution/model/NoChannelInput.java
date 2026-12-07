@@ -17,6 +17,7 @@ package io.github.loadup.payment.execution.model;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/** Prepared payment input that carries no channel-specific data. */
 public record NoChannelInput() implements ChannelPaymentInput {
     @Override
     public String toString() {

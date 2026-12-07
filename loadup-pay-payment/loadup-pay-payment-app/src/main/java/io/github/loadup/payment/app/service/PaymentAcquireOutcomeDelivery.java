@@ -23,6 +23,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
 import org.springframework.stereotype.Component;
 
+/** Delivers payment outcomes to the acquire service. */
 @Component
 public class PaymentAcquireOutcomeDelivery {
     private final PaymentOutcomeDeliverySupport support;

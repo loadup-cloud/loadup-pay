@@ -61,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
+/** Implements limit reservation execution and execution permit issuance. */
 @Service
 public class LimitExecutionService implements LimitExecutionFacade {
     private final LimitTransactions transactions;

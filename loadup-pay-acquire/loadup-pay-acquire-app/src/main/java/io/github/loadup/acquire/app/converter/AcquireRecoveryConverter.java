@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps stored recovery state into acquire recovery inspection results. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface AcquireRecoveryConverter {
     @Mapping(target = "nativeTaskId", source = "task.id")

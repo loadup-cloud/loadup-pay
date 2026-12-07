@@ -57,6 +57,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** MyBatis-backed implementation of the refund gateway. */
 @Repository
 public class RefundGatewayImpl implements RefundGateway {
     private static final String REQUEST_COLUMNS =

@@ -22,6 +22,19 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
+/**
+ * Order validity and extension terms.
+ *
+ * <p>{@code maxWaitSeconds} must be at least {@code waitSeconds}, and an extension allowance must
+ * have a positive limit.
+ *
+ * @param waitSeconds initial payment wait in seconds
+ * @param maxWaitSeconds maximum wait after extensions, at least {@code waitSeconds}
+ * @param unpaidAction action taken when the order remains unpaid at the deadline
+ * @param extensionAllowed whether the wait may be extended
+ * @param extensionMaxSeconds maximum extension in seconds; positive when allowed, zero otherwise
+ * @param sessionSeconds cashier session length in seconds
+ */
 public record OrderTermsDTO(
         @Schema(description = "Wait seconds") @Positive long waitSeconds,
         @Schema(description = "Max wait seconds") @Positive long maxWaitSeconds,

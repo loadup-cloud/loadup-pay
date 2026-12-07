@@ -23,6 +23,27 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Immutable admission decision shared with the payment side of the order flow.
+ *
+ * <p>An admitted order carries the compiled acquiring terms and the hashes that identify the
+ * commercial snapshot they were derived from. Timestamps are normalized to the business zone.
+ *
+ * @param admissionId stable admission record id
+ * @param orderId admitted order id
+ * @param payeeMerchantId payee merchant that owns the order
+ * @param decision current admission state
+ * @param reasonCode machine-readable reason associated with the decision
+ * @param requestDigest digest of the admission request used for idempotent replay
+ * @param contractId commercial contract used to compile the terms
+ * @param revision contract revision used to compile the terms
+ * @param generation contract generation used to compile the terms
+ * @param snapshotHash hash of the commercial snapshot the terms were compiled from
+ * @param compiledTermsHash hash of the compiled terms
+ * @param admittedAt admission timestamp in the business zone
+ * @param materializeBefore deadline for materializing the order, in the business zone
+ * @param terms compiled acquiring terms offered to the admitted order
+ */
 public record OrderAdmissionDTO(
         @Schema(description = "Admission id") @Size(max = 64) String admissionId,
 

@@ -22,6 +22,7 @@ import io.github.loadup.payment.infrastructure.dataobject.RoutingProfileDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps routing profile rows to and from their domain representation. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RoutingProfileStorageConverter {
     @Mapping(target = "spec", source = "spec")

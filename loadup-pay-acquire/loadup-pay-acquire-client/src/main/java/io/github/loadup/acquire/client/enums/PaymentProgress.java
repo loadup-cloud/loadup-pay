@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.client.enums;
 
+/** Monetary progress of an acquiring order. */
 public enum PaymentProgress {
     UNPAID,
     PARTIAL,

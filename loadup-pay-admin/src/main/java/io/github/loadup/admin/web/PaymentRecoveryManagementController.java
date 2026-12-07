@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Payment recovery task management endpoints. */
 @RestController
 @RequestMapping("/api/admin/payment/recovery/tasks")
 @Tag(name = "Payment recovery management")

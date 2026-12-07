@@ -18,6 +18,7 @@ package io.github.loadup.acquire.client.facade;
 import io.github.loadup.acquire.client.command.AcquireOrderExtendCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
 
+/** Extends an order's payable deadline under the frozen policy limits. */
 public interface AcquireOrderExtensionFacade {
     AcquireOrderDTO extend(AcquireOrderExtendCommand command);
 }

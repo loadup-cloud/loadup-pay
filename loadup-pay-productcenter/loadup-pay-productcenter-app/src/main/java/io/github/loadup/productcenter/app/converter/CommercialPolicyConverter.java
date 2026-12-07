@@ -36,6 +36,7 @@ import io.github.loadup.productcenter.domain.policy.ValidatedCommercialPolicy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps validated commercial policies to activation commands and client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CommercialPolicyConverter {
     @Mapping(target = "schemaVersion", constant = "1")

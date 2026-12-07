@@ -23,6 +23,16 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 
+/**
+ * Intent to pay part or all of an order allocation.
+ *
+ * @param allocationId allocation id
+ * @param paymentId payment id
+ * @param actorScope caller actor scope
+ * @param actionKey caller action key
+ * @param requestDigest digest of the payment request
+ * @param amount payment amount
+ */
 public record PaymentIntent(
         String allocationId,
         String paymentId,

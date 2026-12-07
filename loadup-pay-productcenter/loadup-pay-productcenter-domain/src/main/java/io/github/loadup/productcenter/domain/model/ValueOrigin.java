@@ -18,6 +18,13 @@ package io.github.loadup.productcenter.domain.model;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Objects;
 
+/**
+ * Layer and source that produced a resolved configuration value.
+ *
+ * @param layer configuration layer that supplied the value
+ * @param sourceCode code of the supplying source
+ * @param sourceVersion version of the supplying source
+ */
 public record ValueOrigin(ConfigurationLayer layer, String sourceCode, int sourceVersion) {
     public ValueOrigin {
         Objects.requireNonNull(layer, "layer");

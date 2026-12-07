@@ -19,6 +19,7 @@ import io.github.loadup.acquire.domain.model.MerchantNotificationWakeReceipt;
 import io.github.loadup.commons.domain.PageResult;
 import java.util.Optional;
 
+/** Persistence port for merchant notification wakes. */
 public interface MerchantNotificationWakeGateway {
     Optional<MerchantNotificationWakeReceipt> find(String callerScopeHash, String requestKey);
 

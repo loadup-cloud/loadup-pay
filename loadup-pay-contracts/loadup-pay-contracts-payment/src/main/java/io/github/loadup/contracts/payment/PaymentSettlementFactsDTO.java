@@ -22,6 +22,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Facts required to settle a payment against a merchant limit operation.
+ *
+ * @param payment authoritative payment snapshot
+ * @param limitOperationId original merchant limit operation id
+ * @param payeeMerchantId collecting merchant id
+ * @param executionFenced whether the persistent single-payment execution gate is fenced
+ */
 public record PaymentSettlementFactsDTO(
         @Schema(description = "Authoritative payment snapshot") @NotNull @Valid PaymentExecutionDTO payment,
 

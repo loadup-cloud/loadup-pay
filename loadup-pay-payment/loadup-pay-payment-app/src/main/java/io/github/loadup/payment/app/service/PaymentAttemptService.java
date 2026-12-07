@@ -40,6 +40,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service for starting and transitioning payment attempts. */
 @Service
 public class PaymentAttemptService implements PaymentAttemptFacade {
     private final PaymentActorProvider actors;

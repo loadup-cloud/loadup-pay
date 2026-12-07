@@ -20,6 +20,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted limit refund receipt. */
 @Table("limit_refund_receipt")
 public class LimitRefundReceiptDO extends BaseDO {
     private String callerServiceId;

@@ -21,6 +21,7 @@ import io.github.loadup.productcenter.domain.model.ContractRevisionRecord;
 import io.github.loadup.productcenter.domain.model.ContractStatus;
 import java.util.Optional;
 
+/** Persistence port for merchant contracts and their revisions. */
 public interface MerchantContractGateway {
     Optional<ContractRecord> find(String id);
 

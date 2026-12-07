@@ -17,6 +17,13 @@ package io.github.loadup.merchantcenter.client.dto;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Minimal persisted merchant facts checked before a write.
+ *
+ * @param id merchant id
+ * @param active whether the merchant is active
+ * @param version merchant row version
+ */
 public record MerchantPersistenceFacts(String id, boolean active, long version) {
     @Override
     public String toString() {

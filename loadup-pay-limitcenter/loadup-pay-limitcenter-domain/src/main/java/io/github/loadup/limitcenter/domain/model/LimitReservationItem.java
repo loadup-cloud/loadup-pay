@@ -28,6 +28,16 @@ import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import java.util.Objects;
 
+/**
+ * Reservation amounts allocated to one limit bucket.
+ *
+ * @param id item id
+ * @param reservationId reservation id
+ * @param bucket bucket the amounts apply to
+ * @param reserved amount reserved
+ * @param consumed amount consumed
+ * @param restored amount restored
+ */
 public record LimitReservationItem(
         String id, String reservationId, LimitBucketKey bucket, long reserved, long consumed, long restored) {
     public LimitReservationItem {

@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Compiles a sales plan draft into a published sales plan version. */
 public final class SalesPlanCompiler {
     private final ConfigurationResolver resolver = new ConfigurationResolver();
 

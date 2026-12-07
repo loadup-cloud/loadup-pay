@@ -22,6 +22,12 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Objects;
 
+/**
+ * Typed policy value.
+ *
+ * @param type value type
+ * @param value serialized value
+ */
 public record TypedValue(ValueType type, String value) {
     public TypedValue {
         Objects.requireNonNull(type, "value type");

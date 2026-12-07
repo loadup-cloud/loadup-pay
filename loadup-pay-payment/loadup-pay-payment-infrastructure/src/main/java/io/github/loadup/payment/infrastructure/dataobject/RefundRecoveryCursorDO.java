@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted recovery cursor that paces refund recovery scans. */
 public class RefundRecoveryCursorDO extends BaseDO {
     private Long generation;
     private LocalDateTime dueAt;

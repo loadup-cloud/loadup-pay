@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for publishing and reading trusted routing profiles. */
 @RestController
 @RequestMapping("/api/payment/routing-profiles")
 @Tag(name = "Trusted immutable routing profiles")

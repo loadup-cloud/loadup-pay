@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted channel receipt that records one refund push notification. */
 public class RefundChannelReceiptDO extends BaseDO {
     private String refundId;
     private String source;

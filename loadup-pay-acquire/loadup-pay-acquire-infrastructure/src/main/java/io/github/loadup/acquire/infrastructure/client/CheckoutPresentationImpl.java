@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
+/** Builds checkout page presentations for acquire orders. */
 @Component
 public class CheckoutPresentationImpl implements CheckoutPresentation {
     private final CheckoutProperties properties;

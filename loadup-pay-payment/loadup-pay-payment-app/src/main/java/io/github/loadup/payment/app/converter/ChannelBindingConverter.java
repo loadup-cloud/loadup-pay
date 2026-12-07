@@ -33,6 +33,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps channel identities, binding revisions and change receipts to their client types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface ChannelBindingConverter {
     AlipayAccountIdentity toIdentity(AlipayAccountIdentityDTO value);

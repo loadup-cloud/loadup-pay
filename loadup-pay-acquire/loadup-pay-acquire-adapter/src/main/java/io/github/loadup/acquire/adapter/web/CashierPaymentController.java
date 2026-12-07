@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Cashier checkout capability payment endpoints. */
 @RestController
 @RequestMapping("/api/cashier/payments")
 @Tag(name = "Checkout capability payments")

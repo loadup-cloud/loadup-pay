@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for merchant eligibility checks.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface CustomerHttpService {
     String AUTHORIZE_PATH = "/api/internal/v1/merchantcenter/eligibility/authorize";

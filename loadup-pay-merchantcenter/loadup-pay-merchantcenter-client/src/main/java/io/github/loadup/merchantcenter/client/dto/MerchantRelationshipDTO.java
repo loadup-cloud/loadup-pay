@@ -23,6 +23,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
+/**
+ * Parent-child relationship between two merchants.
+ *
+ * @param id relationship id
+ * @param parentMerchantId parent merchant id
+ * @param childMerchantId child merchant id
+ * @param state lifecycle state
+ * @param validFrom validity start in the business zone
+ * @param validTo validity end in the business zone
+ * @param version relationship version
+ */
 public record MerchantRelationshipDTO(
         @Schema(description = "Id") @Size(max = 64) String id,
 

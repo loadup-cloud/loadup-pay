@@ -24,6 +24,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps policy publications to publication query DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PolicyPublicationConverter {
     @Mapping(target = "publicationId", source = "value.id")

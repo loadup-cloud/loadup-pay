@@ -21,6 +21,7 @@ import io.github.loadup.productcenter.infrastructure.dataobject.ContractLimitPub
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps policy publication rows to and from domain models. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PolicyPublicationStorageConverter {
     // A domain transition, falsely detected as a fluent setter by MapStruct 1.6.

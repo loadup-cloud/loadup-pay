@@ -34,6 +34,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Serializes and deserializes contract snapshots and catalog content. */
 @Component
 public class ContractCodec {
     private final JsonMapper mapper;

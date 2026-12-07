@@ -33,6 +33,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+/** JDBC-backed implementation of the current contract gateway. */
 @Repository
 public class CurrentContractGatewayImpl implements CurrentContractGateway {
     private final JdbcClient queries;

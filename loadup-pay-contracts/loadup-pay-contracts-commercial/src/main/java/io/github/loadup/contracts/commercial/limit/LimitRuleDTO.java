@@ -26,6 +26,19 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * One limit rule inside a policy revision.
+ *
+ * @param ruleScopeId scope the rule applies to
+ * @param merchantId merchant the rule applies to
+ * @param metric aggregated metric
+ * @param currency currency code; only {@code CNY} is accepted
+ * @param window aggregation window
+ * @param weekStart first day of the week for {@link LimitWindowType#WEEK} windows, 1 through 7
+ * @param threshold maximum allowed metric value within the window
+ * @param enforcementEnabled whether requests exceeding the threshold are rejected
+ * @param meteringEnabled whether usage is recorded; must be {@code true}
+ */
 public record LimitRuleDTO(
         @Schema(description = "Rule scope id") @Size(max = 64) @NotBlank String ruleScopeId,
 

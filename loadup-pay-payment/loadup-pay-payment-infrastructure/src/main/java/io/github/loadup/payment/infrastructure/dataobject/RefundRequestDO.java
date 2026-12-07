@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant refund request with its allocation plan progress. */
 @Table("refund_request")
 public class RefundRequestDO extends BaseDO {
     private String orderId;

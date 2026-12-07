@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one merchant notification wake. */
 public class MerchantNotificationWakeReceiptDO extends BaseDO {
     private String deliveryId;
     private String eventId;

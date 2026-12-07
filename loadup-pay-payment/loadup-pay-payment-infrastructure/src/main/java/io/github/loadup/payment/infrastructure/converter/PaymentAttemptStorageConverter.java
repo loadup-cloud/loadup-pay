@@ -25,6 +25,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment attempt rows to attempts, risk decisions and transition patches. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentAttemptStorageConverter {
     @Mapping(target = "binding", source = "binding")

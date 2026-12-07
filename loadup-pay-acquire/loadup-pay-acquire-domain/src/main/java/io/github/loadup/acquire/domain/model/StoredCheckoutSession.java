@@ -25,6 +25,22 @@ import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Checkout session as stored, including its hashed page token.
+ *
+ * @param session checkout session aggregate
+ * @param payeeMerchantId payee merchant id
+ * @param requestKey idempotency key of the session request
+ * @param requestDigest digest of the session request
+ * @param tokenHash hash of the page token
+ * @param tokenNonce nonce used when hashing the token
+ * @param tokenKeyRef reference of the token signing key
+ * @param tokenKeyVersion version of the token signing key
+ * @param allowedOrigin origin allowed to present the session
+ * @param scope order scope the session is bound to
+ * @param revokedAt revocation time in the business zone
+ * @param rowVersion row version for optimistic concurrency
+ */
 public record StoredCheckoutSession(
         CheckoutSession session,
         String payeeMerchantId,

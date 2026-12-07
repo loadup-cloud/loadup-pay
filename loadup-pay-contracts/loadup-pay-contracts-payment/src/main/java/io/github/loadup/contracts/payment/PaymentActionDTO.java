@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.time.OffsetDateTime;
 
+/**
+ * Cashier action returned with a payment execution.
+ *
+ * @param type action the cashier must perform
+ * @param expiresAt action expiry in the business zone, or {@code null} when it does not expire
+ * @param data action-specific payload matching {@code type}; hidden from diagnostics
+ */
 public record PaymentActionDTO(
         @Schema(description = "Type") PaymentActionType type,
         @Schema(description = "Expires at") OffsetDateTime expiresAt,

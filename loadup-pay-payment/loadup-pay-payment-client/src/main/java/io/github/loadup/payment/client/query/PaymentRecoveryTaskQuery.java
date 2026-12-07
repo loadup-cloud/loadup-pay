@@ -23,6 +23,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Identifies one recovery task by kind, subject and generation.
+ *
+ * @param kind allow-listed recovery task kind
+ * @param subjectId payment id, child refund id, or native task id for delivery recovery
+ * @param generation original recovery generation, beginning at zero
+ */
 public record PaymentRecoveryTaskQuery(
         @Schema(description = "Allow-listed payment recovery task kind") @NotNull PaymentRecoveryKind kind,
 

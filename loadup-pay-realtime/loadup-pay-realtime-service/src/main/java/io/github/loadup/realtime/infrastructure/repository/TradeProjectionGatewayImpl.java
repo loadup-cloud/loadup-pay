@@ -55,6 +55,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the trade projection and query gateways. */
 @Repository
 public class TradeProjectionGatewayImpl implements TradeProjectionGateway, TradeQueryGateway {
     private static final String ORDER_COLUMNS = "id, created_at, updated_at, order_id, payee_merchant_id, "

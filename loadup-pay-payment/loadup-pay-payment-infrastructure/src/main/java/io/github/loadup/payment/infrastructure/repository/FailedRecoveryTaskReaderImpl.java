@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the failed recovery task reader. */
 @Repository
 public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
     private static final String QUERY = """

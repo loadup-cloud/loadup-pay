@@ -58,6 +58,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Implements merchant relationship management and merchant eligibility checks. */
 @Service
 @Transactional(isolation = Isolation.READ_COMMITTED)
 public class CustomerService implements MerchantAuthorizationFacade, MerchantEligibilityFacade {

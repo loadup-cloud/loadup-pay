@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.domain.gateway;
 import io.github.loadup.productcenter.domain.model.PolicyPublication;
 import java.util.Optional;
 
+/** Persistence port for policy publications. */
 public interface PolicyPublicationGateway {
     Optional<PolicyPublication> findById(String id);
 

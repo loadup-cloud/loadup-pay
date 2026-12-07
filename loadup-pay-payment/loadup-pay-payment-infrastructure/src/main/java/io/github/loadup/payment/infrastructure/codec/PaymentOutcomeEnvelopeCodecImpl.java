@@ -26,6 +26,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for payment outcome envelopes. */
 @Component
 public class PaymentOutcomeEnvelopeCodecImpl implements PaymentOutcomeEnvelopeCodec {
     private final JsonMapper mapper;

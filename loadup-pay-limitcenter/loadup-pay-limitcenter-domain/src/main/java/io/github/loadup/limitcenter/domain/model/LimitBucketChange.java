@@ -21,6 +21,14 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Objects;
 
+/**
+ * Requested change to a limit bucket during reservation.
+ *
+ * @param key bucket key
+ * @param requested amount to reserve
+ * @param threshold rule threshold applied to the bucket
+ * @param enforce whether the threshold blocks the reservation
+ */
 public record LimitBucketChange(LimitBucketKey key, long requested, long threshold, boolean enforce) {
     public LimitBucketChange {
         Objects.requireNonNull(key);

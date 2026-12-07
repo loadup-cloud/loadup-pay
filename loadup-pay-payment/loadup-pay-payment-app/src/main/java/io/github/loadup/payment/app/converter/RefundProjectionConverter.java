@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Builds refund projection, merchant and summary events from refund facts. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundProjectionConverter {
     @Mapping(target = "amountMinor", source = "amount.cent")

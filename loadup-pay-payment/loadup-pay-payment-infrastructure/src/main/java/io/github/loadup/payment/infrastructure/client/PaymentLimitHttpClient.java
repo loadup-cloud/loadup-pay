@@ -44,6 +44,7 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** HTTP implementation of limit execution, settlement and refund restoration. */
 @Component
 public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement, RefundLimitRestoration {
     private final LimitCenterHttpService limitCenterHttp;

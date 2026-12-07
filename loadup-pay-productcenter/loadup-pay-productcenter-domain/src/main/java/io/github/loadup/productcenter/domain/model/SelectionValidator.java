@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Validates a product selection against a sales plan version. */
 final class SelectionValidator {
     private SelectionValidator() {}
 

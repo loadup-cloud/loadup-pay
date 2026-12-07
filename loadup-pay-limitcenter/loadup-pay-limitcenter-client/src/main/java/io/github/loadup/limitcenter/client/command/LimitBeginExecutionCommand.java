@@ -20,6 +20,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Requests an execution permit for one attempt of a reserved operation.
+ *
+ * @param operationId operation id
+ * @param attemptId attempt id receiving the permit
+ * @param requestKey idempotency key
+ * @param previousAttemptEvidenceId verified previous attempt evidence; absent for the first attempt
+ */
 public record LimitBeginExecutionCommand(
         @Schema(description = "Operation id") @NotBlank @Size(max = 64) String operationId,
 

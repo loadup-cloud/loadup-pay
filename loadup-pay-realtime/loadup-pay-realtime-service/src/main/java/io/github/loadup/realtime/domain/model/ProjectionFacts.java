@@ -18,6 +18,7 @@ package io.github.loadup.realtime.domain.model;
 import java.util.Objects;
 import java.util.Set;
 
+/** Checks whether two order projections are compatible for advancement. */
 public final class ProjectionFacts {
     private ProjectionFacts() {}
 

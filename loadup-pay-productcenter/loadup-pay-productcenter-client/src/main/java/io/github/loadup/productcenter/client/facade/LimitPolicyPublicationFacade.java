@@ -20,6 +20,7 @@ import io.github.loadup.productcenter.client.command.LimitPolicyPublishCommand;
 import io.github.loadup.productcenter.client.command.LimitPolicyReplayCommand;
 import io.github.loadup.productcenter.client.dto.LimitPolicyPublicationDTO;
 
+/** Publication of contract limit policies to the limit center, including replay of failed deliveries. */
 public interface LimitPolicyPublicationFacade {
     LimitPolicyPublicationDTO publish(LimitPolicyPublishCommand command);
 

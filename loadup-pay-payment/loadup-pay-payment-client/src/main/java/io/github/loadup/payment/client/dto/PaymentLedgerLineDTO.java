@@ -25,6 +25,22 @@ import io.github.loadup.payment.client.enums.PaymentLedgerStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
+/**
+ * One immutable line from a source-owned capture; gross payments and refunds stay separate.
+ *
+ * @param ordinal immutable one-based contiguous source ordinal
+ * @param kind entry kind
+ * @param channelTransactionNo original channel transaction number; hidden from diagnostics
+ * @param channelRefundNo original merchant child-refund request number; refunds only
+ * @param merchantPaymentNo original channel merchant-payment request number
+ * @param amountMinor positive gross amount in CNY minor units
+ * @param currency currency code
+ * @param status observed local financial state; payments require {@code SUCCEEDED}
+ * @param sourceAt payment success or channel refund acceptance instant
+ * @param sourceId original payment or child-refund id
+ * @param evidenceId winning payment receipt or first refund acceptance receipt
+ * @param sourceVersion financial row version observed in the source read snapshot
+ */
 @Schema(description = "One immutable line from a source-owned capture; gross payments and refunds stay separate")
 public record PaymentLedgerLineDTO(
         @Schema(description = "Immutable one-based contiguous source ordinal")

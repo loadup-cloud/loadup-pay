@@ -15,6 +15,7 @@
  */
 package io.github.loadup.limitcenter.domain.model;
 
+/** State of the operation gate that fences settlement. */
 public enum GateState {
     INIT,
     OPEN,

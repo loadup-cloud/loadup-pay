@@ -18,6 +18,7 @@ package io.github.loadup.acquire.domain.gateway;
 import io.github.loadup.acquire.domain.model.PaymentEventReceipt;
 import java.util.Optional;
 
+/** Persistence port for payment event receipts. */
 public interface PaymentEventReceiptGateway {
     Optional<PaymentEventReceipt> find(String deliveryId);
 

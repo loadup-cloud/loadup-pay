@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment attempt models to and from their DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentAttemptConverter {
     @Mapping(target = "attempt", source = "attempt")

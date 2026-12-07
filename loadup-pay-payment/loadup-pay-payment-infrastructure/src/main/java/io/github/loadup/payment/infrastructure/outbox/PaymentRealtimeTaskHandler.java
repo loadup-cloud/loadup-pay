@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.PaymentRealtimeDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers payment projections to the realtime service. */
 @Component
 public class PaymentRealtimeTaskHandler implements TaskHandler {
     private final PaymentRealtimeDelivery delivery;

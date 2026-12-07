@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted adjustment applied to an order fee. */
 public class FeeAdjustmentDO extends BaseDO {
     private String orderId;
     private String feeId;

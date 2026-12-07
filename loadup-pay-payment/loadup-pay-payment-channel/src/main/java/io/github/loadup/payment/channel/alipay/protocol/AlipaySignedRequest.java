@@ -22,6 +22,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * Signed Alipay request.
+ *
+ * @param method Alipay API method
+ * @param parameters signed request parameters
+ */
 public record AlipaySignedRequest(
         AlipayMethod method, @DiagnosticHidden Map<String, String> parameters) {
     public AlipaySignedRequest {

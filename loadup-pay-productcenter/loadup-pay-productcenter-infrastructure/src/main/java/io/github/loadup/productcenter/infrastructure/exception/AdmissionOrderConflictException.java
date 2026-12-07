@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.infrastructure.exception;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 
+/** Signals an admission idempotency conflict. */
 public final class AdmissionOrderConflictException extends CommonException {
     public AdmissionOrderConflictException() {
         super(ProductResultCodeEnum.IDEMPOTENCY_CONFLICT);

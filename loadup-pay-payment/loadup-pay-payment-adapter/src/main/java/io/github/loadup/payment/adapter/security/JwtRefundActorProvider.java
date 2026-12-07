@@ -31,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/** Resolves the refund actor from the authenticated JWT. */
 @Component
 public class JwtRefundActorProvider implements RefundActorProvider {
 

@@ -15,7 +15,10 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+/** Whether a refund restores consumed payment-count usage. */
 public enum RefundCountRestorePolicy {
+    /** The payment count stays consumed. */
     NO_RESTORE,
+    /** The count is restored once, when the payment has been fully refunded. */
     FULL_PAYMENT_REFUNDED_ONCE
 }

@@ -19,6 +19,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Close fence state of an order's payment children.
+ *
+ * @param orderId order id
+ * @param closeEpoch close epoch the children are fenced at
+ * @param fenced whether the close fence was installed
+ * @param allChildrenConverged whether every child reached a terminal state
+ * @param unknownCount number of children whose state could not be resolved
+ */
 public record ParentFenceDTO(
         @Schema(description = "Order id") @Size(max = 64) String orderId,
         @Schema(description = "Close epoch") long closeEpoch,

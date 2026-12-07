@@ -19,6 +19,7 @@ import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelStatementRequest;
 import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 
+/** Port for reading and verifying channel statements. */
 public interface PaymentStatementGateway {
     VerifiedChannelStatement download(ChannelBindingRevision binding, ChannelStatementRequest request);
 }

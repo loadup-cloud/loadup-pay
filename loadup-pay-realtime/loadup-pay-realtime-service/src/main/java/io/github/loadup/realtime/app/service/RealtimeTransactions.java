@@ -33,6 +33,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Runs realtime reads and writes in dedicated transactions. */
 @Component
 public class RealtimeTransactions {
     private final TransactionTemplate writes;

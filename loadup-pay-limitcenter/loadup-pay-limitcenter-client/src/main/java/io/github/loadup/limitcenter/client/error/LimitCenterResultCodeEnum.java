@@ -18,6 +18,7 @@ package io.github.loadup.limitcenter.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes returned by limit center client facades and HTTP services. */
 public enum LimitCenterResultCodeEnum implements ResultCode {
     ACTION_FORBIDDEN("LIMIT_ACTION_FORBIDDEN", "Service invocation is not permitted"),
     NOT_FOUND("LIMIT_NOT_FOUND", "Limit operation was not found"),

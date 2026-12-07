@@ -19,6 +19,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+/** Verifies that realtime business runs behind the JWT resource server and a dedicated schema. */
 @Component
 public class RealtimeSecurityConfiguration implements InitializingBean {
     private final Environment environment;

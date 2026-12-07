@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.domain.model;
 
+/** Risk decision type: default allow, explicit allow or deny. */
 public enum RiskDecisionType {
     DEFAULT_ALLOW,
     ALLOW,

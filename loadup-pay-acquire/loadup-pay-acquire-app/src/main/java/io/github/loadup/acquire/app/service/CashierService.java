@@ -41,6 +41,7 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Implements cashier-facing session, summary and payment operations. */
 @Service
 public class CashierService implements CashierFacade {
     private final CashierActorProvider actors;

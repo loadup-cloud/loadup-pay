@@ -23,6 +23,7 @@ import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Extracts the channel identity of a refund from its persisted row. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundCallbackStorageConverter {
     @Mapping(target = "paymentId", source = "paymentId")

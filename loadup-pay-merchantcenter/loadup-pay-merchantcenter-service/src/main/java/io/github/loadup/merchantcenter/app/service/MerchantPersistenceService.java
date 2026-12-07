@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Implements transactional merchant persistence fact lookups. */
 @Service
 public class MerchantPersistenceService implements MerchantPersistenceFacade {
     private final MerchantGateway gateway;

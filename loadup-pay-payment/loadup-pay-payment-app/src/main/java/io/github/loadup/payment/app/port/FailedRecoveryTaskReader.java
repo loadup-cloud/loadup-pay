@@ -20,6 +20,7 @@ import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Locks and pages failed recovery task deliveries. */
 public interface FailedRecoveryTaskReader {
     /** Locks only an allow-listed original financial delivery task, on the business transaction. */
     boolean lockDelivery(PaymentRecoveryKind kind, String nativeTaskId);

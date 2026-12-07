@@ -36,6 +36,7 @@ import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+/** Application service serving verified refund settlement facts. */
 @Service
 public class RefundSettlementFactsService implements RefundSettlementFactsFacade {
     private final PaymentActorProvider actors;

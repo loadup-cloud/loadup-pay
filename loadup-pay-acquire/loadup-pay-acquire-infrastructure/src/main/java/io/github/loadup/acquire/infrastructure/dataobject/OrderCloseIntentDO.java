@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted intent to close an acquire order. */
 public class OrderCloseIntentDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

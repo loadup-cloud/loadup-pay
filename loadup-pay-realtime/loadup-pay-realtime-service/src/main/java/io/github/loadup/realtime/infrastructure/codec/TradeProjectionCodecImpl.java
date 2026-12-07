@@ -40,6 +40,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
+/** JSON codec for trade projections. */
 @Component
 public class TradeProjectionCodecImpl implements TradeProjectionCodec {
     private final JsonMapper mapper;

@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted receipt for one checkout session revocation. */
 public class CheckoutSessionRevocationReceiptDO extends BaseDO {
     private String sessionId;
     private String orderId;

@@ -15,8 +15,12 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** Payment interaction method supported by a channel. */
 public enum PaymentMethod {
+    /** Payment code presented by the payer. */
     PAYMENT_CODE,
+    /** In-app JavaScript bridge invocation. */
     JSAPI,
+    /** Mobile web page flow. */
     H5
 }

@@ -32,6 +32,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment receipt, claim and anomaly rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentResultStorageConverter {
     @BeanMapping(ignoreByDefault = true)

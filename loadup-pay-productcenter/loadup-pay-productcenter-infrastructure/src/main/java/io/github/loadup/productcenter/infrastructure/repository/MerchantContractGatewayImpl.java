@@ -39,6 +39,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** JDBC-backed implementation of the merchant contract gateway. */
 @Repository
 public class MerchantContractGatewayImpl implements MerchantContractGateway {
     private final JdbcClient queries;

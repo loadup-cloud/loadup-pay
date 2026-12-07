@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Service identity used when calling the realtime service.
+ *
+ * @param serviceId configured service id
+ * @param audience token audience expected by the realtime service
+ */
 public record AcquireRealtimeProperties(
         @NotBlank String serviceId, @NotBlank String audience) {
     public AcquireRealtimeProperties {

@@ -28,6 +28,20 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/**
+ * Command that activates one immutable revision of a merchant limit policy.
+ *
+ * <p>The rule list is a complete replacement for the revision, not a patch; {@code policyHash}
+ * must be computed over exactly this command with {@code LimitPolicyHash}.
+ *
+ * @param policyId stable policy identifier
+ * @param policyVersion consecutive revision number, starting at 1
+ * @param policyHash canonical SHA-256 of the policy computed by {@code LimitPolicyHash}
+ * @param payeeMerchantId payee merchant that owns the policy
+ * @param refundAmountRestore amount restoration policy applied to future refunds
+ * @param refundCountRestore count restoration policy applied to future refunds
+ * @param rules complete rule set for this revision, at most 64 entries
+ */
 public record LimitPolicyActivateCommand(
         @Schema(description = "Stable policy identifier") @NotBlank @Size(max = 64) String policyId,
 

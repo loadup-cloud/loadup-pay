@@ -26,6 +26,19 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.util.Objects;
 
+/**
+ * Allocation of order amount held for one payment.
+ *
+ * @param id allocation id
+ * @param orderId order id
+ * @param paymentId payment id
+ * @param actorScope caller actor scope
+ * @param actionKey caller action key
+ * @param requestDigest digest of the allocation request
+ * @param amount allocated amount
+ * @param state allocation state
+ * @param paymentSourceVersion source version of the payment allocation was based on
+ */
 public record OrderPaymentAllocation(
         String id,
         String orderId,

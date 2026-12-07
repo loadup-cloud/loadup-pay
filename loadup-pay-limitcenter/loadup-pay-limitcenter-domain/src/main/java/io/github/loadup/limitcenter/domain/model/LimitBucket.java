@@ -23,6 +23,14 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Objects;
 
+/**
+ * Usage and hold counters for one limit bucket.
+ *
+ * @param key bucket key
+ * @param used consumed amount
+ * @param held currently held amount
+ * @param version optimistic-lock version
+ */
 public record LimitBucket(LimitBucketKey key, long used, long held, long version) {
     public LimitBucket {
         Objects.requireNonNull(key);

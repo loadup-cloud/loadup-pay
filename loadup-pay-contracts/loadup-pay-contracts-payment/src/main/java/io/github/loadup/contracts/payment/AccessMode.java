@@ -15,7 +15,10 @@
  */
 package io.github.loadup.contracts.payment;
 
+/** How a merchant accesses a payment channel. */
 public enum AccessMode {
+    /** The merchant is connected to the channel directly. */
     DIRECT,
+    /** Payments are routed through a service provider. */
     SERVICE_PROVIDER
 }

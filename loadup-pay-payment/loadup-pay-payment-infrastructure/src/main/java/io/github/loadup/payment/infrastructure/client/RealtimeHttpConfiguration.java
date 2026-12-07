@@ -22,6 +22,7 @@ import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configures the HTTP client used to reach the realtime service. */
 @Configuration(proxyBeanMethods = false)
 public class RealtimeHttpConfiguration {
     @Bean

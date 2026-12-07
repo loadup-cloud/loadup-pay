@@ -18,6 +18,7 @@ package io.github.loadup.acquire.client.facade;
 import io.github.loadup.acquire.client.command.AcquireOrderCloseCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
 
+/** Durable order closure; native tasks keep converging in the background. */
 public interface AcquireOrderClosureFacade {
     /**
      * Persist closure and drive a bounded batch; native tasks continue CLOSING in the background. A

@@ -25,6 +25,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for order admission lookups.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface ProductHttpService {
     String AUTHORIZE_PATH = "/api/internal/v1/productcenter/admissions/authorize";

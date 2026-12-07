@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.PaymentRiskOutcomeDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers payment risk outcomes. */
 @Component
 public class PaymentRiskOutcomeTaskHandler implements TaskHandler {
     private final PaymentRiskOutcomeDelivery delivery;

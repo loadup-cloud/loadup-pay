@@ -24,6 +24,18 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 
+/**
+ * Filter for paging merchant notifications.
+ *
+ * @param payeeMerchantId payee merchant id
+ * @param orderId order id filter
+ * @param eventId merchant event id filter
+ * @param state notification state filter
+ * @param occurredFrom occurred lower bound in the business zone
+ * @param occurredTo occurred upper bound in the business zone
+ * @param page one-based page number
+ * @param size page size
+ */
 public record MerchantNotificationFilter(
         String payeeMerchantId,
         String orderId,

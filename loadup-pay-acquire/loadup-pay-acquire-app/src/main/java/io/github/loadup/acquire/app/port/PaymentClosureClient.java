@@ -21,6 +21,7 @@ import io.github.loadup.payment.client.command.ParentPaymentFenceCommand;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 
+/** Outbound client that fences and closes payments. */
 public interface PaymentClosureClient {
     ParentFenceDTO fenceParent(ParentPaymentFenceCommand command);
 

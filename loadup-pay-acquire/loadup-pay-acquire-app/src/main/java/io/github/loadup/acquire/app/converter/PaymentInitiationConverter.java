@@ -35,6 +35,7 @@ import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps payment initiation commands and stored allocations to acceptance requests. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentInitiationConverter {
     @Mapping(target = "interaction", ignore = true)

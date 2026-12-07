@@ -18,6 +18,7 @@ package io.github.loadup.merchantcenter.client.error;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Failure codes for merchant eligibility and authorization. */
 public enum CustomerResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("CUSTOMER_INVALID_ARGUMENT", "Invalid argument"),
     CONFLICT("CUSTOMER_CONFLICT", "Resource version conflicts"),

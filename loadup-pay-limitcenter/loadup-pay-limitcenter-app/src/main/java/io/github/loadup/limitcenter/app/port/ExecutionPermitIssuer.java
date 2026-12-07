@@ -17,6 +17,7 @@ package io.github.loadup.limitcenter.app.port;
 
 import io.github.loadup.limitcenter.domain.model.StoredLimitReservation;
 
+/** Issues signed execution permits for reserved limit operations. */
 public interface ExecutionPermitIssuer {
     String activeKeyId();
 

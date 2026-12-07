@@ -21,6 +21,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+/**
+ * Refund eligibility and allocation terms.
+ *
+ * @param enabled whether refunds are allowed
+ * @param partialAllowed whether partial refunds are allowed
+ * @param windowSeconds refund window in seconds after the payment
+ * @param allocationPolicy how refunds are allocated across successful payments
+ */
 public record RefundTermsDTO(
         @Schema(description = "Enabled") boolean enabled,
         @Schema(description = "Partial allowed") boolean partialAllowed,

@@ -21,6 +21,7 @@ import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps verified channel statements to statement DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentStatementConverter {
     @Mapping(target = "channel", source = "scope.channel")

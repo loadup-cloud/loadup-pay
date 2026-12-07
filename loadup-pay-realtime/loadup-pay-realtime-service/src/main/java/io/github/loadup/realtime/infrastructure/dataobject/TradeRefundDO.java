@@ -21,6 +21,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted trade refund projection. */
 @Table("trade_refund_projection")
 public class TradeRefundDO extends BaseDO {
     private String refundId;

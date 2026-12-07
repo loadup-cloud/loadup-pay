@@ -24,6 +24,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+/**
+ * Immutable routing definition for one collecting merchant.
+ *
+ * @param profileRef immutable version reference; any change requires a new reference
+ * @param payeeMerchantId collecting merchant id
+ * @param rules ordered candidates; the first active matching rule wins
+ */
 public record RoutingProfileSpecDTO(
         @Schema(description = "Immutable version reference; changes require a new reference") @NotBlank @Size(max = 128) String profileRef,
 

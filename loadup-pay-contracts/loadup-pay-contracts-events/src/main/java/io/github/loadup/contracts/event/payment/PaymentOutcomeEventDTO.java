@@ -27,6 +27,26 @@ import io.github.loadup.contracts.payment.PaymentState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.Objects;
 
+/**
+ * Payment outcome delivered to acquire, limit and risk subscribers.
+ *
+ * <p>Terminal states require an evidence id; failed and closed outcomes additionally require the
+ * execution to be fenced so consumers never treat an unknown remote result as final. When
+ * financial evidence is present it must agree with every top-level field.
+ *
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param allocationId allocation id
+ * @param operationId operation id that produced the outcome
+ * @param payeeMerchantId payee merchant id
+ * @param amountMinor payment amount in CNY minor units
+ * @param currency currency code
+ * @param state payment state
+ * @param paymentVersion monotonic payment version
+ * @param evidenceId terminal evidence id; required for succeeded, failed and closed states
+ * @param executionFenced whether the execution was fenced; required for failed and closed states
+ * @param financialEvidence optional financial evidence that must match the top-level fields
+ */
 public record PaymentOutcomeEventDTO(
         @Schema(description = "Payment id") String paymentId,
         @Schema(description = "Order id") String orderId,
@@ -72,6 +92,11 @@ public record PaymentOutcomeEventDTO(
         }
     }
 
+    /**
+     * Verifies that the envelope carries this event and an accepted source for the outcome type.
+     *
+     * @param envelope envelope to verify
+     */
     public void requireEnvelope(EventEnvelope<?> envelope) {
         DomainViolation.require(equals(envelope.data()), DomainViolation.Reason.CONFLICT);
         if (financialEvidence != null) {
@@ -89,6 +114,12 @@ public record PaymentOutcomeEventDTO(
                 "pay.payment.outcome.risk.v1");
     }
 
+    /**
+     * Returns a copy of this event carrying the given financial evidence.
+     *
+     * @param evidence financial evidence that must match this event's identity and amounts
+     * @return a copy with financial evidence attached
+     */
     public PaymentOutcomeEventDTO withFinancialEvidence(PaymentFinancialEvidence evidence) {
         return new PaymentOutcomeEventDTO(
                 paymentId,
@@ -105,6 +136,11 @@ public record PaymentOutcomeEventDTO(
                 Objects.requireNonNull(evidence));
     }
 
+    /**
+     * Returns a copy of this event without financial evidence.
+     *
+     * @return a copy without financial evidence
+     */
     public PaymentOutcomeEventDTO withoutFinancialEvidence() {
         return new PaymentOutcomeEventDTO(
                 paymentId,

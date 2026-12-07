@@ -23,6 +23,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Merchant contract with its ordered revisions.
+ *
+ * @param merchantId merchant id
+ * @param scopeKey scope key the contract applies to
+ * @param contractId contract id
+ * @param status contract status
+ * @param generation optimistic-lock generation
+ * @param revisions contract revisions in order
+ */
 public record MerchantContract(
         String merchantId,
         String scopeKey,

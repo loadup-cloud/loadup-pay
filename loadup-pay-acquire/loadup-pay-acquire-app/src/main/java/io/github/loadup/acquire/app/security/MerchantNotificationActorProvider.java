@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.security;
 
+/** Provides the merchant notification actor for the current request. */
 public interface MerchantNotificationActorProvider {
     MerchantNotificationActor current();
 }

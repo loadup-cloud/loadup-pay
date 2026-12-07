@@ -28,6 +28,7 @@ import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps stored payment acceptances to execution and outcome DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentAcceptanceConverter {
     @Mapping(target = "action", source = "action")

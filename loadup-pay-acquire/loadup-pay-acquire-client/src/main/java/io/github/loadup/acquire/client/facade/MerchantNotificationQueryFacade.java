@@ -20,6 +20,9 @@ import io.github.loadup.acquire.client.query.MerchantNotificationPageQuery;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageDTO;
 
+/**
+ * Read-only merchant notification delivery queries; payload content is never exposed.
+ */
 public interface MerchantNotificationQueryFacade {
     MerchantNotificationDTO detail(IdQuery query);
 

@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the payment service's capture endpoints.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface PaymentCaptureHttpService {
     String CREATE_PATH = "/api/internal/v1/payment/captures/create";

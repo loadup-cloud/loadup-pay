@@ -56,6 +56,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Application service for reconciliation captures and their captured lines. */
 @Service
 public class PaymentCaptureService implements PaymentCaptureFacade {
     private final PaymentActorProvider actors;

@@ -22,6 +22,7 @@ import io.github.loadup.realtime.domain.model.TradeRefundProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.time.LocalDateTime;
 
+/** Encodes projections and decodes stored projection payloads. */
 public interface TradeProjectionCodec {
     String encode(TradeOrderProjection value);
 

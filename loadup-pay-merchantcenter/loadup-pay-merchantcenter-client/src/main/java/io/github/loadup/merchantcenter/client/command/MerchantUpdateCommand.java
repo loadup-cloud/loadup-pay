@@ -21,6 +21,25 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Updates a merchant; the code itself is immutable.
+ *
+ * @param id merchant id
+ * @param expectedRowVersion expected merchant version
+ * @param merchantCode merchant code; must match the stored value
+ * @param name merchant name
+ * @param shortName merchant short name
+ * @param type merchant type
+ * @param industry merchant industry
+ * @param country ISO 3166-1 alpha-2 country code
+ * @param province province
+ * @param city city
+ * @param address business address
+ * @param registrationNo registration number
+ * @param contactName contact name
+ * @param contactPhone contact phone
+ * @param contactEmail contact email
+ */
 public record MerchantUpdateCommand(
         @Schema(description = "Resource identifier") @NotBlank @Size(max = 64) String id,
 

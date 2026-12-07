@@ -19,6 +19,7 @@ import io.github.loadup.productcenter.app.model.CompiledAcquiringTerms;
 import io.github.loadup.productcenter.app.model.EncodedAcquiringTerms;
 import io.github.loadup.productcenter.domain.model.StoredOrderAdmission;
 
+/** Encodes and decodes compiled acquiring terms for order admission. */
 public interface CompiledTermsCodec {
     EncodedAcquiringTerms encode(CompiledAcquiringTerms value);
 

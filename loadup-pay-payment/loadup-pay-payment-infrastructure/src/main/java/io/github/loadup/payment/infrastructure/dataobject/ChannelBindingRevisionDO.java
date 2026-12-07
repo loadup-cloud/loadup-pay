@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted immutable revision of a channel binding. */
 public class ChannelBindingRevisionDO extends BaseDO {
     private String bindingId;
     private Integer revision;

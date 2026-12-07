@@ -24,6 +24,7 @@ import io.github.loadup.payment.infrastructure.dataobject.PaymentCaptureLineDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps reconciliation capture and capture line rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentCaptureStorageConverter {
     PaymentCaptureScope toScope(PaymentCaptureDO row);

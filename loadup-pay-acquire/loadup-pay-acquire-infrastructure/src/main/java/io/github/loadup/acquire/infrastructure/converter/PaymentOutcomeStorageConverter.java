@@ -28,6 +28,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps order payment outcome and receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentOutcomeStorageConverter {
     @Mapping(target = "kind", source = "outcomeKind")

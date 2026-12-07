@@ -30,6 +30,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps channel binding headers, revisions and change receipts to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface ChannelBindingStorageConverter {
     ChannelMerchantBinding toHead(ChannelMerchantBindingDO row);

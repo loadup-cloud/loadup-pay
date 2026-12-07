@@ -20,6 +20,20 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+/**
+ * One versioned catalog definition.
+ *
+ * @param id resource id
+ * @param kind task or catalog category
+ * @param code business code
+ * @param version definition version
+ * @param status current lifecycle status
+ * @param rowVersion optimistic concurrency version
+ * @param definition definition payload
+ * @param updatedBy last updater
+ * @param createdAt creation time in the application local zone
+ * @param updatedAt last update time in the application local zone
+ */
 public record CatalogVersionDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Task or catalog category") String kind,

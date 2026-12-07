@@ -21,6 +21,11 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Action payload for invoking the Alipay JSAPI in the payer's app.
+ *
+ * @param tradeNo Alipay trade number returned by the trusted channel; hidden from diagnostics
+ */
 public record AlipayJsapiActionDTO(
         @Schema(description = "Alipay trade number returned by the trusted channel")
         @NotBlank @Size(max = 128) @DiagnosticHidden

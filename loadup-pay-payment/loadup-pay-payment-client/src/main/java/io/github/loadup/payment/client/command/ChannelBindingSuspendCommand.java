@@ -21,6 +21,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Suspends a channel account binding so routing no longer selects it.
+ *
+ * @param payeeMerchantId collecting merchant id
+ * @param bindingCode merchant-local binding code
+ * @param requestKey suspend idempotency key
+ * @param expectedVersion expected current head version
+ */
 public record ChannelBindingSuspendCommand(
         @Schema(description = "Collecting merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 

@@ -23,6 +23,7 @@ import io.github.loadup.payment.execution.model.ChannelStatementRequest;
 import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import org.springframework.stereotype.Component;
 
+/** Channel-backed implementation of the payment statement gateway. */
 @Component
 public class PaymentStatementGatewayImpl implements PaymentStatementGateway {
     private final ChannelStatementFacade channels;

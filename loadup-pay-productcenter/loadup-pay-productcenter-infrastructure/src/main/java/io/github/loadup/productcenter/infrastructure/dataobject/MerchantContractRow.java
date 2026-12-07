@@ -19,6 +19,7 @@ import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
+/** Persisted merchant contract header row. */
 @Table("merchant_contract")
 public class MerchantContractRow extends BaseDO {
     private String merchantId;

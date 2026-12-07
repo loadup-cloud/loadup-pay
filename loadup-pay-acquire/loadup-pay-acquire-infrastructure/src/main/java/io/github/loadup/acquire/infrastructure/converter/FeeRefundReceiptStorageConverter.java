@@ -21,6 +21,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps fee refund receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface FeeRefundReceiptStorageConverter {
     FeeRefundReceipt toDomain(FeeRefundReceiptDO row);

@@ -28,6 +28,7 @@ import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Locks payments for exclusive execution. */
 @Component
 public class PaymentExecutionLocks {
     private final PaymentAcceptanceGateway gates;

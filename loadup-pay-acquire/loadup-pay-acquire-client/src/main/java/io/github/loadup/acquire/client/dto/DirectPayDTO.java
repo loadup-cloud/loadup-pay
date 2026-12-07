@@ -19,6 +19,12 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 
+/**
+ * Materialized order and its first payment after result convergence.
+ *
+ * @param order order
+ * @param payment original payment recovery result
+ */
 public record DirectPayDTO(
         @Schema(description = "Order") @Valid AcquireOrderDTO order,
 

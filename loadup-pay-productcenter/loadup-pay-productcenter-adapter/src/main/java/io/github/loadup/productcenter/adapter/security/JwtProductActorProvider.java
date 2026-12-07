@@ -26,6 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
+/** Resolves the product actor from the merchant center JWT. */
 @Component
 public class JwtProductActorProvider implements ProductActorProvider {
     private final String merchantcenterAudience;

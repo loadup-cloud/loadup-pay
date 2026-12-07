@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 
+/** Persisted allocation of order amount across payment legs. */
 public class OrderPaymentAllocationDO extends BaseDO {
     private String orderId;
     private String paymentId;

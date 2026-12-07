@@ -15,7 +15,10 @@
  */
 package io.github.loadup.contracts.commercial.limit;
 
+/** Metric aggregated by a merchant limit rule. */
 public enum LimitMetric {
+    /** Gross payment amount, in CNY minor units. */
     AMOUNT,
+    /** Number of payments. */
     PAYMENT_COUNT
 }

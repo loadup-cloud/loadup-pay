@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment input gateway. */
 @Repository
 public class PaymentInputGatewayImpl implements PaymentInputGateway {
     private static final String COLUMNS = "id, created_at, updated_at, payment_id, order_id, allocation_id,"

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Merchant product management endpoints. */
 @RestController
 @RequestMapping("/api/merchantmng" + "/product")
 public class ProductManagementController {

@@ -19,6 +19,7 @@ import io.github.loadup.productcenter.client.dto.ContractPersistenceHeader;
 import io.github.loadup.productcenter.client.dto.ContractPersistenceRevision;
 import java.util.Optional;
 
+/** Internal persistence checks for dependent modules; {@code lockByScope} takes a row lock. */
 public interface ContractPersistenceFacade {
     Optional<ContractPersistenceHeader> lockByScope(String merchantId, String scopeKey);
 

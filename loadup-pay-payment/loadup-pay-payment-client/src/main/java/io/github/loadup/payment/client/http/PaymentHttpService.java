@@ -39,6 +39,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for the payment service's execution operations.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface PaymentHttpService {
     String INPUT_PREPARE_PATH = "/api/internal/v1/payment/operations/input-prepare";

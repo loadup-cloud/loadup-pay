@@ -17,6 +17,7 @@ package io.github.loadup.acquire.app.port;
 
 import io.github.loadup.acquire.app.model.OrderSnapshotFacts;
 
+/** Reads the order snapshot facts used during payment acquisition. */
 public interface OrderSnapshotReader {
     /** Requires the caller's writable order transaction; never reads from a replica. */
     OrderSnapshotFacts lockCurrent(String orderId);

@@ -17,6 +17,7 @@ package io.github.loadup.payment.app.port;
 
 import io.github.loadup.payment.execution.model.PaymentObservation;
 
+/** Serializes payment observations and computes their fact digests. */
 public interface PaymentResultCodec {
     String factsDigest(PaymentObservation observation);
 

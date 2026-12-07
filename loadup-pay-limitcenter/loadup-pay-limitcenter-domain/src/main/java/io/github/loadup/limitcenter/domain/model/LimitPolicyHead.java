@@ -22,6 +22,14 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 
+/**
+ * Latest activated version metadata of a limit policy.
+ *
+ * @param policyId policy id
+ * @param payeeMerchantId payee merchant id
+ * @param latestVersion latest activated version
+ * @param rowVersion optimistic-lock version
+ */
 public record LimitPolicyHead(String policyId, String payeeMerchantId, int latestVersion, long rowVersion) {
     public LimitPolicyHead {
         DomainChecks.id(policyId);

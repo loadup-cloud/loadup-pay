@@ -19,6 +19,7 @@ import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 
+/** Validates actor and pagination inputs for contract operations. */
 public final class ContractIdentity {
     private ContractIdentity() {}
 

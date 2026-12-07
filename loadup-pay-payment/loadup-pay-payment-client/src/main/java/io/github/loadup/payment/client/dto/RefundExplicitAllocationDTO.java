@@ -21,6 +21,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Caller-supplied refund allocation for one payment.
+ *
+ * @param paymentId payment id the amount is taken from
+ * @param amountMinor positive amount in CNY minor units
+ */
 public record RefundExplicitAllocationDTO(
         @Schema(description = "Payment id") @Size(max = 64) @NotBlank String paymentId,
 

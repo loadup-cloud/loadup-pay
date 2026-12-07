@@ -18,6 +18,7 @@ package io.github.loadup.payment.domain.gateway;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import java.util.Optional;
 
+/** Persistence port for payment attempts. */
 public interface PaymentAttemptGateway {
     Optional<StoredPaymentAttempt> find(String attemptId);
 

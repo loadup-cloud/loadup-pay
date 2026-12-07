@@ -21,6 +21,7 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.service.PaymentLimitOutcomeDelivery;
 import org.springframework.stereotype.Component;
 
+/** Outbox task handler that delivers payment limit outcomes to the limit center. */
 @Component
 public class PaymentLimitOutcomeTaskHandler implements TaskHandler {
     private final PaymentLimitOutcomeDelivery delivery;

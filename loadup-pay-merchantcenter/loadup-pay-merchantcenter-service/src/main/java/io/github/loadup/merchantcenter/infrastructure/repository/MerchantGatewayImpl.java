@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** JDBC-backed implementation of the merchant gateway. */
 @Repository
 public class MerchantGatewayImpl implements MerchantGateway {
     private static final String COLUMNS = "id, merchant_code, name, short_name, type, industry, country, "

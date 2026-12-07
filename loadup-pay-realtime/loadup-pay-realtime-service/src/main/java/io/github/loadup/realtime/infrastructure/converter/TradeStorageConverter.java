@@ -30,6 +30,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps trade projections to and from their persistence rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface TradeStorageConverter {
     @Mapping(target = "id", source = "id")

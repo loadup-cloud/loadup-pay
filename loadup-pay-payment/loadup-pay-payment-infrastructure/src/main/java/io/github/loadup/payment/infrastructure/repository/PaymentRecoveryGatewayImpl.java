@@ -34,6 +34,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment recovery gateway. */
 @Repository
 public class PaymentRecoveryGatewayImpl implements PaymentRecoveryGateway {
     private final NamedParameterJdbcTemplate jdbc;

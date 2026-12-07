@@ -21,6 +21,7 @@ import io.github.loadup.limitcenter.infrastructure.dataobject.LimitSettlementRec
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps limit settlement receipts to and from their persistence rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitSettlementStorageConverter {
     LimitSettlementReceipt toReceipt(LimitSettlementReceiptDO row);

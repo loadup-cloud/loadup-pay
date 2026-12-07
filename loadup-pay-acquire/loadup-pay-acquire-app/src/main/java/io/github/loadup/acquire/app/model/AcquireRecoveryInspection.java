@@ -23,6 +23,17 @@ import io.github.loadup.components.task.TaskExecution;
 /**
  * Bounded operational projection; contains neither native errors nor financial request payloads.
  */
+/**
+ * Inspection result for a single acquire recovery subject.
+ *
+ * @param kind kind of recovery subject
+ * @param subjectId identifier of the recovery subject
+ * @param generation retry generation of the subject
+ * @param orderId related order id
+ * @param task current task execution state
+ * @param businessCurrent whether the subject still matches current business state
+ * @param retryable whether another recovery attempt may make progress
+ */
 public record AcquireRecoveryInspection(
         AcquireRecoveryKind kind,
         String subjectId,

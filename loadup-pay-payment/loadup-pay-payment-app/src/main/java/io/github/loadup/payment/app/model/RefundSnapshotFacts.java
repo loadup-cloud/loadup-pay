@@ -22,6 +22,21 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+/**
+ * Immutable facts of one refund used to build snapshot events.
+ *
+ * @param refundId refund id
+ * @param refundRequestId refund request id
+ * @param paymentId payment id
+ * @param orderId order id
+ * @param payeeMerchantId payee merchant id
+ * @param amount refund amount in CNY
+ * @param state refund state
+ * @param refundCreatedAt refund creation time in the business zone
+ * @param sourceUpdatedAt source update time in the business zone
+ * @param succeededAt success time in the business zone
+ * @param sourceVersion source version
+ */
 public record RefundSnapshotFacts(
         String refundId,
         String refundRequestId,

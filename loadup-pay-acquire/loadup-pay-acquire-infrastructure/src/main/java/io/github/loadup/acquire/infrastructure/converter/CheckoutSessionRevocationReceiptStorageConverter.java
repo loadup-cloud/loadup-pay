@@ -21,6 +21,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps checkout session revocation receipt rows to their domain types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CheckoutSessionRevocationReceiptStorageConverter {
     CheckoutSessionRevocationReceipt toDomain(CheckoutSessionRevocationReceiptDO row);

@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** MyBatis-backed implementation of the payment recovery retry gateway. */
 @Repository
 public class PaymentRecoveryRetryGatewayImpl implements PaymentRecoveryRetryGateway {
     private final NamedParameterJdbcTemplate jdbc;

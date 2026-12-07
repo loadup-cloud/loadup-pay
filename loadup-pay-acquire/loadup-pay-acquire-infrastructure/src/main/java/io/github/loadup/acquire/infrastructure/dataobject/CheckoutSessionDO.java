@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import java.time.LocalDateTime;
 
+/** Persisted checkout session opened for an acquire order. */
 public class CheckoutSessionDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

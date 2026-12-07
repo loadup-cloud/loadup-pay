@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** HTTP endpoints for investigating payments stuck in an unknown state. */
 @RestController
 @RequestMapping("/api/payment/operations/recovery/unknown")
 @Tag(name = "Payment UNKNOWN investigations")

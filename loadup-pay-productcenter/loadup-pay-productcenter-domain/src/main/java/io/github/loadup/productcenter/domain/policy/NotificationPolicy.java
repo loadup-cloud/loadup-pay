@@ -18,6 +18,19 @@ package io.github.loadup.productcenter.domain.policy;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.math.BigDecimal;
 
+/**
+ * Notification delivery policy.
+ *
+ * @param enabled whether notifications are enabled
+ * @param targetRef reference to the delivery target
+ * @param signingIdentityRef reference to the signing identity
+ * @param timeoutMillis per-attempt timeout in milliseconds
+ * @param retryInitialSeconds initial retry delay in seconds
+ * @param retryMultiplier multiplier applied between retries
+ * @param retryMaximumSeconds maximum retry delay in seconds
+ * @param retryMaxAttempts maximum delivery attempts
+ * @param retryWindowSeconds window within which retries are allowed
+ */
 public record NotificationPolicy(
         boolean enabled,
         String targetRef,

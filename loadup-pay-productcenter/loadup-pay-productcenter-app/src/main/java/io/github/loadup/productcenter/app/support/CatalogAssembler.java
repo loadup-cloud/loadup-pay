@@ -44,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
+/** Assembles catalog, bundle and sales plan models from stored entries. */
 @Component
 public class CatalogAssembler {
     private final CatalogGateway gateway;

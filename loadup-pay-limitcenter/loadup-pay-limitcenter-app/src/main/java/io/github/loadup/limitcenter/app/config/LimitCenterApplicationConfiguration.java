@@ -17,5 +17,6 @@ package io.github.loadup.limitcenter.app.config;
 
 import org.springframework.context.annotation.Configuration;
 
+/** Registers the limit center application beans. */
 @Configuration(proxyBeanMethods = false)
 public class LimitCenterApplicationConfiguration {}

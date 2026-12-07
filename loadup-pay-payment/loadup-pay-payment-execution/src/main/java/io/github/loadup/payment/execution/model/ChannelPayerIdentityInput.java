@@ -22,6 +22,14 @@ import io.github.loadup.contracts.payment.PayerIdentityType;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import java.util.Objects;
 
+/**
+ * Prepared payment input identifying the payer by a channel identity.
+ *
+ * @param channel payment brand
+ * @param identityType payer identity type
+ * @param identifier payer identifier value
+ * @param appScope app scope the identity belongs to
+ */
 public record ChannelPayerIdentityInput(
         PaymentBrand channel,
         PayerIdentityType identityType,

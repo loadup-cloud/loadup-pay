@@ -15,10 +15,16 @@
  */
 package io.github.loadup.contracts.event.payment;
 
+/** Lifecycle state of a refund. */
 public enum RefundState {
+    /** Refund recorded but not yet submitted. */
     INIT,
+    /** Refund submitted and awaiting a channel result. */
     PROCESSING,
+    /** Channel result is unknown and must be reconciled. */
     UNKNOWN,
+    /** Refund accepted by the channel. */
     SUCCEEDED,
+    /** Refund rejected by the channel. */
     FAILED
 }

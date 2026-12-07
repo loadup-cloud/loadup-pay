@@ -21,6 +21,7 @@ import io.github.loadup.payment.infrastructure.dataobject.PaymentRecoveryRetryRe
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps recovery retry receipt rows to their domain representation. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentRecoveryRetryStorageConverter {
     PaymentRecoveryRetryReceipt toDomain(PaymentRecoveryRetryReceiptDO row);

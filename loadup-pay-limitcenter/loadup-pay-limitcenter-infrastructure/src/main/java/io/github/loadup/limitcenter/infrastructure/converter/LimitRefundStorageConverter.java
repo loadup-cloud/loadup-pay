@@ -21,6 +21,7 @@ import io.github.loadup.limitcenter.infrastructure.dataobject.LimitRefundReceipt
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps limit refund receipts to and from their persistence rows. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface LimitRefundStorageConverter {
     LimitRefundReceipt toDomain(LimitRefundReceiptDO row);

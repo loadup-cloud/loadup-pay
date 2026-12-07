@@ -21,6 +21,13 @@ import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import java.math.BigDecimal;
 import java.util.Set;
 
+/**
+ * Bounds and allowed values for merchant overrides of a product parameter.
+ *
+ * @param minimum minimum allowed override, when bounded
+ * @param maximum maximum allowed override, when bounded
+ * @param allowedValues values explicitly allowed regardless of bounds
+ */
 public record OverridePolicy(BigDecimal minimum, BigDecimal maximum, Set<TypedValue> allowedValues) {
     public OverridePolicy {
         allowedValues = Set.copyOf(allowedValues);

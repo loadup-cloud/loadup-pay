@@ -20,6 +20,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+/**
+ * Changes a merchant contract's lifecycle status.
+ *
+ * @param id contract id
+ * @param expectedGeneration expected contract generation
+ * @param status new lifecycle status
+ */
 public record ContractStatusCommand(
         @Schema(description = "Resource identifier") @NotBlank String id,
 

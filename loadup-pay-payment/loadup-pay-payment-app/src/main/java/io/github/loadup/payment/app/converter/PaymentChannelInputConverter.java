@@ -43,6 +43,7 @@ import io.github.loadup.payment.execution.model.WechatJsapiChannelAction;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+/** Maps prepared payment interactions to channel input and action DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentChannelInputConverter {
     ChannelPaymentCodeInput toCode(PaymentCodeInteractionDTO value);

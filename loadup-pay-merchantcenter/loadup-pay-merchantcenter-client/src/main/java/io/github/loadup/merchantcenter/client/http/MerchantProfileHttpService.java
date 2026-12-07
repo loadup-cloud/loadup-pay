@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
+/**
+ * Declarative HTTP client for merchant profile lookups.
+ */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface MerchantProfileHttpService {
     String PROFILE_PATH = "/api/internal/v1/merchantcenter/profiles/detail";

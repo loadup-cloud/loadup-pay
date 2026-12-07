@@ -19,6 +19,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+/** Security configuration shared by acquire HTTP endpoints. */
 @Component
 public class AcquireSecurityConfiguration implements InitializingBean {
     private final Environment environment;

@@ -32,6 +32,7 @@ import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import org.springframework.stereotype.Component;
 
+/** Locks refund requests for exclusive execution. */
 @Component
 public class RefundExecutionLocks {
     private final RefundGateway refunds;
