@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.infrastructure.converter;
 
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.infrastructure.model.PaymentIntentSnapshot;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
@@ -27,7 +28,6 @@ import io.github.loadup.contracts.commercial.terms.OrderTermsDTO;
 import io.github.loadup.contracts.commercial.terms.PaymentTermsDTO;
 import io.github.loadup.contracts.commercial.terms.RefundTermsDTO;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import java.time.OffsetDateTime;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -39,10 +39,10 @@ public interface PaymentIntentSnapshotConverter {
     @Mapping(target = "format", constant = PaymentIntentSnapshot.FORMAT)
     @Mapping(target = "channel", source = "choice.channel")
     @Mapping(target = "method", source = "choice.method")
-    PaymentIntentSnapshot toSnapshot(PaymentExecuteCommand value);
+    PaymentIntentSnapshot toSnapshot(PaymentAcceptanceRequest value);
 
     @Mapping(target = "choice", source = "value")
-    PaymentExecuteCommand toCommand(PaymentIntentSnapshot value);
+    PaymentAcceptanceRequest toAcceptance(PaymentIntentSnapshot value);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "channel", source = "channel")

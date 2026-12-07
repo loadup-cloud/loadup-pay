@@ -19,7 +19,6 @@ import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentInputDTO;
 import io.github.loadup.contracts.payment.PaymentInputExpiryDTO;
 import io.github.loadup.contracts.payment.PaymentInputLookupDTO;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
@@ -32,7 +31,7 @@ public interface PaymentAcceptanceClient {
 
     PaymentInputExpiryDTO expireInput(PaymentInputExpireCommand command);
 
-    PaymentExecutionDTO accept(PaymentExecuteCommand command);
+    PaymentExecutionDTO accept(PaymentAcceptanceRequest request);
 
     PaymentExecutionDTO detail(String paymentId);
 }

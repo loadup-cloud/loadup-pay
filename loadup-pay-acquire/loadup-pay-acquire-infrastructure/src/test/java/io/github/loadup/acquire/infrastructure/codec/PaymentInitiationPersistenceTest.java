@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.AllocationState;
 import io.github.loadup.acquire.domain.model.OrderPaymentAllocation;
@@ -52,15 +53,17 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
@@ -109,8 +112,8 @@ class PaymentInitiationPersistenceTest {
         validation.close();
     }
 
-    PaymentExecuteCommand command() {
-        return new PaymentExecuteCommand(
+    PaymentAcceptanceRequest command() {
+        return new PaymentAcceptanceRequest(
                 "payment",
                 "order",
                 "allocation",
@@ -152,6 +155,21 @@ class PaymentInitiationPersistenceTest {
     }
 
     @Test
+    void readsAndWritesThePreviousV1Snapshot() throws IOException {
+        String legacy;
+        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/acquire/payment-intent-v1.json"))) {
+            legacy = new String(stream.readAllBytes(), StandardCharsets.UTF_8).stripTrailing();
+        }
+        var original = stored(legacy, hashes.checksum(legacy));
+        var restored = codec.decode(original);
+        assertEquals(command(), restored);
+        // The original command normalized deadlines to the deployment zone before persisting them.
+        var localSnapshot = legacy.replace(
+                "\"payableUntil\":\"2029-12-31T16:00Z\"", "\"payableUntil\":\"" + restored.payableUntil() + "\"");
+        assertEquals(localSnapshot, codec.encode(restored));
+    }
+
+    @Test
     void exactLongAmountsAndFrozenTermsRoundTripThroughJsonAndStorage() {
         String payload = codec.encode(command());
         var value = stored(payload, hashes.checksum(payload));
@@ -180,7 +198,7 @@ class PaymentInitiationPersistenceTest {
         String unknown = "{\"unexpected\":true," + original.substring(1);
         assertThrows(CommonException.class, () -> codec.decode(stored(unknown, hashes.checksum(unknown))));
         var value = command();
-        String prepared = codec.encode(new PaymentExecuteCommand(
+        String prepared = codec.encode(new PaymentAcceptanceRequest(
                 value.paymentId(),
                 value.orderId(),
                 value.allocationId(),
@@ -236,7 +254,7 @@ class PaymentInitiationPersistenceTest {
         var value = command();
         var apiMapper = mapper.rebuild()
                 .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-                .addMixIn(PaymentExecuteCommand.class, RenamedCommand.class)
+                .addMixIn(PaymentAcceptanceRequest.class, RenamedAcceptance.class)
                 .addMixIn(AdmittedOrderTermsDTO.class, RenamedAdmission.class)
                 .build();
         var apiPayload = apiMapper.writeValueAsString(value);
@@ -256,7 +274,7 @@ class PaymentInitiationPersistenceTest {
     }
 
     @Test
-    void restorationUsesFrozenStorageValidationInsteadOfCurrentPublicCommandBeanValidation() {
+    void restorationUsesFrozenStorageValidationInsteadOfCurrentRequestValidation() {
         var value = command();
         var payload = codec.encode(value);
         var currentPublicValidation = Mockito.mock(Validator.class);
@@ -292,7 +310,7 @@ class PaymentInitiationPersistenceTest {
     void snapshotCopiesEveryFrozenRuleAndKeepsNestedCollectionsImmutable() {
         var original = command();
         var snapshot = snapshots.toSnapshot(original);
-        assertEquals(original, snapshots.toCommand(snapshot));
+        assertEquals(original, snapshots.toAcceptance(snapshot));
         assertEquals(
                 original.admittedTerms().terms().fee().rate(),
                 snapshot.admittedTerms().terms().fee().rate());
@@ -315,7 +333,7 @@ class PaymentInitiationPersistenceTest {
                         .clear());
     }
 
-    abstract static class RenamedCommand {
+    abstract static class RenamedAcceptance {
         @JsonProperty("apiPaymentId")
         public abstract String paymentId();
     }

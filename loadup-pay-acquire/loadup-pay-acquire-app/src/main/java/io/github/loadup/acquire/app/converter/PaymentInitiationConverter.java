@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.converter;
 
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
 import io.github.loadup.acquire.domain.model.OrderPaymentAllocation;
@@ -28,7 +29,6 @@ import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
@@ -72,7 +72,7 @@ public interface PaymentInitiationConverter {
     @Mapping(
             target = "payableUntil",
             expression = "java(io.github.loadup.commons.time.BusinessTime.external(order.order().orderDueAt()))")
-    PaymentExecuteCommand toExecute(
+    PaymentAcceptanceRequest toAcceptance(
             StoredAcquireOrder order,
             OrderPaymentAllocation allocation,
             PaymentStartCommand command,
@@ -86,14 +86,14 @@ public interface PaymentInitiationConverter {
     @Mapping(target = "inputKey", source = "inputKey")
     @Mapping(target = "interaction", source = "interaction")
     PaymentInputPrepareCommand toInputPreparation(
-            PaymentExecuteCommand command, String inputKey, PaymentInteractionDTO interaction);
+            PaymentAcceptanceRequest command, String inputKey, PaymentInteractionDTO interaction);
 
     @Mapping(target = "inputKey", source = "inputKey")
-    PaymentInputLookupQuery toInputLookup(PaymentExecuteCommand command, String inputKey);
+    PaymentInputLookupQuery toInputLookup(PaymentAcceptanceRequest command, String inputKey);
 
     @Mapping(target = "inputRef", source = "command.preparedInputRef")
     @Mapping(target = "inputKey", source = "inputKey")
-    PaymentInputExpireCommand toInputExpiry(PaymentExecuteCommand command, String inputKey);
+    PaymentInputExpireCommand toInputExpiry(PaymentAcceptanceRequest command, String inputKey);
 
     @Mapping(
             target = "requestKey",
@@ -107,7 +107,7 @@ public interface PaymentInitiationConverter {
     @Mapping(
             target = "reasonCode",
             expression = "java(io.github.loadup.acquire.app.model.payment.support.PaymentInputExpiryPolicy.REASON)")
-    PaymentCloseCommand toInputExpiryClose(PaymentExecuteCommand command);
+    PaymentCloseCommand toInputExpiryClose(PaymentAcceptanceRequest command);
 
     @Mapping(
             target = "requestKey",
@@ -122,10 +122,10 @@ public interface PaymentInitiationConverter {
             target = "reasonCode",
             expression =
                     "java(io.github.loadup.acquire.app.model.payment.support.PaymentInputExpiryPolicy.PREPARATION_REASON)")
-    PaymentCloseCommand toPreparationExpiryClose(PaymentExecuteCommand command);
+    PaymentCloseCommand toPreparationExpiryClose(PaymentAcceptanceRequest command);
 
     @Mapping(target = "preparedInputRef", source = "inputRef")
-    PaymentExecuteCommand withPreparedInput(PaymentExecuteCommand original, String inputRef);
+    PaymentAcceptanceRequest withPreparedInput(PaymentAcceptanceRequest original, String inputRef);
 
     @Mapping(target = "intentPayload", source = "payload")
     @Mapping(target = "payloadHash", source = "hash")

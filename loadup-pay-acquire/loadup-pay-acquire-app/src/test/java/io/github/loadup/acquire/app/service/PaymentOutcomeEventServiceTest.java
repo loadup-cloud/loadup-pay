@@ -49,6 +49,7 @@ import io.github.loadup.acquire.app.converter.PaymentEventConverter;
 import io.github.loadup.acquire.app.converter.PaymentInitiationConverter;
 import io.github.loadup.acquire.app.converter.PaymentProgressConverter;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentEventCodec;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
@@ -84,7 +85,6 @@ import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.contracts.payment.PaymentState;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.HashMap;
@@ -153,7 +153,7 @@ class PaymentOutcomeEventServiceTest {
             () -> "event-" + ids.incrementAndGet(),
             clock(NOW),
             "payment");
-    PaymentExecuteCommand command;
+    PaymentAcceptanceRequest command;
 
     void prepare(long amount, PaymentState state) {
         var original = CheckoutFixtures.order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10));
@@ -167,7 +167,7 @@ class PaymentOutcomeEventServiceTest {
         var held = original.order().reservePayment(intent, NOW);
         order.set(context.getBean(PaymentProgressConverter.class).withOrder(original, held.order()));
         allocation.set(new StoredPaymentAllocation(held.allocation(), OWNER, "intent", "d".repeat(64), 0));
-        command = new PaymentExecuteCommand(
+        command = new PaymentAcceptanceRequest(
                 "payment",
                 "order",
                 "allocation",

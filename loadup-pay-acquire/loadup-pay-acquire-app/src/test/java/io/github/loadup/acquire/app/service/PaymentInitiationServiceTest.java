@@ -54,6 +54,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.acquire.app.converter.PaymentInitiationConverter;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.security.AcquireActor;
@@ -86,7 +87,6 @@ import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
@@ -103,6 +103,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -130,7 +131,7 @@ class PaymentInitiationServiceTest {
     final AtomicReference<StoredAcquireOrder> order =
             new AtomicReference<>(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10)));
     final Map<String, StoredPaymentAllocation> saved = new HashMap<>();
-    final Map<String, PaymentExecuteCommand> commands = new HashMap<>();
+    final Map<String, PaymentAcceptanceRequest> commands = new HashMap<>();
     final AtomicInteger ids = new AtomicInteger();
     final UnitTransactions tx = new UnitTransactions();
 
@@ -186,7 +187,7 @@ class PaymentInitiationServiceTest {
                     q.paymentId(), q.orderId(), PaymentInputExpiryDisposition.INPUT_ACTIVE, null);
         });
         when(codec.encode(any())).thenAnswer(c -> {
-            PaymentExecuteCommand value = c.getArgument(0);
+            PaymentAcceptanceRequest value = c.getArgument(0);
             commands.put(value.paymentId(), value);
             return value.paymentId();
         });
@@ -300,7 +301,7 @@ class PaymentInitiationServiceTest {
                 interaction);
         assertEquals(List.of(expectedInput, expectedInput), inputCalls);
 
-        var accepted = ArgumentCaptor.forClass(PaymentExecuteCommand.class);
+        var accepted = ArgumentCaptor.forClass(PaymentAcceptanceRequest.class);
         verify(payment, times(2)).accept(accepted.capture());
         assertTrue(accepted.getAllValues().stream()
                 .allMatch(value -> "opaque-prepared-input".equals(value.preparedInputRef())));
@@ -794,7 +795,7 @@ class PaymentInitiationServiceTest {
                 "order", key, amount, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), interaction);
     }
 
-    PaymentExecutionDTO response(PaymentExecuteCommand value) {
+    PaymentExecutionDTO response(PaymentAcceptanceRequest value) {
         return new PaymentExecutionDTO(
                 value.paymentId(),
                 value.orderId(),
@@ -830,6 +831,24 @@ class PaymentInitiationServiceTest {
         assertEquals(10000, frozen.admittedTerms().orderAmountMinor());
         assertNull(frozen.preparedInputRef());
         verify(snapshots).publish("order", order.get().order().version());
+    }
+
+    @Test
+    void remoteAcceptanceRunsOnlyAfterTheLocalHoldCommits() {
+        var transactionActive = new AtomicBoolean(true);
+        var commitsBeforeCall = new AtomicInteger(-1);
+        doAnswer(c -> {
+                    transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+                    commitsBeforeCall.set(tx.commits);
+                    return response(c.getArgument(0));
+                })
+                .when(payment)
+                .accept(any());
+
+        service(clock(NOW)).startPayment(command("boundary", 4000));
+
+        assertFalse(transactionActive.get());
+        assertEquals(1, commitsBeforeCall.get());
     }
 
     @Test

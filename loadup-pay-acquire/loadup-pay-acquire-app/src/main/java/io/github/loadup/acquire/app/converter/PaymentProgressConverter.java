@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.converter;
 
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
@@ -24,7 +25,6 @@ import io.github.loadup.acquire.domain.model.VerifiedPaymentOutcome;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -42,7 +42,7 @@ public interface PaymentProgressConverter {
     @Mapping(target = "paymentVersion", constant = "0L")
     @Mapping(target = "evidenceId", source = "noCollectionEvidenceId")
     @Mapping(target = "executionFenced", constant = "true")
-    VerifiedPaymentOutcome toNotAccepted(PaymentExecuteCommand command, String noCollectionEvidenceId);
+    VerifiedPaymentOutcome toNotAccepted(PaymentAcceptanceRequest command, String noCollectionEvidenceId);
 
     @Mapping(target = "order", source = "order")
     StoredAcquireOrder withOrder(StoredAcquireOrder original, AcquireOrder order);

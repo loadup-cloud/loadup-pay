@@ -42,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.domain.gateway.AllocationRecoveryGateway;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -68,7 +69,6 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -95,7 +95,7 @@ class AllocationRecoveryServiceTest {
     final AtomicReference<StoredPaymentAllocation> allocation = new AtomicReference<>();
     final AtomicReference<PaymentOutcomeReceipt> receipt = new AtomicReference<>();
     final PaymentChoiceDTO choice = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
-    final PaymentExecuteCommand command = new PaymentExecuteCommand(
+    final PaymentAcceptanceRequest command = new PaymentAcceptanceRequest(
             "payment",
             "order",
             "allocation",

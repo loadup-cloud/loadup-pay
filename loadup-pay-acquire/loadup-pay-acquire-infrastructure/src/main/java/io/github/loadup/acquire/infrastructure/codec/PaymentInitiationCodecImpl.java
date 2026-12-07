@@ -18,13 +18,13 @@ package io.github.loadup.acquire.infrastructure.codec;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.acquire.infrastructure.converter.PaymentIntentSnapshotConverter;
 import io.github.loadup.acquire.infrastructure.model.PaymentIntentSnapshot;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
@@ -46,7 +46,7 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
     }
 
     @Override
-    public String encode(PaymentExecuteCommand command) {
+    public String encode(PaymentAcceptanceRequest command) {
         try {
             if (command == null || !validator.validate(command).isEmpty()) {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -62,7 +62,7 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
     }
 
     @Override
-    public PaymentExecuteCommand decode(StoredPaymentAllocation stored) {
+    public PaymentAcceptanceRequest decode(StoredPaymentAllocation stored) {
         try {
             if (stored.intentPayload().getBytes(StandardCharsets.UTF_8).length > 262144
                     || !hashes.checksum(stored.intentPayload()).equals(stored.payloadHash())) {
@@ -83,8 +83,8 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
             // The owner-local format permits staged input references, without depending on current
-            // Command validation.
-            return snapshots.toCommand(value);
+            // request validation.
+            return snapshots.toAcceptance(value);
         } catch (RuntimeException corrupt) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

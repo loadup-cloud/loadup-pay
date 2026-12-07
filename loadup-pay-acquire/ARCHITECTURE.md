@@ -18,6 +18,8 @@ acquire 拥有创单意图、订单、冻结合约快照、费用及调整、付
 
 本地 payload_hash 校验持久副本，不能冒充 productcenter 的 compiled_terms_hash。远端调用位于本地写事务之外；上下文绑定 helper 不等于只读事务。运行详情使用独立 REPEATABLE_READ 只读快照，写操作重新加锁核验。
 
+发起、冻结意图和恢复均使用 Acquire 本地的 `PaymentAcceptanceRequest`。持久化适配器通过原 `pay.acquire.payment-intent.v1` 快照读写，HTTP 适配器才构造 Payment 的 `PaymentExecuteCommand`。HTTP 路径、错误码和幂等标识保持不变。架构测试约束 Acquire app 对该远端命令的依赖。
+
 ## 创单与原付款意图
 
 ```mermaid

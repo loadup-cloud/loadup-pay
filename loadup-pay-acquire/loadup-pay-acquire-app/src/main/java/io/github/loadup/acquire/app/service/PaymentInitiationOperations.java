@@ -27,6 +27,7 @@ import io.github.loadup.acquire.app.converter.PaymentInitiationConverter;
 import io.github.loadup.acquire.app.model.payment.support.PaymentInputExpiryPolicy;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
@@ -51,7 +52,6 @@ import io.github.loadup.contracts.payment.PaymentInputDTO;
 import io.github.loadup.contracts.payment.PaymentInputExpiryDisposition;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -176,7 +176,7 @@ public class PaymentInitiationOperations {
                         digest,
                         order.order().amount().getCurrencyValue());
                 var change = order.order().reservePayment(intent, initiated);
-                var execute = converter.toExecute(
+                var execute = converter.toAcceptance(
                         order, change.allocation(), command, converter.toAdmitted(order, admission));
                 if (!validator.validate(execute).isEmpty()) {
                     throw new CommonException(SNAPSHOT_INVALID);
@@ -191,7 +191,7 @@ public class PaymentInitiationOperations {
             });
             // No transaction spans the network. Failure leaves the original hold and exact command
             // recoverable.
-            PaymentExecuteCommand execute = codec.decode(stored);
+            PaymentAcceptanceRequest execute = codec.decode(stored);
             if (stored.allocation().state() == AllocationState.RELEASED
                     && stored.allocation().paymentSourceVersion() == 0) {
                 throw new CommonException(ORDER_NOT_PAYABLE);
@@ -374,7 +374,7 @@ public class PaymentInitiationOperations {
     }
 
     private PaymentIntentRecovery closeExpiredPreparation(
-            PaymentInitiationPrincipal actor, PaymentExecuteCommand execute) {
+            PaymentInitiationPrincipal actor, PaymentAcceptanceRequest execute) {
         // Absence is not evidence. The original close serializes with acceptance and fences any late
         // preparation.
         var response = closure.close(converter.toPreparationExpiryClose(execute));
@@ -483,7 +483,7 @@ public class PaymentInitiationOperations {
         return ordersCodec.checksum(canonical.toString());
     }
 
-    private void validateResult(PaymentExecuteCommand execute, PaymentExecutionDTO result) {
+    private void validateResult(PaymentAcceptanceRequest execute, PaymentExecutionDTO result) {
         if (result == null
                 || !validator.validate(result).isEmpty()
                 || result.state() == null

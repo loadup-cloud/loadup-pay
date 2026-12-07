@@ -29,10 +29,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.sun.net.httpserver.HttpServer;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
@@ -43,6 +45,7 @@ import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
@@ -72,12 +75,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 class PaymentAcceptanceHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-22T04:00:00Z"), ZoneId.systemDefault());
     final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
-    final PaymentExecuteCommand command = new PaymentExecuteCommand(
+    final PaymentAcceptanceRequest request = new PaymentAcceptanceRequest(
             "payment",
             "order",
             "allocation",
@@ -127,17 +131,48 @@ class PaymentAcceptanceHttpClientTest {
     }
 
     @Test
-    void namedPaymentClientAuthenticatesTheAcceptanceRequest() throws Exception {
+    void namedPaymentClientSendsTheOriginalAcceptanceContract() throws Exception {
+        var admission = new AdmittedOrderTermsDTO(
+                "admission", "order", "merchant", 1200, "CNY", "contract", 1, 2, "snapshot", "b".repeat(64), null);
+        var deadline = OffsetDateTime.parse("2030-01-01T00:00:00+08:00");
+        var expected = new PaymentExecuteCommand(
+                "payment",
+                "order",
+                "allocation",
+                "admission",
+                "merchant",
+                100,
+                "CNY",
+                "a".repeat(64),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                "prepared-input",
+                admission,
+                "subject",
+                deadline);
+        var local = new PaymentAcceptanceRequest(
+                "payment",
+                "order",
+                "allocation",
+                "admission",
+                "merchant",
+                100,
+                "CNY",
+                "a".repeat(64),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                "prepared-input",
+                admission,
+                "subject",
+                deadline);
         var authorization = new AtomicReference<String>();
-        var paymentId = new AtomicReference<String>();
+        var method = new AtomicReference<String>();
+        var body = new AtomicReference<JsonNode>();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
         server.createContext(PaymentHttpService.ACCEPT_PATH, request -> {
             try (request) {
                 authorization.set(request.getRequestHeaders().getFirst("Authorization"));
-                paymentId.set(mapper.readTree(request.getRequestBody())
-                        .path("paymentId")
-                        .asText());
+                method.set(request.getRequestMethod());
+                body.set(mapper.readTree(request.getRequestBody()));
                 request.getResponseHeaders().set("Content-Type", "application/json");
                 request.sendResponseHeaders(200, response.length);
                 request.getResponseBody().write(response);
@@ -172,9 +207,10 @@ class PaymentAcceptanceHttpClientTest {
                             },
                             new PaymentTransportProperties("acquire", "payment"));
             var remote = new PaymentAcceptanceHttpClient(proxy);
-            assertEquals("payment", remote.accept(command).paymentId());
+            assertEquals("payment", remote.accept(local).paymentId());
             assertEquals("Bearer synthetic-service-token", authorization.get());
-            assertEquals("payment", paymentId.get());
+            assertEquals("POST", method.get());
+            assertEquals(mapper.readTree(mapper.writeValueAsBytes(expected)), body.get());
         } finally {
             server.stop(0);
         }
@@ -236,11 +272,34 @@ class PaymentAcceptanceHttpClientTest {
                 .when(paymentHttp)
                 .accept(any());
         for (int i = 0; i < 2; i++) {
-            var failure = assertThrows(CommonException.class, () -> client.accept(command));
+            var failure = assertThrows(CommonException.class, () -> client.accept(request));
             assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
             assertNull(failure.getCause());
             assertFalse(failure.toString().contains("synthetic-secret"));
         }
+    }
+
+    @Test
+    void aTimedOutAcceptanceIsUnavailableAndIsNotRetried() {
+        doThrow(new HttpCallException(HttpCallException.Kind.TIMEOUT))
+                .when(paymentHttp)
+                .accept(any());
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> client.accept(request))
+                        .getResultCode());
+        verify(paymentHttp, times(1)).accept(any());
+    }
+
+    @Test
+    void anUnknownRemoteOutcomeIsUnavailableRatherThanAnAcceptance() {
+        doThrow(remoteFailure(PaymentResultCodeEnum.OUTCOME_UNKNOWN.getCode()))
+                .when(paymentHttp)
+                .accept(any());
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> client.accept(request))
+                        .getResultCode());
     }
 
     @Test
@@ -249,7 +308,7 @@ class PaymentAcceptanceHttpClientTest {
         try {
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> client.accept(command))
+                    assertThrows(CommonException.class, () -> client.accept(request))
                             .getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);

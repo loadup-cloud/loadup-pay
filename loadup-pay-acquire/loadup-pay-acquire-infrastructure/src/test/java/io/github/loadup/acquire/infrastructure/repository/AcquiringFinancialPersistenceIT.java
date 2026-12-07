@@ -37,6 +37,7 @@ import io.github.loadup.acquire.app.converter.OrderSnapshotConverter;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.OrderSnapshotReader;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.acquire.app.security.AcquireActor;
@@ -73,7 +74,6 @@ import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentState;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
 import io.github.loadup.testify.starter.fixture.TestifyTest;
@@ -414,7 +414,7 @@ class AcquiringFinancialPersistenceIT {
     static class RemotePayment {
         final AtomicReference<AcquireActor> actor = new AtomicReference<>();
         final AtomicBoolean failSnapshot = new AtomicBoolean();
-        final Map<String, PaymentExecuteCommand> commands = new ConcurrentHashMap<>();
+        final Map<String, PaymentAcceptanceRequest> commands = new ConcurrentHashMap<>();
         final Set<String> successful = ConcurrentHashMap.newKeySet();
         final Set<String> conflictingEvidence = ConcurrentHashMap.newKeySet();
         final PaymentAcceptanceClient acceptance = mock(PaymentAcceptanceClient.class);
@@ -424,7 +424,7 @@ class AcquiringFinancialPersistenceIT {
         RemotePayment() {
             when(acceptance.accept(any())).thenAnswer(c -> {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                PaymentExecuteCommand command = c.getArgument(0);
+                PaymentAcceptanceRequest command = c.getArgument(0);
                 String key = command.paymentId();
                 commands.compute(key, (ignored, old) -> {
                     if (old != null) {
@@ -436,13 +436,13 @@ class AcquiringFinancialPersistenceIT {
             });
             when(outcomes.outcome(anyString())).thenAnswer(c -> {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                PaymentExecuteCommand command = commands.get(c.getArgument(0));
+                PaymentAcceptanceRequest command = commands.get(c.getArgument(0));
                 assertNotNull(command);
                 return new PaymentOutcomeDTO(response(command, successful.contains(command.paymentId())), false);
             });
         }
 
-        PaymentExecutionDTO response(PaymentExecuteCommand c, boolean succeeded) {
+        PaymentExecutionDTO response(PaymentAcceptanceRequest c, boolean succeeded) {
             String evidence = succeeded
                     ? (conflictingEvidence.contains(c.paymentId()) ? "conflicting-proof" : "original-proof")
                     : null;

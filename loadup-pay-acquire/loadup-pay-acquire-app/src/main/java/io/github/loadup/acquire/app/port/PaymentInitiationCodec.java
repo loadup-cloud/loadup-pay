@@ -16,14 +16,13 @@
 package io.github.loadup.acquire.app.port;
 
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 
 /**
  * Owns the acquiring allocation intent format; public payment Commands are only a boundary
  * representation.
  */
 public interface PaymentInitiationCodec {
-    String encode(PaymentExecuteCommand command);
+    String encode(PaymentAcceptanceRequest command);
 
-    PaymentExecuteCommand decode(StoredPaymentAllocation allocation);
+    PaymentAcceptanceRequest decode(StoredPaymentAllocation allocation);
 }

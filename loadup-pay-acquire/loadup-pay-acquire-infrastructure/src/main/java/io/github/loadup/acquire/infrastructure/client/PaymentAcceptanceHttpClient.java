@@ -22,6 +22,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_INPUT_EXPIRED;
 
 import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.commons.error.CommonException;
@@ -74,8 +75,8 @@ public class PaymentAcceptanceHttpClient
     }
 
     @Override
-    public PaymentExecutionDTO accept(PaymentExecuteCommand command) {
-        return exchange(() -> paymentHttp.accept(command), true);
+    public PaymentExecutionDTO accept(PaymentAcceptanceRequest request) {
+        return exchange(() -> paymentHttp.accept(toCommand(request)), true);
     }
 
     @Override
@@ -111,6 +112,23 @@ public class PaymentAcceptanceHttpClient
     @Override
     public ParentFenceDTO parentFenceStatus(ParentFenceStatusQuery query) {
         return exchange(() -> paymentHttp.parentFenceStatus(query), false);
+    }
+
+    private static PaymentExecuteCommand toCommand(PaymentAcceptanceRequest request) {
+        return new PaymentExecuteCommand(
+                request.paymentId(),
+                request.orderId(),
+                request.allocationId(),
+                request.admissionId(),
+                request.payeeMerchantId(),
+                request.amountMinor(),
+                request.currency(),
+                request.requestDigest(),
+                request.choice(),
+                request.preparedInputRef(),
+                request.admittedTerms(),
+                request.subject(),
+                request.payableUntil());
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call, boolean guarded) {

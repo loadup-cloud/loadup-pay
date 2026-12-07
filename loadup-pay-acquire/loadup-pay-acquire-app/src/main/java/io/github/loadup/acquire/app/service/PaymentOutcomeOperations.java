@@ -24,6 +24,7 @@ import io.github.loadup.acquire.app.converter.AcquireOrderConverter;
 import io.github.loadup.acquire.app.converter.PaymentInitiationConverter;
 import io.github.loadup.acquire.app.converter.PaymentProgressConverter;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
@@ -44,7 +45,6 @@ import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.client.command.PaymentCloseCommand;
-import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -189,7 +189,7 @@ public class PaymentOutcomeOperations {
         });
     }
 
-    PaymentExecuteCommand bound(OrderPaymentScope actor, StoredAcquireOrder order, StoredPaymentAllocation stored) {
+    PaymentAcceptanceRequest bound(OrderPaymentScope actor, StoredAcquireOrder order, StoredPaymentAllocation stored) {
         if (!stored.callerScopeHash().equals(actor.scopeHash())) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
@@ -206,12 +206,12 @@ public class PaymentOutcomeOperations {
     }
 
     private StoredAcquireOrder converge(
-            OrderPaymentScope actor, PaymentExecuteCommand command, VerifiedPaymentOutcome outcome) {
+            OrderPaymentScope actor, PaymentAcceptanceRequest command, VerifiedPaymentOutcome outcome) {
         return transactions.writeLocal(() -> convergeLocked(actor, command, outcome));
     }
 
     StoredAcquireOrder convergeLocked(
-            OrderPaymentScope actor, PaymentExecuteCommand command, VerifiedPaymentOutcome outcome) {
+            OrderPaymentScope actor, PaymentAcceptanceRequest command, VerifiedPaymentOutcome outcome) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -263,7 +263,7 @@ public class PaymentOutcomeOperations {
         return converter.withOrder(currentOrder, change.order());
     }
 
-    VerifiedPaymentOutcome terminal(PaymentExecuteCommand command, PaymentOutcomeDTO response) {
+    VerifiedPaymentOutcome terminal(PaymentAcceptanceRequest command, PaymentOutcomeDTO response) {
         if (response == null || !validator.validate(response).isEmpty()) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
