@@ -62,7 +62,7 @@
         <license.trimHeaderLine>true</license.trimHeaderLine>
 
         <jacoco-plugin.version>0.8.15</jacoco-plugin.version>
-        <versions-plugin.version>2.23.0</versions-plugin.version>
+        <versions-plugin.version>2.25.3</versions-plugin.version>
 
         <spotless-plugin.version>3.11.0</spotless-plugin.version>
 
