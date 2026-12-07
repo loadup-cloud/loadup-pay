@@ -19,8 +19,8 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyHash;
 import io.github.loadup.limitcenter.app.converter.LimitConverter;
-import io.github.loadup.limitcenter.client.support.LimitPolicyHash;
 import io.github.loadup.limitcenter.domain.model.ActivatedLimitPolicy;
 import io.github.loadup.limitcenter.infrastructure.dataobject.LimitPolicyRevisionDO;
 import jakarta.validation.Validator;

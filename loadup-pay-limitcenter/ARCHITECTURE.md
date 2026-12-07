@@ -26,7 +26,7 @@ LimitPolicyActivateCommand 包含 policyId、policyVersion、policyHash、payeeM
 1至7。meteringEnabled 必须为 true；enforcementEnabled=false 仍持续累计，仅跳过新预占的阈值检查。退款配置值为
 NO_RESTORE/ORIGINAL_BUCKETS 和 NO_RESTORE/FULL_PAYMENT_REFUNDED_ONCE，由退款恢复流程按原策略和可信退款证据执行。
 
-发布方使用 client 的 LimitPolicyHash.compute(command) 计算规范化 SHA-256，再构造携带该 hash 的命令。hash
+发布方和本服务共用 contracts-commercial 的 LimitPolicyHash.compute(command) 计算规范化 SHA-256，再构造携带该 hash 的命令。hash
 自身不进入输入；算法 v1 包含协议名、policyId、version、payee、两项退款策略、规则数量和按稳定身份排序后的全部规则字段。每字段为
 UTF-8，前置四字节大端字节长度；整数使用十进制字符串、布尔使用 true/false。JSON 格式或规则输入顺序不影响结果，long 不经过
 double。服务端重新计算，读库存量解释也重新验证 hash、行身份和字段约束。

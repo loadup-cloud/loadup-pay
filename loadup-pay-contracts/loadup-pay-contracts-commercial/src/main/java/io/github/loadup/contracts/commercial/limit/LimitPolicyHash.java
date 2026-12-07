@@ -13,10 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.loadup.productcenter.app.model.limitcenter.support;
+package io.github.loadup.contracts.commercial.limit;
 
-import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
-import io.github.loadup.contracts.commercial.limit.LimitRuleDTO;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,7 +24,11 @@ import java.util.HexFormat;
 import java.util.Objects;
 
 /**
- * Canonical protocol v1: sorted rules, UTF-8 fields framed with a four-byte big-endian byte length.
+ * Canonical protocol v1 for limit policy digests: sorted rules, UTF-8 fields framed with a
+ * four-byte big-endian byte length.
+ *
+ * <p>The byte layout is frozen. ProductCenter writes the digest and LimitCenter verifies it, so the
+ * rules, ordering, framing and output encoding must not change without a new protocol version.
  */
 public final class LimitPolicyHash {
     private LimitPolicyHash() {}

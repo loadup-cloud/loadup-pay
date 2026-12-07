@@ -22,9 +22,9 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
+import io.github.loadup.contracts.commercial.limit.LimitPolicyHash;
 import io.github.loadup.limitcenter.app.converter.LimitConverter;
 import io.github.loadup.limitcenter.client.facade.LimitPolicyFacade;
-import io.github.loadup.limitcenter.client.support.LimitPolicyHash;
 import io.github.loadup.limitcenter.domain.gateway.LimitPolicyGateway;
 import io.github.loadup.limitcenter.domain.model.RuntimeLimitRule;
 import java.time.Clock;

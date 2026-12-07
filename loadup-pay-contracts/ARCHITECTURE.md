@@ -17,6 +17,7 @@ Acquire 维护本地订单准入和付款操作表示，避免其公开响应直
 事件校验仍检查事件来源、身份、版本和金额不变量；本次重构没有增加历史格式分支或兼容转发。
 
 商业合约引用归 `pay-contracts-commercial` 的 `io.github.loadup.contracts.commercial.ContractReference`。
+额度策略的规范化 SHA-256 v1 摘要由 `pay-contracts-commercial` 的 `LimitPolicyHash.compute(command)` 提供；发布方与 limitcenter 服务共用同一实现，字节布局即协议，变更需同时验证固定摘要。
 支付选择、付款交互及结果、限额结果和固定 CNY 金额校验归 [共享支付契约](loadup-pay-contracts-payment/ARCHITECTURE.md)。
 Payment 的 HTTP 业务命令和应答归 `payment-client`，执行模型和渠道 SPI 归 Payment 内部。
 

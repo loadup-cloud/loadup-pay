@@ -1,6 +1,6 @@
 # LimitCenter 额度 · 客户端契约接入
 
-发布 LimitCenter 额度的消费方契约。策略激活、预占、执行许可验证、额度结算及退款恢复的标准契约。发布方用 LimitPolicyHash 计算策略摘要。
+发布 LimitCenter 额度的消费方契约。策略激活、预占、执行许可验证、额度结算及退款恢复的标准契约。策略摘要由 contracts-commercial 的 LimitPolicyHash 计算。
 
 ## Maven 工件
 
