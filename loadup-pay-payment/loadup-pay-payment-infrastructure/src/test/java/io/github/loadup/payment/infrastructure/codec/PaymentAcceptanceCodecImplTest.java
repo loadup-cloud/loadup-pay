@@ -52,6 +52,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -153,6 +154,30 @@ class PaymentAcceptanceCodecImplTest {
         assertEquals(value, codec.decode(stored));
         assertFalse(stored.toString().contains("prepared-input"));
         assertFalse(value.toString().contains("prepared-input"));
+    }
+
+    @Test
+    void restoresCheckedInPaymentV1Snapshot() throws Exception {
+        // This payload follows Payment's v1 storage schema at b4436f22.
+        String payload;
+        try (var input = getClass().getResourceAsStream("/payment/payment-acceptance-v1.json")) {
+            Assertions.assertNotNull(input);
+            payload = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        String expectedChecksum = "def249e244239906e8c3f441c802d49875453d6cb40d1a6e7c30220f7aed7b96";
+        assertEquals(expectedChecksum, codec.checksum(payload));
+
+        var value = command();
+        var restored = codec.decode(stored(value, payload, expectedChecksum));
+        assertEquals(value, restored);
+        assertEquals(9007199254740993L, restored.amountMinor());
+        assertEquals("merchant", restored.payeeMerchantId());
+        assertEquals("contract", restored.admittedTerms().contractId());
+        assertEquals(
+                new BigDecimal("0.003"), restored.admittedTerms().terms().fee().rate());
+        assertEquals("policy", restored.admittedTerms().terms().limits().policyId());
+        assertEquals("Payment acceptance test subject", restored.subject());
+        assertEquals(payload, codec.encode(restored));
     }
 
     @Test
