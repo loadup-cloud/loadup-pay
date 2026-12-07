@@ -33,6 +33,7 @@ public class LimitReservationExpiryTask implements ScheduledTask {
     private final MerchantLimitGateway reservations;
     private final LimitExecutionService execution;
     private final Clock clock;
+    private ExpiryCandidate cursor;
 
     public LimitReservationExpiryTask(MerchantLimitGateway reservations, LimitExecutionService execution, Clock clock) {
         this.reservations = reservations;
@@ -46,22 +47,22 @@ public class LimitReservationExpiryTask implements ScheduledTask {
     }
 
     @Override
-    public void execute() {
+    public synchronized void execute() {
         var cutoff = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        ExpiryCandidate cursor = null;
-        while (!Thread.currentThread().isInterrupted()) {
-            var batch = reservations.dueReservations(cutoff, cursor, BATCH_SIZE);
-            for (var candidate : batch) {
-                try {
-                    execution.expireDue(candidate.operationId(), cutoff);
-                } catch (RuntimeException failure) {
-                    LOGGER.warn("Could not expire limit operation {}", candidate.operationId(), failure);
-                }
-            }
-            if (batch.size() < BATCH_SIZE) {
+        var batch = reservations.dueReservations(cutoff, cursor, BATCH_SIZE);
+        for (var candidate : batch) {
+            if (Thread.currentThread().isInterrupted()) {
                 return;
             }
-            cursor = batch.getLast();
+            try {
+                execution.expireDue(candidate.operationId(), cutoff);
+            } catch (RuntimeException failure) {
+                LOGGER.warn("Could not expire limit operation {}", candidate.operationId(), failure);
+            }
+            cursor = candidate;
+        }
+        if (batch.size() < BATCH_SIZE) {
+            cursor = null;
         }
     }
 }

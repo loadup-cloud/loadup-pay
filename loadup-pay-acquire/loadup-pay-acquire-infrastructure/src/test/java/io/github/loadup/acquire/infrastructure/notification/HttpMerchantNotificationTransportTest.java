@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -311,7 +312,12 @@ class HttpMerchantNotificationTransportTest {
                     return ok(ack(EVENT));
                 })
                 .when(fixture.httpTemplate())
-                .exchange(eq("merchant-hook"), eq("deliver"), any(HttpCall.class), any(HttpRequestSigner.class));
+                .exchangeUntil(
+                        eq("merchant-hook"),
+                        eq("deliver"),
+                        any(HttpCall.class),
+                        any(HttpRequestSigner.class),
+                        anyLong());
         when(signer.sign(eq(IDENTITY), any(RequestContent.class))).thenAnswer(call -> {
             content.add(call.getArgument(1));
             return signature;
@@ -345,7 +351,12 @@ class HttpMerchantNotificationTransportTest {
                     return ok(ack(EVENT));
                 })
                 .when(fixture.httpTemplate())
-                .exchange(eq("merchant-hook"), eq("deliver"), any(HttpCall.class), any(HttpRequestSigner.class));
+                .exchangeUntil(
+                        eq("merchant-hook"),
+                        eq("deliver"),
+                        any(HttpCall.class),
+                        any(HttpRequestSigner.class),
+                        anyLong());
 
         assertTrue(fixture.transport().send(fixture.delivery()));
         assertTrue(fixture.transport().send(fixture.delivery()));
@@ -368,7 +379,12 @@ class HttpMerchantNotificationTransportTest {
                     return response.get();
                 })
                 .when(fixture.httpTemplate())
-                .exchange(eq("merchant-hook"), eq("deliver"), any(HttpCall.class), any(HttpRequestSigner.class));
+                .exchangeUntil(
+                        eq("merchant-hook"),
+                        eq("deliver"),
+                        any(HttpCall.class),
+                        any(HttpRequestSigner.class),
+                        anyLong());
 
         assertTrue(fixture.transport().send(fixture.delivery()));
         List<byte[]> rejected = List.of(
@@ -394,7 +410,8 @@ class HttpMerchantNotificationTransportTest {
     void rejectsInvalidNotificationCatalogAndHttpConfigurationBeforeHttp() {
         var disabled = fixture(properties(Map.of()), validHttpProperties());
         assertThrows(CommonException.class, () -> disabled.transport().send(disabled.delivery()));
-        verify(disabled.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+        verify(disabled.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
         var wrongMerchant = fixture(
                 properties(Map.of(
@@ -403,12 +420,14 @@ class HttpMerchantNotificationTransportTest {
                                 "merchant-b", "merchant-hook", "deliver", TARGET_URI))),
                 validHttpProperties());
         assertThrows(CommonException.class, () -> wrongMerchant.transport().send(wrongMerchant.delivery()));
-        verify(wrongMerchant.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+        verify(wrongMerchant.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
         for (HttpProperties bad : List.of(httpProperties(true, false), httpProperties(false, true))) {
             var rejected = fixture(validProperties(), bad);
             assertThrows(CommonException.class, () -> rejected.transport().send(rejected.delivery()));
-            verify(rejected.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+            verify(rejected.httpTemplate(), never())
+                    .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
         }
     }
 
@@ -417,7 +436,8 @@ class HttpMerchantNotificationTransportTest {
         var valid = fixture(validProperties(), validHttpProperties());
         var changed = withRoute(valid.delivery(), "0".repeat(64));
         assertThrows(CommonException.class, () -> valid.transport().send(changed));
-        verify(valid.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+        verify(valid.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
         var signer = mock(RequestSigner.class);
         valid.signers().set(signer);
@@ -427,7 +447,12 @@ class HttpMerchantNotificationTransportTest {
                             HttpMethod.POST, URI.create("https://other.example.test/v1/events"), BODY_BYTES.clone());
                 })
                 .when(valid.httpTemplate())
-                .exchange(eq("merchant-hook"), eq("deliver"), any(HttpCall.class), any(HttpRequestSigner.class));
+                .exchangeUntil(
+                        eq("merchant-hook"),
+                        eq("deliver"),
+                        any(HttpCall.class),
+                        any(HttpRequestSigner.class),
+                        anyLong());
         assertThrows(CommonException.class, () -> valid.transport().send(valid.delivery()));
         verify(signer, never()).sign(any(), any(RequestContent.class));
 
@@ -438,7 +463,12 @@ class HttpMerchantNotificationTransportTest {
                     return callback.sign(HttpMethod.POST, TARGET_URI, changedBody);
                 })
                 .when(valid.httpTemplate())
-                .exchange(eq("merchant-hook"), eq("deliver"), any(HttpCall.class), any(HttpRequestSigner.class));
+                .exchangeUntil(
+                        eq("merchant-hook"),
+                        eq("deliver"),
+                        any(HttpCall.class),
+                        any(HttpRequestSigner.class),
+                        anyLong());
         assertThrows(CommonException.class, () -> valid.transport().send(valid.delivery()));
         verify(signer, never()).sign(any(), any(RequestContent.class));
     }
@@ -456,7 +486,8 @@ class HttpMerchantNotificationTransportTest {
         for (String body : invalidBodies) {
             assertThrows(CommonException.class, () -> fixture.transport().send(withBody(fixture.delivery(), body)));
         }
-        verify(fixture.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+        verify(fixture.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
     }
 
     @Test
@@ -481,7 +512,7 @@ class HttpMerchantNotificationTransportTest {
                     return ok(ack(EVENT));
                 })
                 .when(fixture.httpTemplate())
-                .exchange(any(), any(), any(), any(HttpRequestSigner.class));
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
         var successBody = refundBody("RefundSucceeded", "RefundOrder", "refund-a", "SUCCEEDED", 1250, 0);
         var requestBody =
                 refundBody("RefundRequestCompleted", "RefundRequest", "request-a", "PARTIAL_SUCCEEDED", 1000, 250);
@@ -510,7 +541,8 @@ class HttpMerchantNotificationTransportTest {
                     () -> fixture.transport()
                             .send(refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", corrupt)));
         }
-        verify(fixture.httpTemplate(), never()).exchange(any(), any(), any(), any(HttpRequestSigner.class));
+        verify(fixture.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
     }
 
     private record Fixture(

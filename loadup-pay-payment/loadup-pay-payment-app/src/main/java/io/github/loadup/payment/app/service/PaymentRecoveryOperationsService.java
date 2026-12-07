@@ -242,11 +242,11 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     }
 
     private PaymentRecoveryInspection lockForRetry(PaymentRecoveryKind kind, String subject, long generation) {
-        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
-            if (!failedTasks.lockFinancialDelivery(subject)) {
+        if (kind.isDelivery()) {
+            if (!failedTasks.lockDelivery(kind, subject)) {
                 throw new CommonException(NOT_FOUND);
             }
-            return financialDelivery(subject, generation);
+            return delivery(kind, subject, generation);
         }
         final String orderId;
         final long cursorGeneration;
@@ -300,8 +300,8 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
      * multi-table view.
      */
     private PaymentRecoveryInspection readInspection(PaymentRecoveryKind kind, String subject, long generation) {
-        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
-            return financialDelivery(subject, generation);
+        if (kind.isDelivery()) {
+            return delivery(kind, subject, generation);
         }
         final RecoveryView view;
         switch (kind) {
@@ -336,12 +336,12 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         return inspection(kind, subject, generation, view);
     }
 
-    private PaymentRecoveryInspection financialDelivery(String nativeTaskId, long generation) {
+    private PaymentRecoveryInspection delivery(PaymentRecoveryKind kind, String nativeTaskId, long generation) {
         if (generation != 0) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var task = tasks.find(nativeTaskId)
-                .filter(row -> PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES.contains(row.taskType()))
+                .filter(row -> PaymentDeliveryRoutes.replayRoutes(kind).contains(row.taskType()))
                 .orElseThrow(() -> new CommonException(NOT_FOUND));
         if (!nativeTaskId.equals(task.id()) || task.payload() == null || task.nextExecuteAt() == null) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -360,7 +360,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         }
         boolean current = task.status() != TaskStatus.SUCCEEDED && task.status() != TaskStatus.CANCELLED;
         return new PaymentRecoveryInspection(
-                PaymentRecoveryKind.FINANCIAL_DELIVERY,
+                kind,
                 nativeTaskId,
                 0,
                 orderId,

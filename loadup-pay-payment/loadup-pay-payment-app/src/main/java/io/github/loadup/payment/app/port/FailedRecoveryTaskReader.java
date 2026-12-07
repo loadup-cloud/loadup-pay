@@ -22,7 +22,7 @@ import java.util.List;
 
 public interface FailedRecoveryTaskReader {
     /** Locks only an allow-listed original financial delivery task, on the business transaction. */
-    boolean lockFinancialDelivery(String nativeTaskId);
+    boolean lockDelivery(PaymentRecoveryKind kind, String nativeTaskId);
 
     List<PaymentRecoveryInspection> find(PaymentRecoveryKind kind, String afterTaskId, int limit, LocalDateTime now);
 }

@@ -116,6 +116,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -790,15 +791,28 @@ class RefundRecoveryHandlerPersistenceIT {
     }
 
     @Test
-    void financialDeliveryInventoryAndRowLockExcludeOtherTasksAndPreserveThePayload() {
+    void deliveryInventoryAndRowLocksKeepFinancialAndProjectionRoutesSeparate() {
         String payload = "{\"immutable\":true}";
+        var financial = PaymentRecoveryKind.FINANCIAL_DELIVERY;
+        var projection = PaymentRecoveryKind.PROJECTION_DELIVERY;
         var delivery = transactions.writeLocal(() -> {
             String id = tasks.submit(new TaskSubmission(PaymentDeliveryRoutes.LIMIT, id("delivery"), payload, AT));
-            String other = tasks.submit(new TaskSubmission(PaymentDeliveryRoutes.REALTIME, id("view"), payload, AT));
-            jdbc.update(
-                    "UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts WHERE id IN (?, ?)", id, other);
-            assertFalse(failedRecoveryTasks.lockFinancialDelivery(other));
+            jdbc.update("UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts WHERE id = ?", id);
+            assertFalse(failedRecoveryTasks.lockDelivery(projection, id));
             return id;
+        });
+        var views = transactions.writeLocal(() -> {
+            var ids = new ArrayList<String>();
+            for (String route : List.of(
+                    PaymentDeliveryRoutes.REALTIME,
+                    PaymentDeliveryRoutes.REFUND_CHILD,
+                    PaymentDeliveryRoutes.REFUND_SUMMARY)) {
+                String id = tasks.submit(new TaskSubmission(route, id("view"), payload, AT));
+                jdbc.update("UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts WHERE id = ?", id);
+                assertFalse(failedRecoveryTasks.lockDelivery(financial, id));
+                ids.add(id);
+            }
+            return ids;
         });
         transactions.readSnapshot(() -> {
             var list = failedRecoveryTasks.find(PaymentRecoveryKind.FINANCIAL_DELIVERY, null, 100, AT);
@@ -806,16 +820,29 @@ class RefundRecoveryHandlerPersistenceIT {
                     List.of(delivery),
                     list.stream().map(item -> item.task().id()).toList());
             assertTrue(list.getFirst().retryable());
+            var projections = failedRecoveryTasks.find(projection, null, 100, AT);
+            assertEquals(
+                    views.stream().sorted().toList(),
+                    projections.stream().map(item -> item.task().id()).toList());
+            assertTrue(projections.stream().allMatch(item -> item.kind() == projection && item.retryable()));
             return true;
         });
         transactions.writeLocal(() -> {
-            assertTrue(failedRecoveryTasks.lockFinancialDelivery(delivery));
+            assertTrue(failedRecoveryTasks.lockDelivery(financial, delivery));
+            for (String view : views) {
+                assertTrue(failedRecoveryTasks.lockDelivery(projection, view));
+                tasks.retryFailed(view, "test-operator", "Replay original projection");
+            }
             tasks.retryFailed(delivery, "test-operator", "Replay original limit result");
             return true;
         });
-        var replay = tasks.find(delivery).orElseThrow();
-        assertEquals(TaskStatus.PENDING, replay.status());
-        assertEquals(payload, replay.payload());
+        var replayIds = new ArrayList<>(views);
+        replayIds.add(delivery);
+        for (String id : replayIds) {
+            var replay = tasks.find(id).orElseThrow();
+            assertEquals(TaskStatus.PENDING, replay.status());
+            assertEquals(payload, replay.payload());
+        }
     }
 
     private RefundFixture seedSubmittedRefund() {

@@ -19,5 +19,10 @@ package io.github.loadup.payment.client.enums;
 public enum PaymentRecoveryKind {
     COLLECTION,
     REFUND_CHILD,
-    FINANCIAL_DELIVERY
+    FINANCIAL_DELIVERY,
+    PROJECTION_DELIVERY;
+
+    public boolean isDelivery() {
+        return this == FINANCIAL_DELIVERY || this == PROJECTION_DELIVERY;
+    }
 }

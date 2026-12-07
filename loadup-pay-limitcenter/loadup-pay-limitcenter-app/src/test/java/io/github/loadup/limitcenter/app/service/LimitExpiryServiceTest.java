@@ -142,9 +142,22 @@ class LimitExpiryServiceTest {
     void scheduledExpiryRechecksTheOperationAfterExecutionWinsTheRace() {
         var original = reserved(f.now.minusSeconds(1));
         stored(original.transitionTo(original.reservation().beginExecution("attempt", f.now.minusSeconds(2))));
+        when(f.reservations.tryLockExpiryGate("operation"))
+                .thenReturn(Optional.of(
+                        LimitOperationGate.init("operation", "payment-id").open()));
         service.expireDue("operation", f.now);
-        verify(f.reservations).lockGate("operation");
+        verify(f.reservations).tryLockExpiryGate("operation");
         verify(f.reservations, never()).loadItems(anyString());
+        verify(f.reservations, never()).updateBuckets(any(), any());
+    }
+
+    @Test
+    void scheduledExpirySkipsAnOperationOwnedByAnotherWorker() {
+        when(f.reservations.tryLockExpiryGate("operation")).thenReturn(Optional.empty());
+        service.expireDue("operation", f.now);
+        verify(f.reservations).tryLockExpiryGate("operation");
+        verify(f.reservations, never()).lockGate(anyString());
+        verify(f.reservations, never()).findByOperation(anyString());
         verify(f.reservations, never()).updateBuckets(any(), any());
     }
 

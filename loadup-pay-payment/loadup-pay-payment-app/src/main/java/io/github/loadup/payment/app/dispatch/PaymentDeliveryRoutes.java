@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.dispatch;
 
 import io.github.loadup.contracts.event.BusinessEventTypes;
+import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import java.util.Set;
 
 /** Persisted target queue routes, deliberately independent of EventEnvelope.eventType. */
@@ -30,10 +31,18 @@ public final class PaymentDeliveryRoutes {
     public static final String REFUND_LIMIT = "pay.payment.refund.limit.v1";
     public static final String REFUND_MERCHANT = "pay.payment.refund.merchant.v1";
 
-    public static final Set<String> FINANCIAL_REPLAY_ROUTES =
+    private static final Set<String> FINANCIAL_REPLAY_ROUTES =
             Set.of(ACQUIRE, LIMIT, RISK, REFUND_LIMIT, REFUND_FEE, REFUND_MERCHANT);
 
     private PaymentDeliveryRoutes() {}
+
+    public static Set<String> replayRoutes(PaymentRecoveryKind kind) {
+        return switch (kind) {
+            case FINANCIAL_DELIVERY -> FINANCIAL_REPLAY_ROUTES;
+            case PROJECTION_DELIVERY -> Set.of(REALTIME, REFUND_CHILD, REFUND_SUMMARY);
+            default -> throw new IllegalArgumentException("Recovery kind is not a delivery");
+        };
+    }
 
     public static String factType(String route) {
         return switch (route) {

@@ -30,7 +30,6 @@ import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.app.port.UnknownRecoveryReader;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
 import io.github.loadup.payment.client.dto.PaymentUnknownRecoveryPageDTO;
-import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.client.facade.PaymentUnknownRecoveryFacade;
 import io.github.loadup.payment.client.query.PaymentUnknownRecoveryQuery;
 import io.github.loadup.payment.domain.policy.RecoveryEscalationPolicy;
@@ -92,7 +91,7 @@ public class PaymentUnknownRecoveryService implements PaymentUnknownRecoveryFaca
         }
         if (query == null
                 || !validator.validate(query).isEmpty()
-                || query.kind() == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
+                || query.kind().isDelivery()) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);

@@ -107,6 +107,7 @@ PaymentSucceeded、OrderFullyPaid、OrderClosed、RefundSucceeded、RefundFailed
 
 targets/signing-identities 是受控不可变版本且绑定商户，首次解析后冻结路由指纹。只允许审核过的固定 HTTPS 443 目标、POST、无 query/userinfo/fragment；禁止私网放行、代理、自动重定向和任意 credential-ref。请求容量至少 65536 字节，响应不超过 4096 字节，各阶段超时及签名总耗时不得突破原合约预算。
 
+一次发送共享同一个单调时钟截止时间，覆盖 KMS 签名、连接池等待、网络请求、响应读取及 ACK 校验。签名耗尽预算时停止发包，已开始的 HTTP 交换在截止时取消。
 每次签同一原 body，生成新 timestamp/nonce，KMS 显式保留原 key/version。只有预算内 2xx 且精确 `{"eventId":"原事件","result":"SUCCESS"}` 才确认；额外/重复字段、错 ID、空正文或异常编码均不能 ACK。正文、URL、凭证和原始响应不进诊断。
 
 查询仅返回授权范围元数据。wake 要求受信主体、原 rowVersion、稳定 requestKey 和原因，调度变化与审计回执同事务；只处理原期限/次数内缺失或可恢复任务，不抢占 RUNNING/PENDING，不加速未来退避，不复活 ACKED/EXHAUSTED/过期投递。

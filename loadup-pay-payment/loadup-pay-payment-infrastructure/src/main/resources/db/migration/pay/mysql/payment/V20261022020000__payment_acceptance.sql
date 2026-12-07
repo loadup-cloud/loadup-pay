@@ -697,7 +697,7 @@ CREATE TABLE payment_recovery_retry_receipt
     result                   VARCHAR(32)  NOT NULL,
     accepted_at              DATETIME(6) NOT NULL,
     CHECK (NOT deleted AND generation >= 0 AND expected_attempts > 0),
-    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY')),
+    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY', 'PROJECTION_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 

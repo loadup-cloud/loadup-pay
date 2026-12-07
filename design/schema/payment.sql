@@ -428,7 +428,7 @@ CREATE TABLE payment_recovery_retry_receipt
     UNIQUE KEY uk_payment_recovery_retry (caller_scope_hash, request_key),
     KEY                      ix_payment_recovery_retry_order(order_id, accepted_at),
     CHECK (deleted = 0 AND generation >= 0 AND expected_attempts > 0),
-    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY')),
+    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY', 'PROJECTION_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4

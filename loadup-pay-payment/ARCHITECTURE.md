@@ -64,7 +64,9 @@ flowchart TD
 - FAILED 表示任务处理失败，不等于付款未收款或退款未发生；运营重试原任务仍须复核原身份/attempts/nextExecuteAt，并与审计同事务。
 - 终态依原付款/退款权威证据完成游标；退避策略不能调用 submit、创建 attempt、解封门禁、释放额度或改写金融终态。
 
-资金投递通过 `FINANCIAL_DELIVERY` 以原生任务 ID 查看和重试。Payment 锁定原任务并校验观察值，重排原任务与审计回执同事务提交。
+资金投递使用 `FINANCIAL_DELIVERY`，发往 Realtime 的付款、退款子单和退款汇总投递使用 `PROJECTION_DELIVERY`。
+两类投递均以原生任务 ID 查看和重试。Payment 按类别锁定原任务并校验观察值，重排原任务与审计回执同事务提交。
+Realtime 重放使用原始载荷和 delivery ID，接收端按来源版本及投递回执处理重复和过时事件。
 
 运营详情使用只读快照，retry 重新加锁校验；这不授予绕过预检或人工注入成功事实的能力。
 不提供手工资金记账、查询结果伪造或无证据释放入口。

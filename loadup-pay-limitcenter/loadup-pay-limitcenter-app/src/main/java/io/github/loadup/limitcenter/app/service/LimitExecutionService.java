@@ -182,10 +182,14 @@ public class LimitExecutionService implements LimitExecutionFacade {
                 () -> converter.toDTO(expireReserved(lockOperation(actor, command.operationId()), now())));
     }
 
-    /** A discovered row may already have begun execution, settled, or expired on another worker. */
+    /** Skips gates in use by another transaction and rechecks the reservation after claiming it. */
     public void expireDue(String operationId, LocalDateTime cutoff) {
         transactions.writeLocal(IDEMPOTENCY_CONFLICT, () -> {
-            var gate = reservations.lockGate(operationId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+            var claimed = reservations.tryLockExpiryGate(operationId);
+            if (claimed.isEmpty()) {
+                return Boolean.FALSE;
+            }
+            var gate = claimed.get();
             var stored =
                     reservations.findByOperation(operationId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             var value = stored.reservation();

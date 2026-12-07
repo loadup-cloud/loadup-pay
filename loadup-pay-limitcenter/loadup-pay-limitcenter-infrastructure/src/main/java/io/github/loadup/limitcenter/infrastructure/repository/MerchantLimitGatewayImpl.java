@@ -86,14 +86,40 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
 
     @Override
     public Optional<LimitOperationGate> lockGate(String operation) {
+        return lockGate(operation, false);
+    }
+
+    @Override
+    public Optional<LimitOperationGate> tryLockExpiryGate(String operation) {
+        var gate = lockGate(operation, true);
+        if (gate.isEmpty()
+                && queries.sql("""
+                SELECT id FROM limit_operation_gate WHERE operation_id = :operation AND deleted = FALSE
+                """)
+                        .param("operation", operation)
+                        .query(String.class)
+                        .optional()
+                        .isEmpty()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return gate;
+    }
+
+    private Optional<LimitOperationGate> lockGate(String operation, boolean skipLocked) {
         requireTransaction();
         var args = new MapSqlParameterSource("operation", operation);
-        return jdbc.query("""
+        String query = """
             SELECT id, created_at, updated_at, operation_id, payment_id, state,
                    payment_source_version, no_collection_evidence_id, row_version
             FROM limit_operation_gate WHERE operation_id = :operation
                 AND deleted = FALSE FOR UPDATE
-            """, args, BeanPropertyRowMapper.newInstance(LimitOperationGateDO.class)).stream()
+            """;
+        return jdbc
+                .query(
+                        query + (skipLocked ? " SKIP LOCKED" : ""),
+                        args,
+                        BeanPropertyRowMapper.newInstance(LimitOperationGateDO.class))
+                .stream()
                 .findFirst()
                 .map(converter::toGate);
     }

@@ -113,7 +113,7 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
         if (delivery.state() != MerchantNotificationState.PENDING || delivery.attemptCount() <= 0) {
             throw new CommonException(INVALID_STATE);
         }
-        long started = System.nanoTime();
+        long deadline = System.nanoTime() + (long) delivery.policy().timeoutMillis() * 1_000_000L;
         if (delivery.routeFingerprint() == null || !delivery.routeFingerprint().equals(fingerprint(delivery))) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
@@ -130,7 +130,7 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
             throw new CommonException(SNAPSHOT_INVALID);
         }
         validateBody(delivery, body);
-        var response = template.exchange(
+        var response = template.exchangeUntil(
                 target.client(),
                 target.operation(),
                 new HttpCall(Map.of(), Map.of(), Map.of("Content-Type", CONTENT_TYPE, "Accept", CONTENT_TYPE), body),
@@ -143,12 +143,13 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
                     String rawTarget = uri.getRawPath() + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
                     return signer.sign(identity, new RequestContent(method.name(), rawTarget, CONTENT_TYPE, sent))
                             .toHeaders();
-                });
+                },
+                deadline);
         if (response == null
                 || !response.getStatusCode().is2xxSuccessful()
                 || response.getBody() == null
                 || response.getBody().length > 4096
-                || System.nanoTime() - started >= (long) delivery.policy().timeoutMillis() * 1_000_000L) {
+                || deadline - System.nanoTime() <= 0) {
             return false;
         }
         try {
@@ -162,7 +163,8 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
             return data != null
                     && data.size() == 2
                     && delivery.eventId().equals(data.get("eventId"))
-                    && "SUCCESS".equals(data.get("result"));
+                    && "SUCCESS".equals(data.get("result"))
+                    && deadline - System.nanoTime() > 0;
         } catch (CharacterCodingException | RuntimeException invalid) {
             return false;
         }

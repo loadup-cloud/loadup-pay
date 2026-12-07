@@ -59,7 +59,7 @@ public record UnknownRecoveryEntry(
                 (recoveryGeneration == null) == (recoveryCompleted == null)
                         && (recoveryGeneration == null || recoveryGeneration >= 0),
                 INVALID_ARGUMENT);
-        require(kind != PaymentRecoveryKind.FINANCIAL_DELIVERY && recordId.equals(subjectId), INVALID_ARGUMENT);
+        require(!kind.isDelivery() && recordId.equals(subjectId), INVALID_ARGUMENT);
         require(
                 "UNKNOWN".equals(state) || kind == PaymentRecoveryKind.COLLECTION && "CLOSING".equals(state),
                 INVALID_ARGUMENT);

@@ -26,7 +26,7 @@ import jakarta.validation.constraints.Size;
 public record PaymentRecoveryTaskQuery(
         @Schema(description = "Allow-listed payment recovery task kind") @NotNull PaymentRecoveryKind kind,
 
-        @Schema(description = "Payment id, child refund id, or native task id for FINANCIAL_DELIVERY")
+        @Schema(description = "Payment id, child refund id, or native task id for delivery recovery")
         @NotBlank @Size(max = 64) String subjectId,
 
         @Schema(description = "Original recovery generation, beginning at zero") @NotNull @PositiveOrZero Long generation) {

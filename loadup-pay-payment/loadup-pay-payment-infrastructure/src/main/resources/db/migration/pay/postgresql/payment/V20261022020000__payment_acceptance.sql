@@ -697,7 +697,7 @@ CREATE TABLE payment_recovery_retry_receipt
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     CHECK (NOT deleted AND generation >= 0 AND expected_attempts > 0),
-    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY')),
+    CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY', 'PROJECTION_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 );
 

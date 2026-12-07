@@ -38,6 +38,9 @@ public interface MerchantLimitGateway {
 
     Optional<LimitOperationGate> lockGate(String operationId);
 
+    /** Claims an available operation gate for the current expiry transaction. */
+    Optional<LimitOperationGate> tryLockExpiryGate(String operationId);
+
     Optional<LimitExecutionGrant> findExecutionGrant(String operationId, long epoch);
 
     void insertExecutionGrant(LimitExecutionGrant grant);

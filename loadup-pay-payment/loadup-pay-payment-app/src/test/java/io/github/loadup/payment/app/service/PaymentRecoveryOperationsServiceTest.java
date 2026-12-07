@@ -87,6 +87,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -335,24 +337,38 @@ class PaymentRecoveryOperationsServiceTest {
         verify(refundCursors, never()).lock(anyString());
     }
 
-    @Test
-    void financialReplayRequeuesTheOriginalFailedDeliveryWithoutPaymentExecution() {
-        var kind = PaymentRecoveryKind.FINANCIAL_DELIVERY;
-        var route = PaymentDeliveryRoutes.LIMIT;
+    @ParameterizedTest
+    @EnumSource(
+            value = PaymentRecoveryKind.class,
+            names = {"FINANCIAL_DELIVERY", "PROJECTION_DELIVERY"})
+    void replayRequeuesTheOriginalFailedDeliveryWithoutPaymentExecution(PaymentRecoveryKind kind) {
+        var route = kind == PaymentRecoveryKind.PROJECTION_DELIVERY
+                ? PaymentDeliveryRoutes.REALTIME
+                : PaymentDeliveryRoutes.LIMIT;
         var task = new TaskExecution(
                 "native-task", route, "delivery", NOW, TaskStatus.FAILED, 5, 5, null, null, """
                 {"schemaVersion":1,"producer":"payment","deliveryId":"delivery","data":{"orderId":"order"}}
                 """, null, null);
         nativeTasks.put(route + "/delivery", task);
         when(tasks.find("native-task")).thenReturn(Optional.of(task));
-        when(failedTasks.lockFinancialDelivery("native-task")).thenReturn(true);
+        when(failedTasks.lockDelivery(kind, "native-task")).thenReturn(true);
 
+        var other = kind == PaymentRecoveryKind.PROJECTION_DELIVERY
+                ? PaymentRecoveryKind.FINANCIAL_DELIVERY
+                : PaymentRecoveryKind.PROJECTION_DELIVERY;
+        var mismatchedKind = new PaymentRecoveryTaskQuery(other, "native-task", 0L);
+        assertEquals(
+                NOT_FOUND,
+                assertThrows(CommonException.class, () -> service.detail(mismatchedKind))
+                        .getResultCode());
         var snapshot = service.detail(new PaymentRecoveryTaskQuery(kind, "native-task", 0L));
+        assertEquals(kind, snapshot.kind());
         assertEquals("delivery", snapshot.businessKey());
         assertEquals(route, snapshot.taskType());
         var command = command(kind, "native-task", "delivery-replay", NOW);
         assertEquals("RETRIED", retry(command).result());
         assertEquals("order", ledger.values().iterator().next().orderId());
+        assertEquals(kind.name(), ledger.values().iterator().next().kind());
         verify(tasks).retryFailed("native-task", "pay-ops", RETRY_REASON);
         verifyNoInteractions(paymentLocks, refundLocks);
     }

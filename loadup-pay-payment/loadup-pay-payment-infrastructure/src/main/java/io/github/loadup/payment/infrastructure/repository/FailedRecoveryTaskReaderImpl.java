@@ -60,8 +60,8 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
     public List<PaymentRecoveryInspection> find(
             PaymentRecoveryKind kind, String afterTaskId, int limit, LocalDateTime now) {
         requireTransaction(true);
-        if (kind == PaymentRecoveryKind.FINANCIAL_DELIVERY) {
-            return financialDeliveries(afterTaskId, limit, now);
+        if (kind.isDelivery()) {
+            return deliveries(kind, afterTaskId, limit, now);
         }
         var source = switch (kind) {
             case COLLECTION -> """
@@ -118,11 +118,11 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
     }
 
     @Override
-    public boolean lockFinancialDelivery(String nativeTaskId) {
+    public boolean lockDelivery(PaymentRecoveryKind kind, String nativeTaskId) {
         requireTransaction(false);
         var params = new MapSqlParameterSource()
                 .addValue("id", nativeTaskId)
-                .addValue("routes", PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES);
+                .addValue("routes", PaymentDeliveryRoutes.replayRoutes(kind));
         return !jdbc.queryForList(
                         "SELECT id FROM " + taskTable + " WHERE id = :id AND task_type IN (:routes) FOR UPDATE",
                         params,
@@ -130,9 +130,10 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                 .isEmpty();
     }
 
-    private List<PaymentRecoveryInspection> financialDeliveries(String afterTaskId, int limit, LocalDateTime now) {
+    private List<PaymentRecoveryInspection> deliveries(
+            PaymentRecoveryKind kind, String afterTaskId, int limit, LocalDateTime now) {
         var params = new MapSqlParameterSource()
-                .addValue("routes", PaymentDeliveryRoutes.FINANCIAL_REPLAY_ROUTES)
+                .addValue("routes", PaymentDeliveryRoutes.replayRoutes(kind))
                 .addValue("limit", limit);
         String cursor = "";
         if (afterTaskId != null) {
@@ -154,8 +155,7 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                     rs.getInt("max_attempts"),
                     null,
                     null);
-            return new PaymentRecoveryInspection(
-                    PaymentRecoveryKind.FINANCIAL_DELIVERY, task.id(), 0, null, task, true, !now.isBefore(next));
+            return new PaymentRecoveryInspection(kind, task.id(), 0, null, task, true, !now.isBefore(next));
         });
     }
 

@@ -23,7 +23,7 @@ import java.time.OffsetDateTime;
 public record PaymentRecoveryTaskDTO(
         @Schema(description = "Payment recovery task kind") PaymentRecoveryKind kind,
 
-        @Schema(description = "Original payment or child refund id")
+        @Schema(description = "Payment id, child refund id, or native task id for delivery recovery")
         String subjectId,
 
         @Schema(description = "Original business generation")
@@ -33,7 +33,7 @@ public record PaymentRecoveryTaskDTO(
 
         @Schema(description = "Native task route") String taskType,
 
-        @Schema(description = "Original task business key, or the delivery id for financial delivery")
+        @Schema(description = "Original task business key, or the delivery id")
         String businessKey,
 
         @Schema(description = "PENDING, RUNNING, SUCCEEDED, FAILED or CANCELLED")

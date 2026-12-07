@@ -68,7 +68,7 @@ public record PaymentRecoveryRetryReceipt(
                 INVALID_ARGUMENT);
         require(
                 kind != null
-                        && Set.of("COLLECTION", "REFUND_CHILD", "FINANCIAL_DELIVERY")
+                        && Set.of("COLLECTION", "REFUND_CHILD", "FINANCIAL_DELIVERY", "PROJECTION_DELIVERY")
                                 .contains(kind),
                 INVALID_ARGUMENT);
         require(result != null && Set.of("RETRIED", "NO_LONGER_NEEDED").contains(result), INVALID_ARGUMENT);

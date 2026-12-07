@@ -78,7 +78,7 @@ public class UnknownRecoveryReaderImpl implements UnknownRecoveryReader {
                           ON c.id = p.id AND c.deleted = FALSE
                         WHERE p.deleted = FALSE AND p.state = 'UNKNOWN'
                         """;
-            case FINANCIAL_DELIVERY -> throw new CommonException(INVALID_ARGUMENT);
+            case FINANCIAL_DELIVERY, PROJECTION_DELIVERY -> throw new CommonException(INVALID_ARGUMENT);
         };
         var sql = new StringBuilder(base);
         if (window.cutoff() != null) {
