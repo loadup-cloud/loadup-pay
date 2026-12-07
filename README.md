@@ -44,13 +44,13 @@ Payment 基础设施通过一个内部 JAR 调用支付宝和微信。JAR 内按
 
 ## CI 与 Framework 制品
 
-Pay CI 通过 [.github/maven-settings.xml](.github/maven-settings.xml) 从
-`https://maven.pkg.github.com/loadup-cloud/loadup-packages` 下载 BOM 及对应制品：
+Pay CI 通过 [构建准备步骤](.github/actions/setup-build/action.yml) 安装 Java 25，并生成 Maven 用户设置。Maven 从
+`https://maven.pkg.github.com/loadup-cloud/loadup-packages` 下载 BOM 及对应制品。
 
 - Pay parent 导入与自身 `${project.version}` 一致的 `loadup-pay-bom`。
 - Pay BOM 导入 `loadup-framework-bom` 和 `loadup-modules-bom`，分别由 BOM 内的 `loadup.framework.version`、
   `loadup.modules.version` 指定配套版本。
-- Testify 仅供内部测试使用，其 BOM 由 Pay parent 通过 `loadup.testify.version` 单独导入，实际依赖保持 `test` scope。
+- Testify 仅供内部测试使用。Pay parent 通过 `loadup.testify.version` 管理其版本，实际依赖保持 `test` scope。
 
 当前均为 `0.0.1-SNAPSHOT`。Framework、Modules 的配套版本与 Pay 自身版本分别维护；消费方只需导入 Pay BOM，即可获得运行时版本组合。
 Pay 子模块引用 UPMS、通知、文件和 Transfer 的 JAR 时省略 version。BOM 分工与导入示例见 [Pay BOM](loadup-pay-bom/README.md)。
@@ -59,16 +59,16 @@ Pay 子模块引用 UPMS、通知、文件和 Transfer 的 JAR 时省略 version
 一起安装或发布，只有 JAR 而没有 BOM 无法完成版本解析。Modules 自身测试还使用 Testify，完整仓库安装顺序为
 framework → testify → modules → pay；各独立 BOM 可以单独安装而不编译 Java。修改 BOM 导入关系后，先安装或发布更新后的 BOM，避免本地仓库继续使用旧 SNAPSHOT 模型。
 
-在 Pay 仓库的 Actions secrets 中配置 `OSSRH_USERNAME`（GitHub 用户名）和 `OSSRH_TOKEN`（该用户的 classic PAT，具备
-`read:packages` 和 `loadup-cloud/loadup-packages` 访问权）。名称沿用现有配置，实际使用 GitHub 凭证。
-凭证仅注入 Formatting 与 Build and Test 两个 Maven job；缺失时立即报错。来自 fork 的 PR 无法使用仓库 secrets，需由有凭证的可信分支运行这些检查。
-Maven 命令统一传入 `-s "$MAVEN_SETTINGS"` 和 `-U`，并按 settings 中的配置刷新 SNAPSHOT。普通 release 依赖优先从 Maven Central 下载。
+Formatting、Build and Test 和 [Maven 依赖提交](.github/workflows/dependency-submission.yml) 复用组织级
+`OSSRH_USERNAME` 和 `OSSRH_TOKEN`。令牌需要 `read:packages` 和 `loadup-cloud/loadup-packages` 访问权。来自 fork 的 PR
+无法使用组织凭据，需由有凭据的可信分支运行 Maven 检查。Maven 用 `-U` 刷新 SNAPSHOT，普通 release 依赖优先从 Maven Central 下载。
+
+依赖提交在 `main` 的 POM 或依赖提交配置变更时运行，也可手动触发。工作流将解析到的依赖版本提交到 GitHub 依赖图。
 
 CI 使用已发布的 Framework、Modules 和 Testify 制品执行格式检查、构建、依赖检查和 Java 测试。
 独立 Pay BOM 只显式声明 Maven Deploy 插件，通过原生属性 `spotless.skip=true`、`enforcer.skip=true` 跳过自身质量检查；业务模块继续检查。
 CI 格式检查使用 Spotless 完整插件坐标，版本读取根 POM 的 `spotless-plugin.version`，避免独立 BOM 缺少插件声明时短前缀解析失败。
-本地使用同一制品库时，先设置上述两个环境变量，再为 `mvnd` 命令添加
-`-s .github/maven-settings.xml -U`。
+本地使用同一制品库时，在 `~/.m2/settings.xml` 中配置 ID 为 `github` 的仓库和同 ID 的认证条目，启用 SNAPSHOT 后用 `mvnd -U` 刷新。
 
 ## 本地数据库配置
 

@@ -1,15 +1,13 @@
 name: Set up LoadUp Pay build
-description: Set up Temurin 25 and the Maven dependency cache.
+description: Set up Temurin 25, the Maven dependency cache, and Maven Packages access.
 runs:
   using: composite
   steps:
-    - name: Require registry credentials and Maven settings
+    - name: Require registry credentials
       shell: bash
       run: |
-        : "${OSSRH_USERNAME:?Set OSSRH_USERNAME to the GitHub username that owns the token}"
-        : "${OSSRH_TOKEN:?Set OSSRH_TOKEN to a classic PAT with read:packages and access to loadup-cloud/loadup-packages}"
-        : "${MAVEN_SETTINGS:?Set MAVEN_SETTINGS to the registry settings file}"
-        test -r "$MAVEN_SETTINGS"
+        : "${MAVEN_USERNAME:?Missing organization Actions secret OSSRH_USERNAME}"
+        : "${MAVEN_TOKEN:?Missing organization Actions secret OSSRH_TOKEN with read access to LoadUp Packages}"
     - name: Set up Java and Maven dependency cache
       uses: actions/setup-java@v6 # v6
       with:
@@ -17,6 +15,10 @@ runs:
         java-version: '25'
         cache: maven
         cache-dependency-path: '**/pom.xml'
+        server-id: github
+        server-username-env-var: MAVEN_USERNAME
+        server-password-env-var: MAVEN_TOKEN
+        mvn-repositories: github:https://maven.pkg.github.com/loadup-cloud/loadup-packages:true
     - name: Clear cached Maven download failures
       shell: bash
       run: |

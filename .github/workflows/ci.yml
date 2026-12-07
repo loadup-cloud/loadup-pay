@@ -21,7 +21,6 @@ defaults:
 env:
   MAVEN_OPTS: -Xmx3072m -Djava.awt.headless=true
   TZ: Asia/Shanghai
-  MAVEN_SETTINGS: .github/maven-settings.xml
 
 jobs:
   dependency-review:
@@ -43,8 +42,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-      OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+      MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+      MAVEN_TOKEN: ${{ secrets.OSSRH_TOKEN }}
     steps:
       - uses: actions/checkout@v7 # v7
         with:
@@ -53,7 +52,7 @@ jobs:
       - name: Check Java and POM formatting
         run: |
           spotless_version=$(python3 -c 'import xml.etree.ElementTree as E; p=E.parse("pom.xml").find("{*}properties"); print(p.findtext("{*}spotless-plugin.version"))')
-          mvn -B -ntp -U -T 1 -s "$MAVEN_SETTINGS" \
+          mvn -B -ntp -U -T 1 \
             "com.diffplug.spotless:spotless-maven-plugin:$spotless_version:check"
 
   verify:
@@ -61,8 +60,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-      OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+      MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+      MAVEN_TOKEN: ${{ secrets.OSSRH_TOKEN }}
       TESTCONTAINERS_RYUK_DISABLED: 'false'
       TESTCONTAINERS_CHECKS_DISABLE: 'false'
     steps:
@@ -73,7 +72,7 @@ jobs:
       - name: Compile, run unit and integration tests, and enforce dependency rules
         run: |
           docker info
-          mvn -B -ntp -U -T 1 -s "$MAVEN_SETTINGS" clean enforcer:enforce verify \
+          mvn -B -ntp -U -T 1 clean enforcer:enforce verify \
             -Dspring.profiles.active=ci -Dtestcontainers.reuse.enable=false
       - name: Show container state on failure
         if: failure()
