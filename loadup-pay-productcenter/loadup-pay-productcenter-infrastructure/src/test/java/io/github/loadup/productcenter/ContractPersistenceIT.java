@@ -59,6 +59,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.PersistenceExceptionTranslationAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(classes = ContractPersistenceIT.Application.class)
@@ -269,7 +270,7 @@ class ContractPersistenceIT {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = PersistenceExceptionTranslationAutoConfiguration.class)
-    @org.springframework.context.annotation.Import({
+    @Import({
         CatalogService.class,
         MerchantContractService.class,
         ContractResolveService.class,

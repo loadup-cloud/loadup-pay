@@ -60,6 +60,8 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.persistence.autoconfigure.PersistenceExceptionTranslationAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.jdbc.Sql;
 
 @SpringBootTest(classes = MerchantContractIT.Application.class)
@@ -263,7 +265,7 @@ class MerchantContractIT {
 
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = PersistenceExceptionTranslationAutoConfiguration.class)
-    @org.springframework.context.annotation.Import({
+    @Import({
         CatalogService.class,
         MerchantContractService.class,
         ContractResolveService.class,
@@ -282,7 +284,7 @@ class MerchantContractIT {
         MerchantStorageConverterImpl.class
     })
     static class Application {
-        @org.springframework.context.annotation.Bean
+        @Bean
         MerchantFactsProvider merchantFacts(MerchantQueryFacade lookup) {
             return id -> lookup.find(id)
                     .map(profile -> new MerchantProfileDTO(

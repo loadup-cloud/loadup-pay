@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -61,7 +62,7 @@ class OrderAdmissionHttpClientTest {
 
     OrderAdmissionHttpClient client;
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void setup() {
         authenticate(TOKEN);
         client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor));

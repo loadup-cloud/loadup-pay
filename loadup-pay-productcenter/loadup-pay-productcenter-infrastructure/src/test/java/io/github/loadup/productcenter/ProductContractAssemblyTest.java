@@ -36,6 +36,7 @@ import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -64,7 +65,7 @@ class ProductContractAssemblyTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @org.springframework.context.annotation.Import({
+    @Import({
         CatalogService.class,
         MerchantContractService.class,
         ContractResolveService.class,
