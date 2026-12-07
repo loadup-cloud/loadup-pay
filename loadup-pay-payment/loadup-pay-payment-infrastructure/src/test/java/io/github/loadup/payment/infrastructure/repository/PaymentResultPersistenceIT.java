@@ -108,7 +108,7 @@ import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageCon
 import io.github.loadup.payment.infrastructure.task.PaymentRecoveryTaskHandler;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
-import io.github.loadup.testify.starter.fixture.TestifyTest;
+import io.github.loadup.testify.starter.TestifyTest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

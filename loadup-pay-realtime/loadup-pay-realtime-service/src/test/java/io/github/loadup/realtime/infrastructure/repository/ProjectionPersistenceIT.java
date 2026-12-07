@@ -46,7 +46,7 @@ import io.github.loadup.realtime.infrastructure.codec.TradeProjectionCodecImpl;
 import io.github.loadup.realtime.infrastructure.converter.TradeStorageConverter;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
-import io.github.loadup.testify.starter.fixture.TestifyTest;
+import io.github.loadup.testify.starter.TestifyTest;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;

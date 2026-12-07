@@ -110,7 +110,7 @@ import io.github.loadup.payment.infrastructure.converter.RefundStorageConverter;
 import io.github.loadup.payment.infrastructure.task.RefundRecoveryTaskHandler;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
-import io.github.loadup.testify.starter.fixture.TestifyTest;
+import io.github.loadup.testify.starter.TestifyTest;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
