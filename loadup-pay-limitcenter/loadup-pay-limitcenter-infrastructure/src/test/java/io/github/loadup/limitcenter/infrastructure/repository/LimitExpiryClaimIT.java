@@ -51,7 +51,7 @@ class LimitExpiryClaimIT {
 
     @Test
     void concurrentWorkersClaimDisjointBatchesAndLeaseCanBeReclaimedAfterExpiry() {
-        try (var database = new PostgreSQLContainer<>("postgres:19-alpine");
+        try (var database = new PostgreSQLContainer("postgres:19-alpine");
                 var workers = Executors.newSingleThreadExecutor()) {
             database.start();
             var dataSource =
