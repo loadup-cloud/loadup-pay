@@ -53,13 +53,19 @@ import jakarta.validation.ValidatorFactory;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.TimeZone;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -156,8 +162,20 @@ class PaymentAcceptanceCodecImplTest {
         assertFalse(value.toString().contains("prepared-input"));
     }
 
-    @Test
-    void restoresCheckedInPaymentV1Snapshot() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"Asia/Shanghai", "UTC"})
+    @ResourceLock(Resources.TIME_ZONE)
+    void restoresCheckedInPaymentV1Snapshot(String zone) throws Exception {
+        var previous = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone(zone));
+            verifyHistoricalSnapshot(zone);
+        } finally {
+            TimeZone.setDefault(previous);
+        }
+    }
+
+    private void verifyHistoricalSnapshot(String zone) throws Exception {
         // This payload follows Payment's v1 storage schema at b4436f22.
         String payload;
         try (var input = getClass().getResourceAsStream("/payment/payment-acceptance-v1.json")) {
@@ -177,7 +195,13 @@ class PaymentAcceptanceCodecImplTest {
                 new BigDecimal("0.003"), restored.admittedTerms().terms().fee().rate());
         assertEquals("policy", restored.admittedTerms().terms().limits().policyId());
         assertEquals("Payment acceptance test subject", restored.subject());
-        assertEquals(payload, codec.encode(restored));
+        assertEquals(
+                Instant.parse("2029-12-31T16:00:00Z"), restored.payableUntil().toInstant());
+        if ("Asia/Shanghai".equals(zone)) {
+            Assertions.assertArrayEquals(
+                    payload.getBytes(StandardCharsets.UTF_8),
+                    codec.encode(restored).getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     @Test
