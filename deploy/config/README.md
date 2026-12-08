@@ -18,6 +18,8 @@ Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDI
 
 环境文件使用字面 KEY=value，不加 shell 引号、不展开变量、不执行命令。应用 config.env 覆盖 common.env；普通参数和 secret.env 不得重名。
 
+`common.env` 设置 `TZ=Asia/Shanghai` 并注入全部应用容器；JVM 默认时区、`BusinessTime` 与 JDBC 会话时区因此一致。部署必须保留该变量，不得让容器退回 UTC；个别环境确需其他本地时区时在该环境覆盖同名变量。
+
 每个应用配置 `<APP>_JDBC_URL`、`<APP>_JDBC_USERNAME`、`<APP>_JDBC_PASSWORD`。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。新部署不再使用离线 JWT 文件或静态公钥目录。
 
 admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
