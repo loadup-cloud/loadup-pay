@@ -20,6 +20,7 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayBindingGuard;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayMethod;
@@ -36,6 +37,7 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -75,9 +77,12 @@ public final class AlipayPaymentAdapter {
             transactionNo = responses.requiredText(response, "trade_no", 64);
             String status = responses.requiredText(response, "trade_status", 64);
             if ("TRADE_SUCCESS".equals(status) || "TRADE_FINISHED".equals(status)) {
-                // A successful payment must prove the frozen CNY currency; accepted/closed observations
-                // stay optional.
-                responses.requireMatch(response, "trans_currency", "CNY");
+                // Domestic direct WAP uses CNY and may omit the currency on query.
+                var binding = context.binding();
+                if (binding.accessMode() != AccessMode.DIRECT
+                        || !binding.capabilities().equals(Set.of(PaymentMethod.H5))) {
+                    responses.requireMatch(response, "trans_currency", "CNY");
+                }
                 try {
                     succeededAt = AlipayProtocolTime.businessTime(
                             responses.requiredText(response, "send_pay_date", 32), clock.getZone());

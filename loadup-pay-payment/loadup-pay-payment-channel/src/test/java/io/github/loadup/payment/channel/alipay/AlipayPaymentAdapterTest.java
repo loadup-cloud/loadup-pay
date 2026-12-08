@@ -112,16 +112,17 @@ class AlipayPaymentAdapterTest {
 
     private static ChannelExecutionContext context(
             String revision, String hash, AccessMode mode, AlipayAccountIdentity account) {
+        return context(revision, hash, mode, account, Set.of(PaymentMethod.PAYMENT_CODE));
+    }
+
+    private static ChannelExecutionContext context(
+            String revision,
+            String hash,
+            AccessMode mode,
+            AlipayAccountIdentity account,
+            Set<PaymentMethod> capabilities) {
         var binding = new ChannelBindingRevision(
-                revision,
-                "merchant-1",
-                PaymentBrand.ALIPAY,
-                mode,
-                hash,
-                "credential-ref",
-                "1",
-                account,
-                Set.of(PaymentMethod.PAYMENT_CODE));
+                revision, "merchant-1", PaymentBrand.ALIPAY, mode, hash, "credential-ref", "1", account, capabilities);
         return new ChannelExecutionContext(binding);
     }
 
@@ -178,6 +179,27 @@ class AlipayPaymentAdapterTest {
         var missing = adapter.query(direct, target);
         assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, missing.kind());
         assertNull(missing.channelTransactionNo());
+    }
+
+    @Test
+    void acceptsOmittedCurrencyOnlyForDomesticDirectH5() {
+        var account = new AlipayAccountIdentity("app", "seller", null, null, null);
+        var h5 = context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5));
+        var mixed =
+                context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5, PaymentMethod.JSAPI));
+        var withoutCurrency = paid("TRADE_SUCCESS", "2026-10-23 18:11:12", null);
+
+        stubQuery(withoutCurrency, h5);
+        var result = adapter.query(h5, target);
+        assertEquals(ChannelPaymentOutcome.Kind.SUCCEEDED, result.kind());
+        assertEquals(AMOUNT, result.amount());
+        assertEquals(TRADE_NO, result.channelTransactionNo());
+
+        stubQuery(withoutCurrency, mixed);
+        assertThrows(CommonException.class, () -> adapter.query(mixed, target));
+
+        stubQuery(paid("TRADE_SUCCESS", "2026-10-23 18:11:12", "USD"), h5);
+        assertThrows(CommonException.class, () -> adapter.query(h5, target));
     }
 
     @Test
