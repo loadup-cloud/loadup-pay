@@ -80,6 +80,16 @@ loadup:
   webmvc:
     deployment-code:
       excluded-paths:
+        - /actuator/health
+        - /actuator/health/**
+        - /actuator/info
+        - /actuator/prometheus
+        - /error
+        - /
+        - /index.html
+        - /favicon.ico
+        - /assets/**
+        - /static/**
         - /api/acquire/channel-callbacks/**
     request-body:
       path-prefix: /api/internal/
