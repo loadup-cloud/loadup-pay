@@ -30,6 +30,7 @@ admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLI
 | payment | acquire、limitcenter、realtime | [Payment application.yml](../../loadup-pay-payment/loadup-pay-payment-bootstrap/src/main/resources/application.yml) |
 | limitcenter | payment | [LimitCenter application.yml](../../loadup-pay-limitcenter/loadup-pay-limitcenter-bootstrap/src/main/resources/application.yml) |
 | productcenter | limitcenter、merchantcenter | [ProductCenter application.yml](../../loadup-pay-productcenter/loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) |
+| admin | merchantcenter、productcenter、payment、oauth2-server、realtime | [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) |
 
 Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable|expire|rotate`。到 OAuth server 的内部调用使用 `admin.default.oauth2-server`。OAuth server 校验服务身份、目标受众和管理 scope。创建或轮换响应丢失时先查询详情，再显式轮换。
 
@@ -41,6 +42,8 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 | `admin.default.productcenter` | productcenter |
 | `admin.default.oauth2-server` | oauth2-server |
 | `admin.default.payment` | payment |
+
+realtime 交易查询要求商户身份，因此不用 `admin.default.realtime`，而是预置商户应用注册 `trade-query.default.realtime`：`pay.service.principal-type=MERCHANT_APP`、`pay.service.merchant-id` 等于 Admin 的 `REALTIME_MERCHANT_ID`、scope 为 `pay:realtime:trade:read`。Admin 的 `registrations.realtime.service-id` 固定为 `trade-query`。
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 

@@ -1,4 +1,4 @@
-> 管理入口 `/api/auth/login`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin。OAuth server 管理 API 通过集群内部访问。
+> 管理入口 `/api/auth/login`、`/api/trades/**`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin。realtime 交易投影不直接公开，由 Admin 代理。OAuth server 管理 API 通过集群内部访问。
 
 # Gateway API + Envoy Gateway
 
@@ -117,6 +117,7 @@ HTTPS /checkout 和 /checkout.js 已返回 200，先前旧镜像的静态页面 
 | --- | --- | --- | --- |
 | POST /api/merchantmng | admin | 1 MiB | 15s |
 | POST /api/productmng | admin | 1 MiB | 15s |
+| POST /api/trades/detail、orders、payments、refunds | admin | 64 KiB | 15s |
 | POST /api/acquire、/api/cashier | acquire | 1 MiB | 15s |
 | POST /api/payment/refunds、channel-bindings、routing-profiles、operations/recovery | payment | 1 MiB | 15s |
 | POST /api/payment/channel-callbacks | payment | 64 KiB | 15s |

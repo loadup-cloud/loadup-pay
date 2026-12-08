@@ -9,10 +9,13 @@ Pay Admin 是单模块可执行应用，Maven 工件 `loadup-pay-admin` 同时�
 | 操作员身份 | UPMS 用户、登录和权限装配 | Admin 数据库与 UPMS |
 | 商户管理 | `/api/merchantmng/**` BFF | merchantcenter |
 | 产品与合约管理 | `/api/productmng/**`、`/api/merchantmng/product/**` BFF | productcenter |
+| 交易投影查询 | `/api/trades/detail`、`/api/trades/{orders,payments,refunds}` BFF | realtime |
 | OAuth 客户端管理 | `/api/oauth/clients/**` BFF | oauth2-server |
 | Admin 验证密钥 | `GET /oauth2/jwks` 公钥发布 | Admin KMS/JWKSource |
 
 Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目标受众的 Admin SERVICE 令牌。各管理服务验证服务令牌和动作 scope。Admin 审计记录 UPMS 用户 ID，各服务使用独立数据库。
+
+`TradeQueryManagementController` 复用同一模式，但 realtime 要求商户身份：Admin 以 `loadup.admin.trade.merchant-id` 覆盖查询中的收款商户，并用 `trade-query.default.realtime` 的 MERCHANT_APP 令牌调用 realtime，不接受客户端自报商户。
 
 ## UPMS 和数据库
 

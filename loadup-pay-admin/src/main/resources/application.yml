@@ -92,6 +92,10 @@ loadup:
           scopes:
             - pay:admin:payment:recovery:read
             - pay:admin:payment:recovery:retry
+        realtime:
+          service-id: trade-query
+          scopes:
+            - pay:realtime:trade:read
         oauth2-server:
           scopes:
             - pay:admin:oauth:client:create
@@ -116,6 +120,8 @@ loadup:
           name: ${ADMIN_SIGNING_KEY:admin-jwt}
           version: 1
 
+loadup.admin.trade.merchant-id: ${REALTIME_MERCHANT_ID:20261208010000000000000000000001}
+
 # Control-plane calls use audience-specific service credentials.
 loadup.http.clients.oauth-management:
   base-url: ${OAUTH_MANAGEMENT_BASE_URL:http://oauth2-server:8080}
@@ -126,5 +132,6 @@ loadup.http.clients.oauth-management:
 loadup.modules.audit.web.include-paths:
   - /api/oauth/clients/**
   - /api/admin/payment/recovery/tasks/**
+  - /api/trades/**
   - /api/merchantmng/**
   - /api/productmng/**

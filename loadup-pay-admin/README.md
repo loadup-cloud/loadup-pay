@@ -33,6 +33,19 @@ Admin 代理 merchantcenter 和 productcenter 的管理服务。目标服务验�
 
 Admin 不持有这些领域的权威数据；商户数据归 merchantcenter，产品目录、商业合约和额度策略发布归 productcenter。
 
+## 交易查询
+
+Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需权限为 `pay:realtime:trade:read`：
+
+| Admin 路径 | 说明 |
+| --- | --- |
+| `/api/trades/orders` | 按商户订单号、状态和创建时间分页查询订单投影 |
+| `/api/trades/payments` | 按订单号、状态和创建时间分页查询支付投影 |
+| `/api/trades/refunds` | 按退款请求号、订单号、状态和创建时间分页查询退款投影 |
+| `/api/trades/detail` | 按订单号读取订单投影和退款汇总 |
+
+查询范围由服务端配置 `loadup.admin.trade.merchant-id`（环境变量 `REALTIME_MERCHANT_ID`）固定，Admin 覆盖请求中的收款商户，不接受客户端自报商户身份。Admin 通过 Service Auth 向 realtime 获取令牌：注册 `realtime` 的 `service-id` 为 `trade-query`，令牌身份为 MERCHANT_APP，商户为同一配置值；OAuth 客户端 `trade-query.default.realtime` 需在 OAuth server 预置。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
+
 ## UPMS、签名密钥与启动配置
 
 Admin 直接依赖 UPMS infrastructure、web 和 authserver 装配。`AdminApplication` 仅扫描 `io.github.loadup.admin`；UPMS 的 persistence、app、web、authserver 通过 Spring Boot 自动配置导入发现，不扩大包扫描或访问其他 Pay 领域表。UPMS 使用 Admin 自有数据库，迁移扫描范围包括 `db/migration/pay/{vendor}/admin`、`db/migration/modules/{vendor}/upms` 和 `db/migration/modules/{vendor}/audit`。

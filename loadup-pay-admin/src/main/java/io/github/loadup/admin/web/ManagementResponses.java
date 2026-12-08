@@ -25,6 +25,7 @@ import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
+import io.github.loadup.realtime.client.error.RealtimeResultCodeEnum;
 import java.util.Arrays;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -44,7 +45,8 @@ public class ManagementResponses {
                             Arrays.stream(PaymentResultCodeEnum.values()),
                             Arrays.stream(CustomerResultCodeEnum.values()),
                             Arrays.stream(ContractResultCodeEnum.values()),
-                            Arrays.stream(ProductResultCodeEnum.values()))
+                            Arrays.stream(ProductResultCodeEnum.values()),
+                            Arrays.stream(RealtimeResultCodeEnum.values()))
                     .flatMap(values -> values.map(value -> (ResultCode) value));
             var known = allowed.filter(value -> value.getCode().equals(code)).findFirst();
             if (known.isPresent()) {
