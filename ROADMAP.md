@@ -34,7 +34,7 @@
 按 [最终验收](deploy/ACCEPTANCE.md) 与 [验收记录模板](deploy/acceptance-report.template.md) 留存证据：
 
 - [ ] 当前源码的窄模块 clean 编译及相关回归；与真实环境验证分开报告。
-- [ ] 核对 PostgreSQL、MySQL 空库初始化与应用迁移命名空间。
+- [ ] 核对 PostgreSQL 空库初始化与应用迁移命名空间。
 - [ ] 付款、退款、额度、通知、投影和 UNKNOWN 恢复；覆盖重复、并发、围栏及事务回滚。
 - [ ] OAuth/JWKS、错误 issuer/audience/权限拒绝、缓存续取、凭证/签名密钥轮换及已签发 JWT 到期语义。
 - [ ] 网关回调原文透传、CNI 允许/拒绝、滚动排空、扩缩容、配置及镜像组合回退。

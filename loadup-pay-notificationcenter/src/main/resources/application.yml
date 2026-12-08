@@ -2,9 +2,9 @@ spring:
   flyway:
     enabled: true
     locations:
-      - classpath:db/migration/pay/{vendor}/notificationcenter
-      - classpath:db/migration/modules/{vendor}/gotone
-      - classpath:db/migration/modules/{vendor}/inbox
+      - classpath:db/migration/pay/postgresql/notificationcenter
+      - classpath:db/migration/modules/postgresql/gotone
+      - classpath:db/migration/modules/postgresql/inbox
   threads:
     virtual:
       enabled: false

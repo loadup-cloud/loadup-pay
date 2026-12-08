@@ -16,7 +16,7 @@
 | `ACQUIRE_PAYMENT_RECOVERY_POLL_DELAY_SECONDS`、`ACQUIRE_ORDER_CLOSE_POLL_DELAY_SECONDS` | 付款恢复、关单续办间隔，默认 30 秒 |
 | `ACQUIRE_TASK_*` | Task 批量、重试和租约参数；轮询使用 loadup.task.poll-interval |
 
-HTTP 客户端按 productcenter/payment/realtime 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口。业务表、组件快照及任务使用本应用数据源；迁移只选择 `db/migration/pay/{vendor}/acquire`。部署流程及脚本限制见 [路线图](../ROADMAP.md) 和 [配置与发布](../deploy/CONFIGURATION.md)。
+HTTP 客户端按 productcenter/payment/realtime 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。部署流程及脚本限制见 [路线图](../ROADMAP.md) 和 [配置与发布](../deploy/CONFIGURATION.md)。
 
 ## API 与身份
 

@@ -13,6 +13,6 @@
 
 ## 启动与持久化装配
 
-`application.yml` 读取 `MERCHANTCENTER_JDBC_*`，启用 Flyway 并将扫描范围限定到 `classpath:db/migration/pay/{vendor}/merchantcenter`，JWT audience 默认为 `spring.application.name`（`merchantcenter`）。`application-local.yml` 配置本地 PostgreSQL 和 8083 端口；默认端口为 8080。就绪探针包含数据库健康状态。
+`application.yml` 读取 `MERCHANTCENTER_JDBC_*`，启用 Flyway 并将扫描范围限定到 `classpath:db/migration/pay/postgresql/merchantcenter`，JWT audience 默认为 `spring.application.name`（`merchantcenter`）。`application-local.yml` 配置本地 PostgreSQL 和 8083 端口；默认端口为 8080。就绪探针包含数据库健康状态。
 
 管理 BFF 转发的原操作者令牌仍需由本应用独立验证；issuer/audience 信任关系未通过联调前，不能仅凭 BFF 路由存在认定管理流程可用。更多业务数据与事务边界见[服务架构](../loadup-pay-merchantcenter-service/ARCHITECTURE.md)及[Pay 总体架构](../../ARCHITECTURE.md)。

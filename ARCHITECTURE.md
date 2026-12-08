@@ -62,7 +62,7 @@ merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分�
 Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝和微信。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
 跨服务共用的支付类型归 [共享支付契约](loadup-pay-contracts/loadup-pay-contracts-payment/ARCHITECTURE.md)。Payment 的 domain/app 使用 [内部执行模型](loadup-pay-payment/loadup-pay-payment-execution/ARCHITECTURE.md) 和自己的执行端口，
 基础设施桥接内部渠道 JAR，bootstrap 随基础设施加载渠道自动配置。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
-service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/<方言>/<app>`。
+service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/postgresql/<app>`。
 
 ## 金额、状态与执行边界
 
@@ -136,12 +136,12 @@ HTTP NetworkPolicy 与 Envoy Gateway 配置已补，CNI/控制器/流量验收�
 
 acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema；一个服务不得依赖另一个服务的表或事务。各服务使用对应的 `<SERVICE>_JDBC_URL`、
-`<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 应为 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/{vendor}/<app>` 及获准的 `classpath:db/migration/modules/{vendor}/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；
+`<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 使用 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/postgresql/<app>` 及获准的 `classpath:db/migration/modules/postgresql/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；Task 和 Sequence 建表脚本来自 `classpath:db/migration/framework/postgresql/<component>`，表名前缀通过 `spring.flyway.placeholders` 绑定，默认 `loadup_`。
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行
 Flyway clean、repair 或数据搬迁。
 
-支付应用维护自己的业务和组件初始迁移。Modules 的 File、Transfer、UPMS、Notification 等业务模块维护各自命名空间的迁移，
-由应用显式选择。开发期以空库为基准，结构调整同步更新初始迁移和数据库方言。安装 JAR 时应先 clean：旧构建输出可能仍含已删除或已移动的迁移，即使源码目录已经干净也会被 Flyway 扫描。
+支付应用维护自己的业务初始迁移，只提供 PostgreSQL 版本。Modules 的 File、Transfer、UPMS、Notification 等业务模块维护各自命名空间的迁移，
+由应用显式选择。开发期以空库为基准，结构调整直接更新初始迁移。安装 JAR 时应先 clean：旧构建输出可能仍含已删除或已移动的迁移，即使源码目录已经干净也会被 Flyway 扫描。
 
 单数据源装配使用 Spring JDBC 事务管理器，让业务写入、Task 和本地 JDBC 使用同一数据源；Task 会拒绝不匹配的事务管理器。
 GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT DO NOTHING`，不将其他约束错误当作重复请求。Inbox 在事务保存点插入，遇到唯一键冲突后核对接收人和请求键。

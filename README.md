@@ -36,7 +36,7 @@ Payment 基础设施通过一个内部 JAR 调用支付宝和微信。JAR 内按
 模块位置与依赖约束见 [Pay 契约说明](loadup-pay-contracts/README.md)。
 
 1. 准备 Java 25、Maven Daemon，以及 LoadUp Framework 对应版本的制品。
-2. 为各应用准备独立的 PostgreSQL schema 或 MySQL 8 database。Admin 持有自己的 UPMS 和审计数据，通过 BFF 调用两个 center。配置对应的 JDBC 地址、账号和密码，由 Flyway 选择数据库方言并初始化空库。
+2. 为各应用准备独立的 PostgreSQL schema。Admin 持有自己的 UPMS 和审计数据，通过 BFF 调用两个 center。配置对应的 JDBC 地址、账号和密码，由 Flyway 初始化空库。
 3. 按各应用的 `application.yml` 配置 JWT issuer/audience/JWK、本地部署租户、OAuth 客户端凭证及所用渠道/KMS/存储参数。内部与业务入口均为 HTTP，默认 8080；本地 profile 按核心服务配置独立端口及出站基础地址。
 4. 按各应用 README 配置启动入口。编译必须使用 `clean`，避免旧生成代码或已删除迁移留在构建产物中。数据库初始化、启动和真实渠道验收由开发者执行。
 
@@ -76,10 +76,10 @@ payment、acquire、merchantcenter、productcenter、limitcenter、realtime 的 
 
 admin、notificationcenter 使用各自 `src/main/resources/application.yml` 和环境目录配置。admin、notificationcenter、oauth2-server 都是单模块可执行应用。
 
-本地数据库与端口以各应用配置为准。[本地 PostgreSQL 建库脚本](deploy/sql/init-local-databases.sql) 创建各应用的空数据库，应用启动时由 Flyway 创建 schema 和业务表。各应用的双库初始化脚本见 [部署 SQL](deploy/sql/README.md)。
+本地数据库与端口以各应用配置为准。[本地 PostgreSQL 建库脚本](deploy/sql/init-local-databases.sql) 创建各应用的空数据库，应用启动时由 Flyway 创建 schema 和业务表。各应用的 PostgreSQL 初始化脚本见 [部署 SQL](deploy/sql/README.md)。
 
-本地配置默认连接 PostgreSQL，可用应用的 `*_JDBC_URL`、`*_JDBC_USERNAME` 和 `*_JDBC_PASSWORD` 环境变量覆盖。MySQL 模式下，`DEPLOYMENT_DATABASE_SCHEMA` 必须与 JDBC URL 中的数据库名一致。参见 [MySQL 8 空库初始化](scripts/README.md#mysql-8-空库初始化)。
-Task 等组件使用应用持有的初始迁移。开发期的结构调整直接更新对应的初始迁移和数据库方言。启用 local profile 后，JWT、服务令牌、渠道及存储配置按各服务要求提供。
+本地配置默认连接 PostgreSQL，可用应用的 `*_JDBC_URL`、`*_JDBC_USERNAME` 和 `*_JDBC_PASSWORD` 环境变量覆盖。Pay 只支持 PostgreSQL，各应用显式选择 `classpath:db/migration/pay/postgresql/<app>` 及所需组件、模块的 PostgreSQL 迁移目录；Task 和 Sequence 的建表脚本由 Framework 组件提供，通过 Flyway placeholder 绑定默认前缀 `loadup_`。
+开发期结构调整直接更新对应的初始迁移。启用 local profile 后，JWT、服务令牌、渠道及存储配置按各服务要求提供。
 
 ## 实现与验证边界
 

@@ -176,10 +176,9 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
             cursor = " AND (reserve_expires_at > :after OR (reserve_expires_at = :after AND id > :id))";
             args.addValue("after", after.expiresAt()).addValue("id", after.id());
         }
-        // MySQL can otherwise filesort and lock the entire backlog before applying LIMIT.
         var claimed = jdbc.query(
                 """
-            SELECT /*+ INDEX(limit_reservation ix_reservation_expire) */ id, operation_id, reserve_expires_at
+            SELECT id, operation_id, reserve_expires_at
             FROM limit_reservation
             WHERE deleted = FALSE AND state = 'RESERVED' AND reserve_expires_at <= :cutoff
               AND (expiry_lease_until IS NULL OR expiry_lease_until <= :now)

@@ -1,6 +1,6 @@
 # LoadUp Pay 交易入口收口与退款域迁移实施方案
 
-2026-12-08。Acquire 是唯一的公开交易受理入口，负责交易单据与资金意图。Payment 作为内部系统接受支付和退款指令，负责渠道执行与状态收敛。Realtime 提供商户端和管理后台的交易查询。退款由商户提交后直接执行，本期不设审批。接口、权限和路由一次切换，以 PostgreSQL 和 MySQL 空 schema 为基线。
+2026-12-08。Acquire 是唯一的公开交易受理入口，负责交易单据与资金意图。Payment 作为内部系统接受支付和退款指令，负责渠道执行与状态收敛。Realtime 提供商户端和管理后台的交易查询。退款由商户提交后直接执行，本期不设审批。接口、权限和路由一次切换，以 PostgreSQL 空 schema 为基线。
 
 ## 1. 能力归属
 
@@ -112,7 +112,7 @@ Payment 根据 `endpointRef`、原交易标识及冻结绑定完成验签和必�
 
 | 模块 | 目标改动 |
 | --- | --- |
-| Acquire | 在双方言初始迁移中落地 `refund_request`、`refund_allocation_plan`、`payment_refund_capacity` 和 `order_refund_summary`。在业务分配记录执行 ID、版本与终态证据，用固定任务业务键关联付款事实 |
+| Acquire | 在 PostgreSQL 初始迁移中落地 `refund_request`、`refund_allocation_plan`、`payment_refund_capacity` 和 `order_refund_summary`。在业务分配记录执行 ID、版本与终态证据，用固定任务业务键关联付款事实 |
 | Payment | 复用现有退款渠道执行、查证和证据逻辑，将 `refund_order` 表限定为渠道退款执行记录，以退款分配 ID 唯一关联 Acquire，保留对应回执、资金证据及恢复任务。清理退款业务主单、可退余额和累计汇总的旧表及应用逻辑 |
 | Realtime | 新增退款业务主单投影 `trade_refund_request_projection`，退款分配及汇总随主单由 Acquire 发布，付款投影继续由 Payment 发布。按投影类型验证来源服务。较旧版本不得覆盖更新版本，同版本根据内容摘要判定重放或冲突 |
 | LimitCenter | 由 Acquire 发布已应用的退款结果触发额度恢复。以 Acquire 提供的已应用退款证据恢复额度，将其与原付款确认记录核对。沿用原额度规则、退款证据关联与幂等回执 |
@@ -129,7 +129,7 @@ Realtime 可按 `refundRequestId` 或 `merchantRefundNo` 查询主单，退款�
 | 2 | 建立两侧持久化与事务 | Acquire 基于成功付款事实建立可退额度，完成退款受理、预占及业务结果应用。Payment 接入执行去重、渠道提交、查证、落证和任务恢复 |
 | 3 | 切换读模型和其他消费者 | 迁移 Realtime 的退款数据来源，补主单详情接口。切换费用、通知、额度恢复、业务取证和后台查询或恢复调用方 |
 | 4 | 收口公开与内部网络入口 | 开放 Acquire 退款接口和回调入口，关闭 Payment 的公网路由及旧商户退款权限，同步 OAuth 注册、渠道通知地址和网络策略 |
-| 5 | 空库切换与沙箱验收 | 同步修改受影响的应用初始迁移及权限种子，两种数据库均从空 schema 初始化。生成部署 SQL 并通过校验，部署完整目标版本后新建测试订单 |
+| 5 | 空库切换与沙箱验收 | 同步修改受影响的应用初始迁移及权限种子，从空 schema 初始化。生成部署 SQL 并通过校验，部署完整目标版本后新建测试订单 |
 
 更新适用的迁移快照和校验锁。部署 SQL 使用 `python3 scripts/export_deploy_sql.py` 生成，再以 `--check` 校验。验收失败时保留现场，查询有未明结果的原渠道交易和退款请求号后修复。 [部署 SQL](../deploy/sql/README.md) · [配置与发布](../deploy/CONFIGURATION.md)
 
@@ -137,7 +137,7 @@ Realtime 可按 `refundRequestId` 或 `merchantRefundNo` 查询主单，退款�
 
 | 场景 | 通过条件 |
 | --- | --- |
-| 空库与访问隔离 | PostgreSQL、MySQL 空 schema 可初始化。商户通过 Acquire 办理交易。通过 Realtime 或 Admin 查询。旧 `/api/payment/**` 公网路径失效，Payment 仅接受授权内部调用 |
+| 空库与访问隔离 | PostgreSQL 空 schema 可初始化。商户通过 Acquire 办理交易。通过 Realtime 或 Admin 查询。旧 `/api/payment/**` 公网路径失效，Payment 仅接受授权内部调用 |
 | 真实付款与额度建立 | 用支付宝沙箱新订单付款。Acquire 入口收到真实回调并取得 Payment 的原生 `success` ACK。Payment 留有验签后的生效记录，Acquire 订单自动 `PAID`，同事务建立 ¥1.00 可退额度。成功事实重投后额度一致 |
 | 真实全额退款 | 从 Acquire 对该订单发起 ¥1.00 退款。核对业务单、业务分配、Payment 渠道执行记录和支付宝 `out_request_no`。Payment 验签查单记录 `REFUND_SUCCESS`、¥1.00，Acquire 自动更新为 `SUCCEEDED`，累计已退 ¥1.00、预占和可退额均为 ¥0.00 |
 | 幂等、并发与恢复 | 同商户同退款号重试返回同一业务单，同分配指令重投使用同一渠道退款号。并发申请总额受 Acquire 可退额度约束。渠道超时保留占用，从原执行恢复后仅应用一次结果 |
@@ -149,7 +149,7 @@ Realtime 可按 `refundRequestId` 或 `merchantRefundNo` 查询主单，退款�
 
 ## 8. 支付宝沙箱验收记录
 
-2026-12-08（Asia/Shanghai）。在 OrbStack 的独立 PostgreSQL 数据库与当前代码镜像上验证。Acquire、Payment 和 Realtime 的初始化 SQL 同时在 PostgreSQL 与 MySQL 的空 schema 执行通过，18 份部署 SQL 通过生成一致性检查。153 个定向单元测试通过。
+2026-12-08（Asia/Shanghai）。在 OrbStack 的独立 PostgreSQL 数据库与当前代码镜像上验证。Acquire、Payment 和 Realtime 的初始化 SQL 在 PostgreSQL 空 schema 执行通过，部署 SQL 通过生成一致性检查。当时的双库（PostgreSQL/MySQL）脚本与 18 份导出记录已随 Pay 固定 PostgreSQL 失效。153 个定向单元测试通过。
 
 | 项目 | 结果 |
 | --- | --- |

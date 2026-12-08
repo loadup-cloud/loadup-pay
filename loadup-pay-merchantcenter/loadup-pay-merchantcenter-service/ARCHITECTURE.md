@@ -10,7 +10,7 @@
 
 ## 持久化与事务
 
-`infrastructure.repository` 实现领域 Gateway，`dataobject`、`mapper`、`converter` 负责数据库记录和领域模型映射。商户主档、关系、动作授权及其 Flyway 迁移归本服务所有；迁移位于 `src/main/resources/db/migration/pay/{vendor}/merchantcenter`。GlobalUnique 与 ID/序列分配使用共享组件。
+`infrastructure.repository` 实现领域 Gateway，`dataobject`、`mapper`、`converter` 负责数据库记录和领域模型映射。商户主档、关系、动作授权及其 Flyway 迁移归本服务所有；迁移位于 `src/main/resources/db/migration/pay/postgresql/merchantcenter`。GlobalUnique 与 ID/序列分配使用共享组件。
 
 创建、授权、撤销和资格判断在同一数据库执行短事务；按商户主档行锁串行化授权变更与资格判断，数据库唯一约束兜底并发。资格检查同时核对有效商户关系及相应动作授权。撤销保留资源身份与版本历史，不能把授权自动迁移到新关系。
 

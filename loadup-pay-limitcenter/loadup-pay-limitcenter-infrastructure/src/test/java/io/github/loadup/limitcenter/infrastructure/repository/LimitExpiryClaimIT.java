@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway;
 import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway.ExpiryCandidate;
-import io.github.loadup.limitcenter.infrastructure.converter.LimitStorageConverter;
+import io.github.loadup.limitcenter.infrastructure.converter.LimitStorageConverterImpl;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -32,17 +32,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mapstruct.factory.Mappers;
+import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.containers.JdbcDatabaseContainer;
-import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 class LimitExpiryClaimIT {
@@ -53,22 +49,21 @@ class LimitExpiryClaimIT {
     private static final LocalDateTime CLAIMED_AT = LocalDateTime.of(2026, 10, 26, 12, 1);
     private static final LocalDateTime LEASE_UNTIL = LocalDateTime.of(2026, 10, 26, 12, 2);
 
-    @ParameterizedTest
-    @ValueSource(strings = {"postgresql", "mysql"})
-    void concurrentWorkersClaimDisjointBatchesAndLeaseCanBeReclaimedAfterExpiry(String vendor) {
-        try (var database = database(vendor);
+    @Test
+    void concurrentWorkersClaimDisjointBatchesAndLeaseCanBeReclaimedAfterExpiry() {
+        try (var database = new PostgreSQLContainer<>("postgres:19-alpine");
                 var workers = Executors.newSingleThreadExecutor()) {
             database.start();
             var dataSource =
                     new DriverManagerDataSource(database.getJdbcUrl(), database.getUsername(), database.getPassword());
             Flyway.configure()
                     .dataSource(dataSource)
-                    .locations("classpath:db/migration/pay/" + vendor + "/limitcenter")
+                    .locations("classpath:db/migration/pay/postgresql/limitcenter")
                     .load()
                     .migrate();
             var jdbc = new JdbcTemplate(dataSource);
             var reservations = new MerchantLimitGatewayImpl(
-                    Mappers.getMapper(LimitStorageConverter.class),
+                    new LimitStorageConverterImpl(),
                     new NamedParameterJdbcTemplate(dataSource),
                     () -> UUID.randomUUID().toString(),
                     Clock.systemUTC());
@@ -96,14 +91,6 @@ class LimitExpiryClaimIT {
                     ids(claim(transaction, reservations, RESERVATION_COUNT, LEASE_UNTIL, LEASE_UNTIL.plusMinutes(1)))
                             .size());
         }
-    }
-
-    private static JdbcDatabaseContainer<?> database(String vendor) {
-        return switch (vendor) {
-            case "postgresql" -> new PostgreSQLContainer("postgres:19-alpine");
-            case "mysql" -> new MySQLContainer("mysql:8.0");
-            default -> throw new IllegalArgumentException(vendor);
-        };
     }
 
     private static List<ExpiryCandidate> claim(

@@ -2,7 +2,12 @@ spring:
   flyway:
     enabled: true
     locations:
-      - classpath:db/migration/pay/{vendor}/acquire
+      - classpath:db/migration/pay/postgresql/acquire
+      - classpath:db/migration/framework/postgresql/task
+      - classpath:db/migration/framework/postgresql/sequence
+    placeholders:
+      taskTablePrefix: ${loadup.task.table-prefix:loadup_}
+      sequenceTablePrefix: ${loadup.database.sequence.table-prefix:loadup_}
   threads:
     virtual:
       enabled: false

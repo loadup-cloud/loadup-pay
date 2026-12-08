@@ -51,7 +51,7 @@ Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需�
 
 ## UPMS、签名密钥与启动配置
 
-Admin 直接依赖 UPMS infrastructure、web 和 authserver 装配。`AdminApplication` 仅扫描 `io.github.loadup.admin`；UPMS 的 persistence、app、web、authserver 通过 Spring Boot 自动配置导入发现，不扩大包扫描或访问其他 Pay 领域表。UPMS 使用 Admin 自有数据库，迁移扫描范围包括 `db/migration/pay/{vendor}/admin`、`db/migration/modules/{vendor}/upms` 和 `db/migration/modules/{vendor}/audit`。
+Admin 直接依赖 UPMS infrastructure、web 和 authserver 装配。`AdminApplication` 仅扫描 `io.github.loadup.admin`；UPMS 的 persistence、app、web、authserver 通过 Spring Boot 自动配置导入发现，不扩大包扫描或访问其他 Pay 领域表。UPMS 使用 Admin 自有数据库，迁移扫描范围包括 `db/migration/pay/common/admin`、`db/migration/modules/postgresql/upms` 和 `db/migration/modules/postgresql/audit`；Sequence 建表脚本由 Framework 组件迁移提供。
 
 Admin 使用本地 KMS binder 装载 PKCS12 keystore：路径由 `ADMIN_KEYSTORE_LOCATION` 指定，默认 `file:/var/run/loadup/secrets/admin.p12`；密码从 `KMS_KEYSTORE_PASSWORD` 环境变量读取。JWT 签名密钥名称由 `ADMIN_SIGNING_KEY` 指定，默认 `admin-jwt`，版本为 1。密钥文件及密码应由部署 Secret 安全挂载和注入。应用自身 OAuth2 协议端点关闭；公开的 `GET /oauth2/jwks` 仅用于提供 Admin 的公钥。
 

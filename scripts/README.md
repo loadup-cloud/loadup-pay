@@ -24,11 +24,7 @@ python3 -m pip install -r scripts/requirements.txt
 psql -X --dbname=postgres --username=admin --file=deploy/sql/init-local-databases.sql
 ```
 
-应用启动时由 Flyway 在配置的 schema 中执行当前初始迁移。每个应用显式加载自己的迁移及所用 Framework、Modules 迁移。开发期改表时直接更新当前初始迁移与受影响的数据库方言，使用空库验证。
-
-### MySQL 8 空库初始化
-
-为每个应用创建独立的 MySQL 8 database，使用 InnoDB 和 `utf8mb4_0900_bin`。将各应用的 `*_JDBC_URL` 和 `DEPLOYMENT_DATABASE_SCHEMA` 指向同一数据库，由 Flyway 选择 MySQL 迁移。
+应用启动时由 Flyway 在配置的 schema 中执行当前初始迁移。每个应用显式加载自己的 PostgreSQL 迁移及所用 Framework、Modules 迁移；Task 和 Sequence 建表脚本由 Framework 组件提供，表名前缀通过 `spring.flyway.placeholders` 绑定，默认 `loadup_`。开发期改表时直接更新当前初始迁移，使用空库验证。
 
 ## 构建和发布
 

@@ -3,9 +3,11 @@ spring:
     enabled: true
     locations:
       - classpath:db/migration/framework/common/oauth2-server
-      - classpath:db/migration/framework/{vendor}/oauth2-server
-      - classpath:db/migration/pay/{vendor}/oauth2-server
-      - classpath:db/migration/modules/{vendor}/audit
+      - classpath:db/migration/framework/postgresql/oauth2-server
+      - classpath:db/migration/framework/postgresql/sequence
+      - classpath:db/migration/modules/postgresql/audit
+    placeholders:
+      sequenceTablePrefix: ${loadup.database.sequence.table-prefix:loadup_}
   application:
     name: oauth2-server
   datasource:

@@ -7,7 +7,7 @@
 
 - 当前阶段不要求向后兼容；不合理的设计或代码可直接重构或删除，包括 API、领域模型和数据库结构。
 - 统一使用当前模型并同步调用方、测试和设计文档；无需为旧版本保留兼容重载、适配分支或混合版本发布方案。
-- 数据库以空 schema 初始化为基准。结构变化直接更新所属应用的初始迁移，并同步各数据库方言。只有用户明确提出兼容要求时，才保留历史数据、Flyway 历史或按其指定范围设计兼容方案。
+- 数据库以空 schema 初始化为基准。结构变化直接更新所属应用的 PostgreSQL 初始迁移。只有用户明确提出兼容要求时，才保留历史数据、Flyway 历史或按其指定范围设计兼容方案。
 
 ## Selected-model lead and Luna delegation policy
 
@@ -183,7 +183,9 @@ updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
 deleted    BOOLEAN NOT NULL DEFAULT FALSE
 ```
 
-- Pay 迁移按 `db/migration/pay/<方言>/<app>` 分应用维护，方言使用 `postgresql`、`mysql` 或 `common`。应用显式选择组件快照、框架业务模块及 OAuth 专用迁移位置。开发期按前期开发规则直接更新相应版本。
+- Pay 固定 PostgreSQL：不维护 MySQL 迁移，也不引入 `flyway-mysql` 或 `mysql-connector-j`。应用迁移放在 `db/migration/pay/postgresql/<app>`，跨应用共享的 Pay 脚本放在 `db/migration/pay/common/<app>`。
+- Task、Sequence 的建表脚本由 Framework 组件提供，位于 `db/migration/framework/postgresql/{task,sequence}`。应用在 `spring.flyway.locations` 选择对应目录，并在 `spring.flyway.placeholders` 绑定 `taskTablePrefix`、`sequenceTablePrefix`（默认 `loadup_`），不复制组件脚本；自定义前缀时同步修改 `loadup.task.table-prefix` 或 `loadup.database.sequence.table-prefix`。
+- 应用显式选择组件快照、框架业务模块及 OAuth 专用迁移位置；离线部署 SQL 由 `scripts/export_deploy_sql.py` 按这些位置生成，导出时用 placeholder 默认值展开表前缀。开发期按前期开发规则直接更新相应版本。
 - Flyway 版本统一使用 14 位时间戳，文件命名为 `V<yyyyMMddHHmmss>__desc.sql`，例如
   `V20261020153000__create_user_table.sql`。
 

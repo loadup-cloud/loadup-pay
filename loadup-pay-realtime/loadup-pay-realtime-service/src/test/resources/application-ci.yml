@@ -2,7 +2,10 @@ spring:
   flyway:
     enabled: true
     locations:
-      - classpath:db/migration/pay/{vendor}/realtime
+      - classpath:db/migration/pay/postgresql/realtime
+      - classpath:db/migration/framework/postgresql/sequence
+    placeholders:
+      sequenceTablePrefix: ${loadup.database.sequence.table-prefix:loadup_}
   main:
     web-application-type: none
 loadup:
