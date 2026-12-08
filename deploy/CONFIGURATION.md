@@ -16,7 +16,7 @@
 
 ```bash
 # dev 的 up.py oauth2-server/all 会自动准备缺失的 KeyStore 和应用凭证。
-# 先创建 OAuth server 数据库，并预置 RegisteredClient 客户端记录，参见 scripts/init-local-databases.sql。
+# 先用 deploy/sql/init-local-databases.sql 创建空数据库，再按 OAuth server 的客户端管理说明准备 RegisteredClient 记录。
 APP_ENV=dev python3 scripts/configmap.py check all
 APP_ENV=dev IMAGE_TAG=oauth-001 python3 scripts/up.py oauth2-server
 APP_ENV=dev IMAGE_TAG=auth-002 python3 scripts/up.py all

@@ -14,13 +14,14 @@ python3 -m pip install -r scripts/requirements.txt
 | `python3 scripts/render.py [all|应用]` | 离线输出绑定了镜像和配置版本的发布清单 |
 | `python3 scripts/deploy.py [all|应用]` | 发布使用指定配置版本的镜像 |
 | `python3 scripts/verify.py [all|应用]` | 等待 Deployment 完成滚动发布并检查 Service 的就绪端点 |
+| `python3 scripts/export_deploy_sql.py [--check]` | 按各应用的 Flyway 配置生成或校验 [部署 SQL](../deploy/sql/README.md) |
 
 ## PostgreSQL 空库初始化
 
 在本地 PostgreSQL 实例准备 `admin` 角色，向维护库执行初始化 SQL。数据库名与 dev 配置的 JDBC 地址对应。
 
 ```bash
-psql -X --dbname=postgres --username=admin --file=scripts/init-local-databases.sql
+psql -X --dbname=postgres --username=admin --file=deploy/sql/init-local-databases.sql
 ```
 
 应用启动时由 Flyway 在配置的 schema 中执行当前初始迁移。每个应用显式加载自己的迁移及所用 Framework、Modules 迁移。开发期改表时直接更新当前初始迁移与受影响的数据库方言，使用空库验证。

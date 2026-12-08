@@ -1,0 +1,12 @@
+# Pay 部署 SQL
+
+本目录包含本地 PostgreSQL [建库脚本](init-local-databases.sql)，以及 9 个 Pay 应用在 [PostgreSQL](postgresql/) 和 [MySQL](mysql/) 上的独立空 schema 初始化脚本。文件名与部署应用名一致。
+
+常规部署由 Flyway 根据应用的 `spring.flyway.locations` 初始化 schema。需要离线验证或手动建表时，可对单独的空 schema 执行对应脚本。脚本按 Flyway 版本顺序包含应用及其 Framework、Modules 依赖的迁移，执行时不写入 Flyway 历史。
+
+修改初始迁移后，从 Pay 仓库根目录重新生成和校验。生成器默认读取同级 Framework 和 Modules checkout，也可以用 `--framework`、`--modules` 指定对应路径。每个迁移段附有源路径和 SHA-256。
+
+```bash
+python3 scripts/export_deploy_sql.py
+python3 scripts/export_deploy_sql.py --check
+```

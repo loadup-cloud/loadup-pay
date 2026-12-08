@@ -76,7 +76,7 @@ payment、acquire、merchantcenter、productcenter、limitcenter、realtime 的 
 
 admin、notificationcenter 使用各自 `src/main/resources/application.yml` 和环境目录配置。admin、notificationcenter、oauth2-server 都是单模块可执行应用。
 
-本地数据库与端口以各应用配置为准。`scripts/init-local-databases.sql` 创建本地 PostgreSQL 空数据库，包含 Admin。应用启动时由 Flyway 创建 schema 和业务表。
+本地数据库与端口以各应用配置为准。[本地 PostgreSQL 建库脚本](deploy/sql/init-local-databases.sql) 创建各应用的空数据库，应用启动时由 Flyway 创建 schema 和业务表。各应用的双库初始化脚本见 [部署 SQL](deploy/sql/README.md)。
 
 本地配置默认连接 PostgreSQL，可用应用的 `*_JDBC_URL`、`*_JDBC_USERNAME` 和 `*_JDBC_PASSWORD` 环境变量覆盖。MySQL 模式下，`DEPLOYMENT_DATABASE_SCHEMA` 必须与 JDBC URL 中的数据库名一致。参见 [MySQL 8 空库初始化](scripts/README.md#mysql-8-空库初始化)。
 Task 等组件使用应用持有的初始迁移。开发期的结构调整直接更新对应的初始迁移和数据库方言。启用 local profile 后，JWT、服务令牌、渠道及存储配置按各服务要求提供。
