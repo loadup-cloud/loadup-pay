@@ -5,7 +5,7 @@ Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事�
 ## 能力与入口
 
 - 内部 HTTP：安全输入、付款受理/查证/关闭、父订单围栏、attempt 启动、付款结果；主路径为 `/api/internal/v1/payment/operations/`，另有 captures/statements/verifications。见 client 架构。
-- 渠道退款执行使用 `POST /api/internal/v1/payment/refund-executions/{accept,detail}`。Acquire 以已冻结的原付款分配 ID 幂等提交和读取执行结果，专用权限为 `pay:payment:refund-execution`。
+- 渠道退款执行使用 `POST /api/internal/v1/payment/refund-executions/{accept,detail}`。Acquire 以已冻结的退款分配 ID 幂等提交和读取执行结果，专用权限为 `pay:payment:refund-execution`。
 - 运维 HTTP：POST `/api/payment/operations/recovery/tasks/detail` 检查原任务，`tasks/retry` 在准确观察前提下审计并重试 FAILED 任务；POST `/api/payment/operations/recovery/unknown/list` 查询 UNKNOWN 付款、待查证的 CLOSING 付款和 UNKNOWN 子退款。需要受信运维 SERVICE 及对应权限。
 - `ChannelBindingController`、`RoutingProfileController` 提供绑定/路由管理；`PaymentChannelCallbackController` 接收 Acquire 经内部地址转交的通知，并按原付款绑定验签。
 - 后置对账通过独立 `PaymentCaptureHttpService`、`PaymentStatementHttpService`、`PaymentVerificationHttpService` 提供封存快照、账单下载及只读查证，不直接执行差错资金处置。
@@ -27,7 +27,9 @@ Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事�
 
 ## 验证边界
 
-付款/退款未知结果不会自动释放占用；原任务失败不等于金融失败。源码、测试输入和监控规则已存在，当前 PostgreSQL 初始化、并发回滚、恢复、渠道联调和告警仍需运行验收。本次文档整理没有运行构建或测试。
+2026-12-08 支付宝沙箱通知经 Acquire 转发。补齐回调绑定后重放原签名报文，Payment 完成验签和原交易查证，记录 `CALLBACK / APPLIED` 并返回 `HTTP 200 success`。同单 ¥1.00 原路退款经签名主动查单确认 `REFUND_SUCCESS`，终态回传 Acquire。公网网关对旧 Payment 退款路径及 Payment 内部执行路径返回 404。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
+
+实际部署时须配置渠道回调端点和冻结绑定。退款的未知结果由恢复任务继续查证，待明确终态后再由 Acquire 结转业务余额。 [回调配置与权限](../deploy/CONFIGURATION.md#退款与渠道回调授权)
 
 ## 应用间 HTTP
 
@@ -37,9 +39,9 @@ ACQUIRE、REALTIME、LIMITCENTER 目标按应用名默认 http://<app>:8080，�
 capture 明细使用平面 PageResponse；statement 字节经 JSON Base64 传输，消费方保留独立 60s/32 MiB 有界组。
 原 Wire 检查已移至 DTO/协议无关 client.support，全部协议生成和 Dubbo/Nacos 装配已删除。源码与运行验收见 [总体架构](../ARCHITECTURE.md)。
 
-渠道回调 Controller 显式标注 ProtocolResponse，原生正文/内容类型/HTTP 状态不经过统一业务信封包装；仍由原渠道协议验签和提交后 ACK。回归源码已补，未运行。
+渠道回调 Controller 通过 `ProtocolResponse` 保留原生正文、内容类型和 HTTP 状态。Payment 按渠道协议验签，提交结果后返回 ACK。
 
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
+Payment 将完整付款证据投递给 Acquire 落账，额度确认和释放也使用付款证据。退款执行结果投递给 Acquire，由 Acquire 计算退款金额汇总、费用和额度恢复证据。 [渠道退款执行与结果投递](ARCHITECTURE.md#渠道退款执行与结果投递)
 
 ## 子模块入口
 
@@ -58,4 +60,4 @@ capture 明细使用平面 PageResponse；statement 字节经 JSON Base64 传输
 
 UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查询，提交 `kind`（`COLLECTION`、`REFUND_CHILD`、`FINANCIAL_DELIVERY` 或 `PROJECTION_DELIVERY`）、`limit`（1–100）和可选的 `afterTaskId`。下一页使用响应中的 `nextTaskId`。付款和子退款返回当前代、业务仍未终结的 `FAILED` 任务。资金投递和投影投递返回允许重放的 `FAILED` 任务，即使付款或退款已经终结。
 
-`/detail` 查看单个任务。子退款使用子退款 ID 作为 `subjectId`。这两类投递使用原生任务 ID 作为 `subjectId`，`generation` 固定为 0，`businessKey` 为原投递 ID。`FINANCIAL_DELIVERY` 可重排付款落账、额度结算和风控结果投递。`PROJECTION_DELIVERY` 可重放付款快照投递。重试保留原始任务载荷及接收端幂等键。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。经 Admin 提交重试时，Payment 将已认证的 UPMS 操作员 ID 与原任务、请求键及决定同事务保存。同一操作员可重放原请求，其他操作员复用该请求键会收到幂等冲突。
+`/detail` 查看单个任务。`REFUND_CHILD` 使用 Payment 的渠道退款执行 ID 作为 `subjectId`。这两类投递使用原生任务 ID 作为 `subjectId`，`generation` 固定为 0，`businessKey` 为原投递 ID。`FINANCIAL_DELIVERY` 可重排付款落账、额度结算和风控结果投递。`PROJECTION_DELIVERY` 可重放付款快照投递。重试保留原始任务载荷及接收端幂等键。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。经 Admin 提交重试时，Payment 将已认证的 UPMS 操作员 ID 与原任务、请求键及决定同事务保存。同一操作员可重放原请求，其他操作员复用该请求键会收到幂等冲突。

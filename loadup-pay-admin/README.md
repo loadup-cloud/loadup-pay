@@ -43,8 +43,11 @@ Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需�
 | `/api/trades/payments` | 按订单号、状态和创建时间分页查询支付投影 |
 | `/api/trades/refunds` | 按退款请求号、订单号、状态和创建时间分页查询退款投影 |
 | `/api/trades/detail` | 按订单号读取订单投影和退款汇总 |
+| `/api/trades/refund-requests/detail` | 按 `refundRequestId` 或 `merchantRefundNo` 二选一查询退款业务主单 |
 
 查询范围由服务端配置 `loadup.admin.trade.merchant-id`（环境变量 `REALTIME_MERCHANT_ID`）固定，Admin 覆盖请求中的收款商户，不接受客户端自报商户身份。Admin 不直连 realtime，而是通过 Gateway 的 `/api/realtime/trades`（`PAY_GATEWAY_BASE_URL`）访问，并用 Service Auth 获取令牌：注册 `realtime` 的 `service-id` 为 `trade-query`，令牌身份为 MERCHANT_APP，商户为同一配置值；OAuth 客户端 `trade-query.default.realtime` 需在 OAuth server 预置。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
+
+2026-12-08 的支付宝全额退款结果已通过 Realtime 的商户查询验证。Admin 代理使用同一查询契约，管理端登录和权限链路另列验收。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 ## UPMS、签名密钥与启动配置
 

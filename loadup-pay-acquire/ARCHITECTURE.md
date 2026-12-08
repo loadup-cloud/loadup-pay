@@ -12,7 +12,7 @@ AcquireActor 只包含本地 tenantId、稳定 scopeHash 和 permissions；scope
 
 ## 所有权与持久化
 
-acquire 拥有创单意图、订单、冻结合约快照、费用及调整、付款占用/结果回执、会话、商户通知和恢复游标。payment 拥有资金执行事实，productcenter 拥有准入与商业条款；不得跨库写入或把 realtime 投影当作资金证明。
+Acquire 持有创单意图、订单、冻结合约、付款占用与结果回执，以及退款主单、退款分配、可退余额和费用调整。Payment 持有渠道执行及证据，ProductCenter 提供准入与商业条款，Realtime 按来源维护查询投影。
 
 持久化使用参数化 JDBC/生成 Mapper 与 MapStruct，维护版本、逻辑删除及审计字段；业务表无 tenant_id。完整结构以 infrastructure 的 PostgreSQL 迁移为准。恢复命令使用本地 `PaymentIntentSnapshot`，校验 owner、格式、索引与哈希，保留原金额/期限/规则/输入引用；不按当前公开 Command 的校验规则或新合约重建旧意图。
 
@@ -91,6 +91,28 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 - 同源脚本/样式/API、CSP、no-store、no-referrer 与 textContent；支付链接只打开原验证的未过期 HTTPS URL，链接 referrer 为 strict-origin。跨标签/设备不承诺全局恢复。
 - JSAPI 桥接只允许固定方法/参数，原生回调只触发查询，不作资金证明；托管后端渠道身份/OAuth 接线尚未完成。
 
+## 退款业务与余额
+
+| 表 | 数据归属 |
+| --- | --- |
+| `refund_request` | 商户退款号、请求参数、业务状态和累计成功/失败金额 |
+| `refund_allocation_plan` | 原付款分配、固定金额及对应的渠道执行 ID、来源版本和终态证据 |
+| `payment_refund_capacity` | 原付款实收、累计已退与在途退款预占 |
+| `order_refund_summary` | 订单级累计已退、退款预占和汇总版本 |
+
+1. Acquire 在应用成功付款证据的事务内按付款 ID 建立退款额度。
+2. 受理时在原订单锁内检查商户、冻结退款窗口、部分退款规则和可退余额。可退余额为原付款实收减累计已退和在途预占。按原付款成功时间和付款 ID 顺序分配，业务单、分配、预占和投递任务同事务提交。
+3. 任务将固定分配交给 Payment。Acquire 收到执行结果后在原订单锁内复核归属、金额、币种、执行 ID 和版本。成功结转预占为已退，明确失败释放预占，未知结果继续占用。原订单的 `PAID` 和原始已付金额保留。
+4. Acquire 根据各笔分配推导主单状态，发布退款主单、分配与汇总快照。成功退款按原条款计算费用基数并登记额度恢复任务，终态产生对应的商户通知。
+
+持久任务分别使用 `pay.acquire.refund.dispatch.v1`、`pay.acquire.refund.project.v1` 和 `pay.acquire.refund.limit.v1`。额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)
+
+2026-12-08 沙箱验证了真实回调引发的自动落账与可退额度建立，以及同单全额退款后的余额结转。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
+
+## 事件边界
+
+付款结果通过 `payment-outcome` 接收，订单快照通过 `pay.acquire.order-snapshot.v1` 发布。渠道退款执行结果通过 `refund-execution` 接收，其回执为原退款分配 ID。订单费用和商户退款通知在 Acquire 的退款结果事务中处理。 [内部 HTTP 契约](loadup-pay-acquire-client/ARCHITECTURE.md)
+
 ## 费用、事件与投影
 
 整单费用只在 A3 恰好付清时由 INIT→CONFIRMED，使用原总额、冻结费率及舍入规则。部分付款不分次计费，退款不回改原费用快照。
@@ -131,16 +153,3 @@ handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。�
 未完成：首次输入准备在途与地址变更恢复、目标发布前开通验证/紧急吊销迁移、历史密钥保留清理、旧库任务补登记、恢复任务列表/告警、JSAPI 渠道身份/OAuth。无跨设备会话恢复或跨原通知窗口补发。
 
 待验收：A0/A1/A2/A3 与费用/Task/任务的 PostgreSQL 原子回滚和并发；乱序/重复资金事实；关闭/延期/旧任务围栏；凭证/会话密钥轮换；真实浏览器存储、CSP、可信代理与渠道交互；商户签名/ACK；进程中断、失败重试和端到端恢复。测试入口见 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md)。
-
-## 阶段 3 事件边界
-
-付款结果及退款汇总入口接受新 canonical 类型，并只兼容本入口原冻结标签；退款通知 DTO 同步新事实头。实际 service_id/权限、原订单/分配与准入绑定、receipt 与本地应用事务保持原实现；完整 PaymentFinancialEvidence 路径不调用 payment.facts，旧冻结载荷保持原读取，费用退款仍查 refundSummary 的最新累计。订单快照使用 pay.acquire.order-snapshot.v1，旧队列名明确为 DELIVERY_TYPE，消息实际字段和投影 ACK 不变。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
-
-完整证据的类型约束、摘要及未运行验证见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。
-
-
-## 退款业务与余额
-
-付款成功证据写入事务时按付款 ID 创建退款额度。退款受理在原订单锁内检查商户、冻结退款窗口、部分退款策略和可退余额。按原付款成功时间与付款 ID 排序分配金额。退款主单、业务分配、退款预占及待投递 Task 同事务提交。
-
-Payment 的执行记录以 Acquire 分配 ID 幂等登记。Acquire 使用执行 ID 和版本绑定每笔业务分配。可退余额等于实收减累计已退与在途预占。渠道成功结转已退金额，渠道明确拒绝释放本笔预占，未明确终态继续预占。退款状态和金额通过业务主单、分配和订单级汇总快照发布给 Realtime。

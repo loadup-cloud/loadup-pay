@@ -23,7 +23,7 @@
 | `/expire` | LimitExecutionFacade.expire | `pay:limit:expire` |
 | `/confirm` | LimitSettlementFacade.confirm | `pay:limit:confirm` |
 | `/release` | LimitSettlementFacade.release | `pay:limit:release` |
-| `/restore-refund` | LimitRefundFacade.restoreRefund | `pay:limit:refund:restore` |
+| `/restore-refund` | LimitRefundFacade.restoreRefund | Acquire SERVICE，`pay:limit:refund:restore` |
 
 现有业务 Facade 分别实现九个操作；MerchantLimitFacade 保留进程内组合视图。详情以
 operationId 查询，限定原调用 service_id；令牌轮换不改变 service_id。
@@ -33,7 +33,7 @@ operationId 查询，限定原调用 service_id；令牌轮换不改变 service_
 资源服务器验证 JWT 签名、issuer、audience、有效期及 token_use=access。adapter 还要求签名
 claim：principal_type=SERVICE、service_id，以及 sub=service_id；service 标识最长64字符且不得首尾空白。部署标识与 schema 由本地固定配置决定，不要求 JWT tenant_id。权限取自框架认证结果。请求体与请求头不能指定可信调用身份；本地事务不再绑定租户上下文。
 
-认证方只向受控 productcenter 发布流程授予激活权限，只向 payment 授予预占、执行、校验、过期和查询权限。这些内部服务接口不直接向商户开放。payment
+ProductCenter 获得策略激活权限，Payment 获得付款额度操作权限，Acquire 获得退款恢复权限。这些内部服务接口不直接向商户开放。payment
 必须从首次受理事实提供 operationId/paymentId、initiatedAt、金额及原准入 policyId/version/hash，不能接受商户或浏览器任填日期来选择额度窗口。
 
 productcenter 已补初始规则的可靠发布/回执落库源码，见[product说明](../loadup-pay-productcenter/README.md)
@@ -74,11 +74,9 @@ LIMIT_PERMIT_UNAVAILABLE。不要复用JWT/商户通知密钥。
 
 ## 验证边界
 
-待验收：PostgreSQL 初始化、全桶并发/回滚、许可重放与轮换、原桶退款恢复，以及 productcenter/payment 的真实授权和 HTTP 链路。
+2026-12-08 支付宝沙箱已验证 Acquire 用同一退款分配重投额度恢复任务，LimitCenter 确认累计成功退款为 100 分。冻结策略返回 `NO_ACTION`，本次额度恢复量为 0 分。实际恢复金额或笔数的策略、全桶并发回滚和许可密钥轮换仍需独立运行验收。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
-本地启用 `local` profile 时，许可签名使用 `application-local.yml` 中固定的开发密钥（v1），可由 `LIMITCENTER_PERMIT_SECRET` 覆盖。覆盖值至少需要 32 个 UTF-8 字节；开发密钥仅用于本地，生产环境必须单独生成随机密钥。
-
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
+本地 `local` profile 的许可签名使用 `application-local.yml` 中的开发密钥。通过 `LIMITCENTER_PERMIT_SECRET` 提供至少 32 个 UTF-8 字节的环境专用密钥。
 
 ## 子模块入口
 

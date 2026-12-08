@@ -42,7 +42,22 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 创单准入使用原 JWT 委托 ProductCenter，再由其委托 MerchantCenter。令牌须包含相关 audience 和权限。调用 Payment、Realtime 和 LimitCenter 使用 SERVICE 凭证。内部 `/api/internal/v1/acquire/events/` 接收付款与渠道退款执行结果，并验证 Payment 服务身份。
 
-商户用 `POST /api/acquire/refunds/create` 申请退款，提交 `orderId`、`merchantRefundNo`、人民币分 `amountMinor` 和 `reasonCode`，需要 `pay:acquire:refund:create`。Realtime 的 `POST /api/realtime/trades/refund-requests/detail` 按退款主单 ID 或商户退款号查询。支付宝通知地址使用 `POST /api/acquire/channel-callbacks/{endpointRef}`，取得原生 ACK 后回传支付宝。
+## 退款接入
+
+商户使用具备 `pay:acquire:refund:create` 的令牌调用 `POST /api/acquire/refunds/create`。Acquire 从认证身份取得收款商户，按商户和 `merchantRefundNo` 幂等受理。原参数重试返回同一退款主单，改金额或其他业务参数会返回幂等冲突。
+
+```json
+{
+  "orderId": "order-example-001",
+  "merchantRefundNo": "refund-example-001",
+  "amountMinor": 100,
+  "reasonCode": "RETURN"
+}
+```
+
+`amountMinor` 为人民币分。受理响应含 `refundRequestId`、业务状态和已退金额，提交后可按退款主单 ID 或商户退款号查询最终结果。 [Realtime 查询说明](../loadup-pay-realtime/README.md#退款查询)
+
+把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 转发原始通知并回传渠道 ACK，后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/CONFIGURATION.md#退款与渠道回调授权)
 
 ## 托管收银台与通知
 
@@ -52,11 +67,11 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 ## 能力限制与待验收
 
-不支持跨主体订单访问、超原窗口强行补发、跨设备会话恢复或无证据释放未知付款占用。首次输入准备在途、地址变化的恢复，目标引用发布前验证、紧急吊销/迁移、历史密钥保留及旧库任务补登记仍需完善。
+跨主体订单访问、跨设备会话恢复、超原窗口强行补发和无证据释放未知付款占用均受限。首次输入准备在途、地址变化恢复、目标引用发布前验证、紧急吊销与迁移和历史密钥保留仍需完善。
 
-待验收：PostgreSQL 迁移与并发回滚、付款/关单/延期/退款费用乱序、Task/Task 崩溃恢复、JWT 授权矩阵、浏览器/CSP/存储/代理、真实渠道与商户 ACK。持久化测试范围见 [测试说明](loadup-pay-acquire-infrastructure/src/test/README.md)，跨服务要求见 [最终验收](../deploy/ACCEPTANCE.md)。
+2026-12-08 支付宝沙箱 ¥1.00 订单经有效渠道回调变为 `PAID`，同单全额退款后业务主单为 `SUCCEEDED`，已退 100 分，预占与可退余额均为 0 分。退款原请求重放、同号改金额拒绝、超额拒绝和无效签名拒绝均已验证。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
-阶段 3 已同步目标无关事实头与目标级交付边界；旧已冻结载荷/回执保留原样读取，身份、权限、原绑定、幂等和可靠交付规则不变。完整付款证据路径已替代 acquire 落账和额度确认/释放的同步回查；旧冻结载荷保持原查证，退款恢复和费用退款保留最新累计读取。当前契约与待运行验收见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。源码及回归源码已调整，未构建或测试；详见[阶段 3 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
+并发多笔部分退款、其他渠道和商户通知签收仍需分别运行验收。 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md) · [部署验收](../deploy/ACCEPTANCE.md)
 
 ## 子模块入口
 

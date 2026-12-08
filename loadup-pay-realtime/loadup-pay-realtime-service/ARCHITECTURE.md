@@ -4,7 +4,7 @@
 
 ## 应用职责
 
-`TradeProjectionService` 接收 acquire/payment 提供的完整订单、付款、退款和退款汇总快照；`MerchantTradeQueryService` 在认证商户范围内读取交易投影。`RealtimeActorProvider` 为应用服务提供认证主体，来源服务身份仍由安全适配器验证，消息中的 producer 字段不能代替认证身份。
+`TradeProjectionService` 接收 Acquire 的订单、退款分配、退款主单和退款汇总快照，以及 Payment 的付款快照；`MerchantTradeQueryService` 在认证商户范围内读取交易投影。`RealtimeActorProvider` 为应用服务提供认证主体，来源服务身份仍由安全适配器验证，消息中的 producer 字段不能代替认证身份。
 
 ## 领域与持久化
 

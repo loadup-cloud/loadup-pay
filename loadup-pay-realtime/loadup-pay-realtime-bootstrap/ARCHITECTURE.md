@@ -4,7 +4,7 @@
 
 ## HTTP 与安全
 
-- `TradeProjectionController` 接收四类投影快照，并委托 `TradeProjectionFacade`。
+- `TradeProjectionController` 接收五类投影快照，并委托 `TradeProjectionFacade`。
 - `MerchantTradeQueryController` 提供订单详情及订单、付款、退款分页查询。
 - Resource Server 校验 JWT 签名、issuer、audience 和有效期。投影服务身份按真实认证主体校验，不能仅信任事件 envelope 的 producer 标签；商户查询由认证主体中的 merchant_id 限定范围。
 

@@ -82,7 +82,7 @@ bootstrap 随基础设施加载同一个 JAR 中的公共策略、支付宝和�
 使用原生许可/释放，满额在 Provider 前抛 CHANNEL_RECOVERY_BUSY，finally 归还名额，不创建线程池或任何新的金融请求。
 
 该限制覆盖单次 Provider 恢复操作，其中可能有多步外部 IO；不是逐 HTTP 请求 QPS 限制。只有同 JVM 的调用共享；多个副本的预算不能当作一个集群配额。
-错误继续走原任务 retry/FAILED；付款保留原状态，退款依赖故障可以转 UNKNOWN，但原金额/容量保持。
+传输或依赖故障走原任务重试，退款执行可以进入 UNKNOWN。Acquire 保留该分配的退款预占，直至收到明确终态。
 Core binder 提供原生 Bulkhead 指标绑定源码，尚无运行观测，不能当作 UNKNOWN 金额/年龄等业务指标已完成。
 
 首提 submit/submitRefund 不纳入该恢复预算，避免在 Y2 已赢得且落库后再抛并发拒绝而消耗唯一票据。
@@ -127,12 +127,14 @@ Y3。Y3 失败后的原任务优先应用旧确认，避免把随后模糊的 CL
 
 ## 待验收
 
-PostgreSQL 初始化/并发回滚、Y2/Y3 与原任务租约交错、签名/渠道回调、密钥与凭证轮换、恢复限流及指标/告警送达均须保留当前版本运行证据。测试范围见 [持久化测试说明](loadup-pay-payment-infrastructure/src/test/README.md)。
+2026-12-08 已验证支付宝 H5 付款回调签名、原交易查证、原生 ACK，以及 ¥1.00 全额退款的签名查单和终态投递。回调首次因实例缺少已发布绑定的端点配置返回 400，补齐后重放原签名通知通过。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
-## 事实与目标交付（阶段 3）
+其他渠道回调、并发回滚、原任务租约交错、密钥轮换和恢复告警仍需独立场景验证。 [持久化测试说明](loadup-pay-payment-infrastructure/src/test/README.md)
 
-PaymentEvents 发布付款结果和付款快照，由 PaymentFactRoutes/PaymentFactPublisher 登记投递任务。渠道退款执行在 Payment 记录状态和渠道原始证据，并在同一事务登记 Acquire 结果投递。
+## 渠道退款执行与结果投递
 
-退款汇总只冻结一个业务事实，再分别投递 realtime/fee：载荷与 businessEventId 相同，deliveryId 不同。所有目标写入原状态事务，没有跨目标整体完成标志。已冻结旧标签通过限定读取路径原样投递，不重写 JSON 或 receipt 摘要；当前状态、attempt/claim/围栏等查验继续保留。付款、额度命令与退款的回查清单、替代前提和未运行回归见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
+`refund_order` 保存渠道退款执行 ID、Acquire 退款分配 ID、原付款绑定、固定渠道退款号、执行状态及证据。执行受理按 `refundAllocationId` 幂等。Payment 从原付款成功记录取得渠道账号、绑定与交易标识，原路执行退款。持久化首提标记后才发起渠道请求，恢复继续使用原渠道退款号。支付宝签名查单确认金额与 `REFUND_SUCCESS` 后固化终态。
 
-2026-11-16：PaymentEvents/RefundProjectionEvents 在原金融事务内冻结完整付款/退款证据，默认财务路由使用 financial-outcome/refund-financial-outcome 新类型；PaymentOutcomeDeliverySupport 在原锁下重建并比较 proof。契约、生产与消费文件及查询决策见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)，未构建或测试。
+渠道通知由 Acquire 转发至 Payment 内部地址。Payment 按已发布的端点与绑定验签和查证，持久化结果后返回渠道原生 ACK。渠道退款状态变更和 `pay.payment.refund.execution.acquire.v1` 投递任务在同一事务提交。Acquire 收到结果后推进退款业务单、更新余额和费用并发布退款投影。
+
+付款结果和付款快照仍由 `PaymentEvents` 登记投递。 [内部执行契约](loadup-pay-payment-client/ARCHITECTURE.md) · [Acquire 退款账务](../loadup-pay-acquire/ARCHITECTURE.md#退款业务与余额)

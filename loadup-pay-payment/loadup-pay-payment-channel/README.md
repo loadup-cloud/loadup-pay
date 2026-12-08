@@ -1,6 +1,6 @@
 # Payment 内部渠道模块
 
-Payment 基础设施通过统一 SPI 调用支付宝和微信 binder。Payment 持有业务状态、商户路由、持久化和资金证据。
+Payment 基础设施通过统一 SPI 调用支付宝和微信 binder。Payment 持有付款和渠道退款执行状态、渠道路由与执行证据。
 binder 持有厂商协议和凭证。跨服务调用通过 [Payment client](../loadup-pay-payment-client/README.md) 接入，共享支付值类型见
 [Pay 支付契约](../../loadup-pay-contracts/loadup-pay-contracts-payment/README.md)，内部请求、观察与动作快照见
 [Payment 执行模型](../loadup-pay-payment-execution/README.md)。
@@ -47,6 +47,7 @@ Provider 必须验证厂商响应，并保持原身份与金额。未注册或�
 - 查询、关闭、退款和恢复使用原绑定，不因当前商户路由变化而重定向在途交易。
 - Provider 异常或网络超时不能视为未支付，也不能触发新身份重提；只允许在原请求和渠道幂等条件下恢复。
 - 并发恢复预算（如消费应用配置）按渠道、按 JVM 生效，不是集群配额或请求速率限制。
-- 源码接入或单元测试源码不等于真实渠道及资金链路验收通过。真实渠道调用、签名回调、资金状态收敛和账单来源需分别验收。
+
+2026-12-08 支付宝沙箱已验证直连 H5 ¥1.00 付款、经 Acquire 转发的签名回调和原路退款。补齐绑定后重放原签名通知，支付宝协议返回 `success`。退款签名查单确认 `REFUND_SUCCESS`，渠道实退 100 分。账单与其他渠道另列验收。 [沙箱验收记录](../../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 渠道结构与协议边界见[架构文档](ARCHITECTURE.md)。

@@ -4,13 +4,18 @@
 
 ## 来源与投递
 
-acquire 在创单、占用、成功/释放、关单和延期事务内登记完整订单快照；payment 在已提交付款生命周期、退款计划/执行/结果及退款金额汇总事务内登记各自完整快照。订单来源版本从 0 开始。
+| 来源服务 | 投影 |
+| --- | --- |
+| Acquire | 订单、退款业务主单、退款分配和订单退款汇总 |
+| Payment | 付款 |
+
+Acquire 在对应业务事务内登记完整快照，Payment 在付款生命周期的状态写入事务内登记付款快照。订单来源版本从 0 开始。
 
 各来源使用独立 delivery/businessEvent/aggregate/sourceVersion，通过 Task 重放原持久负载；不按发送时刻重取源数据。原始 createdAt/updatedAt 和渠道成功时间保留各自语义，不以消费者时钟裁剪或伪造先后顺序。
 
 ## 版本与事务不变量
 
-- 四类投影各自维护来源版本，不跨 producer/聚合比较版本。身份、币种、原金额和创建时间不可变，终态不被 INIT 或未知状态重开。
+- 五类投影分别按生产方与聚合维护来源版本。身份、币种、原金额和创建时间不可变，终态不被 INIT 或未知状态重开。
 - 高版本以 CAS 推进；同版本同内容幂等，低版本返回 STALE ACK，同版本不同内容或不合法金额/身份/状态拒绝覆盖。
 - 完整强类型 payload、索引列及规范哈希必须一致；读取重新校验，snapshotAt 不进入源内容哈希。单消息上限 1 MiB。
 - 投影变更和 trade_projection_receipt 同事务；原 delivery 重放返回首次语义 ACK，不依赖来源在线。回滚不得留下孤立 receipt 或半个投影。
@@ -18,7 +23,7 @@ acquire 在创单、占用、成功/释放、关单和延期事务内登记完�
 
 ## 金额与查询
 
-订单 gross paid 取订单来源，不能由最后一笔付款或退款重算。退款汇总使用固定大小累计已退/占用快照；更高版本不得减少累计，逐笔退款单独分页，申请详情归 payment。
+订单原始已付金额取 Acquire 订单快照。订单退款汇总携带累计已退与预占，按独立版本推进，累计已退单调递增。净收为原始已付减累计已退。申请详情读 `trade_refund_request_projection`，逐笔分配按退款主单 ID 分页。
 
 缺汇总时 refunded/net/refundSourceVersion 为 null。不同来源暂不同步、退款额领先订单 paid 时保留两者版本、实际净额（可为负）和 amountsConsistent=false；不裁零，不改变原金额或提供 availableToPay。
 
@@ -26,8 +31,6 @@ acquire 在创单、占用、成功/释放、关单和延期事务内登记完�
 
 ## 能力限制与待验收
 
-未实现流级重建/checkpoint、查询新鲜度证明及多商户操作员授权。四类来源已有生产/消费入口，仍需验证真实 HTTP/JWT、乱序重复、跨主体拒绝、PostgreSQL 并发与回滚、进程重启投递。测试范围见 [持久化测试说明](loadup-pay-realtime-service/src/test/README.md)。
+2026-12-08 已用支付宝沙箱验证 Acquire 退款主单及金额汇总投递、商户双键查询和越商户拒绝。Admin 代理对接同一查询，后台登录流程另列验收。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
-## 阶段 3 事件边界
-
-共享事件 DTO 支持新 canonical 类型与各自原冻结标签；退款汇总入口继续限制自己的旧 realtime 标签，不能接收旧 fee 标签。来源认证、payload hash、sourceVersion、同版本冲突和 receipt/投影原子应用不变。requestDigest 仍绑定收到的原 eventType，不重算历史回执；投影不是金融事实裁决者。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
+流级重建、查询新鲜度证明及多商户操作员授权属于后续范围。进程重启投递、不同版本的乱序、并发和回滚验证参见 [持久化测试说明](loadup-pay-realtime-service/src/test/README.md)。
