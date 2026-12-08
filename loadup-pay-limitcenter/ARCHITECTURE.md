@@ -83,8 +83,9 @@ Reserve只返回原终态；新付款须使用新的权威payment/operation。
 
 Begin 在过期边界返回 LIMIT_RESERVATION_EXPIRED，不在抛异常的事务中偷偷释放；调用方可显式 expire 并确认
 EXPIRED。不存在的operation返回 NOT_FOUND，不等于持久无扣款证明，也不替代后续 Release-before-Reserve 的 FENCED tombstone
-协议。LimitCenter 每轮最多扫描 100 个到期的 RESERVED 候选，按到期时间和 ID 分页轮转。各副本逐笔以
-`FOR UPDATE SKIP LOCKED` 领取可用的 operation gate，在同一事务复核状态并释放额度；其他事务占用的 gate 留给后续轮次。
+协议。LimitCenter 每次调度最多领取 100 笔到期的 RESERVED 预留，按到期时间和 ID 分页。完整遍历使用固定截止时间，扫到不足一页时重置游标和截止时间。
+副本在短事务内用 `FOR UPDATE SKIP LOCKED` 选择预留并写入一分钟租约。逐笔释放在独立事务中领取 operation gate，复核状态和到期时间。
+被跳过、释放失败或副本退出时，仍为 RESERVED 的预留在租约到期后可由后续轮次重新领取。
 默认每 15 秒执行，可用 `LIMITCENTER_EXPIRY_CRON` 调整。付款终态与订单占用仍由各自的结算流程处理。
 
 ## 付款终态确认与安全释放

@@ -17,7 +17,6 @@ package io.github.loadup.limitcenter;
 
 import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.limitcenter.app.service.LimitExecutionService;
-import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway;
 import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway.ExpiryCandidate;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -31,13 +30,12 @@ import org.springframework.stereotype.Component;
 public class LimitReservationExpiryTask implements ScheduledTask {
     private static final Logger LOGGER = LoggerFactory.getLogger(LimitReservationExpiryTask.class);
     private static final int BATCH_SIZE = 100;
-    private final MerchantLimitGateway reservations;
     private final LimitExecutionService execution;
     private final Clock clock;
     private ExpiryCandidate cursor;
+    private LocalDateTime traversalCutoff;
 
-    public LimitReservationExpiryTask(MerchantLimitGateway reservations, LimitExecutionService execution, Clock clock) {
-        this.reservations = reservations;
+    public LimitReservationExpiryTask(LimitExecutionService execution, Clock clock) {
         this.execution = execution;
         this.clock = clock;
     }
@@ -49,8 +47,11 @@ public class LimitReservationExpiryTask implements ScheduledTask {
 
     @Override
     public synchronized void execute() {
-        var cutoff = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        var batch = reservations.dueReservations(cutoff, cursor, BATCH_SIZE);
+        if (traversalCutoff == null) {
+            traversalCutoff = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        }
+        var cutoff = traversalCutoff;
+        var batch = execution.claimDueReservations(cutoff, cursor, BATCH_SIZE);
         for (var candidate : batch) {
             if (Thread.currentThread().isInterrupted()) {
                 return;
@@ -64,6 +65,7 @@ public class LimitReservationExpiryTask implements ScheduledTask {
         }
         if (batch.size() < BATCH_SIZE) {
             cursor = null;
+            traversalCutoff = null;
         }
     }
 }

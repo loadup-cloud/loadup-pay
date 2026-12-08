@@ -165,24 +165,39 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
     }
 
     @Override
-    public List<ExpiryCandidate> dueReservations(LocalDateTime cutoff, ExpiryCandidate after, int limit) {
-        var args = new MapSqlParameterSource("cutoff", cutoff).addValue("limit", limit);
+    public List<ExpiryCandidate> claimDueReservations(
+            LocalDateTime cutoff, ExpiryCandidate after, int limit, LocalDateTime now, LocalDateTime leaseUntil) {
+        requireTransaction();
+        var args = new MapSqlParameterSource("cutoff", cutoff)
+                .addValue("limit", limit)
+                .addValue("now", now);
         String cursor = "";
         if (after != null) {
             cursor = " AND (reserve_expires_at > :after OR (reserve_expires_at = :after AND id > :id))";
             args.addValue("after", after.expiresAt()).addValue("id", after.id());
         }
-        return jdbc.query(
+        // MySQL can otherwise filesort and lock the entire backlog before applying LIMIT.
+        var claimed = jdbc.query(
                 """
-            SELECT id, operation_id, reserve_expires_at
+            SELECT /*+ INDEX(limit_reservation ix_reservation_expire) */ id, operation_id, reserve_expires_at
             FROM limit_reservation
             WHERE deleted = FALSE AND state = 'RESERVED' AND reserve_expires_at <= :cutoff
-            """ + cursor + " ORDER BY reserve_expires_at, id LIMIT :limit",
+              AND (expiry_lease_until IS NULL OR expiry_lease_until <= :now)
+            """ + cursor + " ORDER BY reserve_expires_at, id LIMIT :limit FOR UPDATE SKIP LOCKED",
                 args,
                 (row, index) -> new ExpiryCandidate(
                         row.getString("id"),
                         row.getString("operation_id"),
                         row.getObject("reserve_expires_at", LocalDateTime.class)));
+        if (!claimed.isEmpty()) {
+            jdbc.update(
+                    "UPDATE limit_reservation SET expiry_lease_until = :until WHERE id IN (:ids)",
+                    new MapSqlParameterSource("until", leaseUntil)
+                            .addValue(
+                                    "ids",
+                                    claimed.stream().map(ExpiryCandidate::id).toList()));
+        }
+        return claimed;
     }
 
     @Override

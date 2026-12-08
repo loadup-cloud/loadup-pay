@@ -43,6 +43,7 @@ import io.github.loadup.limitcenter.client.command.LimitExpireCommand;
 import io.github.loadup.limitcenter.client.facade.LimitExecutionFacade;
 import io.github.loadup.limitcenter.domain.gateway.LimitPolicyGateway;
 import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway;
+import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway.ExpiryCandidate;
 import io.github.loadup.limitcenter.domain.model.GateState;
 import io.github.loadup.limitcenter.domain.model.LimitBucketKey;
 import io.github.loadup.limitcenter.domain.model.LimitExecutionGrant;
@@ -57,6 +58,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -181,6 +183,13 @@ public class LimitExecutionService implements LimitExecutionFacade {
         return transactions.writeLocal(
                 IDEMPOTENCY_CONFLICT,
                 () -> converter.toDTO(expireReserved(lockOperation(actor, command.operationId()), now())));
+    }
+
+    public List<ExpiryCandidate> claimDueReservations(LocalDateTime cutoff, ExpiryCandidate after, int limit) {
+        return transactions.writeLocal(IDEMPOTENCY_CONFLICT, () -> {
+            var claimedAt = now();
+            return reservations.claimDueReservations(cutoff, after, limit, claimedAt, claimedAt.plusMinutes(1));
+        });
     }
 
     /** Skips gates in use by another transaction and rechecks the reservation after claiming it. */

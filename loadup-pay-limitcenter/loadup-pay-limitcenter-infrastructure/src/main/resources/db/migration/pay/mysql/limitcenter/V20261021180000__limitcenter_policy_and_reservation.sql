@@ -125,6 +125,7 @@ CREATE TABLE limit_reservation
     initiated_at           DATETIME(6) NOT NULL,
     state                  VARCHAR(24) NOT NULL,
     reserve_expires_at     DATETIME(6) NOT NULL,
+    expiry_lease_until     DATETIME(6) NULL,
     execution_epoch        BIGINT                  NOT NULL DEFAULT 0,
     active_attempt_id      VARCHAR(64) NULL,
     payment_source_version BIGINT                  NOT NULL DEFAULT 0,

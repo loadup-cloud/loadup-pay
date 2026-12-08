@@ -125,6 +125,7 @@ CREATE TABLE limit_reservation
     initiated_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     state                  VARCHAR(24) COLLATE "C" NOT NULL,
     reserve_expires_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    expiry_lease_until     TIMESTAMP(6) WITHOUT TIME ZONE NULL,
     execution_epoch        BIGINT                  NOT NULL DEFAULT 0,
     active_attempt_id      VARCHAR(64) COLLATE "C" NULL,
     payment_source_version BIGINT                  NOT NULL DEFAULT 0,

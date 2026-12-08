@@ -32,7 +32,8 @@ import java.util.Optional;
 public interface MerchantLimitGateway {
     record ExpiryCandidate(String id, String operationId, LocalDateTime expiresAt) {}
 
-    List<ExpiryCandidate> dueReservations(LocalDateTime cutoff, ExpiryCandidate after, int limit);
+    List<ExpiryCandidate> claimDueReservations(
+            LocalDateTime cutoff, ExpiryCandidate after, int limit, LocalDateTime now, LocalDateTime leaseUntil);
 
     LimitOperationGate lockOrCreateGate(String operationId, String paymentId);
 
