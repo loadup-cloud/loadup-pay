@@ -25,7 +25,7 @@
 
 ## 基础服务与配置
 
-- 数据库复用本机 Docker 的 PostgreSQL，地址 postgres.orb.local:5432。七应用各自使用 loadup_<app> 数据库；发布时由 Flyway 校验已有 public schema，不清空数据库。
+- 数据库复用本机 Docker 的 PostgreSQL，地址 host.docker.internal:5432。九应用各自使用 loadup_<app> 数据库；发布时由 Flyway 校验已有 public schema，不清空数据库。不要改用 postgres.orb.local：容器重建后经该别名的新 JDBC 连接在 SSL 协商阶段被断开（EOFException）。
 - S3 复用用户已有的 RustFS Docker 容器，地址 http://rustfs.orb.local:9000，启用 path-style，开发 bucket 为 loadup-pay-reconciliation-local。
   访问凭证从现有容器读取，仅保存到本地忽略目录和 Kubernetes Secret；不在本文或模板中记录。
 - 本次未继续使用 S3Mock；临时 Deployment/Service/NetworkPolicy 已移除，曾创建的 loadup-local-s3 PVC 保留，不删除其数据。
