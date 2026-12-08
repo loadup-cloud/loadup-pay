@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: "${PRODUCTCENTER_JDBC_URL:jdbc:postgresql://localhost:5432/loadup_product}"
+    url: "${PRODUCTCENTER_JDBC_URL:jdbc:postgresql://localhost:5432/loadup_productcenter}"
     username: "${PRODUCTCENTER_JDBC_USERNAME:admin}"
     password: "${PRODUCTCENTER_JDBC_PASSWORD:123456}"
 

@@ -5,7 +5,7 @@
 CREATE DATABASE loadup_authserver OWNER admin;
 CREATE DATABASE loadup_admin OWNER admin;
 CREATE DATABASE loadup_merchantcenter OWNER admin;
-CREATE DATABASE loadup_product OWNER admin;
+CREATE DATABASE loadup_productcenter OWNER admin;
 CREATE DATABASE loadup_limitcenter OWNER admin;
 CREATE DATABASE loadup_payment OWNER admin;
 CREATE DATABASE loadup_acquire OWNER admin;
