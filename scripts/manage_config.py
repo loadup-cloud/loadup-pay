@@ -18,6 +18,7 @@ KEY_STORE_FILES = {
     "oauth2-server": "oauth2-server.p12",
     "payment": "payment-input.p12",
 }
+GATEWAY_TRUST_FILE = "gateway-ca.crt"
 SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire"}
 
 
@@ -72,7 +73,13 @@ def file_data(app, directory):
         fail(f"{app} requires a local {filename} KeyStore.")
     if key_store.stat().st_size > 1024 * 1024:
         fail(f"{app} KeyStore exceeds the Kubernetes Secret size limit.")
-    return {filename: base64.b64encode(key_store.read_bytes()).decode("ascii")}
+    files = {filename: base64.b64encode(key_store.read_bytes()).decode("ascii")}
+    trust = directory / GATEWAY_TRUST_FILE
+    if app == "admin" and trust.is_file() and trust.stat().st_size:
+        if trust.stat().st_size > 1024 * 1024:
+            fail(f"{GATEWAY_TRUST_FILE} exceeds the Kubernetes Secret size limit.")
+        files[GATEWAY_TRUST_FILE] = base64.b64encode(trust.read_bytes()).decode("ascii")
+    return files
 
 
 def resource(kind, name, data, immutable):
@@ -119,6 +126,10 @@ def local_resources(app, directory):
             fail(f"Missing/invalid SERVICE_AUTH_CLIENT_SECRET for {app} (32-72 URL-safe ASCII characters).")
     if app in KEY_STORE_FILES:
         required_secret.append(key_store_password_env(app))
+    if app == "admin" and "loadup-gateway" in config.get("SPRING_APPLICATION_JSON", ""):
+        trust = directory / GATEWAY_TRUST_FILE
+        if not trust.is_file() or not trust.stat().st_size:
+            fail(f"admin references the loadup-gateway SSL bundle but {GATEWAY_TRUST_FILE} is missing.")
     for data, required in ((config, required_config), (secret, required_secret)):
         for key in required:
             if not data.get(key, "").strip():

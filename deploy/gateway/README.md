@@ -1,4 +1,4 @@
-> 管理入口 `/api/auth/login`、`/api/trades/**`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin。realtime 交易投影不直接公开，由 Admin 代理。OAuth server 管理 API 通过集群内部访问。
+> 管理入口 `/api/auth/login`、`/api/trades/**`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin；商户交易投影 `/api/realtime/trades` 路由至 realtime。Admin 的操作员交易查询同样经本网关调用 realtime，不直连服务。OAuth server 管理 API 通过集群内部访问。
 
 # Gateway API + Envoy Gateway
 
@@ -92,6 +92,8 @@ rendered/ 也通过 .helmignore 排除，避免下载的控制器 chart、生成
 ```text
 192.168.139.2 pay.loadup.local
 ```
+
+集群内调用本网关同样使用 pay.loadup.local：本地 OrbStack 把 `.local` 解析到 Pod 回环地址，需在 CoreDNS 的 `NodeHosts` 增加与上面一致的条目；Admin 调用 realtime 时还需在 `deploy/config/dev/admin/gateway-ca.crt` 放置网关证书并写入 `admin-files` Secret（见[部署配置](../config/README.md)）。test/prod 由环境 DNS 和公共证书直接满足。
 
 以下只读请求不依赖修改 hosts，并显式信任本次本地证书：
 

@@ -129,6 +129,13 @@ loadup.http.clients.oauth-management:
   allow-private-addresses: true
   max-request-bytes: 65536
   max-response-bytes: 65536
+# Operator trade queries enter through the Gateway like any other caller.
+loadup.http.clients.realtime:
+  base-url: ${PAY_GATEWAY_BASE_URL:https://pay.loadup.local}
+  internal-service: true
+  allow-private-addresses: true
+  max-request-bytes: 65536
+  max-response-bytes: 1048576
 loadup.modules.audit.web.include-paths:
   - /api/oauth/clients/**
   - /api/admin/payment/recovery/tasks/**

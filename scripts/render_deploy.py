@@ -19,7 +19,7 @@ CALLERS = {
     "limitcenter": ["productcenter", "payment"],
     "payment": ["acquire", "limitcenter", "admin"],
     "acquire": ["payment"],
-    "realtime": ["acquire", "payment", "admin"],
+    "realtime": ["acquire", "payment"],
     "oauth2-server": [
         "merchantcenter",
         "productcenter",
