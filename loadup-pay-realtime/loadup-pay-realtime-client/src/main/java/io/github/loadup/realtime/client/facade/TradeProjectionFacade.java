@@ -19,6 +19,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 
@@ -31,4 +32,6 @@ public interface TradeProjectionFacade {
     ProjectionAckDTO applyRefund(EventEnvelope<RefundSnapshotEventDTO> event);
 
     ProjectionAckDTO applyRefundSummary(EventEnvelope<OrderRefundSummaryEventDTO> event);
+
+    ProjectionAckDTO applyRefundRequest(EventEnvelope<RefundRequestSnapshotDTO> event);
 }

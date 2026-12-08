@@ -20,16 +20,19 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import io.github.loadup.realtime.domain.model.SourceVersion;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -63,6 +66,13 @@ public interface TradeProjectionConverter {
     @Mapping(target = "source", source = "source")
     TradeRefundProjection toRefund(RefundSnapshotEventDTO value, SourceVersion source, LocalDateTime snapshotAt);
 
+    @Mapping(
+            target = "amount",
+            expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(value.amountMinor(),"
+                    + " value.currency()))")
+    TradeRefundRequestProjection toRefundRequest(
+            RefundRequestSnapshotDTO value, SourceVersion source, LocalDateTime snapshotAt);
+
     @Mapping(target = "reservedMinor", source = "value.refundReservedMinor")
     @Mapping(target = "source", source = "source")
     TradeRefundSummary toSummary(OrderRefundSummaryEventDTO value, SourceVersion source, LocalDateTime snapshotAt);
@@ -84,6 +94,11 @@ public interface TradeProjectionConverter {
     @Mapping(target = "sourceVersion", source = "source.number")
     RefundSnapshotEventDTO toEvent(TradeRefundProjection value);
 
+    @Mapping(target = "amountMinor", source = "amount.cent")
+    @Mapping(target = "currency", source = "amount.currencyValue")
+    @Mapping(target = "sourceVersion", source = "source.number")
+    RefundRequestSnapshotDTO toEvent(TradeRefundRequestProjection value);
+
     @Mapping(target = "refundReservedMinor", source = "reservedMinor")
     @Mapping(target = "refundSummaryVersion", source = "source.number")
     OrderRefundSummaryEventDTO toEvent(TradeRefundSummary value);
@@ -97,6 +112,11 @@ public interface TradeProjectionConverter {
     @Mapping(target = "currency", source = "amount.currencyValue")
     @Mapping(target = "sourceVersion", source = "source.number")
     TradeRefundDTO toDTO(TradeRefundProjection value);
+
+    @Mapping(target = "amountMinor", source = "amount.cent")
+    @Mapping(target = "currency", source = "amount.currencyValue")
+    @Mapping(target = "sourceVersion", source = "source.number")
+    TradeRefundRequestDTO toRequestDTO(TradeRefundRequestProjection value);
 
     @Mapping(target = "orderId", source = "order.orderId")
     @Mapping(target = "payeeMerchantId", source = "order.payeeMerchantId")

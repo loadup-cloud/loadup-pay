@@ -45,7 +45,6 @@ import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentResultGateway;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentOrder;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import java.time.LocalDateTime;
@@ -130,16 +129,6 @@ class PaymentOutcomeDeliverySupportTest {
                     AttemptFixtures.NOW,
                     "evidence"));
         });
-        when(results.capacity("payment"))
-                .thenAnswer(c -> Optional.of(new PaymentRefundCapacity(
-                        "payment",
-                        "order",
-                        "merchant",
-                        AttemptFixtures.NOW,
-                        source.get().payment().payment().amount(),
-                        0,
-                        0,
-                        0)));
     }
 
     @AfterEach
@@ -166,21 +155,6 @@ class PaymentOutcomeDeliverySupportTest {
                 original.gate().fence(1),
                 1));
         assertEquals(PaymentState.SUCCEEDED, load().payment().payment().state());
-    }
-
-    @Test
-    void currentRefundReservationsDoNotRewriteTheOriginalSuccessfulLimitBasis() {
-        when(results.capacity("payment"))
-                .thenReturn(Optional.of(new PaymentRefundCapacity(
-                        "payment",
-                        "order",
-                        "merchant",
-                        AttemptFixtures.NOW,
-                        source.get().payment().payment().amount(),
-                        500,
-                        300,
-                        2)));
-        assertEquals(4000, load().payment().payment().amount().getCent());
     }
 
     @Test
@@ -241,18 +215,8 @@ class PaymentOutcomeDeliverySupportTest {
     }
 
     @Test
-    void successWithoutATransactionClaimOrRefundCapacityCannotBeConfirmed() {
+    void successWithoutATransactionClaimCannotBeConfirmed() {
         when(results.attemptClaim("attempt")).thenReturn(Optional.empty());
-        assertThrows(CommonException.class, this::load);
-        when(results.attemptClaim("attempt"))
-                .thenReturn(Optional.of(new ChannelTransactionClaim(
-                        "claim",
-                        source.get().attempt().attempt().identity(),
-                        source.get().payment().payment().amount(),
-                        "transaction",
-                        AttemptFixtures.NOW,
-                        "evidence")));
-        when(results.capacity("payment")).thenReturn(Optional.empty());
         assertThrows(CommonException.class, this::load);
     }
 

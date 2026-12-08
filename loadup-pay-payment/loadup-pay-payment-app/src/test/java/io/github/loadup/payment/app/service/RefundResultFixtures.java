@@ -16,63 +16,67 @@
 package io.github.loadup.payment.app.service;
 
 import io.github.loadup.contracts.payment.PaymentAmounts;
-import io.github.loadup.contracts.payment.PaymentBrand;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundOrder;
-import io.github.loadup.payment.domain.model.RefundRequest;
-import io.github.loadup.payment.domain.model.StoredRefundChild;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
-import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
+import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.LocalDateTime;
-import java.util.List;
 
 final class RefundResultFixtures {
     static final LocalDateTime NOW = AttemptFixtures.NOW;
 
-    static StoredRefundRequest initial() {
-        var first = RefundOrder.init(
+    static ChannelRefundExecution initial() {
+        var refund = RefundOrder.init(
                 "refund", "request", "payment", PaymentAmounts.cnyAmount(1000, "CNY"), "refund-request");
-        var second = RefundOrder.init(
-                "refund2", "request", "payment2", PaymentAmounts.cnyAmount(500, "CNY"), "refund-request2");
-        var a = new StoredRefundChild(
-                first, 1, AttemptFixtures.prepared().attempt().identity(), "original-transaction", NOW.minusHours(1));
-        var b = new StoredRefundChild(
-                second,
-                2,
-                new ChannelPaymentIdentity(
-                        "payment2", "attempt2", PaymentBrand.WECHAT, "revision2", "b".repeat(64), "original-request2"),
-                "original-transaction2",
-                NOW.minusMinutes(30));
-        var request = RefundRequest.init(
-                "request", "order", "merchant", "R001", PaymentAmounts.cnyAmount(1500, "CNY"), List.of(first, second));
-        return new StoredRefundRequest(
-                request,
-                "CUSTOMER_REQUEST",
-                "c".repeat(64),
-                "d".repeat(64),
-                "admission",
-                "{}",
-                "e".repeat(64),
+        var prepared = new PreparedChannelRefund(
+                AttemptFixtures.prepared().attempt().identity(),
+                refund.id(),
+                refund.channelRefundNo(),
+                refund.amount(),
+                PaymentAmounts.cnyAmount(4000, "CNY"),
+                "original-transaction");
+        return new ChannelRefundExecution(
+                "allocation",
+                "order",
+                "merchant",
+                refund,
+                prepared,
                 NOW.minusMinutes(1),
-                List.of(a, b));
+                NOW.minusHours(1),
+                null,
+                null,
+                null);
     }
 
-    static PaymentRefundCapacity capacity() {
-        return new PaymentRefundCapacity(
-                "payment", "order", "merchant", NOW.minusHours(1), PaymentAmounts.cnyAmount(4000, "CNY"), 0, 1000, 1);
+    static ChannelRefundExecution update(
+            ChannelRefundExecution previous,
+            RefundOrder next,
+            LocalDateTime submittedAt,
+            String channelTransaction,
+            LocalDateTime succeededAt) {
+        return new ChannelRefundExecution(
+                previous.allocationId(),
+                previous.orderId(),
+                previous.payeeMerchantId(),
+                next,
+                previous.prepared(),
+                previous.createdAt(),
+                previous.originalSucceededAt(),
+                submittedAt,
+                channelTransaction,
+                succeededAt);
     }
 
     static RefundObservation observation(ChannelRefundOutcome.Kind kind, String key, RefundObservation.Source source) {
-        var child = initial().allocations().getFirst();
+        var prepared = initial().prepared();
         return new RefundObservation(
                 "refund",
-                child.original(),
-                child.refund().channelRefundNo(),
-                child.channelTransactionNo(),
+                prepared.original(),
+                prepared.channelRefundNo(),
+                prepared.originalChannelTransactionNo(),
                 kind,
-                child.refund().amount(),
+                prepared.amount(),
                 kind == ChannelRefundOutcome.Kind.SUCCEEDED ? "refund-transaction" : null,
                 kind == ChannelRefundOutcome.Kind.SUCCEEDED ? NOW : null,
                 source,

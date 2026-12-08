@@ -49,10 +49,10 @@ import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.client.facade.PaymentRecoveryOperationsFacade;
 import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryRetryGateway;
-import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
 import io.github.loadup.payment.domain.model.PaymentRecoveryKey;
 import io.github.loadup.payment.domain.model.PaymentRecoveryRetryReceipt;
@@ -77,8 +77,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
     private final PaymentAcceptanceGateway payments;
     private final PaymentExecutionLocks paymentLocks;
     private final PaymentRecoveryGateway paymentCursors;
-    private final RefundExecutionLocks refundLocks;
-    private final RefundGateway refunds;
+    private final ChannelRefundExecutionGateway refunds;
     private final RefundRecoveryGateway refundCursors;
     private final TaskTemplate tasks;
     private final FailedRecoveryTaskReader failedTasks;
@@ -95,8 +94,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
             PaymentAcceptanceGateway payments,
             PaymentExecutionLocks paymentLocks,
             PaymentRecoveryGateway paymentCursors,
-            RefundExecutionLocks refundLocks,
-            RefundGateway refunds,
+            ChannelRefundExecutionGateway refunds,
             RefundRecoveryGateway refundCursors,
             TaskTemplate tasks,
             FailedRecoveryTaskReader failedTasks,
@@ -111,7 +109,6 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         this.payments = payments;
         this.paymentLocks = paymentLocks;
         this.paymentCursors = paymentCursors;
-        this.refundLocks = refundLocks;
         this.refunds = refunds;
         this.refundCursors = refundCursors;
         this.tasks = tasks;
@@ -278,16 +275,16 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                 terminal = PaymentExecutionService.terminal(original.payment().state());
             }
             case REFUND_CHILD -> {
-                var original = refundLocks.request(refundLocks.originalRequestId(subject));
+                var original = refunds.lock(subject);
                 var cursor = refundCursors.lock(subject).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
                 if (!cursor.refundId().equals(subject)) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
-                orderId = original.request().orderId();
+                orderId = original.orderId();
                 cursorGeneration = cursor.generation();
                 dueAt = cursor.dueAt();
                 completed = cursor.completed();
-                terminal = refundLocks.refund(original, subject).terminal();
+                terminal = original.refund().terminal();
             }
             default -> throw new CommonException(INVALID_ARGUMENT);
         }
@@ -319,17 +316,17 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
                         PaymentExecutionService.terminal(original.payment().state()));
             }
             case REFUND_CHILD -> {
-                var original = refunds.load(refundLocks.originalRequestId(subject));
+                var original = refunds.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND));
                 var cursor = refundCursors.find(subject).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
                 if (!subject.equals(cursor.refundId())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 view = new RecoveryView(
-                        original.request().orderId(),
+                        original.orderId(),
                         cursor.generation(),
                         cursor.dueAt(),
                         cursor.completed(),
-                        refundLocks.refund(original, subject).terminal());
+                        original.refund().terminal());
             }
             default -> throw new CommonException(INVALID_ARGUMENT);
         }

@@ -1,6 +1,6 @@
 # Realtime HTTP contracts
 
-client.http.RealtimeHttpService 定义 POST /api/internal/v1/realtime/projections/{order,payment,refund,refund-summary}，
+client.http.RealtimeHttpService 定义 POST /api/internal/v1/realtime/projections/{order,payment,refund,refund-summary,refund-request}，
 接收 acquire/payment 源服务的 EventEnvelope<具体快照 DTO>，返回 SuccessResponse<ProjectionAckDTO> 或 FailureResponse。
 复用源服务 Java DTO，不复制消息；原 proto、Wire mapper 和 Dubbo 自动装配已删除。
 

@@ -25,21 +25,15 @@ public final class PaymentDeliveryRoutes {
     public static final String LIMIT = "pay.payment.outcome.limit.v1";
     public static final String REALTIME = "pay.payment.snapshot.realtime.v1";
     public static final String RISK = "pay.payment.outcome.risk.v1";
-    public static final String REFUND_CHILD = "pay.payment.refund.realtime.v1";
-    public static final String REFUND_SUMMARY = "pay.payment.refund-summary.realtime.v1";
-    public static final String REFUND_FEE = "pay.payment.refund.fee.v1";
-    public static final String REFUND_LIMIT = "pay.payment.refund.limit.v1";
-    public static final String REFUND_MERCHANT = "pay.payment.refund.merchant.v1";
 
-    private static final Set<String> FINANCIAL_REPLAY_ROUTES =
-            Set.of(ACQUIRE, LIMIT, RISK, REFUND_LIMIT, REFUND_FEE, REFUND_MERCHANT);
+    private static final Set<String> FINANCIAL_REPLAY_ROUTES = Set.of(ACQUIRE, LIMIT, RISK);
 
     private PaymentDeliveryRoutes() {}
 
     public static Set<String> replayRoutes(PaymentRecoveryKind kind) {
         return switch (kind) {
             case FINANCIAL_DELIVERY -> FINANCIAL_REPLAY_ROUTES;
-            case PROJECTION_DELIVERY -> Set.of(REALTIME, REFUND_CHILD, REFUND_SUMMARY);
+            case PROJECTION_DELIVERY -> Set.of(REALTIME);
             default -> throw new IllegalArgumentException("Recovery kind is not a delivery");
         };
     }
@@ -48,10 +42,6 @@ public final class PaymentDeliveryRoutes {
         return switch (route) {
             case ACQUIRE, LIMIT, RISK -> BusinessEventTypes.PAYMENT_FINANCIAL;
             case REALTIME -> BusinessEventTypes.PAYMENT_SNAPSHOT;
-            case REFUND_CHILD -> BusinessEventTypes.REFUND_SNAPSHOT;
-            case REFUND_SUMMARY, REFUND_FEE -> BusinessEventTypes.ORDER_REFUND_SUMMARY;
-            case REFUND_LIMIT -> BusinessEventTypes.REFUND_FINANCIAL;
-            case REFUND_MERCHANT -> BusinessEventTypes.REFUND_PROGRESS;
             default -> throw new IllegalArgumentException("Unknown payment delivery route");
         };
     }

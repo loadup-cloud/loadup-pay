@@ -36,7 +36,7 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.infrastructure.converter.RefundAcceptanceStorageConverter;
-import io.github.loadup.payment.infrastructure.converter.RefundStorageConverter;
+import io.github.loadup.payment.infrastructure.converter.RefundCallbackStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAcceptanceDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
 import java.time.Clock;
@@ -60,13 +60,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 class RefundAcceptanceGatewayImplTest {
     private final AnnotationConfigApplicationContext context =
-            new AnnotationConfigApplicationContext(RefundStorageConverter.class.getPackageName());
+            new AnnotationConfigApplicationContext(RefundCallbackStorageConverter.class.getPackageName());
     private final RefundAcceptanceStorageConverter converter = context.getBean(RefundAcceptanceStorageConverter.class);
     private final NamedParameterJdbcTemplate receipts = mock(NamedParameterJdbcTemplate.class);
     private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
     private final DataSource dataSource = mock(DataSource.class);
     private final RefundAcceptanceGatewayImpl gateway = new RefundAcceptanceGatewayImpl(
-            receipts, converter, context.getBean(RefundStorageConverter.class), Clock.systemDefaultZone());
+            receipts, converter, context.getBean(RefundCallbackStorageConverter.class), Clock.systemDefaultZone());
     private final LocalDateTime at = LocalDateTime.of(2026, 10, 26, 23, 59);
     private final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
             "payment", "attempt", PaymentBrand.WECHAT, "revision", "a".repeat(64), "payment-request");

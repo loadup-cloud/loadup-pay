@@ -16,11 +16,8 @@
 package io.github.loadup.limitcenter.app.port;
 
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
-import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 
 /** Outbound client that reads payment and refund settlement facts. */
 public interface PaymentEvidenceClient {
     PaymentSettlementFactsDTO paymentFacts(String paymentId);
-
-    RefundSettlementFactsDTO refundFacts(String refundId);
 }

@@ -15,7 +15,6 @@
  */
 package io.github.loadup.payment.infrastructure.client;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,10 +29,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.commons.time.BusinessTime;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
-import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
-import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -88,58 +84,6 @@ class PaymentRealtimeHttpClientTest {
     void usesTheNamedProjectionOperationAndTypedAck() {
         assertTrue(client.apply(event).accepted());
         verify(realtimeHttp).payment(any());
-    }
-
-    @Test
-    void childAndMonetarySummaryUseTheirIndependentNamedOperations() {
-        var at = OffsetDateTime.now(clock);
-        var refund = new EventEnvelope<>(
-                "refund-delivery",
-                "refund-change",
-                "payment",
-                "pay.payment.refund.realtime.v1",
-                1,
-                "refund",
-                0,
-                at,
-                new RefundSnapshotEventDTO(
-                        "refund",
-                        "request",
-                        "payment",
-                        "order",
-                        "merchant",
-                        1000,
-                        "CNY",
-                        RefundState.INIT,
-                        at,
-                        null,
-                        0));
-        var summary = new EventEnvelope<>(
-                "summary-delivery",
-                "summary-change",
-                "payment",
-                "pay.payment.refund-summary.realtime.v1",
-                1,
-                "order",
-                1,
-                at,
-                new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 0, 1000, 1));
-        var refundAck =
-                new ProjectionAckDTO("refund-delivery", "refund-change", "payment", "refund", 0, 0, "APPLIED", true);
-        var summaryAck =
-                new ProjectionAckDTO("summary-delivery", "summary-change", "payment", "order", 1, 1, "APPLIED", true);
-        doAnswer(invocation -> SuccessResponse.of(new ProjectionAckDTO(
-                        "refund-delivery", "refund-change", "payment", "refund", 0, 0, "APPLIED", true)))
-                .when(realtimeHttp)
-                .refund(any());
-        doAnswer(invocation -> SuccessResponse.of(new ProjectionAckDTO(
-                        "summary-delivery", "summary-change", "payment", "order", 1, 1, "APPLIED", true)))
-                .when(realtimeHttp)
-                .refundSummary(any());
-        assertEquals(refundAck, client.applyRefund(refund));
-        assertEquals(summaryAck, client.applyRefundSummary(summary));
-        verify(realtimeHttp).refund(any());
-        verify(realtimeHttp).refundSummary(any());
     }
 
     @Test

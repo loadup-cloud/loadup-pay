@@ -25,7 +25,7 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.payment.domain.gateway.RefundAcceptanceGateway;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
 import io.github.loadup.payment.infrastructure.converter.RefundAcceptanceStorageConverter;
-import io.github.loadup.payment.infrastructure.converter.RefundStorageConverter;
+import io.github.loadup.payment.infrastructure.converter.RefundCallbackStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.RefundAcceptanceDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
 import java.time.Clock;
@@ -44,13 +44,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
     private final NamedParameterJdbcTemplate jdbc;
     private final RefundAcceptanceStorageConverter converter;
-    private final RefundStorageConverter storage;
+    private final RefundCallbackStorageConverter storage;
     private final Clock clock;
 
     public RefundAcceptanceGatewayImpl(
             NamedParameterJdbcTemplate jdbc,
             RefundAcceptanceStorageConverter converter,
-            RefundStorageConverter storage,
+            RefundCallbackStorageConverter storage,
             Clock clock) {
         this.jdbc = jdbc;
         this.converter = converter;

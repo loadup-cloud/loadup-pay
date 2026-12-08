@@ -116,8 +116,7 @@ loadup:
         acquire:
           scopes:
             - pay:acquire:payment:outcome
-            - pay:acquire:fee:refund
-            - pay:acquire:refund:notification
+            - pay:acquire:refund:execution-outcome
         limitcenter:
           scopes:
             - pay:limit:reserve
@@ -125,17 +124,11 @@ loadup:
             - pay:limit:verify
             - pay:limit:confirm
             - pay:limit:release
-            - pay:limit:refund:restore
         realtime:
           scopes:
             - pay:realtime:projection:payment
-            - pay:realtime:projection:refund
-            - pay:realtime:projection:refund-summary
     resource-server:
       enabled: true
-      permit-all:
-        - /api/payment/channel-callbacks/*
-        - /api/payment/channel-callbacks/*/refund
       issuer-uri: ${JWT_ISSUER_URI:}
       audience: ${spring.application.name}
       jwk-set-uri: ${JWT_JWK_SET_URI:}

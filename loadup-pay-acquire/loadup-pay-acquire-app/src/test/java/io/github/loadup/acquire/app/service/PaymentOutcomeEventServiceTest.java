@@ -53,6 +53,7 @@ import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentEventCodec;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -143,6 +144,7 @@ class PaymentOutcomeEventServiceTest {
     final PaymentOutcomeEventService service = new PaymentOutcomeEventService(
             actor::get,
             payment,
+            mock(RefundBusinessStore.class),
             orders,
             allocations,
             events,
@@ -223,6 +225,10 @@ class PaymentOutcomeEventServiceTest {
     }
 
     EventEnvelope<PaymentOutcomeEventDTO> event(String delivery) {
+        return financialEvent(delivery);
+    }
+
+    EventEnvelope<PaymentOutcomeEventDTO> legacyEvent(String delivery) {
         var f = facts.get();
         var p = f.payment();
         return new EventEnvelope<>(
@@ -460,7 +466,7 @@ class PaymentOutcomeEventServiceTest {
 
     @Test
     void eventCannotSubstituteAnotherLimitOperationForTheAuthoritativePayment() {
-        var original = event("delivery");
+        var original = legacyEvent("delivery");
         var d = original.data();
         var altered = new EventEnvelope<>(
                 original.deliveryId(),
@@ -493,7 +499,7 @@ class PaymentOutcomeEventServiceTest {
 
     @Test
     void staleSourceVersionCannotBeAcknowledgedAsTheCurrentTerminalFact() {
-        var original = event("delivery");
+        var original = legacyEvent("delivery");
         var p = facts.get().payment();
         facts.set(new PaymentSettlementFactsDTO(
                 new PaymentExecutionDTO(
@@ -563,25 +569,16 @@ class PaymentOutcomeEventServiceTest {
     }
 
     @Test
-    void frozenTargetTypedDeliveryStillAcceptsAndReplaysItsOriginalReceipt() {
-        var original = event("frozen-delivery");
-        var frozen = new EventEnvelope<>(
-                original.deliveryId(),
-                original.businessEventId(),
-                original.producer(),
-                "pay.payment.outcome.acquire.v1",
-                original.schemaVersion(),
-                original.aggregateId(),
-                original.aggregateVersion(),
-                original.occurredAt(),
-                original.data());
-        var ack = service.accept(frozen);
-        assertTrue(ack.accepted());
-        assertEquals(ack, service.accept(frozen));
+    void successfulOutcomeWithoutCollectionEvidenceCannotCreateRefundableBalance() {
+        var original = legacyEvent("incomplete-delivery");
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(original))
+                        .getResultCode());
     }
 
     EventEnvelope<PaymentOutcomeEventDTO> financialEvent(String delivery) {
-        var legacy = event(delivery);
+        var legacy = legacyEvent(delivery);
         var d = legacy.data();
         var source = facts.get().payment();
         var proof = new PaymentFinancialEvidence(
@@ -678,7 +675,7 @@ class PaymentOutcomeEventServiceTest {
 
     @Test
     void financialTypeCannotDowngradeToLegacyQueryWhenEvidenceIsMissing() {
-        var legacy = event("missing-proof");
+        var legacy = legacyEvent("missing-proof");
         var invalid = new EventEnvelope<>(
                 legacy.deliveryId(),
                 legacy.businessEventId(),

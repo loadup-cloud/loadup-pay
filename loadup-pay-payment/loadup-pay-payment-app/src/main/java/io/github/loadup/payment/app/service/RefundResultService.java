@@ -17,7 +17,6 @@ package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
-import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FOUND;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.APPLIED;
 import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.CONFLICT;
@@ -27,18 +26,15 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
-import io.github.loadup.payment.app.converter.RefundPlanningConverter;
-import io.github.loadup.payment.app.model.LockedRefund;
 import io.github.loadup.payment.app.model.RefundResultApplication;
 import io.github.loadup.payment.app.port.RefundResultCodec;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.RefundAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.RefundResultGateway;
-import io.github.loadup.payment.domain.model.RefundExecutionFacts;
-import io.github.loadup.payment.domain.model.RefundProgressChange;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.Clock;
@@ -52,36 +48,33 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class RefundResultService {
     private final RefundResultGateway results;
-    private final RefundExecutionLocks locks;
+    private final ChannelRefundExecutionGateway executions;
     private final PaymentAcceptanceTransactions transactions;
     private final RefundResultCodec codec;
     private final RefundExecutionConverter converter;
-    private final RefundPlanningConverter views;
     private final IdGenerator ids;
     private final Clock clock;
-    private final RefundProjectionEvents projections;
+    private final RefundExecutionEvents events;
     private final RefundAcceptanceGateway acceptances;
 
     public RefundResultService(
             RefundResultGateway results,
-            RefundExecutionLocks locks,
+            ChannelRefundExecutionGateway executions,
             PaymentAcceptanceTransactions transactions,
             RefundResultCodec codec,
             RefundExecutionConverter converter,
-            RefundPlanningConverter views,
             IdGenerator ids,
             Clock clock,
-            RefundProjectionEvents projections,
+            RefundExecutionEvents events,
             RefundAcceptanceGateway acceptances) {
         this.results = results;
-        this.locks = locks;
+        this.executions = executions;
         this.transactions = transactions;
         this.codec = codec;
         this.converter = converter;
-        this.views = views;
         this.ids = ids;
         this.clock = clock;
-        this.projections = projections;
+        this.events = events;
         this.acceptances = acceptances;
     }
 
@@ -95,34 +88,30 @@ public class RefundResultService {
         return transactions.guarded(() -> {
             String digest = codec.factsDigest(observation);
             String payload = codec.encode(observation);
-            String requestId =
-                    results.requestId(observation.refundId()).orElseThrow(() -> new CommonException(NOT_FOUND));
             return transactions.writeLocal(
-                    () -> apply(locks.lock(requestId, observation.refundId()), observation, digest, payload));
+                    () -> apply(executions.lock(observation.refundId()), observation, digest, payload));
         });
     }
 
     private RefundResultApplication apply(
-            LockedRefund locked, RefundObservation observation, String digest, String payload) {
-        var request = locked.request();
-        var facts = locked.child();
-        var current = facts.child().refund();
+            ChannelRefundExecution execution, RefundObservation observation, String digest, String payload) {
+        var current = execution.refund();
         var known = results.receipt(current.id(), observation.source(), observation.receiptKey());
         if (known.isPresent()) {
             var receipt = known.get();
             if (!receipt.factsDigest().equals(digest)) {
-                return anomaly(request, receipt.id(), observation, digest, payload, "RECEIPT_FACTS_CONFLICT");
+                return anomaly(execution, receipt.id(), observation, digest, payload, "RECEIPT_FACTS_CONFLICT");
             }
-            return present(receipt.disposition(), receipt.id(), request);
+            return present(receipt.disposition(), receipt.id());
         }
         String id = ids.generate();
-        String mismatch = mismatch(facts, observation);
+        String mismatch = mismatch(execution, observation);
         if (mismatch != null) {
-            return reject(request, id, observation, digest, payload, mismatch);
+            return reject(execution, id, observation, digest, payload, mismatch);
         }
         if (observation.kind() == ChannelRefundOutcome.Kind.SUCCEEDED) {
             if (current.state() == RefundState.FAILED) {
-                return reject(request, id, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
+                return reject(execution, id, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
             }
             var claimed = results.transaction(
                     observation.original().channel(),
@@ -130,10 +119,10 @@ public class RefundResultService {
                     observation.channelRefundTransactionNo());
             var own = results.claim(current.id());
             if (claimed.isPresent() && !matches(claimed.get(), observation)) {
-                return reject(request, id, observation, digest, payload, "REFUND_TRANSACTION_ALREADY_CLAIMED");
+                return reject(execution, id, observation, digest, payload, "REFUND_TRANSACTION_ALREADY_CLAIMED");
             }
             if (own.isPresent() && !matches(own.get(), observation)) {
-                return reject(request, id, observation, digest, payload, "REFUND_TRANSACTION_CONFLICT");
+                return reject(execution, id, observation, digest, payload, "REFUND_TRANSACTION_CONFLICT");
             }
             if (current.state() == RefundState.SUCCEEDED) {
                 if (own.isEmpty()
@@ -141,12 +130,11 @@ public class RefundResultService {
                         || !own.get().id().equals(claimed.get().id())
                         || !Objects.equals(
                                 current.terminalEvidenceId(), own.get().receiptId())
-                        || !observation.channelRefundTransactionNo().equals(facts.channelRefundTransactionNo())
-                        || !observation.succeededAt().equals(facts.succeededAt())
-                        || locked.capacity().refundedMinor() < current.amount().getCent()) {
+                        || !observation.channelRefundTransactionNo().equals(execution.channelRefundTransactionNo())
+                        || !observation.succeededAt().equals(execution.succeededAt())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
-                return receipt(request, id, observation, digest, payload, IGNORED, null);
+                return receipt(execution, id, observation, digest, payload, IGNORED, null);
             }
             if (own.isPresent() || claimed.isPresent()) {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -154,87 +142,59 @@ public class RefundResultService {
             results.insertClaim(converter.toClaim(ids.generate(), observation, id));
         } else if (observation.kind() == ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND
                 && current.state() == RefundState.SUCCEEDED) {
-            return reject(request, id, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
+            return reject(execution, id, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
         }
         if (current.terminal()) {
-            return receipt(request, id, observation, digest, payload, IGNORED, null);
+            return receipt(execution, id, observation, digest, payload, IGNORED, null);
         }
-        var changed = locked.capacity().applyOutcome(current, converter.toOutcome(observation, id));
-        if (changed.refund().equals(current)) {
-            return receipt(request, id, observation, digest, payload, IGNORED, null);
+        var next = current.recordOutcome(converter.toOutcome(observation, id));
+        if (next.equals(current)) {
+            return receipt(execution, id, observation, digest, payload, IGNORED, null);
         }
-        var next = request.request().apply(changed.refund());
-        var change = new RefundProgressChange(
-                facts,
-                changed.refund(),
-                request.request(),
-                next,
-                locked.capacity(),
-                changed.capacity(),
-                facts.submissionStartedAt(),
-                observation.channelRefundTransactionNo(),
-                observation.succeededAt());
-        results.update(change);
-        projections.changed(change);
-        var updated = converter.withRefund(facts.child(), changed.refund());
-        var stored = converter.withRequest(
-                request,
-                next,
-                request.allocations().stream()
-                        .map(c -> c.refund().id().equals(current.id()) ? updated : c)
-                        .toList());
-        return receipt(stored, id, observation, digest, payload, APPLIED, null);
+        var succeededAt = next.state() == RefundState.SUCCEEDED ? observation.succeededAt() : null;
+        var transaction = succeededAt == null ? null : observation.channelRefundTransactionNo();
+        executions.update(execution, next, execution.submissionStartedAt(), transaction, succeededAt);
+        events.publish(execution.snapshot(next, succeededAt));
+        return receipt(execution, id, observation, digest, payload, APPLIED, null, next.version());
     }
 
     /**
      * A local ambiguous transport failure is not a verified channel result or a financial receipt.
      */
-    public void uncertain(String requestId, String refundId) {
+    public void uncertain(String refundId) {
         transactions.writeLocal(() -> {
-            var locked = locks.lock(requestId, refundId);
-            var current = locked.child().child().refund();
-            if (current.terminal() || current.state() == RefundState.UNKNOWN) {
-                return true;
+            var execution = executions.lock(refundId);
+            var current = execution.refund();
+            if (!current.terminal() && current.state() != RefundState.UNKNOWN) {
+                if (execution.submissionStartedAt() == null) {
+                    throw new CommonException(INVALID_STATE);
+                }
+                var next = current.recordOutcome(
+                        new ChannelRefundOutcome(refundId, ChannelRefundOutcome.Kind.UNKNOWN, current.amount(), null));
+                executions.update(execution, next, execution.submissionStartedAt(), null, null);
+                events.publish(execution.snapshot(next, null));
             }
-            if (locked.child().submissionStartedAt() == null) {
-                throw new CommonException(INVALID_STATE);
-            }
-            var nextChild = current.recordOutcome(
-                    new ChannelRefundOutcome(refundId, ChannelRefundOutcome.Kind.UNKNOWN, current.amount(), null));
-            var next = locked.request().request().apply(nextChild);
-            var change = new RefundProgressChange(
-                    locked.child(),
-                    nextChild,
-                    locked.request().request(),
-                    next,
-                    locked.capacity(),
-                    locked.capacity(),
-                    locked.child().submissionStartedAt(),
-                    null,
-                    null);
-            results.update(change);
-            projections.changed(change);
             return true;
         });
     }
 
-    private String mismatch(RefundExecutionFacts facts, RefundObservation o) {
-        var child = facts.child();
-        if (!child.original().equals(o.original())
-                || !child.channelTransactionNo().equals(o.originalChannelTransactionNo())
-                || !child.refund().channelRefundNo().equals(o.channelRefundNo())) {
+    private String mismatch(ChannelRefundExecution execution, RefundObservation observation) {
+        var prepared = execution.prepared();
+        if (!prepared.original().equals(observation.original())
+                || !prepared.originalChannelTransactionNo().equals(observation.originalChannelTransactionNo())
+                || !prepared.channelRefundNo().equals(observation.channelRefundNo())) {
             return "REFUND_IDENTITY_MISMATCH";
         }
-        if (!child.refund().amount().equals(o.amount())) {
+        if (!prepared.amount().equals(observation.amount())) {
             return "REFUND_AMOUNT_MISMATCH";
         }
-        if (facts.submissionStartedAt() == null) {
+        if (execution.submissionStartedAt() == null) {
             return "OBSERVATION_BEFORE_SUBMISSION";
         }
-        if (o.acceptedAt() != null && o.acceptedAt().isBefore(child.originalSucceededAt())) {
+        if (observation.acceptedAt() != null && observation.acceptedAt().isBefore(execution.originalSucceededAt())) {
             return "REFUND_ACCEPTANCE_TIME_MISMATCH";
         }
-        if (o.succeededAt() != null && o.succeededAt().isBefore(child.originalSucceededAt())) {
+        if (observation.succeededAt() != null && observation.succeededAt().isBefore(execution.originalSucceededAt())) {
             return "REFUND_SUCCESS_TIME_MISMATCH";
         }
         return null;
@@ -251,45 +211,74 @@ public class RefundResultService {
     }
 
     private RefundResultApplication reject(
-            StoredRefundRequest request, String id, RefundObservation o, String digest, String payload, String reason) {
-        receipt(request, id, o, digest, payload, CONFLICT, reason);
-        return anomaly(request, id, o, digest, payload, reason);
-    }
-
-    private RefundResultApplication anomaly(
-            StoredRefundRequest request, String id, RefundObservation o, String digest, String payload, String reason) {
-        results.recordAnomaly(
-                new RefundResultAnomaly(ids.generate(), o.refundId(), id, reason, digest, payload, now()));
-        return present(CONFLICT, id, request);
-    }
-
-    private RefundResultApplication receipt(
-            StoredRefundRequest request,
+            ChannelRefundExecution execution,
             String id,
             RefundObservation o,
             String digest,
             String payload,
-            RefundReceiptDisposition disposition,
             String reason) {
-        results.insertReceipt(converter.toReceipt(id, o, digest, payload, disposition, reason, now()));
-        if (disposition != CONFLICT && o.acceptedAt() != null) {
-            var child = request.allocations().stream()
-                    .filter(value -> value.refund().id().equals(o.refundId()))
-                    .findFirst()
-                    .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-            if (!acceptances.remember(
-                    converter.toAcceptance(o, id), child.refund().version())) {
-                results.recordAnomaly(new RefundResultAnomaly(
-                        ids.generate(), o.refundId(), id, "REFUND_ACCEPTANCE_TIME_CONFLICT", digest, payload, now()));
-            }
-        }
-        return present(disposition, id, request);
+        receipt(execution, id, o, digest, payload, CONFLICT, reason);
+        return anomaly(execution, id, o, digest, payload, reason);
     }
 
-    private RefundResultApplication present(
-            RefundReceiptDisposition disposition, String id, StoredRefundRequest request) {
-        return new RefundResultApplication(
-                disposition, id, views.toDTO(request.request(), views.toAllocations(request.allocations())));
+    private RefundResultApplication anomaly(
+            ChannelRefundExecution execution,
+            String id,
+            RefundObservation o,
+            String digest,
+            String payload,
+            String reason) {
+        results.recordAnomaly(
+                new RefundResultAnomaly(ids.generate(), o.refundId(), id, reason, digest, payload, now()));
+        return present(CONFLICT, id);
+    }
+
+    private RefundResultApplication receipt(
+            ChannelRefundExecution execution,
+            String id,
+            RefundObservation observation,
+            String digest,
+            String payload,
+            RefundReceiptDisposition disposition,
+            String reason) {
+        return receipt(
+                execution,
+                id,
+                observation,
+                digest,
+                payload,
+                disposition,
+                reason,
+                execution.refund().version());
+    }
+
+    private RefundResultApplication receipt(
+            ChannelRefundExecution execution,
+            String id,
+            RefundObservation observation,
+            String digest,
+            String payload,
+            RefundReceiptDisposition disposition,
+            String reason,
+            long version) {
+        results.insertReceipt(converter.toReceipt(id, observation, digest, payload, disposition, reason, now()));
+        if (disposition != CONFLICT
+                && observation.acceptedAt() != null
+                && !acceptances.remember(converter.toAcceptance(observation, id), version)) {
+            results.recordAnomaly(new RefundResultAnomaly(
+                    ids.generate(),
+                    execution.refund().id(),
+                    id,
+                    "REFUND_ACCEPTANCE_TIME_CONFLICT",
+                    digest,
+                    payload,
+                    now()));
+        }
+        return present(disposition, id);
+    }
+
+    private RefundResultApplication present(RefundReceiptDisposition disposition, String id) {
+        return new RefundResultApplication(disposition, id);
     }
 
     private LocalDateTime now() {

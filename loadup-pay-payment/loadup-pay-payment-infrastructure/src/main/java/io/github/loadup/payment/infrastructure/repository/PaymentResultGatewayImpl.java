@@ -27,14 +27,12 @@ import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import io.github.loadup.payment.domain.gateway.PaymentResultGateway;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageConverter;
 import io.github.loadup.payment.infrastructure.dataobject.ChannelTransactionClaimDO;
 import io.github.loadup.payment.infrastructure.dataobject.PaymentChannelReceiptDO;
-import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -217,45 +215,6 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
                 AND state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND row_version = :expected AND deleted = FALSE
             """, args);
         if (changed != 1) {
-            throw new CommonException(CONCURRENT_UPDATE);
-        }
-    }
-
-    @Override
-    public Optional<PaymentRefundCapacity> capacity(String payment) {
-        var args = new MapSqlParameterSource().addValue("payment", payment);
-        var row = jdbc.query("""
-            SELECT id, created_at, updated_at, payment_id, order_id, payee_merchant_id,
-                   succeeded_at, succeeded_minor, currency, refunded_minor, reserved_minor, row_version
-            FROM payment_refund_capacity WHERE payment_id = :payment AND deleted = FALSE
-            """, args, BeanPropertyRowMapper.newInstance(PaymentRefundCapacityDO.class)).stream()
-                .findFirst()
-                .orElse(null);
-        return row == null ? Optional.empty() : Optional.of(read(() -> converter.toCapacity(row)));
-    }
-
-    @Override
-    public void insertCapacity(String id, PaymentRefundCapacity capacity) {
-        writable();
-        if (capacity.version() != 0 || capacity.reservedMinor() != 0 || capacity.refundedMinor() != 0) {
-            throw new CommonException(INVALID_STATE);
-        }
-        jdbcTransaction();
-        var row = converter.toCapacityDO(id, capacity);
-        var now = LocalDateTime.now(clock);
-        row.setCreatedAt(now);
-        row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_refund_capacity_payment", """
-                    INSERT INTO payment_refund_capacity (id, created_at, updated_at, deleted, payment_id, order_id,
-                        payee_merchant_id, succeeded_at, succeeded_minor, currency, refunded_minor, reserved_minor, row_version)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :orderId, :payeeMerchantId, :succeededAt,
-                        :succeededMinor, :currency, :refundedMinor, :reservedMinor, :rowVersion)
-                    """, new BeanPropertySqlParameterSource(row));
-        if (count == 0) {
-            throw new PaymentWriteConflictException("Payment refund capacity already exists");
-        }
-        if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
     }

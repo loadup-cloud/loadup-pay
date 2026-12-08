@@ -20,6 +20,7 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +36,7 @@ public interface RealtimeHttpService {
     String PAYMENT_PATH = "/api/internal/v1/realtime/projections/payment";
     String REFUND_PATH = "/api/internal/v1/realtime/projections/refund";
     String REFUND_SUMMARY_PATH = "/api/internal/v1/realtime/projections/refund-summary";
+    String REFUND_REQUEST_PATH = "/api/internal/v1/realtime/projections/refund-request";
 
     @PostExchange(ORDER_PATH)
     SuccessResponse<ProjectionAckDTO> order(@RequestBody EventEnvelope<OrderSnapshotEventDTO> request);
@@ -47,4 +49,7 @@ public interface RealtimeHttpService {
 
     @PostExchange(REFUND_SUMMARY_PATH)
     SuccessResponse<ProjectionAckDTO> refundSummary(@RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request);
+
+    @PostExchange(REFUND_REQUEST_PATH)
+    SuccessResponse<ProjectionAckDTO> refundRequest(@RequestBody EventEnvelope<RefundRequestSnapshotDTO> request);
 }

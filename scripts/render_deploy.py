@@ -10,13 +10,13 @@ from common import PAY_APPS
 from manage_config import KEY_STORE_FILES
 
 APPS = set(PAY_APPS)
-INTERNAL_APPS = {"limitcenter", "oauth2-server", "merchantcenter", "productcenter", "notificationcenter"}
+INTERNAL_APPS = {"payment", "limitcenter", "oauth2-server", "merchantcenter", "productcenter", "notificationcenter"}
 INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
 CALLERS = {
     "merchantcenter": ["productcenter", "admin", "oauth2-server"],
     "productcenter": ["acquire", "admin"],
     "admin": [],
-    "limitcenter": ["productcenter", "payment"],
+    "limitcenter": ["productcenter", "payment", "acquire"],
     "payment": ["acquire", "limitcenter", "admin"],
     "acquire": ["payment"],
     "realtime": ["acquire", "payment"],

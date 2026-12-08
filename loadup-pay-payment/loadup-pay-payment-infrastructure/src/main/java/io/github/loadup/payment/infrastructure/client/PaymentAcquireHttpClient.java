@@ -23,12 +23,8 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
-import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
@@ -46,16 +42,6 @@ public class PaymentAcquireHttpClient implements PaymentAcquireClient {
     @Override
     public PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event) {
         return exchange(() -> acquireHttp.paymentOutcome(event));
-    }
-
-    @Override
-    public FeeRefundAckDTO acceptFeeRefund(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        return exchange(() -> acquireHttp.feeRefund(event));
-    }
-
-    @Override
-    public RefundNotificationAckDTO acceptRefundNotification(EventEnvelope<RefundMerchantEventDTO> event) {
-        return exchange(() -> acquireHttp.refundNotification(event));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {

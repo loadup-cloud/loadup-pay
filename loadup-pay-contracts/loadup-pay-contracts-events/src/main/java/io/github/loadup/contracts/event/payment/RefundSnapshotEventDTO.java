@@ -77,7 +77,7 @@ public record RefundSnapshotEventDTO(
         FrozenEventTypes.requireSource(
                 envelope,
                 BusinessEventTypes.REFUND_SNAPSHOT,
-                "payment",
+                "acquire",
                 refundId,
                 sourceVersion,
                 "pay.payment.refund.realtime.v1");

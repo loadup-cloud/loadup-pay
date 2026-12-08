@@ -16,6 +16,7 @@
 package io.github.loadup.payment.infrastructure.client;
 
 import io.github.loadup.acquire.client.http.AcquireHttpService;
+import io.github.loadup.acquire.client.http.RefundExecutionOutcomeHttpService;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.payment.infrastructure.config.PaymentAcquireProperties;
@@ -30,5 +31,14 @@ public class AcquireHttpConfiguration {
             HttpTemplate http, ServiceAccessTokens tokens, PaymentAcquireProperties properties) {
         return http.authenticatedServiceClient(
                 "acquire", AcquireHttpService.class, () -> tokens.token(properties.serviceId(), properties.audience()));
+    }
+
+    @Bean
+    public RefundExecutionOutcomeHttpService refundExecutionOutcomeHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PaymentAcquireProperties properties) {
+        return http.authenticatedServiceClient(
+                "acquire",
+                RefundExecutionOutcomeHttpService.class,
+                () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }

@@ -15,18 +15,12 @@
  */
 package io.github.loadup.acquire.adapter.web;
 
-import io.github.loadup.acquire.client.facade.FeeRefundOutcomeFacade;
 import io.github.loadup.acquire.client.facade.PaymentOutcomeFacade;
-import io.github.loadup.acquire.client.facade.RefundNotificationFacade;
 import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
-import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -39,16 +33,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Internal events")
 public class AcquireEventController {
     private final PaymentOutcomeFacade paymentOutcome;
-    private final FeeRefundOutcomeFacade feeRefundOutcome;
-    private final RefundNotificationFacade refundNotification;
 
-    public AcquireEventController(
-            PaymentOutcomeFacade paymentOutcome,
-            FeeRefundOutcomeFacade feeRefundOutcome,
-            RefundNotificationFacade refundNotification) {
+    public AcquireEventController(PaymentOutcomeFacade paymentOutcome) {
         this.paymentOutcome = paymentOutcome;
-        this.feeRefundOutcome = feeRefundOutcome;
-        this.refundNotification = refundNotification;
     }
 
     @PostMapping(AcquireHttpService.PAYMENT_OUTCOME_PATH)
@@ -56,19 +43,5 @@ public class AcquireEventController {
     public SuccessResponse<PaymentOutcomeAckDTO> paymentOutcome(
             @Valid @RequestBody EventEnvelope<PaymentOutcomeEventDTO> request) {
         return SuccessResponse.of(paymentOutcome.accept(request));
-    }
-
-    @PostMapping(AcquireHttpService.FEE_REFUND_PATH)
-    @Operation(summary = "FeeRefund using verified caller identity")
-    public SuccessResponse<FeeRefundAckDTO> feeRefund(
-            @Valid @RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request) {
-        return SuccessResponse.of(feeRefundOutcome.accept(request));
-    }
-
-    @PostMapping(AcquireHttpService.REFUND_NOTIFICATION_PATH)
-    @Operation(summary = "RefundNotification using verified caller identity")
-    public SuccessResponse<RefundNotificationAckDTO> refundNotification(
-            @Valid @RequestBody EventEnvelope<RefundMerchantEventDTO> request) {
-        return SuccessResponse.of(refundNotification.accept(request));
     }
 }

@@ -16,18 +16,10 @@
 package io.github.loadup.payment.app.port;
 
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
-import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
-import io.github.loadup.contracts.payment.RefundNotificationAckDTO;
 
 /** Port for delivering payment outcomes and refund events to the acquire service. */
 public interface PaymentAcquireClient {
     PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event);
-
-    FeeRefundAckDTO acceptFeeRefund(EventEnvelope<OrderRefundSummaryEventDTO> event);
-
-    RefundNotificationAckDTO acceptRefundNotification(EventEnvelope<RefundMerchantEventDTO> event);
 }

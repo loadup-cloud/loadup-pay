@@ -1,0 +1,297 @@
+/*
+ * Copyright (C) 2025-2026 LoadUp Cloud
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.loadup.acquire.infrastructure.repository;
+
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.CONCURRENT_UPDATE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.NOT_FOUND;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
+
+import io.github.loadup.acquire.app.port.AcquireWriteConflictException;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
+import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.json.JsonUtil;
+import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.components.database.jdbc.JdbcInsert;
+import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
+import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
+import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
+import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentState;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class RefundBusinessStoreImpl implements RefundBusinessStore {
+    private final NamedParameterJdbcTemplate jdbc;
+
+    public RefundBusinessStoreImpl(NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public void registerCollection(PaymentFinancialEvidence payment) {
+        if (payment.state() != PaymentState.SUCCEEDED) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        var args = new MapSqlParameterSource()
+                .addValue("payment", payment.paymentId())
+                .addValue("order", payment.orderId())
+                .addValue("amount", payment.amountMinor())
+                .addValue("paidAt", local(payment.succeededAt()))
+                .addValue("evidence", JsonUtil.toJson(payment));
+        if (JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
+                INSERT INTO payment_refund_capacity
+                    (payment_id, order_id, payment_amount_minor, paid_at, payment_evidence)
+                VALUES (:payment, :order, :amount, :paidAt, :evidence)
+                """, args) == 0) {
+            var original = jdbc.queryForObject("""
+                    SELECT payment_evidence FROM payment_refund_capacity WHERE payment_id = :payment
+                    """, args, String.class);
+            if (!payment.equals(JsonUtil.fromJson(original, PaymentFinancialEvidence.class))) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+        }
+    }
+
+    @Override
+    public Optional<Request> byMerchantNumber(String merchantId, String merchantRefundNo) {
+        return jdbc.query("""
+                SELECT * FROM refund_request WHERE payee_merchant_id = :merchant AND merchant_refund_no = :number
+                """, Map.of("merchant", merchantId, "number", merchantRefundNo), this::requestRow).stream()
+                .findFirst();
+    }
+
+    @Override
+    public Request request(String id) {
+        return jdbc.query("SELECT * FROM refund_request WHERE id = :id", Map.of("id", id), this::requestRow).stream()
+                .findFirst()
+                .orElseThrow(() -> new CommonException(NOT_FOUND));
+    }
+
+    @Override
+    public Allocation allocation(String id) {
+        return jdbc
+                .query("SELECT * FROM refund_allocation_plan WHERE id = :id", Map.of("id", id), this::allocationRow)
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new CommonException(NOT_FOUND));
+    }
+
+    @Override
+    public List<Allocation> allocations(String requestId) {
+        return jdbc.query("""
+                SELECT * FROM refund_allocation_plan WHERE refund_request_id = :id ORDER BY sequence_no
+                """, Map.of("id", requestId), this::allocationRow);
+    }
+
+    @Override
+    public List<Capacity> capacities(String orderId) {
+        return jdbc.query(
+                """
+                SELECT * FROM payment_refund_capacity WHERE order_id = :order ORDER BY paid_at, payment_id FOR UPDATE
+                """,
+                Map.of("order", orderId),
+                (row, n) -> new Capacity(
+                        JsonUtil.fromJson(row.getString("payment_evidence"), PaymentFinancialEvidence.class),
+                        row.getLong("refunded_minor"),
+                        row.getLong("reserved_minor"),
+                        row.getLong("row_version")));
+    }
+
+    @Override
+    public OrderRefundSummaryEventDTO summary(RefundRequestSnapshotDTO request) {
+        return jdbc.queryForObject(
+                """
+                SELECT refunded_minor, reserved_minor, row_version
+                FROM order_refund_summary WHERE order_id = :order
+                """,
+                Map.of("order", request.orderId()),
+                (row, n) -> new OrderRefundSummaryEventDTO(
+                        request.orderId(),
+                        request.payeeMerchantId(),
+                        request.currency(),
+                        row.getLong("refunded_minor"),
+                        row.getLong("reserved_minor"),
+                        row.getLong("row_version")));
+    }
+
+    @Override
+    public void insert(Request request, List<Allocation> allocations) {
+        var snapshot = request.snapshot();
+        var params = new MapSqlParameterSource()
+                .addValue("id", snapshot.refundRequestId())
+                .addValue("order", snapshot.orderId())
+                .addValue("merchant", snapshot.payeeMerchantId())
+                .addValue("number", snapshot.merchantRefundNo())
+                .addValue("amount", snapshot.amountMinor())
+                .addValue("currency", snapshot.currency())
+                .addValue("reason", request.reasonCode())
+                .addValue("applicant", request.applicant())
+                .addValue("digest", request.digest())
+                .addValue("created", local(snapshot.refundCreatedAt()));
+        if (JdbcInsert.ifAbsent(jdbc, "uk_acquire_refund_merchant_no", """
+                INSERT INTO refund_request (id, order_id, payee_merchant_id, merchant_refund_no, amount_minor,
+                    currency, reason_code, applicant, request_digest, state, created_at)
+                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest, 'INIT', :created)
+                """, params) != 1) {
+            throw new AcquireWriteConflictException("Refund number already registered");
+        }
+        JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
+                INSERT INTO order_refund_summary (order_id) VALUES (:order)
+                """, params);
+        int sequence = 0;
+        for (var allocation : allocations) {
+            var args = new MapSqlParameterSource()
+                    .addValue("id", allocation.id())
+                    .addValue("request", allocation.refundRequestId())
+                    .addValue("payment", allocation.paymentId())
+                    .addValue("amount", allocation.amountMinor())
+                    .addValue("sequence", ++sequence)
+                    .addValue("created", local(allocation.createdAt()));
+            requireOne(jdbc.update("""
+                    UPDATE payment_refund_capacity SET reserved_minor = reserved_minor + :amount,
+                        row_version = row_version + 1
+                    WHERE payment_id = :payment AND :amount <= payment_amount_minor - refunded_minor - reserved_minor
+                    """, args));
+            requireOne(jdbc.update("""
+                    INSERT INTO refund_allocation_plan
+                        (id, refund_request_id, payment_id, sequence_no, amount_minor, state, created_at)
+                    VALUES (:id, :request, :payment, :sequence, :amount, 'INIT', :created)
+                    """, args));
+        }
+        moveSummary(snapshot.orderId(), snapshot.amountMinor(), 0);
+    }
+
+    @Override
+    public void apply(Allocation before, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next) {
+        var args = new MapSqlParameterSource()
+                .addValue("id", before.id())
+                .addValue("payment", before.paymentId())
+                .addValue("expected", before.version())
+                .addValue("version", before.version() + 1)
+                .addValue("state", result.state().name())
+                .addValue("execution", result.executionId())
+                .addValue("executionVersion", result.version())
+                .addValue("evidence", result.evidenceId())
+                .addValue("succeededAt", local(result.succeededAt()));
+        requireOne(jdbc.update("""
+                UPDATE refund_allocation_plan SET state = :state, row_version = :version,
+                    execution_id = :execution, execution_version = :executionVersion,
+                    evidence_id = :evidence, succeeded_at = :succeededAt
+                WHERE id = :id AND row_version = :expected
+                """, args));
+        if (result.state() == RefundState.SUCCEEDED || result.state() == RefundState.FAILED) {
+            long success = result.state() == RefundState.SUCCEEDED ? before.amountMinor() : 0;
+            args.addValue("release", before.amountMinor()).addValue("success", success);
+            requireOne(jdbc.update("""
+                    UPDATE payment_refund_capacity SET reserved_minor = reserved_minor - :release,
+                        refunded_minor = refunded_minor + :success, row_version = row_version + 1
+                    WHERE payment_id = :payment AND reserved_minor >= :release
+                    """, args));
+            moveSummary(next.orderId(), -before.amountMinor(), success);
+        }
+        requireOne(jdbc.update(
+                """
+                UPDATE refund_request SET state = :state, succeeded_minor = :succeeded,
+                    failed_minor = :failed, unknown_count = :unknown, row_version = :version
+                WHERE id = :request AND row_version = :expected
+                """,
+                Map.of(
+                        "state",
+                        next.state(),
+                        "succeeded",
+                        next.succeededMinor(),
+                        "failed",
+                        next.failedMinor(),
+                        "unknown",
+                        next.unknownCount(),
+                        "version",
+                        next.sourceVersion(),
+                        "request",
+                        next.refundRequestId(),
+                        "expected",
+                        next.sourceVersion() - 1)));
+    }
+
+    private void moveSummary(String orderId, long reservedDelta, long refundedDelta) {
+        requireOne(jdbc.update("""
+                UPDATE order_refund_summary SET reserved_minor = reserved_minor + :reserve,
+                    refunded_minor = refunded_minor + :refund, row_version = row_version + 1
+                WHERE order_id = :order AND reserved_minor + :reserve >= 0
+                """, Map.of("reserve", reservedDelta, "refund", refundedDelta, "order", orderId)));
+    }
+
+    private Request requestRow(ResultSet row, int index) throws SQLException {
+        return new Request(
+                new RefundRequestSnapshotDTO(
+                        row.getString("id"),
+                        row.getString("order_id"),
+                        row.getString("payee_merchant_id"),
+                        row.getString("merchant_refund_no"),
+                        row.getLong("amount_minor"),
+                        row.getString("currency"),
+                        row.getString("state"),
+                        row.getLong("succeeded_minor"),
+                        row.getLong("failed_minor"),
+                        row.getInt("unknown_count"),
+                        time(row, "created_at"),
+                        row.getLong("row_version")),
+                row.getString("reason_code"),
+                row.getString("applicant"),
+                row.getString("request_digest"));
+    }
+
+    private Allocation allocationRow(ResultSet row, int index) throws SQLException {
+        return new Allocation(
+                row.getString("id"),
+                row.getString("refund_request_id"),
+                row.getString("payment_id"),
+                row.getLong("amount_minor"),
+                RefundState.valueOf(row.getString("state")),
+                row.getLong("row_version"),
+                row.getString("execution_id"),
+                row.getLong("execution_version"),
+                row.getString("evidence_id"),
+                time(row, "created_at"),
+                time(row, "succeeded_at"));
+    }
+
+    private static LocalDateTime local(OffsetDateTime value) {
+        return value == null
+                ? null
+                : value.atZoneSameInstant(BusinessTime.zone()).toLocalDateTime();
+    }
+
+    private static OffsetDateTime time(ResultSet row, String column) throws SQLException {
+        var value = row.getObject(column, LocalDateTime.class);
+        return value == null ? null : BusinessTime.external(value);
+    }
+
+    private static void requireOne(int updated) {
+        if (updated != 1) {
+            throw new CommonException(CONCURRENT_UPDATE);
+        }
+    }
+}

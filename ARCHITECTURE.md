@@ -4,7 +4,7 @@
 
 2026-11-15 已按当前工作区核对[五条核心流程时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)、[POM 依赖基线](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_DEPENDENCIES.md)与[所有权和例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)。[阶段 1A](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE5_IMPLEMENTATION.md)记录架构、运维约束与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
 
-当前查询边界：完整付款证据路径的 acquire 落账与额度 Confirm/Release 不再回查 payment；旧冻结载荷仍按原顺序查证。退款恢复仍先重放本地回执，再读取最新累计，费用退款也保留最新汇总读取，详见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。新业务事件类型已与目标路由分开；旧冻结标签仅保留指定读取。不能提前按目标架构删除查证、幂等或执行围栏。
+当前交易由 Acquire 受理。Acquire 持有退款业务单、退款预占、可退余额和费用调整。Payment 保存付款与渠道退款执行，按可信渠道证据收敛后回传结果。Realtime 读取 Acquire 的订单及退款投影、Payment 的付款投影。接口、通知和恢复边界见[交易入口与退款实施方案](design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md)。
 
 本文描述当前工作区源码边界；接入入口见 [README](README.md)，后续工作见 [ROADMAP](ROADMAP.md)。构建、测试与真实环境验收分别记录。
 
@@ -17,7 +17,7 @@
 | merchantcenter | 商户主档、资格、关系和授权 |
 | productcenter | 产品目录、商业合约、条款快照、准入与额度准备 |
 | acquire | 收单订单、付款金额占用、订单终态、商户通知 |
-| payment | 付款、attempt、退款、渠道绑定及证据 |
+| payment | 付款、attempt、渠道退款执行、渠道绑定及证据 |
 | limitcenter | 周期限额、预占、执行凭证、消耗、释放及退款恢复 |
 | realtime | 订单/付款/退款投影与来源版本 |
 | notificationcenter | 站内信受理与收件箱；Gotone 渠道投递装配 |
@@ -66,7 +66,7 @@ service（保留完整分层的服务为 infrastructure）的 `src/main/resource
 
 ## 金额、状态与执行边界
 
-- acquire 管理应收、已付和在途占用；payment 管理实际付款与退款；limitcenter 管理额度。三者不可互相替代。
+- Acquire 管理应收、已付、退款业务和在途占用。Payment 执行付款与原路退款，LimitCenter 管理额度。
 - 订单遵守 `0 <= paid + reserved <= amount`；UNKNOWN 保留占用，超时不能作为未收款的证据。
 - PAID/CLOSED 订单不重新开放。退款使用独立请求和子退款，不减少原订单累计付款金额，也不修改原成功付款事实。
 - 首次渠道执行前提交本地资格/attempt，再在事务外发起外部调用，独立事务应用结果。查询/恢复沿用原金融请求身份，不因任务重试创建新付款或退款。

@@ -15,10 +15,10 @@
  */
 package io.github.loadup.payment.infrastructure.converter;
 
+import io.github.loadup.commons.money.Money;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
-import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -38,12 +38,7 @@ public interface RefundCallbackStorageConverter {
             target = "amount",
             expression = "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(row.getAmountMinor(),"
                     + " row.getCurrency()))")
-    @Mapping(
-            target = "originalAmount",
-            expression =
-                    "java(io.github.loadup.contracts.payment.PaymentAmounts.cnyAmount(capacity.getSucceededMinor(),"
-                            + " capacity.getCurrency()))")
+    @Mapping(target = "originalAmount", source = "originalAmount")
     @Mapping(target = "originalChannelTransactionNo", source = "row.originalChannelTransactionNo")
-    PreparedChannelRefund toPrepared(
-            RefundOrderDO row, PaymentRefundCapacityDO capacity, ChannelPaymentIdentity original);
+    PreparedChannelRefund toPrepared(RefundOrderDO row, Money originalAmount, ChannelPaymentIdentity original);
 }

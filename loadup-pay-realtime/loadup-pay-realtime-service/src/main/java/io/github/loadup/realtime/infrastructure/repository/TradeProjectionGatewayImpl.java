@@ -35,11 +35,13 @@ import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import io.github.loadup.realtime.infrastructure.converter.TradeStorageConverter;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeOrderDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradePaymentDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeRefundDO;
+import io.github.loadup.realtime.infrastructure.dataobject.TradeRefundRequestDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeSummaryDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -447,6 +449,117 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         } catch (RuntimeException corrupt) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+    }
+
+    private Optional<TradeRefundRequestDO> refundRequest(
+            String payee, String requestId, String merchantRefundNo, boolean lock) {
+        var sql = "SELECT * FROM trade_refund_request_projection WHERE deleted = FALSE "
+                + "AND payee_merchant_id = :payee AND ";
+        var args = new MapSqlParameterSource().addValue("payee", payee);
+        if (requestId != null) {
+            sql += "refund_request_id = :requestId";
+            args.addValue("requestId", requestId);
+        } else {
+            sql += "merchant_refund_no = :merchantRefundNo";
+            args.addValue("merchantRefundNo", merchantRefundNo);
+        }
+        if (lock) {
+            return jdbc
+                    .query(sql + " FOR UPDATE", args, BeanPropertyRowMapper.newInstance(TradeRefundRequestDO.class))
+                    .stream()
+                    .findFirst();
+        }
+        return queries.sql(sql)
+                .params(args.getValues())
+                .query(TradeRefundRequestDO.class)
+                .optional();
+    }
+
+    private TradeRefundRequestProjection read(TradeRefundRequestDO row) {
+        try {
+            var value = codec.refundRequest(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
+            if (row.getSourceVersion() != value.source().number()
+                    || !row.getRefundRequestId().equals(value.refundRequestId())
+                    || !row.getOrderId().equals(value.orderId())
+                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
+                    || !row.getMerchantRefundNo().equals(value.merchantRefundNo())
+                    || !row.getState().equals(value.state())
+                    || !row.getBusinessCreatedAt().equals(value.refundCreatedAt())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            return value;
+        } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+    }
+
+    @Override
+    public ProjectionAdvance applyRefundRequestIfNewer(TradeRefundRequestProjection value, String factsHash) {
+        writableJdbc();
+        String payload = codec.encode(value);
+        if (!codec.hash(payload).equals(factsHash)) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        var row = refundRequest(value.payeeMerchantId(), value.refundRequestId(), null, true)
+                .orElse(null);
+        if (row == null) {
+            var created = converter.toDO(ids.generate(), value, factsHash, payload);
+            var now = LocalDateTime.now(clock);
+            created.setCreatedAt(now);
+            created.setUpdatedAt(now);
+            int count =
+                    JdbcInsert.ifAbsent(jdbc, "uk_refund_request", """
+                INSERT INTO trade_refund_request_projection (id, created_at, updated_at, deleted,
+                    refund_request_id, order_id, payee_merchant_id, merchant_refund_no, state,
+                    business_created_at, source_version, content_hash, payload, snapshot_at)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :refundRequestId, :orderId, :payeeMerchantId,
+                    :merchantRefundNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
+                """, new BeanPropertySqlParameterSource(created));
+            if (count == 0) {
+                throw new ProjectionWriteRaceException("Refund request projection business key already exists");
+            }
+            if (count != 1) {
+                throw new CommonException(CONCURRENT_UPDATE);
+            }
+            return new ProjectionAdvance("APPLIED", value.source().number());
+        }
+        var previous = read(row);
+        if (!ProjectionFacts.compatible(previous, value)) {
+            throw new CommonException(SOURCE_CONFLICT);
+        }
+        if (row.getSourceVersion() > value.source().number()) {
+            return new ProjectionAdvance("STALE", row.getSourceVersion());
+        }
+        if (row.getSourceVersion() == value.source().number()) {
+            if (!row.getContentHash().equals(factsHash)) {
+                throw new CommonException(SOURCE_CONFLICT);
+            }
+            return new ProjectionAdvance("DUPLICATE", row.getSourceVersion());
+        }
+        var args = new MapSqlParameterSource()
+                .addValue("requestId", value.refundRequestId())
+                .addValue("version", value.source().number())
+                .addValue("expected", row.getSourceVersion())
+                .addValue("state", value.state())
+                .addValue("hash", factsHash)
+                .addValue("payload", payload)
+                .addValue("snapshot", value.snapshotAt())
+                .addValue("updated", LocalDateTime.now(clock));
+        int changed = jdbc.update("""
+            UPDATE trade_refund_request_projection SET state = :state, source_version = :version,
+                content_hash = :hash, payload = :payload, snapshot_at = :snapshot, updated_at = :updated
+            WHERE refund_request_id = :requestId AND source_version = :expected AND deleted = FALSE
+            """, args);
+        if (changed != 1) {
+            throw new CommonException(CONCURRENT_UPDATE);
+        }
+        return new ProjectionAdvance("APPLIED", value.source().number());
+    }
+
+    @Override
+    public Optional<TradeRefundRequestProjection> findRefundRequest(
+            String payee, String refundRequestId, String merchantRefundNo) {
+        return refundRequest(payee, refundRequestId, merchantRefundNo, false).map(this::read);
     }
 
     @Override

@@ -21,10 +21,12 @@ import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -37,6 +39,7 @@ public interface MerchantTradeQueryHttpService {
     String ORDERS_PATH = BASE_PATH + "/orders";
     String PAYMENTS_PATH = BASE_PATH + "/payments";
     String REFUNDS_PATH = BASE_PATH + "/refunds";
+    String REFUND_REQUEST_DETAIL_PATH = BASE_PATH + "/refund-requests/detail";
 
     @PostExchange(DETAIL_PATH)
     SuccessResponse<TradeDetailDTO> detail(@RequestBody TradeDetailQuery query);
@@ -49,4 +52,7 @@ public interface MerchantTradeQueryHttpService {
 
     @PostExchange(REFUNDS_PATH)
     PageResponse<TradeRefundDTO> refunds(@RequestBody TradeRefundPageQuery query);
+
+    @PostExchange(REFUND_REQUEST_DETAIL_PATH)
+    SuccessResponse<TradeRefundRequestDTO> refundRequest(@RequestBody TradeRefundRequestDetailQuery query);
 }

@@ -29,7 +29,6 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -93,11 +92,6 @@ public class PaymentAcceptanceHttpClient
     @Override
     public PaymentSettlementFactsDTO facts(String paymentId) {
         return exchange(() -> paymentHttp.facts(new IdQuery(paymentId)), false);
-    }
-
-    @Override
-    public OrderRefundSummaryEventDTO refundSummary(String orderId) {
-        return exchange(() -> paymentHttp.refundSummary(new IdQuery(orderId)), false);
     }
 
     @Override

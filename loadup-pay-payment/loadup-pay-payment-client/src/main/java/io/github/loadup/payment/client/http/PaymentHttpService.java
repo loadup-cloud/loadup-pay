@@ -17,7 +17,6 @@ package io.github.loadup.payment.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -32,7 +31,6 @@ import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
-import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -55,8 +53,6 @@ public interface PaymentHttpService {
     String FENCE_PARENT_PATH = "/api/internal/v1/payment/operations/fence-parent";
     String PARENT_FENCE_STATUS_PATH = "/api/internal/v1/payment/operations/parent-fence-status";
     String START_ATTEMPT_PATH = "/api/internal/v1/payment/operations/start-attempt";
-    String REFUND_SUMMARY_PATH = "/api/internal/v1/payment/operations/refund-summary";
-    String REFUND_FACTS_PATH = "/api/internal/v1/payment/operations/refund-facts";
 
     @PostExchange(INPUT_PREPARE_PATH)
     SuccessResponse<PaymentInputDTO> inputPrepare(@RequestBody PaymentInputPrepareCommand request);
@@ -90,10 +86,4 @@ public interface PaymentHttpService {
 
     @PostExchange(START_ATTEMPT_PATH)
     SuccessResponse<PaymentExecutionDTO> startAttempt(@RequestBody PaymentAttemptStartCommand request);
-
-    @PostExchange(REFUND_SUMMARY_PATH)
-    SuccessResponse<OrderRefundSummaryEventDTO> refundSummary(@RequestBody IdQuery request);
-
-    @PostExchange(REFUND_FACTS_PATH)
-    SuccessResponse<RefundSettlementFactsDTO> refundFacts(@RequestBody IdQuery request);
 }

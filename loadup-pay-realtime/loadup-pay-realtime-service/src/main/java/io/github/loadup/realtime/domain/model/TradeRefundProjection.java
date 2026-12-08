@@ -73,7 +73,7 @@ public record TradeRefundProjection(
                 INVALID_ARGUMENT);
         require(
                 refundId.equals(source.aggregateId())
-                        && "payment".equals(source.producer())
+                        && "acquire".equals(source.producer())
                         && "RefundOrder".equals(source.aggregateType()),
                 INVALID_ARGUMENT);
     }

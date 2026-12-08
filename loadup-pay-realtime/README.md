@@ -13,8 +13,9 @@
 | POST 路径 | 身份与权限 |
 |---|---|
 | `/api/internal/v1/realtime/projections/order` | acquire；`pay:realtime:projection:order` |
-| `/api/internal/v1/realtime/projections/{payment,refund,refund-summary}` | payment；对应 `pay:realtime:projection:*` |
-| `/api/realtime/trades/{detail,orders,payments,refunds}` | 有实际 merchant_id 的 JWT；`pay:realtime:trade:read` |
+| `/api/internal/v1/realtime/projections/payment` | payment；`pay:realtime:projection:payment` |
+| `/api/internal/v1/realtime/projections/{refund,refund-summary,refund-request}` | acquire；对应 `pay:realtime:projection:*` |
+| `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 有实际 merchant_id 的 JWT；`pay:realtime:trade:read` |
 
 投影生产方必须匹配 SERVICE 的 sub 和 service_id。商户查询依据已验证的商户主体及数据范围授权。完整类型见 [HTTP 契约](loadup-pay-realtime-client/ARCHITECTURE.md)。
 

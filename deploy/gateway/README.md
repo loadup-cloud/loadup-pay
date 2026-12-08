@@ -121,13 +121,12 @@ HTTPS /checkout 和 /checkout.js 已返回 200，先前旧镜像的静态页面 
 | POST /api/productmng | admin | 1 MiB | 15s |
 | POST /api/trades/detail、orders、payments、refunds | admin | 64 KiB | 15s |
 | POST /api/acquire、/api/cashier | acquire | 1 MiB | 15s |
-| POST /api/payment/refunds、channel-bindings、routing-profiles、operations/recovery | payment | 1 MiB | 15s |
-| POST /api/payment/channel-callbacks | payment | 64 KiB | 15s |
+| POST /api/acquire/channel-callbacks | acquire | 64 KiB | 15s |
 | POST /api/oauth/clients/{registrationId}/{create,detail,authorization,disable,expiry,rotate} | admin | 64 KiB | 15s |
 | POST /api/realtime/trades | realtime | 1 MiB | 15s |
 | GET /checkout 及四个脚本/样式文件的精确路径 | acquire | 1 KiB | 10s |
 
-没有 HTTPS catch-all、/api/internal、Actuator、纯内部 limitcenter 或未声明 HTTP 方法的后端路由。
+没有 HTTPS catch-all、/api/internal、Actuator、内部 Payment 和 LimitCenter 或未声明 HTTP 方法的后端路由。
 80 端口唯一 catch-all 只重定向，不连接后端。静态文件精确匹配，不能把 /checkout.js/extra 当成静态入口。
 前端连接软缓存上限设为 32 MiB，以配合最大请求缓存；它不是全局内存或请求大小限制。
 代理对上传头部接收、完整接收与空闲流分别设置 10s/75s/75s 上限，超时与原应用幂等/未知结果恢复分别处理。

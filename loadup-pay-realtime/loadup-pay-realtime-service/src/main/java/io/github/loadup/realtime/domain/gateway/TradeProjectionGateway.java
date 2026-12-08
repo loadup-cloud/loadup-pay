@@ -19,6 +19,7 @@ import io.github.loadup.realtime.domain.model.ProjectionAdvance;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.util.Optional;
 
@@ -30,6 +31,9 @@ public interface TradeProjectionGateway {
 
     Optional<TradeRefundSummary> findRefundSummary(String orderId);
 
+    Optional<TradeRefundRequestProjection> findRefundRequest(
+            String payee, String refundRequestId, String merchantRefundNo);
+
     ProjectionAdvance applyOrderIfNewer(TradeOrderProjection snapshot, String factsHash);
 
     ProjectionAdvance applyPaymentIfNewer(TradePaymentProjection snapshot, String factsHash);
@@ -37,4 +41,6 @@ public interface TradeProjectionGateway {
     ProjectionAdvance applyRefundIfNewer(TradeRefundProjection snapshot, String factsHash);
 
     ProjectionAdvance applyRefundSummaryIfNewer(TradeRefundSummary snapshot, String factsHash);
+
+    ProjectionAdvance applyRefundRequestIfNewer(TradeRefundRequestProjection snapshot, String factsHash);
 }

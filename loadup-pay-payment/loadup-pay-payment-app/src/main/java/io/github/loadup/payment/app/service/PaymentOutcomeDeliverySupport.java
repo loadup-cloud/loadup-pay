@@ -153,17 +153,9 @@ public class PaymentOutcomeDeliverySupport {
                     }
                     var claim = results.attemptClaim(attempt.attempt().id())
                             .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                    var capacity = results.capacity(current.payment().id())
-                            .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
                     if (!claim.identity().equals(attempt.attempt().identity())
                             || !claim.amount().equals(current.payment().amount())
-                            || !claim.receiptId().equals(current.terminalEvidenceId())
-                            || !capacity.succeededAmount()
-                                    .equals(current.payment().amount())
-                            || !capacity.orderId().equals(current.payment().orderId())
-                            || !capacity.payeeMerchantId()
-                                    .equals(current.payment().payeeMerchantId())
-                            || !capacity.succeededAt().equals(claim.succeededAt())) {
+                            || !claim.receiptId().equals(current.terminalEvidenceId())) {
                         throw new CommonException(SNAPSHOT_INVALID);
                     }
                     succeededAt = claim.succeededAt();

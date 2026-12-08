@@ -17,8 +17,6 @@ package io.github.loadup.payment.domain.gateway;
 
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
-import io.github.loadup.payment.domain.model.RefundExecutionFacts;
-import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.execution.model.RefundObservation;
@@ -26,11 +24,6 @@ import java.util.Optional;
 
 /** Persistence port for refund receipt, claim and outcome records. */
 public interface RefundResultGateway {
-    Optional<String> requestId(String refundId);
-
-    /** Caller already holds parent -> request -> capacities; locks only this child. */
-    RefundExecutionFacts lockChild(String refundId);
-
     Optional<RefundChannelReceipt> receipt(String refundId, RefundObservation.Source source, String key);
 
     void insertReceipt(RefundChannelReceipt receipt);
@@ -42,10 +35,4 @@ public interface RefundResultGateway {
     Optional<RefundTransactionClaim> claim(String refundId);
 
     void insertClaim(RefundTransactionClaim claim);
-
-    /**
-     * Child, request and changed capacity CAS share the caller's transaction. Never changes original
-     * collection rows.
-     */
-    void update(RefundProgressChange change);
 }

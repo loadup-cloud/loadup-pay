@@ -32,9 +32,7 @@ import io.github.loadup.payment.domain.gateway.PaymentResultGateway;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.infrastructure.converter.RefundCallbackStorageConverter;
-import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
-import java.util.Objects;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -147,28 +145,16 @@ public class PaymentVerificationTargetReaderImpl implements PaymentVerificationT
         }
         var claim =
                 claims.attemptClaim(original.attempt().id()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        var capacityArgs = new MapSqlParameterSource().addValue("payment", row.getPaymentId());
-        var capacity =
-                jdbc.query("""
-                    SELECT id, payment_id, succeeded_at, succeeded_minor, currency FROM payment_refund_capacity
-                    WHERE deleted = FALSE AND payment_id = :payment
-                    """, capacityArgs, BeanPropertyRowMapper.newInstance(PaymentRefundCapacityDO.class)).stream()
-                        .findFirst()
-                        .orElse(null);
-        if (capacity == null
-                || !claim.identity().equals(original.attempt().identity())
+        if (!claim.identity().equals(original.attempt().identity())
                 || !claim.amount().equals(original.attempt().amount())
                 || !claim.channelTransactionNo().equals(row.getOriginalChannelTransactionNo())
                 || !claim.succeededAt().equals(row.getOriginalSucceededAt())
-                || !claim.succeededAt().equals(capacity.getSucceededAt())
-                || capacity.getSucceededMinor() == null
-                || capacity.getSucceededMinor() != claim.amount().getCent()
-                || !Objects.equals(capacity.getCurrency(), row.getCurrency())) {
+                || !claim.amount().getCurrencyValue().equals(row.getCurrency())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         return new PaymentVerificationTarget(
                 null,
-                refunds.toPrepared(row, capacity, original.attempt().identity()),
+                refunds.toPrepared(row, claim.amount(), original.attempt().identity()),
                 row.getRowVersion(),
                 row.getState(),
                 PaymentVerificationDisposition.OBSERVED);

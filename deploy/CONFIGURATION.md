@@ -12,6 +12,22 @@
 
 调用方从 OAuth server 自动获取和续取 5 分钟服务令牌；接收方使用 JWKS 缓存公钥、本地验签，继续检查 issuer、audience、有效期、token_use 及权限。商户/用户委托保持原来的 Actor 流程。内部服务地址按目标应用名和统一 8080 端口约定，入站 audience 取 `spring.application.name`；环境目录不再维护 `*_BASE_URL` 和 `<APP>_JWT_AUDIENCE`，特殊地址在应用配置中覆盖。
 
+## 退款与渠道回调授权
+
+在 OAuth 注册库中按调用方登记以下权限。同一个目标注册还需保留该调用方在应用配置中声明的其他业务权限。
+
+| 调用方 | audience | 权限 |
+| --- | --- | --- |
+| Acquire SERVICE | payment | `pay:payment:refund-execution`、`pay:payment:callback:receive` |
+| Payment SERVICE | acquire | `pay:acquire:refund:execution-outcome` |
+| Acquire SERVICE | realtime | `pay:realtime:projection:refund`、`pay:realtime:projection:refund-summary`、`pay:realtime:projection:refund-request` |
+| Acquire SERVICE | limitcenter | `pay:limit:refund:restore` |
+| 具有退款权限的商户 | acquire | `pay:acquire:refund:create` |
+| 商户查询 | realtime | `pay:realtime:trade:read` |
+
+Payment 的 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 需要设置 `channel` 和已发布的 `binding-revision-id`。渠道通知地址指向网关的 `/api/acquire/channel-callbacks/<endpointRef>`，使用独立退款通知的渠道加上 `/refund`。如果环境配置覆盖 Acquire 的部署头排除列表，保留 `/api/acquire/channel-callbacks/**`。回调转发客户端使用 Acquire 的部署标识及 SERVICE 凭证。
+
+
 ## 发布
 
 ```bash

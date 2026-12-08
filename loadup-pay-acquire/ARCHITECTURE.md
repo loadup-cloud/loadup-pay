@@ -95,7 +95,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 整单费用只在 A3 恰好付清时由 INIT→CONFIRMED，使用原总额、冻结费率及舍入规则。部分付款不分次计费，退款不回改原费用快照。
 
-退款费用汇总入口只接受受信 payment SERVICE 和最小权限，事务外查证权威累计，再按订单→fee 锁保存高水位、正差额 fee_adjustment 与语义回执。同版本同金额，旧版不能倒退，新版不能减少累计或超过原总额。确认前可保存依据，确认时补算；调整不改订单状态/gross。
+Acquire 接到 Payment 的有效退款终态后，按订单和费用记录加锁。从本域累计退款计算并保存费用基数版本和正差额 `fee_adjustment`。确认前可保存依据，确认时补算。
 
 订单版本变更在原事务写完整快照 Task；会话、输入引用和扫描游标不单独生成订单版本。发送原持久负载，不回查当前交易。realtime ACK 须绑定 delivery/businessEvent/producer/aggregate/sourceVersion，版本不小于原值，处置为 APPLIED/DUPLICATE/STALE。
 
@@ -103,7 +103,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 PaymentSucceeded、OrderFullyPaid、OrderClosed、RefundSucceeded、RefundFailed、RefundRequestCompleted 各自使用原冻结通知条款、固定正文与独立 eventId；不保证互相送达顺序。退款通知只登记投递，不改变资金账。内部受理 ACK 与商户送达 ACK 独立。
 
-退款通知接收校验原订单及付款分配，允许已绑定的 HELD 随后由付款结算收敛。首次成功登记时开始计算商户投递窗口，通知正文保留原事件发生时间。重投使用同一个事件 ID 和已登记的投递窗口。
+Acquire 在退款终态事务里登记商户通知。首次登记时开始计算投递窗口，重投沿用原事件 ID 和窗口。
 
 投递行和首轮 Task 与来源业务同事务。短事务先登记发送许可/计数和后继任务，再事务外联网；重试沿原事件、代次、次数和期限，EXHAUSTED 不重新授予窗口。框架失败重试不替代业务退避，商户必须按 eventId 去重。
 
@@ -137,3 +137,10 @@ handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。�
 付款结果及退款汇总入口接受新 canonical 类型，并只兼容本入口原冻结标签；退款通知 DTO 同步新事实头。实际 service_id/权限、原订单/分配与准入绑定、receipt 与本地应用事务保持原实现；完整 PaymentFinancialEvidence 路径不调用 payment.facts，旧冻结载荷保持原读取，费用退款仍查 refundSummary 的最新累计。订单快照使用 pay.acquire.order-snapshot.v1，旧队列名明确为 DELIVERY_TYPE，消息实际字段和投影 ACK 不变。详细映射、回查保留原因和待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。本轮未构建或测试。
 
 完整证据的类型约束、摘要及未运行验证见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。
+
+
+## 退款业务与余额
+
+付款成功证据写入事务时按付款 ID 创建退款额度。退款受理在原订单锁内检查商户、冻结退款窗口、部分退款策略和可退余额。按原付款成功时间与付款 ID 排序分配金额。退款主单、业务分配、退款预占及待投递 Task 同事务提交。
+
+Payment 的执行记录以 Acquire 分配 ID 幂等登记。Acquire 使用执行 ID 和版本绑定每笔业务分配。可退余额等于实收减累计已退与在途预占。渠道成功结转已退金额，渠道明确拒绝释放本笔预占，未明确终态继续预占。退款状态和金额通过业务主单、分配和订单级汇总快照发布给 Realtime。

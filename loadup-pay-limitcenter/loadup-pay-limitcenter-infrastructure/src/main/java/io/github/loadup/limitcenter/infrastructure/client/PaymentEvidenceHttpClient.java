@@ -24,7 +24,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
-import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
@@ -42,11 +41,6 @@ public class PaymentEvidenceHttpClient implements PaymentEvidenceClient {
     @Override
     public PaymentSettlementFactsDTO paymentFacts(String paymentId) {
         return exchange(() -> paymentHttp.facts(new IdQuery(paymentId)));
-    }
-
-    @Override
-    public RefundSettlementFactsDTO refundFacts(String refundId) {
-        return exchange(() -> paymentHttp.refundFacts(new IdQuery(refundId)));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {

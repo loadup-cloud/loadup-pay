@@ -16,42 +16,19 @@
 package io.github.loadup.payment.app.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
-import io.github.loadup.payment.domain.model.RefundOrder;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
-import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
-import io.github.loadup.payment.domain.model.StoredRefundChild;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
-import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.LocalDateTime;
-import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 /** Builds channel refund execution types from stored refunds and observations. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface RefundExecutionConverter {
-    @Mapping(target = "refund", source = "refund")
-    StoredRefundChild withRefund(StoredRefundChild current, RefundOrder refund);
-
-    @Mapping(target = "request", source = "request")
-    @Mapping(target = "allocations", source = "allocations")
-    StoredRefundRequest withRequest(
-            StoredRefundRequest current, RefundRequest request, List<StoredRefundChild> allocations);
-
-    @Mapping(target = "original", source = "child.original")
-    @Mapping(target = "refundId", source = "child.refund.id")
-    @Mapping(target = "channelRefundNo", source = "child.refund.channelRefundNo")
-    @Mapping(target = "amount", source = "child.refund.amount")
-    @Mapping(target = "originalAmount", source = "capacity.succeededAmount")
-    @Mapping(target = "originalChannelTransactionNo", source = "child.channelTransactionNo")
-    PreparedChannelRefund toPrepared(StoredRefundChild child, PaymentRefundCapacity capacity);
-
     ChannelRefundOutcome toOutcome(RefundObservation observation, String evidenceId);
 
     RefundChannelReceipt toReceipt(

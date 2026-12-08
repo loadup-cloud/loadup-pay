@@ -33,9 +33,9 @@ flowchart TD
 只有正常执行后仍未终结的分支计算新 dueAt，游标更新与 native successor 仍在原本地事务一起提交。
 轮询策略不得改变状态机、锁序、原请求身份、Y2 提交权、金额或占用。
 
-退款计划仍按 FIFO 分配金额。每笔子退款有独立游标、native Task、退避和失败重试，任一渠道失败可独立处理。计划和首批任务同事务提交。
+Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔渠道执行并生成固定渠道退款号。每笔执行有独立游标、Task、退避和失败重试。执行记录及首个任务同事务提交。
 
-年龄分别取付款 initiatedAt / 退款 plannedAt 到本次锚点，不因 native attempts、generation 或重启重置。
+年龄分别取付款 initiatedAt / 渠道退款执行 createdAt 到本次锚点，不因 native attempts、generation 或重启重置。
 这是原业务存续年龄；首次 UNKNOWN 时间、占用年龄指标仍需另外实现，不能把它们混为一谈。
 锚点使用 now 与 previousDueAt 的较晚者，避免时钟回拨把任务排回旧截止之前。
 
@@ -64,7 +64,7 @@ flowchart TD
 - FAILED 表示任务处理失败，不等于付款未收款或退款未发生；运营重试原任务仍须复核原身份/attempts/nextExecuteAt，并与审计同事务。
 - 终态依原付款/退款权威证据完成游标；退避策略不能调用 submit、创建 attempt、解封门禁、释放额度或改写金融终态。
 
-资金投递使用 `FINANCIAL_DELIVERY`，发往 Realtime 的付款、退款子单和退款汇总投递使用 `PROJECTION_DELIVERY`。
+付款资金投递使用 `FINANCIAL_DELIVERY`，发往 Realtime 的付款快照使用 `PROJECTION_DELIVERY`。退款执行状态独立投递给 Acquire。
 两类投递均以原生任务 ID 查看和重试。Payment 按类别锁定原任务并校验观察值，重排原任务与审计回执同事务提交。
 Realtime 重放使用原始载荷和 delivery ID，接收端按来源版本及投递回执处理重复和过时事件。
 
@@ -131,7 +131,7 @@ PostgreSQL 初始化/并发回滚、Y2/Y3 与原任务租约交错、签名/渠�
 
 ## 事实与目标交付（阶段 3）
 
-PaymentEvents/RefundProjectionEvents 生产 contracts-events 定义的目标无关 BusinessFact；app.dispatch 的 PaymentFactRoutes/PaymentFactPublisher 负责目标级 Task，默认注册通过 PaymentFactDeliveryConfiguration 与 AutoConfiguration.imports 唯一装配。原九条路由保持不变，缺失、重复或错绑必需路线拒绝配置；扩展订阅不需修改事实生产。新头使用 BusinessEventTypes，schema=1、原 DTO 字段含义和每目标 ACK/重试规则不变；完整财务证据增量见下文。
+PaymentEvents 发布付款结果和付款快照，由 PaymentFactRoutes/PaymentFactPublisher 登记投递任务。渠道退款执行在 Payment 记录状态和渠道原始证据，并在同一事务登记 Acquire 结果投递。
 
 退款汇总只冻结一个业务事实，再分别投递 realtime/fee：载荷与 businessEventId 相同，deliveryId 不同。所有目标写入原状态事务，没有跨目标整体完成标志。已冻结旧标签通过限定读取路径原样投递，不重写 JSON 或 receipt 摘要；当前状态、attempt/claim/围栏等查验继续保留。付款、额度命令与退款的回查清单、替代前提和未运行回归见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)。
 

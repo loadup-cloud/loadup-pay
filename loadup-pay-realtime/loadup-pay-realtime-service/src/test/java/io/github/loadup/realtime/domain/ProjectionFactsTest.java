@@ -86,9 +86,9 @@ class ProjectionFactsTest {
     @Test
     void higherMonetarySummaryCannotDecreaseTheSuccessfulRefundTotal() {
         var old = new TradeRefundSummary(
-                "order", "merchant", "CNY", 100, 0, new SourceVersion("payment", "OrderRefundSummary", "order", 2), at);
+                "order", "merchant", "CNY", 100, 0, new SourceVersion("acquire", "OrderRefundSummary", "order", 2), at);
         var changed = new TradeRefundSummary(
-                "order", "merchant", "CNY", 0, 0, new SourceVersion("payment", "OrderRefundSummary", "order", 3), at);
+                "order", "merchant", "CNY", 0, 0, new SourceVersion("acquire", "OrderRefundSummary", "order", 3), at);
         assertFalse(ProjectionFacts.compatible(old, changed));
     }
 }

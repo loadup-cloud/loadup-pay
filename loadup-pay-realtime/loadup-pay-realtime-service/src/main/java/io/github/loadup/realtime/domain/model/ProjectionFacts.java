@@ -79,4 +79,21 @@ public final class ProjectionFacts {
         }
         return next.refundedMinor() >= old.refundedMinor();
     }
+
+    public static boolean compatible(TradeRefundRequestProjection old, TradeRefundRequestProjection next) {
+        if (!old.refundRequestId().equals(next.refundRequestId())
+                || !old.orderId().equals(next.orderId())
+                || !old.payeeMerchantId().equals(next.payeeMerchantId())
+                || !old.merchantRefundNo().equals(next.merchantRefundNo())
+                || !old.amount().equals(next.amount())
+                || !old.refundCreatedAt().equals(next.refundCreatedAt())) {
+            return false;
+        }
+        return next.source().number() <= old.source().number()
+                || !Set.of("SUCCEEDED", "PARTIAL_SUCCEEDED", "FAILED").contains(old.state())
+                || old.state().equals(next.state())
+                        && old.succeededMinor() == next.succeededMinor()
+                        && old.failedMinor() == next.failedMinor()
+                        && old.unknownCount() == next.unknownCount();
+    }
 }

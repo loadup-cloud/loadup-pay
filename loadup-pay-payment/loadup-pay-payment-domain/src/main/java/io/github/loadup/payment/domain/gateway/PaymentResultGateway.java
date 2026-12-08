@@ -18,7 +18,6 @@ package io.github.loadup.payment.domain.gateway;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.execution.model.PaymentObservation;
@@ -43,8 +42,4 @@ public interface PaymentResultGateway {
 
     /** State, evidence and authoritative channel success time are one payment-row CAS. */
     void completeSuccess(StoredPaymentAcceptance payment, long expectedVersion, LocalDateTime succeededAt);
-
-    Optional<PaymentRefundCapacity> capacity(String paymentId);
-
-    void insertCapacity(String id, PaymentRefundCapacity capacity);
 }

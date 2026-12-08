@@ -38,18 +38,14 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
-import io.github.loadup.payment.app.converter.RefundPlanningConverter;
-import io.github.loadup.payment.app.model.LockedRefund;
 import io.github.loadup.payment.app.port.RefundResultCodec;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.RefundAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.RefundResultGateway;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
-import io.github.loadup.payment.domain.model.RefundExecutionFacts;
-import io.github.loadup.payment.domain.model.RefundProgressChange;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.Clock;
@@ -75,13 +71,11 @@ class RefundResultServiceTest {
             new AnnotationConfigApplicationContext(RefundExecutionConverter.class.getPackageName());
     final RefundExecutionConverter converter = context.getBean(RefundExecutionConverter.class);
     final RefundResultGateway results = mock(RefundResultGateway.class);
-    final RefundProjectionEvents projections = mock(RefundProjectionEvents.class);
-    final RefundExecutionLocks locks = mock(RefundExecutionLocks.class);
+    final RefundExecutionEvents projections = mock(RefundExecutionEvents.class);
+    final ChannelRefundExecutionGateway locks = mock(ChannelRefundExecutionGateway.class);
     final RefundResultCodec codec = mock(RefundResultCodec.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
-    final AtomicReference<StoredRefundRequest> request = new AtomicReference<>(RefundResultFixtures.initial());
-    final AtomicReference<RefundExecutionFacts> facts = new AtomicReference<>();
-    final AtomicReference<PaymentRefundCapacity> capacity = new AtomicReference<>(RefundResultFixtures.capacity());
+    final AtomicReference<ChannelRefundExecution> facts = new AtomicReference<>();
     final AtomicReference<RefundTransactionClaim> claim = new AtomicReference<>();
     final Map<String, RefundChannelReceipt> receipts = new HashMap<>();
     final List<RefundResultAnomaly> anomalies = new ArrayList<>();
@@ -93,7 +87,6 @@ class RefundResultServiceTest {
             new PaymentAcceptanceTransactions(manager),
             codec,
             converter,
-            context.getBean(RefundPlanningConverter.class),
             () -> "receipt-" + ids.incrementAndGet(),
             Clock.fixed(RefundResultFixtures.NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone()),
             projections,
@@ -101,18 +94,12 @@ class RefundResultServiceTest {
 
     @BeforeEach
     void setup() {
-        var original = request.get();
-        var child = original.allocations().getFirst();
-        var started = converter.withRefund(child, child.refund().beginSubmission());
-        request.set(converter.withRequest(
-                original,
-                original.request().apply(started.refund()),
-                List.of(started, original.allocations().get(1))));
-        facts.set(new RefundExecutionFacts(started, RefundResultFixtures.NOW, null, null));
-        when(results.requestId("refund")).thenReturn(Optional.of("request"));
-        when(locks.lock("request", "refund")).thenAnswer(c -> {
+        var original = RefundResultFixtures.initial();
+        facts.set(RefundResultFixtures.update(
+                original, original.refund().beginSubmission(), RefundResultFixtures.NOW, null, null));
+        when(locks.lock("refund")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
-            return new LockedRefund(request.get(), facts.get(), capacity.get());
+            return facts.get();
         });
         when(codec.encode(any())).thenReturn("{}");
         when(codec.factsDigest(any())).thenAnswer(c -> {
@@ -144,22 +131,12 @@ class RefundResultServiceTest {
                 .when(results)
                 .insertClaim(any());
         doAnswer(c -> {
-                    RefundProgressChange change = c.getArgument(0);
-                    var updated = converter.withRefund(facts.get().child(), change.refund());
-                    request.set(converter.withRequest(
-                            request.get(),
-                            change.request(),
-                            List.of(updated, request.get().allocations().get(1))));
-                    facts.set(new RefundExecutionFacts(
-                            updated,
-                            change.submissionStartedAt(),
-                            change.channelRefundTransactionNo(),
-                            change.succeededAt()));
-                    capacity.set(change.capacity());
+                    facts.set(RefundResultFixtures.update(
+                            c.getArgument(0), c.getArgument(1), c.getArgument(2), c.getArgument(3), c.getArgument(4)));
                     return null;
                 })
-                .when(results)
-                .update(any());
+                .when(locks)
+                .update(any(), any(), any(), any(), any());
         doAnswer(c -> {
                     RefundChannelReceipt r = c.getArgument(0);
                     receipts.put(r.source() + "/" + r.receiptKey(), r);
@@ -188,12 +165,7 @@ class RefundResultServiceTest {
     void successAtomicallyConsumesTheHoldAndAdvancesOnlyTheFrozenChildAndRequest() {
         var result = service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "event"));
         assertEquals(APPLIED, result.disposition());
-        assertEquals(1000, capacity.get().refundedMinor());
-        assertEquals(0, capacity.get().reservedMinor());
-        assertEquals(4000, capacity.get().succeededAmount().getCent());
-        assertEquals(RefundState.SUCCEEDED, facts.get().child().refund().state());
-        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
-        assertEquals(1000, request.get().request().succeededMinor());
+        assertEquals(RefundState.SUCCEEDED, facts.get().refund().state());
         assertEquals(1, manager.commits);
         assertEquals(result.receiptId(), claim.get().receiptId());
         assertEquals("original-transaction", claim.get().originalChannelTransactionNo());
@@ -209,33 +181,24 @@ class RefundResultServiceTest {
                 IGNORED,
                 service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "other-event"))
                         .disposition());
-        verify(results, times(1)).update(any());
+        verify(locks, times(1)).update(any(), any(), any(), any(), any());
         verify(results, times(1)).insertClaim(any());
-        assertEquals(1000, capacity.get().refundedMinor());
-        verify(projections, times(1)).changed(any());
+        verify(projections, times(1)).publish(any());
     }
 
     @Test
     void unknownKeepsItsOwnCapacityAndCannotRegressToAccepted() {
         service.record(observation(ChannelRefundOutcome.Kind.UNKNOWN, "unknown"));
-        assertEquals(1000, capacity.get().reservedMinor());
-        assertEquals(0, capacity.get().refundedMinor());
-        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
-        assertEquals(1, request.get().request().unknownCount());
         assertEquals(
                 IGNORED,
                 service.record(observation(ChannelRefundOutcome.Kind.ACCEPTED, "accepted"))
                         .disposition());
-        assertEquals(RefundState.UNKNOWN, facts.get().child().refund().state());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
     }
 
     @Test
     void definiteFailureReleasesTheHoldButDoesNotReallocateOrReopenTheFailedChild() {
         service.record(observation(ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND, "failed"));
-        assertEquals(0, capacity.get().reservedMinor());
-        assertEquals(0, capacity.get().refundedMinor());
-        assertEquals(1000, request.get().request().failedMinor());
-        assertEquals(RefundState.INIT, request.get().request().children().get(1).state());
         assertEquals(
                 CONFLICT,
                 service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "late-success"))
@@ -251,7 +214,6 @@ class RefundResultServiceTest {
         assertEquals(CONFLICT, result.disposition());
         assertEquals("RECEIPT_FACTS_CONFLICT", anomalies.getFirst().reasonCode());
         assertEquals(1, receipts.size());
-        assertEquals(1000, capacity.get().reservedMinor());
     }
 
     @Test
@@ -272,7 +234,7 @@ class RefundResultServiceTest {
                 null);
         assertEquals(CONFLICT, service.record(changed).disposition());
         assertEquals("REFUND_IDENTITY_MISMATCH", anomalies.getFirst().reasonCode());
-        verify(results, never()).update(any());
+        verify(locks, never()).update(any(), any(), any(), any(), any());
         verify(results, never()).insertClaim(any());
     }
 
@@ -291,26 +253,23 @@ class RefundResultServiceTest {
                 "other-receipt"));
         assertEquals(CONFLICT, service.record(o).disposition());
         assertEquals("REFUND_TRANSACTION_ALREADY_CLAIMED", anomalies.getFirst().reasonCode());
-        assertEquals(0, capacity.get().refundedMinor());
-        verify(results, never()).update(any());
+        verify(locks, never()).update(any(), any(), any(), any(), any());
     }
 
     @Test
     void verifiedObservationBeforeTheLocalSubmissionBoundaryIsRejected() {
-        var child = RefundResultFixtures.initial().allocations().getFirst();
-        facts.set(new RefundExecutionFacts(child, null, null, null));
-        request.set(RefundResultFixtures.initial());
+        facts.set(RefundResultFixtures.initial());
         assertEquals(
                 CONFLICT,
                 service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "event"))
                         .disposition());
         assertEquals("OBSERVATION_BEFORE_SUBMISSION", anomalies.getFirst().reasonCode());
-        verify(results, never()).update(any());
+        verify(locks, never()).update(any(), any(), any(), any(), any());
     }
 
     @Test
     void snapshotFailureCannotCommitARefundFinancialTransition() {
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(projections).changed(any());
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(projections).publish(any());
         assertThrows(
                 CommonException.class, () -> service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "event")));
         assertEquals(0, manager.commits);
@@ -333,9 +292,8 @@ class RefundResultServiceTest {
 
     @Test
     void localTransportUncertaintyIsNotAChannelReceiptOrRefundSuccess() {
-        service.uncertain("request", "refund");
-        assertEquals(RefundState.UNKNOWN, facts.get().child().refund().state());
-        assertEquals(1000, capacity.get().reservedMinor());
+        service.uncertain("refund");
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
         verify(results, never()).insertReceipt(any());
         verify(results, never()).insertClaim(any());
     }
@@ -346,15 +304,13 @@ class RefundResultServiceTest {
         var observed = accepted(original, RefundResultFixtures.NOW.minusMinutes(1));
         when(acceptances.remember(any(), ArgumentMatchers.anyLong())).thenReturn(true);
         var result = service.record(observed);
-        assertEquals(RefundState.PROCESSING, facts.get().child().refund().state());
-        assertEquals(0L, capacity.get().refundedMinor());
-        assertEquals(1000L, capacity.get().reservedMinor());
+        assertEquals(RefundState.PROCESSING, facts.get().refund().state());
         var order = Mockito.inOrder(results, acceptances);
         order.verify(results).insertReceipt(any());
         order.verify(acceptances)
                 .remember(
                         eq(converter.toAcceptance(observed, result.receiptId())),
-                        eq(facts.get().child().refund().version()));
+                        eq(facts.get().refund().version()));
     }
 
     @Test
@@ -364,8 +320,7 @@ class RefundResultServiceTest {
         when(acceptances.remember(any(), ArgumentMatchers.anyLong())).thenReturn(false);
         var result = service.record(observed);
         assertEquals(APPLIED, result.disposition());
-        assertEquals(RefundState.SUCCEEDED, facts.get().child().refund().state());
-        assertEquals(1000L, capacity.get().refundedMinor());
+        assertEquals(RefundState.SUCCEEDED, facts.get().refund().state());
         assertTrue(anomalies.stream().anyMatch(value -> value.reasonCode().equals("REFUND_ACCEPTANCE_TIME_CONFLICT")));
     }
 
@@ -373,10 +328,10 @@ class RefundResultServiceTest {
     void acceptanceBeforeOriginalPaymentIsRejectedBeforeMetadataOrFinancialWrite() {
         var observed = accepted(
                 observation(ChannelRefundOutcome.Kind.ACCEPTED, "too-early"),
-                facts.get().child().originalSucceededAt().minusSeconds(1));
+                facts.get().originalSucceededAt().minusSeconds(1));
         assertEquals(CONFLICT, service.record(observed).disposition());
         Mockito.verifyNoInteractions(acceptances);
-        verify(results, never()).update(any());
+        verify(locks, never()).update(any(), any(), any(), any(), any());
         assertTrue(anomalies.stream().anyMatch(value -> value.reasonCode().equals("REFUND_ACCEPTANCE_TIME_MISMATCH")));
     }
 

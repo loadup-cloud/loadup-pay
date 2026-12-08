@@ -20,8 +20,7 @@ spec:
     (dict "name" "merchantmng" "service" "admin" "paths" (list "/api/merchantmng") "limit" "1Mi" "timeout" "15s")
     (dict "name" "productmng" "service" "admin" "paths" (list "/api/productmng") "limit" "1Mi" "timeout" "15s")
     (dict "name" "acquire" "service" "acquire" "paths" (list "/api/acquire" "/api/cashier") "limit" "1Mi" "timeout" "15s")
-    (dict "name" "payment" "service" "payment" "paths" (list "/api/payment/refunds" "/api/payment/channel-bindings" "/api/payment/routing-profiles" "/api/payment/operations/recovery") "limit" "1Mi" "timeout" "15s")
-    (dict "name" "callbacks" "service" "payment" "paths" (list "/api/payment/channel-callbacks") "limit" "64Ki" "timeout" "15s")
+    (dict "name" "channel-callbacks" "service" "acquire" "paths" (list "/api/acquire/channel-callbacks") "limit" "64Ki" "timeout" "15s")
     (dict "name" "realtime" "service" "realtime" "paths" (list "/api/realtime/trades") "limit" "1Mi" "timeout" "15s")
     (dict "name" "checkout" "service" "acquire" "paths" (list "/checkout" "/checkout.js" "/checkout.css" "/checkout-core.mjs" "/checkout-bridge.mjs") "limit" "1Ki" "timeout" "10s" "static" true)
 }}

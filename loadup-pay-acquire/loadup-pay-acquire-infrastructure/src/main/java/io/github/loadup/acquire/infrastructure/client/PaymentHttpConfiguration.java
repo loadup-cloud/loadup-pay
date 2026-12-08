@@ -19,6 +19,7 @@ import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.payment.client.http.PaymentHttpService;
+import io.github.loadup.payment.client.http.RefundExecutionHttpService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,5 +31,14 @@ public class PaymentHttpConfiguration {
             HttpTemplate http, ServiceAccessTokens tokens, PaymentTransportProperties properties) {
         return http.authenticatedServiceClient(
                 "payment", PaymentHttpService.class, () -> tokens.token(properties.serviceId(), properties.audience()));
+    }
+
+    @Bean
+    public RefundExecutionHttpService refundExecutionHttpService(
+            HttpTemplate http, ServiceAccessTokens tokens, PaymentTransportProperties properties) {
+        return http.authenticatedServiceClient(
+                "payment",
+                RefundExecutionHttpService.class,
+                () -> tokens.token(properties.serviceId(), properties.audience()));
     }
 }

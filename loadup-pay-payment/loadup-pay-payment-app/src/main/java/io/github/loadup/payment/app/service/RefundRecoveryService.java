@@ -22,12 +22,12 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
-import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.model.RefundRecoveryKey;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -41,7 +41,7 @@ public class RefundRecoveryService {
     public static final String TYPE = "pay.payment.refund.progress";
     private final RefundRecoveryGateway cursors;
     private final TaskTemplate tasks;
-    private final RefundExecutionLocks locks;
+    private final ChannelRefundExecutionGateway executions;
     private final RefundExecutionService execution;
     private final PaymentAcceptanceTransactions transactions;
     private final Clock clock;
@@ -50,33 +50,27 @@ public class RefundRecoveryService {
     public RefundRecoveryService(
             RefundRecoveryGateway cursors,
             TaskTemplate tasks,
-            RefundExecutionLocks locks,
+            ChannelRefundExecutionGateway executions,
             RefundExecutionService execution,
             PaymentAcceptanceTransactions transactions,
             Clock clock,
             RecoveryPollingPolicy polling) {
         this.cursors = cursors;
         this.tasks = tasks;
-        this.locks = locks;
+        this.executions = executions;
         this.execution = execution;
         this.transactions = transactions;
         this.clock = clock;
         this.polling = Objects.requireNonNull(polling);
     }
 
-    /** Caller holds the original parent/request transaction when inserting the fixed refund plan. */
-    public void register(StoredRefundRequest stored) {
+    /** Registers recovery in the same transaction as the channel execution. */
+    public void register(ChannelRefundExecution execution) {
         writable();
-        if (stored.request().version() != 0
-                || stored.request().children().stream().anyMatch(c -> c.state() != RefundState.INIT)) {
-            throw new CommonException(INVALID_STATE);
-        }
-        for (var child : stored.request().children()) {
-            var cursor = RefundRecoveryCursor.init(child.id(), stored.plannedAt());
-            cursors.insert(cursor);
-            tasks.submit(TaskSubmission.scheduled(
-                    TYPE, new RefundRecoveryKey(cursor.refundId(), cursor.generation()).bizId(), cursor.dueAt()));
-        }
+        var cursor = RefundRecoveryCursor.init(execution.refund().id(), execution.createdAt());
+        cursors.insert(cursor);
+        tasks.submit(TaskSubmission.scheduled(
+                TYPE, new RefundRecoveryKey(cursor.refundId(), cursor.generation()).bizId(), cursor.dueAt()));
     }
 
     public RecoveryHandlingOutcome handle(TaskExecution task) {
@@ -87,14 +81,13 @@ public class RefundRecoveryService {
         var key = new RefundRecoveryKey(identity.subjectId(), identity.generation());
         var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
-        String requestId = locks.originalRequestId(key.refundId());
         boolean active = transactions.writeLocal(() -> {
-            var request = locks.request(requestId);
+            var current = executions.lock(key.refundId());
             var cursor = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, cursor.position(), task.nextExecuteAt())) {
                 return false;
             }
-            if (locks.refund(request, key.refundId()).terminal()) {
+            if (current.refund().terminal()) {
                 cursors.update(cursor, cursor.finish());
                 return false;
             }
@@ -105,14 +98,14 @@ public class RefundRecoveryService {
         }
         // Existing durable first-submit winner and original-request query logic own all channel side
         // effects.
-        execution.progress(requestId, key.refundId());
+        execution.progress(key.refundId());
         return transactions.writeLocal(() -> {
-            var request = locks.request(requestId);
+            var current = executions.lock(key.refundId());
             var before = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, before.position(), task.nextExecuteAt())) {
                 return RecoveryHandlingOutcome.SKIPPED;
             }
-            if (locks.refund(request, key.refundId()).terminal()) {
+            if (current.refund().terminal()) {
                 cursors.update(before, before.finish());
                 return RecoveryHandlingOutcome.COMPLETED;
             } else {
@@ -120,7 +113,7 @@ public class RefundRecoveryService {
                         TYPE,
                         key.refundId(),
                         before.generation(),
-                        request.plannedAt(),
+                        current.createdAt(),
                         before.dueAt(),
                         LocalDateTime.now(clock));
                 var next = before.schedule(nextAt, key.generation());

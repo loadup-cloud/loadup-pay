@@ -47,7 +47,7 @@ public record TradeRefundSummary(
                         && reservedMinor >= 0
                         && reservedMinor <= Long.MAX_VALUE - refundedMinor
                         && orderId.equals(source.aggregateId())
-                        && "payment".equals(source.producer())
+                        && "acquire".equals(source.producer())
                         && "OrderRefundSummary".equals(source.aggregateType()),
                 INVALID_ARGUMENT);
     }

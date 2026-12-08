@@ -1,6 +1,6 @@
 # Acquire 收单订单
 
-管理订单、付款金额占用、收银台会话、订单费用和商户通知。付款与退款资金事实归 payment，准入归 productcenter。金额使用整数人民币分；存储、租户与认证基线见 [总体架构](../ARCHITECTURE.md)，事务与恢复规则见 [ARCHITECTURE](ARCHITECTURE.md)。
+管理订单、付款金额占用、收银台会话、退款业务单、可退余额、订单费用和商户通知。Payment 拥有渠道执行与结果凭据，ProductCenter 负责准入。金额使用整数人民币分；存储、租户与认证基线见 [总体架构](../ARCHITECTURE.md)，事务与恢复规则见 [ARCHITECTURE](ARCHITECTURE.md)。
 
 ## 接入
 
@@ -40,7 +40,9 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 商户入口接受 MERCHANT_APP 和 MERCHANT，均须携带商户归属。MERCHANT 的 sub 必须等于 merchant_id。订单继续绑定原调用主体，部署标识由本地配置提供。
 
-创单准入使用原 JWT 委托 productcenter，再由其委托 merchantcenter；令牌须包含相关 audience 和权限。payment/realtime 出站使用独立 SERVICE 凭证，不转发商户令牌。内部 `/api/internal/v1/acquire/events/` 接收付款结果、退款费用汇总和退款通知，分别检查受信 payment 服务及最小权限。
+创单准入使用原 JWT 委托 ProductCenter，再由其委托 MerchantCenter。令牌须包含相关 audience 和权限。调用 Payment、Realtime 和 LimitCenter 使用 SERVICE 凭证。内部 `/api/internal/v1/acquire/events/` 接收付款与渠道退款执行结果，并验证 Payment 服务身份。
+
+商户用 `POST /api/acquire/refunds/create` 申请退款，提交 `orderId`、`merchantRefundNo`、人民币分 `amountMinor` 和 `reasonCode`，需要 `pay:acquire:refund:create`。Realtime 的 `POST /api/realtime/trades/refund-requests/detail` 按退款主单 ID 或商户退款号查询。支付宝通知地址使用 `POST /api/acquire/channel-callbacks/{endpointRef}`，取得原生 ACK 后回传支付宝。
 
 ## 托管收银台与通知
 

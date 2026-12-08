@@ -21,13 +21,10 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.event.payment.RefundState;
-import io.github.loadup.payment.app.converter.RefundExecutionConverter;
-import io.github.loadup.payment.app.model.RefundExecutionWork;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
-import io.github.loadup.payment.domain.gateway.RefundResultGateway;
-import io.github.loadup.payment.domain.model.RefundProgressChange;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.RefundObservation;
@@ -39,110 +36,82 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * One serial step. Durable scheduling and verified channel binders supply invocations; no merchant
- * success endpoint.
- */
 @Service
 public class RefundExecutionService {
     private final ObjectProvider<PaymentChannelGateway> channels;
-    private final RefundExecutionLocks locks;
-    private final RefundResultGateway changes;
+    private final ChannelRefundExecutionGateway executions;
     private final RefundResultService results;
-    private final RefundExecutionConverter converter;
     private final PaymentAcceptanceTransactions transactions;
+    private final RefundExecutionEvents events;
     private final Clock clock;
-    private final RefundProjectionEvents projections;
 
     public RefundExecutionService(
             ObjectProvider<PaymentChannelGateway> channels,
-            RefundExecutionLocks locks,
-            RefundResultGateway changes,
+            ChannelRefundExecutionGateway executions,
             RefundResultService results,
-            RefundExecutionConverter converter,
             PaymentAcceptanceTransactions transactions,
-            Clock clock,
-            RefundProjectionEvents projections) {
+            RefundExecutionEvents events,
+            Clock clock) {
         this.channels = channels;
-        this.locks = locks;
-        this.changes = changes;
+        this.executions = executions;
         this.results = results;
-        this.converter = converter;
         this.transactions = transactions;
+        this.events = events;
         this.clock = clock;
-        this.projections = projections;
     }
 
-    public void progress(String requestId, String refundId) {
+    public void progress(String executionId) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
-        DomainChecks.id(requestId);
-        DomainChecks.id(refundId);
         var channel = channels.getIfAvailable();
         if (channel == null) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        var work = transactions.writeLocal(() -> prepare(requestId, refundId, channel));
+        var work = transactions.writeLocal(() -> prepare(executionId, channel));
         if (work.isEmpty()) {
             return;
         }
-        var step = work.get();
+        var execution = work.get();
+        boolean first = execution.refund().state() == RefundState.INIT;
         final RefundObservation observation;
         try {
-            observation = transactions.guarded(() -> step.firstSubmission()
-                    ? channel.submitRefund(step.prepared())
-                    : channel.recoverRefund(step.prepared()));
+            observation = transactions.guarded(() ->
+                    first ? channel.submitRefund(execution.prepared()) : channel.recoverRefund(execution.prepared()));
         } catch (RuntimeException unavailable) {
-            results.uncertain(requestId, step.prepared().refundId());
+            results.uncertain(executionId);
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
         boolean validSource = observation != null
-                && (step.firstSubmission()
+                && (first
                         ? observation.source() == RefundObservation.Source.SUBMIT_RESPONSE
                         : observation.source() == RefundObservation.Source.QUERY_RESPONSE
                                 || observation.source() == RefundObservation.Source.SUBMIT_RESPONSE
                                         && (observation.kind() == ChannelRefundOutcome.Kind.ACCEPTED
                                                 || observation.kind() == ChannelRefundOutcome.Kind.UNKNOWN));
-        if (!validSource || !observation.refundId().equals(step.prepared().refundId())) {
-            results.uncertain(requestId, step.prepared().refundId());
+        if (!validSource || !observation.refundId().equals(executionId)) {
+            results.uncertain(executionId);
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
-        var application = results.record(observation);
-        if (application.disposition() == RefundReceiptDisposition.CONFLICT) {
+        if (results.record(observation).disposition() == RefundReceiptDisposition.CONFLICT) {
             throw new CommonException(OUTCOME_UNKNOWN);
         }
     }
 
-    private Optional<RefundExecutionWork> prepare(String requestId, String refundId, PaymentChannelGateway channel) {
-        var stored = locks.request(requestId);
-        var locked = locks.child(stored, refundId);
-        var current = locked.child().child().refund();
-        if (current.terminal()) {
+    private Optional<ChannelRefundExecution> prepare(String id, PaymentChannelGateway channel) {
+        var execution = executions.lock(id);
+        var refund = execution.refund();
+        if (refund.terminal()) {
             return Optional.empty();
         }
-        var prepared = converter.toPrepared(locked.child().child(), locked.capacity());
-        // Strictly a local registry lookup. Capability checks must not load credentials or make network
-        // requests.
-        if (!channel.canRefund(prepared)) {
+        if (!channel.canRefund(execution.prepared())) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        boolean winner = current.state() == RefundState.INIT;
-        if (winner) {
-            var started = current.beginSubmission();
-            var change = new RefundProgressChange(
-                    locked.child(),
-                    started,
-                    stored.request(),
-                    stored.request().apply(started),
-                    locked.capacity(),
-                    locked.capacity(),
-                    LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS),
-                    null,
-                    null);
-            changes.update(change);
-            projections.changed(change);
+        if (refund.state() == RefundState.INIT) {
+            var next = refund.beginSubmission();
+            executions.update(execution, next, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), null, null);
+            events.publish(execution.snapshot(next, null));
         }
-        return Optional.of(new RefundExecutionWork(requestId, prepared, winner));
+        return Optional.of(execution);
     }
 }

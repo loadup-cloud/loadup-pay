@@ -41,15 +41,13 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
-import io.github.loadup.payment.domain.model.StoredRefundChild;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,13 +58,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class RefundRecoveryServiceTest {
     final RefundRecoveryGateway cursors = mock(RefundRecoveryGateway.class);
     final TaskTemplate tasks = mock(TaskTemplate.class);
-    final RefundExecutionLocks locks = mock(RefundExecutionLocks.class);
+    final ChannelRefundExecutionGateway locks = mock(ChannelRefundExecutionGateway.class);
     final RefundExecutionService execution = mock(RefundExecutionService.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
-    final AtomicReference<StoredRefundRequest> request = new AtomicReference<>(RefundResultFixtures.initial());
+    final AtomicReference<ChannelRefundExecution> request = new AtomicReference<>(RefundResultFixtures.initial());
     final AtomicReference<RefundRecoveryCursor> cursor = new AtomicReference<>(
-            RefundRecoveryCursor.init("refund", request.get().plannedAt()));
+            RefundRecoveryCursor.init("refund", request.get().createdAt()));
     final Clock clock = Clock.fixed(NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
     final RefundRecoveryService recovery = new RefundRecoveryService(
             cursors, tasks, locks, execution, transactions, clock, new RecoveryPollingPolicy(30, 1800, 900, 0));
@@ -74,7 +72,7 @@ class RefundRecoveryServiceTest {
             "task",
             RefundRecoveryService.TYPE,
             "refund.0",
-            request.get().plannedAt(),
+            request.get().createdAt(),
             TaskStatus.RUNNING,
             1,
             5,
@@ -83,11 +81,8 @@ class RefundRecoveryServiceTest {
 
     @BeforeEach
     void setup() {
-        when(locks.originalRequestId("refund")).thenReturn("request");
-        when(locks.refund(any(), ArgumentMatchers.eq("refund")))
-                .thenAnswer(c -> request.get().request().children().getFirst());
         when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.of(task));
-        when(locks.request("request")).thenAnswer(c -> {
+        when(locks.lock("refund")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             return request.get();
         });
@@ -119,63 +114,38 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request", "refund");
+                .progress("refund");
     }
 
     RecoveryHandlingOutcome handle() {
         return recovery.handle(task);
     }
 
-    StoredRefundRequest terminal() {
+    ChannelRefundExecution terminal() {
         var value = request.get();
-        var children = new ArrayList<StoredRefundChild>();
-        var aggregate = value.request();
-        for (var stored : value.allocations()) {
-            var refund = stored.refund()
-                    .beginSubmission()
-                    .recordOutcome(new ChannelRefundOutcome(
-                            stored.refund().id(),
-                            ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
-                            stored.refund().amount(),
-                            "proof-" + stored.refund().id()));
-            children.add(new StoredRefundChild(
-                    refund,
-                    stored.sequenceNo(),
-                    stored.original(),
-                    stored.channelTransactionNo(),
-                    stored.originalSucceededAt()));
-            aggregate = aggregate.apply(refund);
-        }
-        return new StoredRefundRequest(
-                aggregate,
-                value.reasonCode(),
-                value.requestDigest(),
-                value.callerSubjectHash(),
-                value.admissionId(),
-                value.termsPayload(),
-                value.termsHash(),
-                value.plannedAt(),
-                List.copyOf(children));
+        var refund = value.refund()
+                .beginSubmission()
+                .recordOutcome(new ChannelRefundOutcome(
+                        "refund",
+                        ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
+                        value.refund().amount(),
+                        "proof-refund"));
+        return RefundResultFixtures.update(value, refund, NOW, null, null);
     }
 
     @Test
-    void fixedPlanAndInitialWakeUpUseTheSameTransactionAndOriginalPlanningTime() {
+    void executionAndInitialWakeUpShareTheOriginalTransaction() {
         cursor.set(null);
         transactions.writeLocal(() -> {
             recovery.register(request.get());
             return true;
         });
-        for (var child : request.get().request().children()) {
-            verify(cursors)
-                    .insert(RefundRecoveryCursor.init(child.id(), request.get().plannedAt()));
-            verify(tasks)
-                    .submit(TaskSubmission.scheduled(
-                            RefundRecoveryService.TYPE,
-                            child.id() + ".0",
-                            request.get().plannedAt()));
-        }
+        verify(cursors).insert(RefundRecoveryCursor.init("refund", request.get().createdAt()));
+        verify(tasks)
+                .submit(TaskSubmission.scheduled(
+                        RefundRecoveryService.TYPE, "refund.0", request.get().createdAt()));
         assertEquals(0, cursor.get().generation());
-        assertEquals(request.get().plannedAt(), cursor.get().dueAt());
+        assertEquals(request.get().createdAt(), cursor.get().dueAt());
         assertEquals(1, manager.commits);
         verifyNoInteractions(execution);
     }
@@ -186,7 +156,7 @@ class RefundRecoveryServiceTest {
         assertEquals(1, cursor.get().generation());
         assertEquals(NOW.plusSeconds(30), cursor.get().dueAt());
         assertFalse(cursor.get().completed());
-        verify(execution).progress("request", "refund");
+        verify(execution).progress("refund");
         verify(tasks)
                 .submit(ArgumentMatchers.eq(
                         TaskSubmission.scheduled(RefundRecoveryService.TYPE, "refund.1", NOW.plusSeconds(30))));
@@ -220,7 +190,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request", "refund");
+                .progress("refund");
         assertEquals(RecoveryHandlingOutcome.COMPLETED, handle());
         assertTrue(cursor.get().completed());
         assertEquals(0, cursor.get().generation());
@@ -230,7 +200,7 @@ class RefundRecoveryServiceTest {
     @Test
     void channelFailureLeavesTheSameGenerationForNativeRetryAndLeaseRecovery() {
         var before = cursor.get();
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(execution).progress("request", "refund");
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(execution).progress("refund");
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, this::handle).getResultCode());
@@ -258,7 +228,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request", "refund");
+                .progress("refund");
         assertEquals(RecoveryHandlingOutcome.SKIPPED, handle());
         verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
         verify(cursors, never()).update(any(), any());
@@ -290,7 +260,7 @@ class RefundRecoveryServiceTest {
     @Test
     void oldUnresolvedRefundRetainsItsPlanAndOccupancyWhilePollingAtTheCeiling() {
         var original = request.get();
-        var late = original.plannedAt().plusDays(1);
+        var late = original.createdAt().plusDays(1);
         var lateClock = Clock.fixed(late.atZone(clock.getZone()).toInstant(), clock.getZone());
         var delayed = new TaskExecution(
                 task.id(),
@@ -310,7 +280,7 @@ class RefundRecoveryServiceTest {
         assertFalse(cursor.get().completed());
         assertEquals(1L, cursor.get().generation());
         assertEquals(late.plusMinutes(30), cursor.get().dueAt());
-        verify(execution).progress("request", "refund");
+        verify(execution).progress("refund");
         verify(tasks)
                 .submit(ArgumentMatchers.eq(
                         TaskSubmission.scheduled(RefundRecoveryService.TYPE, "refund.1", late.plusMinutes(30))));
@@ -328,7 +298,7 @@ class RefundRecoveryServiceTest {
                     return null;
                 })
                 .when(execution)
-                .progress("request", "refund");
+                .progress("refund");
         assertEquals(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, this::handle).getResultCode());

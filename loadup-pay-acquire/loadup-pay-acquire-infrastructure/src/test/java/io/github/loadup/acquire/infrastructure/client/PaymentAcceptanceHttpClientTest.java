@@ -46,7 +46,6 @@ import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -233,14 +232,6 @@ class PaymentAcceptanceHttpClientTest {
         doReturn(SuccessResponse.of(execution)).when(paymentHttp).detail(any());
         assertEquals("payment", client.detail("payment").paymentId());
         verify(paymentHttp).detail(eq(new IdQuery("payment")));
-    }
-
-    @Test
-    void refundAuthorityReadsTheOrderSummaryThroughItsDedicatedOperation() {
-        var summary = new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 1000, 500, 3);
-        doReturn(SuccessResponse.of(summary)).when(paymentHttp).refundSummary(any());
-        assertEquals(summary, client.refundSummary("order"));
-        verify(paymentHttp).refundSummary(eq(new IdQuery("order")));
     }
 
     @Test

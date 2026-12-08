@@ -21,11 +21,13 @@ import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.facade.MerchantTradeQueryFacade;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -67,5 +69,12 @@ public class MerchantTradeQueryController {
     @Operation(summary = "Page independent child refunds")
     public PageResponse<TradeRefundDTO> refunds(@Valid @RequestBody TradeRefundPageQuery query) {
         return PageResponse.of(facade.refunds(query));
+    }
+
+    @PostMapping("/refund-requests/detail")
+    @Operation(summary = "Read one projected refund request by request id or merchant refund number")
+    public SuccessResponse<TradeRefundRequestDTO> refundRequest(
+            @Valid @RequestBody TradeRefundRequestDetailQuery query) {
+        return SuccessResponse.of(facade.refundRequest(query));
     }
 }

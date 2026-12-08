@@ -851,7 +851,8 @@ spec:
                   "operator": "In",
                   "values": [
                     "productcenter",
-                    "payment"
+                    "payment",
+                    "acquire"
                   ]
                 }
               ]
@@ -1049,20 +1050,6 @@ spec:
                   ]
                 }
               ]
-            }
-          },
-          {
-            "namespaceSelector": {
-              "matchLabels": {
-                "kubernetes.io/metadata.name": "envoy-gateway-system"
-              }
-            },
-            "podSelector": {
-              "matchLabels": {
-                "app.kubernetes.io/name": "envoy",
-                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
-              }
             }
           },
           {

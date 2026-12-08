@@ -20,6 +20,7 @@ import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.util.Map;
 import java.util.Optional;
@@ -38,4 +39,7 @@ public interface TradeQueryGateway {
     PageResult<TradePaymentProjection> payments(TradePageFilter filter);
 
     PageResult<TradeRefundProjection> refunds(TradePageFilter filter);
+
+    Optional<TradeRefundRequestProjection> findRefundRequest(
+            String payee, String refundRequestId, String merchantRefundNo);
 }

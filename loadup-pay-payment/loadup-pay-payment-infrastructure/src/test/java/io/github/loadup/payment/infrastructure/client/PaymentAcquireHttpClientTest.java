@@ -17,7 +17,6 @@ package io.github.loadup.payment.infrastructure.client;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,9 +32,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
-import io.github.loadup.contracts.payment.FeeRefundAckDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.contracts.payment.PaymentState;
 import java.time.Clock;
@@ -89,27 +86,6 @@ class PaymentAcquireHttpClientTest {
     void sendsTheOriginalEnvelope() {
         assertTrue(client.accept(event).accepted());
         verify(acquireHttp).paymentOutcome(any());
-    }
-
-    @Test
-    void feeTargetUsesItsOwnTypedOperation() {
-        var fee = new EventEnvelope<>(
-                "fee-delivery",
-                "fee-business",
-                "payment",
-                "pay.payment.refund.fee.v1",
-                1,
-                "order",
-                3,
-                OffsetDateTime.now(clock),
-                new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 1000, 0, 3));
-        var ack = new FeeRefundAckDTO("fee-delivery", "fee-business", "order", 3, 4, true);
-        doAnswer(invocation ->
-                        SuccessResponse.of(new FeeRefundAckDTO("fee-delivery", "fee-business", "order", 3, 4, true)))
-                .when(acquireHttp)
-                .feeRefund(any());
-        assertEquals(ack, client.acceptFeeRefund(fee));
-        verify(acquireHttp).feeRefund(any());
     }
 
     @Test

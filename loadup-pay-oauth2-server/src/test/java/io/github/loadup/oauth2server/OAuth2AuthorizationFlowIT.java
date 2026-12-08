@@ -246,7 +246,7 @@ class OAuth2AuthorizationFlowIT {
             }
             var required = switch (destination) {
                 case "limitcenter" -> List.of("pay:limit:reserve", "pay:limit:confirm", "pay:limit:release");
-                case "acquire" -> List.of("pay:acquire:payment:outcome", "pay:acquire:refund:notification");
+                case "acquire" -> List.of("pay:acquire:payment:outcome", "pay:acquire:refund:execution-outcome");
                 default -> List.of("pay:realtime:projection:payment");
             };
             Assertions.assertThat(requested).containsAll(required).doesNotContain("internal");

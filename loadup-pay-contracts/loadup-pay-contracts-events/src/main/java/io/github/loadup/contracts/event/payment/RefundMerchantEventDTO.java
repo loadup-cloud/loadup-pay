@@ -121,7 +121,7 @@ public record RefundMerchantEventDTO(
     public void requireEnvelope(EventEnvelope<?> event) {
         require(event != null && equals(event.data()), CONFLICT);
         FrozenEventTypes.requireSource(
-                event, BusinessEventTypes.REFUND_PROGRESS, "payment", aggregateId(), sourceVersion, TYPE);
+                event, BusinessEventTypes.REFUND_PROGRESS, "acquire", aggregateId(), sourceVersion, TYPE);
     }
 
     @Override

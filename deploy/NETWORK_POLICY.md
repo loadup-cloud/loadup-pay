@@ -1,7 +1,7 @@
 # HTTP 入站网络策略
 
 各 `<app>-http-ingress` NetworkPolicy 随应用清单渲染，限定目标 Pod 的 TCP 8080；不配置 Egress，保留 DNS、数据库、KMS、渠道及通知等出站路径。
-下表按当前管理应用合并后的调用关系整理。`render_deploy.py` 与 `deploy/pay.yml` 的旧应用/peer 配置仍需同步并验收，不能将表格当作已发布规则：
+下表列出 `render_deploy.py` 与 `deploy/pay.yml` 定义的调用关系。
 
 | 提供方 | 允许的 loadup-pay 调用方 |
 | --- | --- |
@@ -9,14 +9,14 @@
 | admin | 归属 loadup-pay Gateway 的 Envoy 代理 |
 | merchantcenter | oauth2-server、productcenter、admin |
 | productcenter | acquire、admin |
-| limitcenter | productcenter、payment |
+| limitcenter | productcenter、payment、acquire |
 | payment | acquire、limitcenter、admin |
 | acquire | payment |
 | realtime | acquire、payment |
 | notificationcenter | loadup-pay 命名空间内 Pod；无网关路由 |
 
 每个 peer 的 namespaceSelector 与 podSelector 放在同一项，二者同时满足；没有 `{}` 全放行项。
-除 limitcenter、oauth2-server 外，另允许 envoy-gateway-system 中 app.kubernetes.io/name=envoy 且归属 loadup-pay/loadup-pay Gateway 的代理 Pod。oauth2-server 仅接受声明的内部调用方；Admin 经自己的管理 BFF 调用它，OAuth 服务本身不经 Gateway 暴露。
+公开入口 Admin、Acquire、Realtime 另允许 envoy-gateway-system 中 app.kubernetes.io/name=envoy 且归属 loadup-pay/loadup-pay Gateway 的代理 Pod。oauth2-server 仅接受声明的内部调用方；Admin 经自己的管理 BFF 调用它，OAuth 服务本身不经 Gateway 暴露。
 网关控制器本身和其他 Gateway 的代理不在该选择器中。使用 Gateway Namespace Mode 或 mergeGateways 时，必须先调整并验证选择器。
 
 监控允许 observability 中带 loadup.io/metrics-scraper=true 的 Pod。prometheus-values.yaml 已为 server 配置此 Pod label；已有监控实例需要同步更新。

@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-pay/loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/mysql/payment/V20260101000005__sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/mysql/payment/V20261022020000__payment_acceptance.sql
--- SHA-256: f86d7357d72b594df03d133ab9161039e9e805f8f3e5d4dfb421a1ec7926c044
+-- SHA-256: 062df7e1011885fb70f5d71238dc6741010f1292378c488e6688139b49e60a4a
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE payment_parent_gate
@@ -459,88 +459,6 @@ CREATE UNIQUE INDEX uk_claim_attempt ON channel_transaction_claim (attempt_id);
 
 CREATE UNIQUE INDEX uk_claim_payment ON channel_transaction_claim (payment_id);
 
-CREATE TABLE payment_refund_capacity
-(
-    id                VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at        DATETIME(6) NOT NULL,
-    updated_at        DATETIME(6) NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
-    payment_id        VARCHAR(64) NOT NULL,
-    order_id          VARCHAR(64) NOT NULL,
-    payee_merchant_id VARCHAR(64) NOT NULL,
-    succeeded_at      DATETIME(6) NOT NULL,
-    succeeded_minor   BIGINT                  NOT NULL,
-    currency          CHAR(3)     NOT NULL,
-    refunded_minor    BIGINT                  NOT NULL DEFAULT 0,
-    reserved_minor    BIGINT                  NOT NULL DEFAULT 0,
-    row_version       BIGINT                  NOT NULL DEFAULT 0,
-    CHECK (NOT deleted AND succeeded_minor > 0 AND currency = 'CNY' AND row_version >= 0),
-    CHECK (refunded_minor >= 0 AND reserved_minor >= 0
-        AND refunded_minor <= succeeded_minor AND reserved_minor <= succeeded_minor - refunded_minor)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-
-CREATE UNIQUE INDEX uk_refund_capacity_payment ON payment_refund_capacity (payment_id);
-
-CREATE INDEX ix_refund_capacity_fifo ON payment_refund_capacity (order_id, succeeded_at, payment_id);
-
-CREATE TABLE refund_request
-(
-    id                  VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at          DATETIME(6) NOT NULL,
-    updated_at          DATETIME(6) NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
-    order_id            VARCHAR(64) NOT NULL,
-    payee_merchant_id   VARCHAR(64) NOT NULL,
-    merchant_refund_no  VARCHAR(64) NOT NULL,
-    reason_code         VARCHAR(64) NOT NULL,
-    request_digest      CHAR(64)    NOT NULL,
-    caller_subject_hash CHAR(64)    NOT NULL,
-    admission_id        VARCHAR(64) NOT NULL,
-    amount_minor        BIGINT                  NOT NULL,
-    currency            CHAR(3)     NOT NULL,
-    allocation_policy   VARCHAR(24) NOT NULL,
-    plan_version        INT                     NOT NULL,
-    state               VARCHAR(24) NOT NULL,
-    succeeded_minor     BIGINT                  NOT NULL DEFAULT 0,
-    failed_minor        BIGINT                  NOT NULL DEFAULT 0,
-    unknown_count       INT                     NOT NULL DEFAULT 0,
-    refund_terms        LONGTEXT                    NOT NULL,
-    terms_hash          CHAR(64)    NOT NULL,
-    planned_at          DATETIME(6) NOT NULL,
-    row_version         BIGINT                  NOT NULL DEFAULT 0,
-    CHECK (NOT deleted AND amount_minor > 0 AND currency = 'CNY' AND plan_version = 1 AND row_version >= 0),
-    CHECK (allocation_policy = 'FIFO' AND JSON_VALID(refund_terms) AND OCTET_LENGTH(refund_terms) <= 262144
-) ,
-    CHECK (state IN ('INIT', 'PROCESSING', 'SUCCEEDED', 'FAILED', 'PARTIAL_SUCCEEDED')),
-    CHECK (succeeded_minor >= 0 AND failed_minor >= 0 AND unknown_count >= 0
-        AND succeeded_minor <= amount_minor AND failed_minor <= amount_minor - succeeded_minor)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-
-CREATE UNIQUE INDEX uk_refund_merchant ON refund_request (payee_merchant_id, merchant_refund_no);
-
-CREATE INDEX ix_refund_request_order ON refund_request (order_id, created_at, id);
-
-CREATE TABLE refund_allocation_plan
-(
-    id                VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at        DATETIME(6) NOT NULL,
-    updated_at        DATETIME(6) NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
-    refund_request_id VARCHAR(64) NOT NULL,
-    plan_version      INT                     NOT NULL,
-    sequence_no       INT                     NOT NULL,
-    payment_id        VARCHAR(64) NOT NULL,
-    refund_id         VARCHAR(64) NOT NULL,
-    amount_minor      BIGINT                  NOT NULL,
-    CHECK (NOT deleted AND plan_version = 1 AND sequence_no > 0 AND amount_minor > 0)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-
-CREATE UNIQUE INDEX uk_refund_plan_seq ON refund_allocation_plan (refund_request_id, plan_version, sequence_no);
-
-CREATE UNIQUE INDEX uk_refund_plan_payment ON refund_allocation_plan (refund_request_id, plan_version, payment_id);
-
-CREATE UNIQUE INDEX uk_refund_plan_child ON refund_allocation_plan (refund_id);
-
 CREATE TABLE refund_order
 (
     id                              VARCHAR(64)  NOT NULL PRIMARY KEY,
@@ -548,6 +466,10 @@ CREATE TABLE refund_order
     updated_at                      DATETIME(6) NOT NULL,
     deleted                         BOOLEAN                  NOT NULL DEFAULT FALSE,
     refund_request_id               VARCHAR(64)  NOT NULL,
+    allocation_id                   VARCHAR(64) NOT NULL,
+    order_id                        VARCHAR(64) NOT NULL,
+    payee_merchant_id               VARCHAR(64) NOT NULL,
+    original_amount_minor           BIGINT NOT NULL,
     payment_id                      VARCHAR(64)  NOT NULL,
     original_attempt_id             VARCHAR(64)  NOT NULL,
     binding_revision_id             VARCHAR(64)  NOT NULL,
@@ -568,7 +490,7 @@ CREATE TABLE refund_order
     query_sequence                  BIGINT                   NOT NULL DEFAULT 0,
     succeeded_at                    DATETIME(6) NULL,
     row_version                     BIGINT                   NOT NULL DEFAULT 0,
-    CHECK (deleted = FALSE AND amount_minor > 0 AND currency = 'CNY' AND row_version >= 0 AND query_sequence >= 0),
+    CHECK (deleted = FALSE AND amount_minor > 0 AND amount_minor <= original_amount_minor AND currency = 'CNY' AND row_version >= 0 AND query_sequence >= 0),
     CHECK (state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'SUCCEEDED', 'FAILED')),
     CHECK (state <> 'UNKNOWN' OR first_unknown_at IS NOT NULL),
     CHECK ((state = 'INIT' AND submission_started_at IS NULL) OR
@@ -577,6 +499,8 @@ CREATE TABLE refund_order
         OR (state IN ('INIT', 'PROCESSING', 'UNKNOWN') AND terminal_evidence_id IS NULL AND succeeded_at IS NULL)),
     CHECK (state <> 'SUCCEEDED' OR (succeeded_at IS NOT NULL AND channel_refund_transaction_no IS NOT NULL))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
+
+CREATE UNIQUE INDEX uk_channel_refund_allocation ON refund_order (allocation_id);
 
 CREATE UNIQUE INDEX uk_refund_channel_no ON refund_order (channel, account_scope_hash, channel_refund_no);
 
@@ -656,26 +580,6 @@ CREATE TABLE refund_transaction_claim
 CREATE UNIQUE INDEX uk_refund_transaction ON refund_transaction_claim (channel, account_scope_hash, channel_refund_transaction_no);
 
 CREATE UNIQUE INDEX uk_refund_claim_child ON refund_transaction_claim (refund_id);
-
-CREATE TABLE order_refund_summary
-(
-    id                 VARCHAR(64) NOT NULL PRIMARY KEY,
-    created_at         DATETIME(6) NOT NULL,
-    updated_at         DATETIME(6) NOT NULL,
-    deleted            BOOLEAN                 NOT NULL DEFAULT FALSE,
-    order_id           VARCHAR(64) NOT NULL,
-    payee_merchant_id  VARCHAR(64) NOT NULL,
-    order_amount_minor BIGINT                  NOT NULL,
-    currency           CHAR(3)     NOT NULL,
-    refunded_minor     BIGINT                  NOT NULL DEFAULT 0,
-    reserved_minor     BIGINT                  NOT NULL DEFAULT 0,
-    row_version        BIGINT                  NOT NULL,
-    CHECK (NOT deleted AND order_amount_minor > 0 AND currency = 'CNY' AND row_version > 0),
-    CHECK (refunded_minor >= 0 AND reserved_minor >= 0 AND refunded_minor <= order_amount_minor
-        AND reserved_minor <= order_amount_minor - refunded_minor)
-) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-
-CREATE UNIQUE INDEX uk_order_refund_summary ON order_refund_summary (order_id);
 
 CREATE TABLE refund_recovery_cursor
 (

@@ -117,7 +117,7 @@ class MerchantTradeQueryServiceTest {
                         "CNY",
                         100,
                         0,
-                        new SourceVersion("payment", "OrderRefundSummary", "order", 5),
+                        new SourceVersion("acquire", "OrderRefundSummary", "order", 5),
                         RealtimeFixtures.NOW)));
         var value = service.detail(new TradeDetailQuery("merchant", "order")).order();
         assertEquals(-100, value.netReceivedMinor());

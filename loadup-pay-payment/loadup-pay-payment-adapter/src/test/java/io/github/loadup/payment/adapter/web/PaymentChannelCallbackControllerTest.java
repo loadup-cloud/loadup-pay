@@ -46,6 +46,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 class PaymentChannelCallbackControllerTest {
     private static final String ENDPOINT_REF = "trusted-endpoint";
@@ -66,7 +69,7 @@ class PaymentChannelCallbackControllerTest {
         when(refundCallbacks.receive(eq(ENDPOINT_REF), any(ChannelNotificationInput.class)))
                 .thenReturn(new ChannelNotificationAcknowledgement(200, "application/json", "{\"code\":\"SUCCESS\"}"));
 
-        ResponseEntity<String> response = controller.receiveRefund(ENDPOINT_REF, request);
+        ResponseEntity<String> response = controller.receiveRefund(ENDPOINT_REF, request, acquireAuthentication());
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("{\"code\":\"SUCCESS\"}", response.getBody());
@@ -89,7 +92,7 @@ class PaymentChannelCallbackControllerTest {
         when(refundCallbacks.receive(eq(ENDPOINT_REF), any(ChannelNotificationInput.class)))
                 .thenReturn(new ChannelNotificationAcknowledgement(500, "text/plain", "retry"));
 
-        ResponseEntity<String> response = controller.receiveRefund(ENDPOINT_REF, request);
+        ResponseEntity<String> response = controller.receiveRefund(ENDPOINT_REF, request, acquireAuthentication());
 
         assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
         assertEquals("retry", response.getBody());
@@ -105,7 +108,7 @@ class PaymentChannelCallbackControllerTest {
         when(callbacks.receive(eq(ENDPOINT_REF), any(ChannelNotificationInput.class)))
                 .thenReturn(acknowledgement);
 
-        ResponseEntity<String> response = controller.receive(ENDPOINT_REF, request);
+        ResponseEntity<String> response = controller.receive(ENDPOINT_REF, request, acquireAuthentication());
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("provider-native-ack", response.getBody());
@@ -117,7 +120,6 @@ class PaymentChannelCallbackControllerTest {
                 MediaType.APPLICATION_FORM_URLENCODED_VALUE, captured.getValue().contentType());
         assertArrayEquals(body, captured.getValue().body());
         assertEquals(Map.of(), captured.getValue().headers());
-        verify(request, never()).getHeader(anyString());
         verify(request, never()).getParameter(anyString());
     }
 
@@ -127,7 +129,7 @@ class PaymentChannelCallbackControllerTest {
         when(callbacks.receive(eq(ENDPOINT_REF), any(ChannelNotificationInput.class)))
                 .thenReturn(new ChannelNotificationAcknowledgement(503, "text/plain", "retry"));
 
-        ResponseEntity<String> response = controller.receive(ENDPOINT_REF, request);
+        ResponseEntity<String> response = controller.receive(ENDPOINT_REF, request, acquireAuthentication());
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.getStatusCode());
         assertEquals("retry", response.getBody());
@@ -161,7 +163,7 @@ class PaymentChannelCallbackControllerTest {
         when(callbacks.receive(eq(ENDPOINT_REF), any(ChannelNotificationInput.class)))
                 .thenReturn(new ChannelNotificationAcknowledgement(200, "text/plain", "ok"));
 
-        controller.receive(ENDPOINT_REF, request);
+        controller.receive(ENDPOINT_REF, request, acquireAuthentication());
 
         var captured = ArgumentCaptor.forClass(ChannelNotificationInput.class);
         verify(callbacks).receive(eq(ENDPOINT_REF), captured.capture());
@@ -174,7 +176,6 @@ class PaymentChannelCallbackControllerTest {
                         "wechatpay-nonce", List.of("nonce"),
                         "wechatpay-signature", List.of("sig-1", "sig-2"),
                         "wechatpay-signature-type", List.of("WECHATPAY2-SHA256-RSA2048"),
-                        "x-tenant", List.of("attacker-tenant"),
                         "x-another-provider-signature", List.of("opaque-signature")),
                 captured.getValue().headers());
         verify(request, never()).getParameter(anyString());
@@ -193,7 +194,9 @@ class PaymentChannelCallbackControllerTest {
 
         assertEquals(
                 HttpStatus.BAD_REQUEST,
-                controller.receive(ENDPOINT_REF, request).getStatusCode());
+                controller
+                        .receive(ENDPOINT_REF, request, acquireAuthentication())
+                        .getStatusCode());
         verify(callbacks, never()).receive(anyString(), any());
     }
 
@@ -207,13 +210,15 @@ class PaymentChannelCallbackControllerTest {
 
         assertEquals(
                 HttpStatus.BAD_REQUEST,
-                controller.receive(ENDPOINT_REF, request).getStatusCode());
+                controller
+                        .receive(ENDPOINT_REF, request, acquireAuthentication())
+                        .getStatusCode());
         verify(callbacks, never()).receive(anyString(), any());
     }
 
     @Test
     void emptyBodyIsRejectedBeforeCallingTheFacade() throws IOException {
-        var response = controller.receive(ENDPOINT_REF, request(new byte[0], null));
+        var response = controller.receive(ENDPOINT_REF, request(new byte[0], null), acquireAuthentication());
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNull(response.getBody());
@@ -225,7 +230,7 @@ class PaymentChannelCallbackControllerTest {
         byte[] body = new byte[ChannelNotificationInput.MAX_BODY_BYTES + 1];
         Arrays.fill(body, (byte) 'x');
 
-        var response = controller.receive(ENDPOINT_REF, request(body, null));
+        var response = controller.receive(ENDPOINT_REF, request(body, null), acquireAuthentication());
 
         assertEquals(HttpStatus.CONTENT_TOO_LARGE, response.getStatusCode());
         assertNull(response.getBody());
@@ -235,7 +240,9 @@ class PaymentChannelCallbackControllerTest {
     @Test
     void queryParametersCannotSupplyCallbackTenantOrOtherTrustedFields() throws IOException {
         var response = controller.receive(
-                ENDPOINT_REF, request("notify=raw".getBytes(StandardCharsets.UTF_8), "tenant=attacker&channel=WECHAT"));
+                ENDPOINT_REF,
+                request("notify=raw".getBytes(StandardCharsets.UTF_8), "tenant=attacker&channel=WECHAT"),
+                acquireAuthentication());
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         verify(callbacks, never()).receive(anyString(), any());
@@ -247,6 +254,16 @@ class PaymentChannelCallbackControllerTest {
         when(request.getContentType()).thenReturn(MediaType.APPLICATION_FORM_URLENCODED_VALUE);
         when(request.getQueryString()).thenReturn(queryString);
         return request;
+    }
+
+    private JwtAuthenticationToken acquireAuthentication() {
+        Jwt jwt = Jwt.withTokenValue("test-token")
+                .header("alg", "none")
+                .subject("acquire")
+                .claim("principal_type", "SERVICE")
+                .claim("service_id", "acquire")
+                .build();
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("pay:payment:callback:receive")));
     }
 
     private static final class BodyInputStream extends ServletInputStream {

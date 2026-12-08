@@ -20,11 +20,13 @@ import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import io.github.loadup.realtime.infrastructure.dataobject.ProjectionReceiptDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeOrderDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradePaymentDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeRefundDO;
+import io.github.loadup.realtime.infrastructure.dataobject.TradeRefundRequestDO;
 import io.github.loadup.realtime.infrastructure.dataobject.TradeSummaryDO;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -83,6 +85,21 @@ public interface TradeStorageConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     TradeSummaryDO toDO(String id, TradeRefundSummary value, String contentHash, String payload);
+
+    @Mapping(target = "id", source = "id")
+    @Mapping(target = "sourceVersion", source = "value.source.number")
+    @Mapping(target = "businessCreatedAt", source = "value.refundCreatedAt")
+    @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "updatedAt", ignore = true)
+    TradeRefundRequestDO toDO(String id, TradeRefundRequestProjection value, String contentHash, String payload);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "sourceVersion", source = "value.source.number")
+    @Mapping(target = "contentHash", source = "contentHash")
+    @Mapping(target = "payload", source = "payload")
+    @Mapping(target = "snapshotAt", source = "value.snapshotAt")
+    @Mapping(target = "state", source = "value.state")
+    TradeRefundRequestDO toPatch(TradeRefundRequestProjection value, String contentHash, String payload);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "sourceVersion", source = "value.source.number")

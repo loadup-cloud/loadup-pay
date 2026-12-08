@@ -21,11 +21,13 @@ import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
@@ -107,5 +109,15 @@ public class TradeQueryManagementController {
                 query.page(),
                 query.size()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
+
+    @PostMapping("/refund-requests/detail")
+    @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
+    @Operation(summary = "Read one projected refund request for the configured merchant")
+    public ResponseEntity<SuccessResponse<TradeRefundRequestDTO>> refundRequest(
+            @RequestBody TradeRefundRequestDetailQuery query) {
+        var result = responses.required(() -> realtime.refundRequest(
+                new TradeRefundRequestDetailQuery(merchantId, query.refundRequestId(), query.merchantRefundNo())));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
     }
 }

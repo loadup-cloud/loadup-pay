@@ -139,7 +139,7 @@ public class MerchantNotificationEvents {
                 eventId,
                 type,
                 1,
-                "payment",
+                "acquire",
                 data.aggregateType(),
                 source.aggregateId(),
                 source.aggregateVersion(),

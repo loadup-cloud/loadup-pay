@@ -49,6 +49,21 @@ management:
         http.server.requests: true
 
 loadup:
+  http:
+    clients:
+      payment-callback:
+        base-url: http://payment:8080
+        internal-service: true
+        allow-private-addresses: true
+        max-request-bytes: 65536
+        max-response-bytes: 65536
+        operations:
+          callback:
+            method: POST
+            path: /api/internal/v1/payment/channel-callbacks/{endpointRef}
+          refund-callback:
+            method: POST
+            path: /api/internal/v1/payment/channel-callbacks/{endpointRef}/refund
   task:
     enabled: true
     batch-size: ${ACQUIRE_TASK_BATCH_SIZE:100}
@@ -58,6 +73,9 @@ loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}
   webmvc:
+    deployment-code:
+      excluded-paths:
+        - /api/acquire/channel-callbacks/**
     request-body:
       path-prefix: /api/internal/
       max-size: 32MB
@@ -95,12 +113,22 @@ loadup:
             - pay:payment:fence:read
             - pay:payment:close
             - pay:payment:acquire-facts
-            - pay:payment:refund-summary:read
+            - pay:payment:refund-execution
+            - pay:payment:callback:receive
         realtime:
           scopes:
             - pay:realtime:projection:order
+            - pay:realtime:projection:refund
+            - pay:realtime:projection:refund-summary
+            - pay:realtime:projection:refund-request
+        limitcenter:
+          scopes:
+            - pay:limit:refund:restore
     resource-server:
       enabled: true
+      permit-all:
+        - /api/acquire/channel-callbacks/*
+        - /api/acquire/channel-callbacks/*/refund
       issuer-uri: ${JWT_ISSUER_URI:}
       audience: ${spring.application.name}
       jwk-set-uri: ${JWT_JWK_SET_URI:}

@@ -17,7 +17,6 @@ package io.github.loadup.payment.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -32,15 +31,12 @@ import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
-import io.github.loadup.payment.client.dto.RefundSettlementFactsDTO;
 import io.github.loadup.payment.client.facade.PaymentAcceptanceFacade;
 import io.github.loadup.payment.client.facade.PaymentAttemptFacade;
 import io.github.loadup.payment.client.facade.PaymentControlFacade;
 import io.github.loadup.payment.client.facade.PaymentInputFacade;
 import io.github.loadup.payment.client.facade.PaymentOutcomeFacade;
 import io.github.loadup.payment.client.facade.PaymentSettlementFactsFacade;
-import io.github.loadup.payment.client.facade.RefundSettlementFactsFacade;
-import io.github.loadup.payment.client.facade.RefundSummaryFactsFacade;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
@@ -61,8 +57,6 @@ public class PaymentController {
     private final PaymentOutcomeFacade paymentOutcome;
     private final PaymentSettlementFactsFacade paymentSettlementFacts;
     private final PaymentAttemptFacade paymentAttempt;
-    private final RefundSummaryFactsFacade refundSummaryFacts;
-    private final RefundSettlementFactsFacade refundSettlementFacts;
 
     public PaymentController(
             PaymentInputFacade paymentInput,
@@ -70,17 +64,13 @@ public class PaymentController {
             PaymentAcceptanceFacade paymentAcceptance,
             PaymentOutcomeFacade paymentOutcome,
             PaymentSettlementFactsFacade paymentSettlementFacts,
-            PaymentAttemptFacade paymentAttempt,
-            RefundSummaryFactsFacade refundSummaryFacts,
-            RefundSettlementFactsFacade refundSettlementFacts) {
+            PaymentAttemptFacade paymentAttempt) {
         this.paymentInput = paymentInput;
         this.paymentControl = paymentControl;
         this.paymentAcceptance = paymentAcceptance;
         this.paymentOutcome = paymentOutcome;
         this.paymentSettlementFacts = paymentSettlementFacts;
         this.paymentAttempt = paymentAttempt;
-        this.refundSummaryFacts = refundSummaryFacts;
-        this.refundSettlementFacts = refundSettlementFacts;
     }
 
     @PostMapping(PaymentHttpService.INPUT_PREPARE_PATH)
@@ -147,17 +137,5 @@ public class PaymentController {
     @Operation(summary = "StartAttempt with verified service identity")
     public SuccessResponse<PaymentExecutionDTO> startAttempt(@Valid @RequestBody PaymentAttemptStartCommand request) {
         return SuccessResponse.of(paymentAttempt.startAttempt(request));
-    }
-
-    @PostMapping(PaymentHttpService.REFUND_SUMMARY_PATH)
-    @Operation(summary = "RefundSummary with verified service identity")
-    public SuccessResponse<OrderRefundSummaryEventDTO> refundSummary(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(refundSummaryFacts.refundSummary(request));
-    }
-
-    @PostMapping(PaymentHttpService.REFUND_FACTS_PATH)
-    @Operation(summary = "RefundFacts with verified service identity")
-    public SuccessResponse<RefundSettlementFactsDTO> refundFacts(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(refundSettlementFacts.refundFacts(request));
     }
 }

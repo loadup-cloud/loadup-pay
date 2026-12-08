@@ -66,7 +66,6 @@ import io.github.loadup.payment.domain.model.GateState;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
@@ -117,7 +116,6 @@ class PaymentResultServiceTest {
             .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW));
     final AtomicReference<StoredPaymentGate> gate = new AtomicReference<>(AttemptFixtures.gate(false));
     final AtomicReference<ChannelTransactionClaim> claim = new AtomicReference<>();
-    final AtomicReference<PaymentRefundCapacity> capacity = new AtomicReference<>();
     final Map<String, PaymentChannelReceipt> receipts = new HashMap<>();
     final List<PaymentResultAnomaly> anomalies = new ArrayList<>();
     final AtomicInteger ids = new AtomicInteger();
@@ -269,7 +267,6 @@ class PaymentResultServiceTest {
         when(results.attemptClaim("attempt"))
                 .thenAnswer(c -> Optional.ofNullable(claim.get())
                         .filter(v -> v.identity().attemptId().equals("attempt")));
-        when(results.capacity("payment")).thenAnswer(c -> Optional.ofNullable(capacity.get()));
         doAnswer(c -> {
                     active();
                     attempt.set(c.getArgument(0));
@@ -307,13 +304,6 @@ class PaymentResultServiceTest {
                 .insertClaim(any());
         doAnswer(c -> {
                     active();
-                    capacity.set(c.getArgument(1));
-                    return null;
-                })
-                .when(results)
-                .insertCapacity(anyString(), any());
-        doAnswer(c -> {
-                    active();
                     PaymentChannelReceipt r = c.getArgument(0);
                     receipts.put(r.source() + "/" + r.receiptKey(), r);
                     return null;
@@ -341,15 +331,13 @@ class PaymentResultServiceTest {
     }
 
     @Test
-    void successCommitsClaimAttemptPaymentRefundCapacityReceiptAndTargetEventsTogether() {
+    void successCommitsClaimAttemptPaymentReceiptAndTargetEventsTogether() {
         var result = service.record(success());
         assertEquals(APPLIED, result.disposition());
         assertEquals(PaymentState.SUCCEEDED, accepted.get().payment().state());
         assertEquals(PaymentAttemptState.SUCCEEDED, attempt.get().attempt().state());
         assertEquals(result.receiptId(), accepted.get().terminalEvidenceId());
         assertEquals(result.receiptId(), claim.get().receiptId());
-        assertEquals(4000, capacity.get().availableMinor());
-        assertEquals(AttemptFixtures.NOW, capacity.get().succeededAt());
         assertEquals(1, manager.commits);
         verify(events).publish(eq(accepted.get()), eq(false), any());
     }
@@ -549,13 +537,11 @@ class PaymentResultServiceTest {
     void laterIndependentSuccessReceiptKeepsTheFirstClaimEvidenceAndCapacity() {
         service.record(success());
         var evidence = accepted.get().terminalEvidenceId();
-        var initialCapacity = capacity.get();
         clearInvocations(events);
         var result = service.record(
                 observation(ChannelPaymentOutcome.Kind.SUCCEEDED, "query-1", PaymentObservation.Source.QUERY_RESPONSE));
         assertEquals(IGNORED, result.disposition());
         assertEquals(evidence, accepted.get().terminalEvidenceId());
-        assertSame(initialCapacity, capacity.get());
         verifyNoInteractions(events);
     }
 
@@ -592,7 +578,6 @@ class PaymentResultServiceTest {
                 o.sourceDigest());
         assertEquals(CONFLICT, service.record(wrong).disposition());
         assertNull(claim.get());
-        assertNull(capacity.get());
         assertEquals("PAYMENT_AMOUNT_MISMATCH", anomalies.getFirst().reasonCode());
         verifyNoInteractions(events);
     }
@@ -649,7 +634,6 @@ class PaymentResultServiceTest {
         assertEquals(PaymentResultCodeEnum.SNAPSHOT_INVALID, rejected.getResultCode());
         assertEquals(1, receipts.size());
         assertEquals(1, anomalies.size());
-        assertNull(capacity.get());
         verify(attempts, never()).update(any(), anyLong());
         verify(changes, never()).updatePayment(any(), anyLong());
         verify(results, never()).insertClaim(any());
@@ -673,7 +657,6 @@ class PaymentResultServiceTest {
                 observation(ChannelPaymentOutcome.Kind.ACCEPTED, "query-2", PaymentObservation.Source.QUERY_RESPONSE));
         assertEquals(IGNORED, result.disposition());
         assertEquals(PaymentAttemptState.UNKNOWN, attempt.get().attempt().state());
-        assertNull(capacity.get());
         verify(events, Mockito.times(1)).publishSnapshot(eq(accepted.get()), any());
         verify(events, never()).publish(any(), anyBoolean(), any());
     }
@@ -698,7 +681,6 @@ class PaymentResultServiceTest {
         assertEquals(PaymentAttemptState.FAILED, attempt.get().attempt().state());
         assertEquals(GateState.FENCED, gate.get().gate().state());
         assertEquals(result.receiptId(), accepted.get().terminalEvidenceId());
-        assertNull(capacity.get());
         verify(events).publish(any(), eq(true), any());
     }
 
@@ -756,7 +738,6 @@ class PaymentResultServiceTest {
         assertEquals(
                 "FUNDS_RETURNED_REQUIRES_COMPENSATION", anomalies.getFirst().reasonCode());
         assertNull(claim.get());
-        assertNull(capacity.get());
     }
 
     @Test

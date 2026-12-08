@@ -22,7 +22,6 @@ import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.payment.domain.model.ChannelTransactionClaim;
 import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.LocalDateTime;
@@ -52,16 +51,6 @@ public interface PaymentResultConverter {
     @Mapping(target = "channelTransactionNo", source = "observation.channelTransactionNo")
     @Mapping(target = "succeededAt", source = "observation.succeededAt")
     ChannelTransactionClaim toClaim(String id, PaymentObservation observation, String receiptId);
-
-    @Mapping(target = "paymentId", source = "value.payment.id")
-    @Mapping(target = "orderId", source = "value.payment.orderId")
-    @Mapping(target = "payeeMerchantId", source = "value.payment.payeeMerchantId")
-    @Mapping(target = "succeededAmount", source = "value.payment.amount")
-    @Mapping(target = "refundedMinor", constant = "0L")
-    @Mapping(target = "reservedMinor", constant = "0L")
-    @Mapping(target = "version", constant = "0L")
-    @Mapping(target = "reserve", ignore = true)
-    PaymentRefundCapacity toCapacity(StoredPaymentAcceptance value, LocalDateTime succeededAt);
 
     @Mapping(target = "paymentId", source = "value.payment.id")
     @Mapping(target = "orderId", source = "value.payment.orderId")

@@ -71,14 +71,13 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                 """;
             case REFUND_CHILD -> """
                 JOIN refund_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
-                JOIN refund_order r ON r.id = c.id AND r.deleted = FALSE
-                JOIN refund_request b ON b.id = r.refund_request_id
+                JOIN refund_order b ON b.id = c.id AND b.deleted = FALSE
                 """;
             default -> throw new CommonException(INVALID_STATE);
         };
         var active = switch (kind) {
             case COLLECTION -> " AND b.state NOT IN ('SUCCEEDED', 'FAILED', 'CLOSED')";
-            case REFUND_CHILD -> " AND r.state NOT IN ('SUCCEEDED', 'FAILED')";
+            case REFUND_CHILD -> " AND b.state NOT IN ('SUCCEEDED', 'FAILED')";
             default -> throw new CommonException(INVALID_STATE);
         };
         var type = kind == PaymentRecoveryKind.COLLECTION ? PaymentRecoveryService.TYPE : RefundRecoveryService.TYPE;

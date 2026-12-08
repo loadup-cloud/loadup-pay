@@ -16,23 +16,13 @@
 package io.github.loadup.payment.infrastructure.converter;
 
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
-import io.github.loadup.payment.domain.model.RefundExecutionFacts;
-import io.github.loadup.payment.domain.model.RefundProgressChange;
-import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
-import io.github.loadup.payment.domain.model.StoredRefundChild;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
-import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundChannelReceiptDO;
-import io.github.loadup.payment.infrastructure.dataobject.RefundOrderDO;
-import io.github.loadup.payment.infrastructure.dataobject.RefundRequestDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundResultAnomalyDO;
 import io.github.loadup.payment.infrastructure.dataobject.RefundTransactionClaimDO;
-import java.time.LocalDateTime;
-import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -69,31 +59,4 @@ public interface RefundResultStorageConverter {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
     RefundTransactionClaimDO toClaimDO(RefundTransactionClaim value);
-
-    @Mapping(target = "child", source = "child")
-    RefundExecutionFacts toFacts(RefundOrderDO row, StoredRefundChild child);
-
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "state", source = "value.refund.state")
-    @Mapping(target = "terminalEvidenceId", source = "value.refund.terminalEvidenceId")
-    @Mapping(target = "rowVersion", source = "value.refund.version")
-    @Mapping(target = "submissionStartedAt", source = "value.submissionStartedAt")
-    @Mapping(target = "channelRefundTransactionNo", source = "value.channelRefundTransactionNo")
-    @Mapping(target = "succeededAt", source = "value.succeededAt")
-    @Mapping(target = "firstUnknownAt", source = "firstUnknownAt")
-    RefundOrderDO toChildPatch(RefundProgressChange value, LocalDateTime firstUnknownAt);
-
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "state", source = "state")
-    @Mapping(target = "rowVersion", source = "version")
-    @Mapping(target = "succeededMinor", expression = "java(value.succeededMinor())")
-    @Mapping(target = "failedMinor", expression = "java(value.failedMinor())")
-    @Mapping(target = "unknownCount", expression = "java(Math.toIntExact(value.unknownCount()))")
-    RefundRequestDO toRequestPatch(RefundRequest value);
-
-    @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "reservedMinor", source = "reservedMinor")
-    @Mapping(target = "refundedMinor", source = "refundedMinor")
-    @Mapping(target = "rowVersion", source = "version")
-    PaymentRefundCapacityDO toCapacityPatch(PaymentRefundCapacity value);
 }

@@ -19,6 +19,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.time.LocalDateTime;
 
@@ -32,6 +33,8 @@ public interface TradeProjectionCodec {
 
     String encode(TradeRefundSummary value);
 
+    String encode(TradeRefundRequestProjection value);
+
     TradeOrderProjection order(String payload, String hash, LocalDateTime snapshotAt);
 
     TradePaymentProjection payment(String payload, String hash, LocalDateTime snapshotAt);
@@ -39,6 +42,8 @@ public interface TradeProjectionCodec {
     TradeRefundProjection refund(String payload, String hash, LocalDateTime snapshotAt);
 
     TradeRefundSummary summary(String payload, String hash, LocalDateTime snapshotAt);
+
+    TradeRefundRequestProjection refundRequest(String payload, String hash, LocalDateTime snapshotAt);
 
     String hash(String payload);
 

@@ -64,7 +64,7 @@ public record OrderRefundSummaryEventDTO(
         FrozenEventTypes.requireSource(
                 envelope,
                 BusinessEventTypes.ORDER_REFUND_SUMMARY,
-                "payment",
+                "acquire",
                 orderId,
                 refundSummaryVersion,
                 REALTIME_TYPE,

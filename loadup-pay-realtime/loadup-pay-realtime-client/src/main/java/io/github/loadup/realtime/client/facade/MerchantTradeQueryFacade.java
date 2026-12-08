@@ -20,10 +20,12 @@ import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
 public interface MerchantTradeQueryFacade {
@@ -34,4 +36,6 @@ public interface MerchantTradeQueryFacade {
     PageDTO<TradePaymentDTO> payments(TradePaymentPageQuery query);
 
     PageDTO<TradeRefundDTO> refunds(TradeRefundPageQuery query);
+
+    TradeRefundRequestDTO refundRequest(TradeRefundRequestDetailQuery query);
 }

@@ -25,6 +25,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSH
 import io.github.loadup.acquire.app.converter.PaymentEventConverter;
 import io.github.loadup.acquire.app.port.PaymentEventCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.app.security.AcquireServiceActorProvider;
 import io.github.loadup.acquire.client.facade.PaymentOutcomeFacade;
@@ -57,6 +58,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
     public static final String TYPE = BusinessEventTypes.PAYMENT_OUTCOME;
     private final AcquireServiceActorProvider actors;
     private final PaymentOutcomeClient payment;
+    private final RefundBusinessStore refunds;
     private final OrderCreationGateway orders;
     private final PaymentOutcomeGateway allocations;
     private final PaymentEventReceiptGateway receipts;
@@ -71,6 +73,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
     public PaymentOutcomeEventService(
             AcquireServiceActorProvider actors,
             PaymentOutcomeClient payment,
+            RefundBusinessStore refunds,
             OrderCreationGateway orders,
             PaymentOutcomeGateway allocations,
             PaymentEventReceiptGateway receipts,
@@ -83,6 +86,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
             @Value("${loadup.modules.acquire.payment-service-id:payment}") String paymentService) {
         this.actors = actors;
         this.payment = payment;
+        this.refunds = refunds;
         this.orders = orders;
         this.allocations = allocations;
         this.receipts = receipts;
@@ -153,6 +157,12 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
                     return replay(actor, existing.get(), digest);
                 }
                 var changed = outcomes.convergeLocked(owner, command, verified);
+                if (data.state() == PaymentState.SUCCEEDED) {
+                    if (data.financialEvidence() == null) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    refunds.registerCollection(data.financialEvidence());
+                }
                 var accepted = converter.toReceipt(
                         ids.generate(),
                         event,

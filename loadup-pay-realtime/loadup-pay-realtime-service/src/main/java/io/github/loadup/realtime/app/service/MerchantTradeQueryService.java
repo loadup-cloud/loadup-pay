@@ -30,11 +30,13 @@ import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
+import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.facade.MerchantTradeQueryFacade;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
@@ -149,6 +151,16 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
             return PageDTO.of(
                     page.records().stream().map(converter::toDTO).toList(), page.total(), page.page(), page.size());
         });
+    }
+
+    @Override
+    public TradeRefundRequestDTO refundRequest(TradeRefundRequestDetailQuery query) {
+        validate(query);
+        var actor = actor(query.payeeMerchantId());
+        return transactions.readSnapshot(
+                () -> queries.findRefundRequest(actor.merchantId(), query.refundRequestId(), query.merchantRefundNo())
+                        .map(converter::toRequestDTO)
+                        .orElseThrow(() -> new CommonException(NOT_FOUND)));
     }
 
     private TradeOrderDTO orderDTO(TradeOrderProjection order, TradeRefundSummary summary) {

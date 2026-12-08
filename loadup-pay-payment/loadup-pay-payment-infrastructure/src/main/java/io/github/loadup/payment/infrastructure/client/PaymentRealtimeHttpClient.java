@@ -22,9 +22,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
-import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.payment.app.port.PaymentRealtimeClient;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
@@ -44,16 +42,6 @@ public class PaymentRealtimeHttpClient implements PaymentRealtimeClient {
     @Override
     public ProjectionAckDTO apply(EventEnvelope<PaymentSnapshotEventDTO> event) {
         return exchange(() -> realtimeHttp.payment(event));
-    }
-
-    @Override
-    public ProjectionAckDTO applyRefund(EventEnvelope<RefundSnapshotEventDTO> event) {
-        return exchange(() -> realtimeHttp.refund(event));
-    }
-
-    @Override
-    public ProjectionAckDTO applyRefundSummary(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        return exchange(() -> realtimeHttp.refundSummary(event));
     }
 
     private ProjectionAckDTO exchange(Supplier<SuccessResponse<ProjectionAckDTO>> call) {

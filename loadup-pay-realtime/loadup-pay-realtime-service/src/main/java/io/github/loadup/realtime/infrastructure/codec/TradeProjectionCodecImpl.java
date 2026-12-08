@@ -22,6 +22,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.app.converter.TradeProjectionConverter;
 import io.github.loadup.realtime.app.port.TradeProjectionCodec;
@@ -29,6 +30,7 @@ import io.github.loadup.realtime.domain.model.SourceVersion;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
+import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -91,7 +93,7 @@ public class TradeProjectionCodecImpl implements TradeProjectionCodec {
         var event = decode(payload, expectedHash, RefundSnapshotEventDTO.class);
         return converter.toRefund(
                 event,
-                new SourceVersion("payment", "RefundOrder", event.refundId(), event.sourceVersion()),
+                new SourceVersion("acquire", "RefundOrder", event.refundId(), event.sourceVersion()),
                 snapshotAt);
     }
 
@@ -105,7 +107,21 @@ public class TradeProjectionCodecImpl implements TradeProjectionCodec {
         var event = decode(payload, expectedHash, OrderRefundSummaryEventDTO.class);
         return converter.toSummary(
                 event,
-                new SourceVersion("payment", "OrderRefundSummary", event.orderId(), event.refundSummaryVersion()),
+                new SourceVersion("acquire", "OrderRefundSummary", event.orderId(), event.refundSummaryVersion()),
+                snapshotAt);
+    }
+
+    @Override
+    public String encode(TradeRefundRequestProjection value) {
+        return bounded(mapper.writeValueAsString(converter.toEvent(value)));
+    }
+
+    @Override
+    public TradeRefundRequestProjection refundRequest(String payload, String expectedHash, LocalDateTime snapshotAt) {
+        var event = decode(payload, expectedHash, RefundRequestSnapshotDTO.class);
+        return converter.toRefundRequest(
+                event,
+                new SourceVersion("acquire", "RefundRequest", event.refundRequestId(), event.sourceVersion()),
                 snapshotAt);
     }
 

@@ -15,15 +15,12 @@
  */
 package io.github.loadup.acquire.app.port;
 
-import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 
-/** Outbound client that reads payment outcomes, settlement facts and refund summaries. */
+/** Outbound client that reads payment outcomes, settlement facts. */
 public interface PaymentOutcomeClient {
     PaymentOutcomeDTO outcome(String paymentId);
 
     PaymentSettlementFactsDTO facts(String paymentId);
-
-    OrderRefundSummaryEventDTO refundSummary(String orderId);
 }

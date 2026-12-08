@@ -35,10 +35,7 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
-import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
-import io.github.loadup.contracts.payment.limit.LimitRestoreResult;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
-import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
@@ -59,8 +56,6 @@ class PaymentLimitHttpClientTest {
             "operation", "payment", 2, "evidence", "evidence", 1000, "CNY", OffsetDateTime.now(clock), null);
     final LimitReleaseCommand release =
             new LimitReleaseCommand("operation", "payment", 2, "evidence", "evidence", "PAYMENT_FAILED", null);
-    final LimitRefundRestoreCommand refundRestore = new LimitRefundRestoreCommand(
-            "operation", "payment", "refund", 3, "refund-event", 1000, 1500, "CNY", "refund-evidence", null);
 
     PaymentLimitHttpClient client;
 
@@ -119,53 +114,6 @@ class PaymentLimitHttpClientTest {
     }
 
     @Test
-    void refundRestoreUsesItsNamedOperationAndOriginalTypedCommand() {
-        var ack = new LimitRestoreDTO(
-                "operation",
-                "payment",
-                "refund",
-                3,
-                "refund-event",
-                "refund-evidence",
-                1500,
-                1500,
-                4,
-                LimitRestoreResult.RESTORED,
-                1000,
-                true);
-        doAnswer(invocation -> {
-                    return SuccessResponse.of(new LimitRestoreDTO(
-                            "operation",
-                            "payment",
-                            "refund",
-                            3,
-                            "refund-event",
-                            "refund-evidence",
-                            1500,
-                            1500,
-                            4,
-                            LimitRestoreResult.RESTORED,
-                            1000,
-                            true));
-                })
-                .when(limitCenterHttp)
-                .restoreRefund(any());
-        assertEquals(ack, client.restoreRefund(refundRestore));
-        verify(limitCenterHttp)
-                .restoreRefund(eq(new LimitRefundRestoreCommand(
-                        "operation",
-                        "payment",
-                        "refund",
-                        3,
-                        "refund-event",
-                        1000,
-                        1500,
-                        "CNY",
-                        "refund-evidence",
-                        null)));
-    }
-
-    @Test
     void limitRejectionCannotBeInterpretedAsSuccessfulSettlement() {
         doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(LimitCenterResultCodeEnum.EXCEEDED), null))
                 .when(limitCenterHttp)
@@ -211,20 +159,6 @@ class PaymentLimitHttpClientTest {
             assertSame(
                     INVALID_STATE,
                     assertThrows(CommonException.class, () -> client.release(release))
-                            .getResultCode());
-        } finally {
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
-        verifyNoInteractions(limitCenterHttp);
-    }
-
-    @Test
-    void refundRestoreCannotRunInsideAnOuterTransaction() {
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        try {
-            assertSame(
-                    INVALID_STATE,
-                    assertThrows(CommonException.class, () -> client.restoreRefund(refundRestore))
                             .getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);

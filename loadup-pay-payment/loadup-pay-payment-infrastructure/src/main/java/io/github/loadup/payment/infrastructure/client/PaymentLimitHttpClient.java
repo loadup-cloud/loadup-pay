@@ -29,24 +29,21 @@ import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
-import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
-import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
-import io.github.loadup.payment.app.port.RefundLimitRestoration;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** HTTP implementation of limit execution, settlement and refund restoration. */
 @Component
-public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement, RefundLimitRestoration {
+public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement {
     private final LimitCenterHttpService limitCenterHttp;
 
     public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp) {
@@ -76,11 +73,6 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
     @Override
     public LimitReleaseDTO release(LimitReleaseCommand command) {
         return exchange(() -> limitCenterHttp.release(command));
-    }
-
-    @Override
-    public LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command) {
-        return exchange(() -> limitCenterHttp.restoreRefund(command));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {

@@ -35,12 +35,7 @@ public record PaymentFactRoutes(List<Subscription> subscriptions) {
                 PaymentDeliveryRoutes.ACQUIRE,
                 PaymentDeliveryRoutes.LIMIT,
                 PaymentDeliveryRoutes.RISK,
-                PaymentDeliveryRoutes.REALTIME,
-                PaymentDeliveryRoutes.REFUND_CHILD,
-                PaymentDeliveryRoutes.REFUND_SUMMARY,
-                PaymentDeliveryRoutes.REFUND_FEE,
-                PaymentDeliveryRoutes.REFUND_LIMIT,
-                PaymentDeliveryRoutes.REFUND_MERCHANT)) {
+                PaymentDeliveryRoutes.REALTIME)) {
             if (subscriptions.stream()
                     .noneMatch(route -> required.equals(route.deliveryType())
                             && PaymentDeliveryRoutes.factType(required).equals(route.factType()))) {
@@ -67,11 +62,6 @@ public record PaymentFactRoutes(List<Subscription> subscriptions) {
                 new Subscription(BusinessEventTypes.PAYMENT_FINANCIAL, PaymentDeliveryRoutes.ACQUIRE),
                 new Subscription(BusinessEventTypes.PAYMENT_FINANCIAL, PaymentDeliveryRoutes.LIMIT),
                 new Subscription(BusinessEventTypes.PAYMENT_FINANCIAL, PaymentDeliveryRoutes.RISK),
-                new Subscription(BusinessEventTypes.PAYMENT_SNAPSHOT, PaymentDeliveryRoutes.REALTIME),
-                new Subscription(BusinessEventTypes.REFUND_SNAPSHOT, PaymentDeliveryRoutes.REFUND_CHILD),
-                new Subscription(BusinessEventTypes.ORDER_REFUND_SUMMARY, PaymentDeliveryRoutes.REFUND_SUMMARY),
-                new Subscription(BusinessEventTypes.ORDER_REFUND_SUMMARY, PaymentDeliveryRoutes.REFUND_FEE),
-                new Subscription(BusinessEventTypes.REFUND_FINANCIAL, PaymentDeliveryRoutes.REFUND_LIMIT),
-                new Subscription(BusinessEventTypes.REFUND_PROGRESS, PaymentDeliveryRoutes.REFUND_MERCHANT)));
+                new Subscription(BusinessEventTypes.PAYMENT_SNAPSHOT, PaymentDeliveryRoutes.REALTIME)));
     }
 }

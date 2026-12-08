@@ -29,11 +29,11 @@ import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.limit.LimitMetric;
+import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
 import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.app.converter.LimitRefundConverter;
-import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
 import io.github.loadup.limitcenter.app.security.LimitActor;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.limitcenter.client.facade.LimitRefundFacade;
@@ -70,7 +70,7 @@ public class LimitRefundService implements LimitRefundFacade {
     private final LimitPolicyGateway policies;
     private final LimitSettlementGateway settlements;
     private final LimitRefundGateway receipts;
-    private final PaymentEvidenceClient payment;
+    private final String acquireService;
     private final LimitRefundConverter converter;
     private final IdGenerator ids;
     private final Clock clock;
@@ -83,17 +83,17 @@ public class LimitRefundService implements LimitRefundFacade {
             LimitPolicyGateway policies,
             LimitSettlementGateway settlements,
             LimitRefundGateway receipts,
-            PaymentEvidenceClient payment,
             LimitRefundConverter converter,
             IdGenerator ids,
             Clock clock,
-            @Value("${loadup.modules.limitcenter.payment-service-id:payment}") String paymentService) {
+            @Value("${loadup.modules.limitcenter.payment-service-id:payment}") String paymentService,
+            @Value("${loadup.modules.limitcenter.acquire-service-id:acquire}") String acquireService) {
         this.transactions = transactions;
         this.reservations = reservations;
         this.policies = policies;
         this.settlements = settlements;
         this.receipts = receipts;
-        this.payment = payment;
+        this.acquireService = DomainChecks.id(acquireService);
         this.converter = converter;
         this.ids = ids;
         this.clock = clock;
@@ -103,7 +103,7 @@ public class LimitRefundService implements LimitRefundFacade {
     @Override
     public LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command) {
         var actor = transactions.authorize(command, "pay:limit:refund:restore");
-        if (!paymentService.equals(actor.serviceId())) {
+        if (!acquireService.equals(actor.serviceId())) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
@@ -126,13 +126,9 @@ public class LimitRefundService implements LimitRefundFacade {
             var first = reservations
                     .findByOperation(command.operationId())
                     .orElseThrow(() -> new CommonException(DEPENDENCY_NOT_READY));
-            owner(actor, first);
-            // Query before acquiring any local database transaction or lock.
-            var facts = payment.refundFacts(command.refundId());
+            owner(first);
+            var facts = capturedFacts(command);
             bind(command, first, facts);
-            if (command.financialEvidence() != null) {
-                validateCapturedEvidence(command, facts);
-            }
             return transactions.writeLocal(OUTCOME_CONFLICT, () -> {
                 var gate = reservations
                         .lockGate(command.operationId())
@@ -144,7 +140,7 @@ public class LimitRefundService implements LimitRefundFacade {
                 var stored = reservations
                         .findByOperation(command.operationId())
                         .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                owner(actor, stored);
+                owner(stored);
                 bind(command, stored, facts);
                 var value = stored.reservation();
                 if (!value.paymentId().equals(gate.paymentId()) || gate.state() != GateState.OPEN) {
@@ -275,8 +271,8 @@ public class LimitRefundService implements LimitRefundFacade {
         }
     }
 
-    private void owner(LimitActor actor, StoredLimitReservation stored) {
-        if (!actor.serviceId().equals(stored.callerServiceId())) {
+    private void owner(StoredLimitReservation stored) {
+        if (!paymentService.equals(stored.callerServiceId())) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
     }
@@ -291,34 +287,39 @@ public class LimitRefundService implements LimitRefundFacade {
         return converter.toDTO(receipt);
     }
 
-    private void validateCapturedEvidence(LimitRefundRestoreCommand command, RefundSettlementFactsDTO facts) {
+    private RefundSettlementFactsDTO capturedFacts(LimitRefundRestoreCommand command) {
         var proof = command.financialEvidence();
-        var original = proof.payment();
-        if (!proof.refundId().equals(command.refundId())
+        if (proof == null
+                || !proof.refundId().equals(command.refundId())
                 || proof.refundVersion() != command.refundVersion()
                 || !proof.refundEvidenceId().equals(command.refundEvidenceId())
                 || proof.amountMinor() != command.refundAmountMinor()
-                || proof.cumulativePaymentRefundedMinor() != command.cumulativePaymentRefundedMinor()
-                || !original.operationId().equals(command.operationId())
-                || !original.paymentId().equals(command.paymentId())
-                || !original.currency().equals(command.currency())
-                || original.paymentVersion() != facts.paymentVersion()
-                || original.amountMinor() != facts.paymentAmountMinor()
-                || !original.terminalEvidenceId().equals(facts.paymentEvidenceId())
-                || !original.activeAttemptId().equals(facts.paymentAttemptId())
-                || !original.initiatedAt()
-                        .toInstant()
-                        .equals(facts.paymentInitiatedAt().toInstant())
-                || !original.orderId().equals(facts.refund().orderId())
-                || !original.payeeMerchantId().equals(facts.refund().payeeMerchantId())
-                || !proof.refundRequestId().equals(facts.refund().refundRequestId())
-                || proof.paymentRefundVersion() > facts.paymentRefundVersion()
-                || proof.cumulativePaymentRefundedMinor() > facts.refund().cumulativePaymentRefundedMinor()
-                || proof.paymentRefundVersion() == facts.paymentRefundVersion()
-                        && proof.cumulativePaymentRefundedMinor()
-                                != facts.refund().cumulativePaymentRefundedMinor()) {
+                || proof.cumulativePaymentRefundedMinor() != command.cumulativePaymentRefundedMinor()) {
             throw new CommonException(OUTCOME_CONFLICT);
         }
+        var payment = proof.payment();
+        var refund = new RefundOutcomeEventDTO(
+                proof.refundId(),
+                proof.refundRequestId(),
+                payment.paymentId(),
+                payment.orderId(),
+                payment.operationId(),
+                payment.payeeMerchantId(),
+                proof.amountMinor(),
+                payment.currency(),
+                RefundState.SUCCEEDED,
+                proof.refundVersion(),
+                proof.cumulativePaymentRefundedMinor(),
+                proof.refundEvidenceId(),
+                proof);
+        return new RefundSettlementFactsDTO(
+                refund,
+                payment.amountMinor(),
+                payment.paymentVersion(),
+                payment.terminalEvidenceId(),
+                payment.activeAttemptId(),
+                payment.initiatedAt(),
+                proof.paymentRefundVersion());
     }
 
     private String digest(LimitActor actor, LimitRefundRestoreCommand command) {

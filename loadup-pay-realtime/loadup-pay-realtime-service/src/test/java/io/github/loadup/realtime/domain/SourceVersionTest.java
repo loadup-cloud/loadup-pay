@@ -34,7 +34,7 @@ class SourceVersionTest {
         assertFalse(new SourceVersion("acquire", "AcquireOrder", "order", 4).newerThan(original));
         assertThrows(
                 DomainViolation.class,
-                () -> new SourceVersion("payment", "OrderRefundSummary", "order", 100).newerThan(original));
+                () -> new SourceVersion("acquire", "OrderRefundSummary", "order", 100).newerThan(original));
     }
 
     @Test
@@ -45,7 +45,7 @@ class SourceVersionTest {
                 "CNY",
                 40,
                 0,
-                new SourceVersion("payment", "OrderRefundSummary", "order", 2),
+                new SourceVersion("acquire", "OrderRefundSummary", "order", 2),
                 LocalDateTime.of(2026, 10, 21, 10, 0));
         assertEquals(40, summary.refundedMinor());
         assertEquals("merchant", summary.payeeMerchantId());

@@ -92,7 +92,6 @@ import io.github.loadup.payment.domain.model.PaymentChannelReceipt;
 import io.github.loadup.payment.domain.model.PaymentExecutionGate;
 import io.github.loadup.payment.domain.model.PaymentOrder;
 import io.github.loadup.payment.domain.model.PaymentRecoveryKey;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
@@ -475,7 +474,6 @@ class PaymentResultPersistenceIT {
                     attempts.find(submitted.id()).orElseThrow().attempt().state());
             assertEquals(1L, count("payment_close_evidence", fixture));
             assertEquals(0L, count("payment_channel_receipt", fixture));
-            assertEquals(0L, count("payment_refund_capacity", fixture));
             return true;
         });
         // The provider can now return ambiguous CLOSED/UNKNOWN. Recovery must consume the earlier
@@ -1004,12 +1002,6 @@ class PaymentResultPersistenceIT {
             var claim = results.attemptClaim(attempt.attempt().id()).orElseThrow();
             assertEquals(payment.terminalEvidenceId(), claim.receiptId());
             assertEquals(attempt.attempt().identity(), claim.identity());
-            var capacity = results.capacity(fixture.command().paymentId()).orElseThrow();
-            assertEquals(10000L, capacity.succeededAmount().getCent());
-            assertEquals(10000L, capacity.availableMinor());
-            assertEquals(0L, capacity.refundedMinor());
-            assertEquals(0L, capacity.reservedMinor());
-            assertEquals(0L, capacity.version());
             var orderKey = RowKey.of("payment_order", "id", fixture.command().paymentId());
             var rows = db.assertNow();
             rows.expect(orderKey, "state", "SUCCEEDED");
@@ -1022,7 +1014,6 @@ class PaymentResultPersistenceIT {
             Fixture fixture, long claims, long capacities, long receipts, long anomalies, long outbox) {
         transactions.readSnapshot(() -> {
             assertEquals(claims, count("channel_transaction_claim", fixture));
-            assertEquals(capacities, count("payment_refund_capacity", fixture));
             assertEquals(receipts, count("payment_channel_receipt", fixture));
             assertEquals(anomalies, count("payment_result_anomaly", fixture));
             assertEquals(
@@ -1229,12 +1220,6 @@ class PaymentResultPersistenceIT {
         public void insertClaim(ChannelTransactionClaim claim) {
             super.insertClaim(claim);
             faults.after(FailurePoint.AFTER_CLAIM);
-        }
-
-        @Override
-        public void insertCapacity(String id, PaymentRefundCapacity capacity) {
-            super.insertCapacity(id, capacity);
-            faults.after(FailurePoint.AFTER_CAPACITY);
         }
 
         @Override

@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.PAYMENT_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
@@ -72,8 +73,7 @@ public class PaymentChannelRequestFactory {
     public ChannelPaymentRequest createLocalAlipayH5(PreparedChannelPayment prepared) {
         if (prepared == null
                 || prepared.identity().channel() != PaymentBrand.ALIPAY
-                || prepared.method() != PaymentMethod.H5
-                || prepared.preparedInputRef() != null) {
+                || prepared.method() != PaymentMethod.H5) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         return create(prepared, true);
@@ -95,6 +95,10 @@ public class PaymentChannelRequestFactory {
                     ? PaymentExecutionBindings.observable(accepted, stored).requireActive()
                     : PaymentExecutionBindings.submissionRequest(accepted, stored);
             var attempt = stored.attempt();
+            // Direct Alipay WAP signs locally from the frozen trade; no warmed payer input is used.
+            if (localH5 && attempt.binding().accessMode() != AccessMode.DIRECT) {
+                throw new CommonException(INVALID_ARGUMENT);
+            }
             if (!attempt.identity().equals(prepared.identity())
                     || !attempt.amount().equals(prepared.amount())
                     || attempt.method() != prepared.method()

@@ -29,6 +29,7 @@ import io.github.loadup.contracts.event.FrozenEventTypes;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.app.converter.TradeProjectionConverter;
 import io.github.loadup.realtime.app.port.TradeProjectionCodec;
@@ -117,14 +118,14 @@ public class TradeProjectionService implements TradeProjectionFacade {
 
     @Override
     public ProjectionAckDTO applyRefund(EventEnvelope<RefundSnapshotEventDTO> event) {
-        var actor = actor(paymentService, "pay:realtime:projection:refund");
+        var actor = actor(acquireService, "pay:realtime:projection:refund");
         validate(() -> {
             event.data().requireEnvelope(event);
             return true;
         });
         var value = converter.toRefund(
                 event.data(),
-                new SourceVersion("payment", "RefundOrder", event.aggregateId(), event.aggregateVersion()),
+                new SourceVersion("acquire", "RefundOrder", event.aggregateId(), event.aggregateVersion()),
                 now());
         String hash = codec.hash(codec.encode(value));
         return consume(actor, event, hash, () -> projections.applyRefundIfNewer(value, hash));
@@ -132,7 +133,7 @@ public class TradeProjectionService implements TradeProjectionFacade {
 
     @Override
     public ProjectionAckDTO applyRefundSummary(EventEnvelope<OrderRefundSummaryEventDTO> event) {
-        var actor = actor(paymentService, "pay:realtime:projection:refund-summary");
+        var actor = actor(acquireService, "pay:realtime:projection:refund-summary");
         validate(() -> {
             event.data().requireEnvelope(event);
             if (!FrozenEventTypes.accepts(
@@ -145,10 +146,25 @@ public class TradeProjectionService implements TradeProjectionFacade {
         });
         var value = converter.toSummary(
                 event.data(),
-                new SourceVersion("payment", "OrderRefundSummary", event.aggregateId(), event.aggregateVersion()),
+                new SourceVersion("acquire", "OrderRefundSummary", event.aggregateId(), event.aggregateVersion()),
                 now());
         String hash = codec.hash(codec.encode(value));
         return consume(actor, event, hash, () -> projections.applyRefundSummaryIfNewer(value, hash));
+    }
+
+    @Override
+    public ProjectionAckDTO applyRefundRequest(EventEnvelope<RefundRequestSnapshotDTO> event) {
+        var actor = actor(acquireService, "pay:realtime:projection:refund-request");
+        validate(() -> {
+            event.data().requireEnvelope(event);
+            return true;
+        });
+        var value = converter.toRefundRequest(
+                event.data(),
+                new SourceVersion("acquire", "RefundRequest", event.aggregateId(), event.aggregateVersion()),
+                now());
+        String hash = codec.hash(codec.encode(value));
+        return consume(actor, event, hash, () -> projections.applyRefundRequestIfNewer(value, hash));
     }
 
     private ProjectionAckDTO consume(

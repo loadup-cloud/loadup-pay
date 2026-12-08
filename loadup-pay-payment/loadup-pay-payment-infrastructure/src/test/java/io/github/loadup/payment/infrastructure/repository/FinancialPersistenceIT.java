@@ -15,7 +15,6 @@
  */
 package io.github.loadup.payment.infrastructure.repository;
 
-import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.infrastructure.repository.FinancialPersistenceFixtures.AT;
 import static io.github.loadup.payment.infrastructure.repository.FinancialPersistenceFixtures.id;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +35,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.money.Money;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -66,46 +64,31 @@ import io.github.loadup.payment.app.service.PaymentInputPublication;
 import io.github.loadup.payment.app.service.PaymentInputService;
 import io.github.loadup.payment.app.service.PaymentSubmissionPreparation;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
-import io.github.loadup.payment.client.enums.RefundRequestState;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentInputGateway;
-import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.gateway.RiskConsultGateway;
 import io.github.loadup.payment.domain.model.EncryptedPaymentInput;
 import io.github.loadup.payment.domain.model.GateState;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.PaymentExecutionGate;
 import io.github.loadup.payment.domain.model.PaymentInputState;
-import io.github.loadup.payment.domain.model.PaymentRefundCapacity;
-import io.github.loadup.payment.domain.model.RefundCapacityReservation;
-import io.github.loadup.payment.domain.model.RefundOrder;
-import io.github.loadup.payment.domain.model.RefundRequest;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
-import io.github.loadup.payment.domain.model.StoredRefundChild;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
-import io.github.loadup.payment.domain.policy.FifoRefundPolicy;
 import io.github.loadup.payment.infrastructure.codec.ChannelBindingCodecImpl;
 import io.github.loadup.payment.infrastructure.codec.PaymentAcceptanceCodecImpl;
 import io.github.loadup.payment.infrastructure.converter.PaymentRecoveryStorageConverter;
 import io.github.loadup.payment.infrastructure.converter.PaymentResultStorageConverter;
-import io.github.loadup.payment.infrastructure.dataobject.PaymentRefundCapacityDO;
-import io.github.loadup.testify.fixture.FixtureSession;
-import io.github.loadup.testify.fixture.RowKey;
 import io.github.loadup.testify.starter.TestifyTest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -113,7 +96,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -126,7 +108,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
@@ -147,7 +128,6 @@ class FinancialPersistenceIT {
     private final ChannelBindingManagementGateway bindings;
     private final PaymentAcceptanceCodec codec;
     private final ChannelBindingCodec bindingCodec;
-    private final RefundGateway refunds;
     private final PaymentResultStorageConverter capacityConverter;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -165,7 +145,6 @@ class FinancialPersistenceIT {
             ChannelBindingManagementGateway bindings,
             PaymentAcceptanceCodec codec,
             ChannelBindingCodec bindingCodec,
-            RefundGateway refunds,
             PaymentResultStorageConverter capacityConverter,
             JdbcTemplate jdbc,
             JsonMapper json,
@@ -180,7 +159,6 @@ class FinancialPersistenceIT {
         this.bindings = bindings;
         this.codec = codec;
         this.bindingCodec = bindingCodec;
-        this.refunds = refunds;
         this.capacityConverter = capacityConverter;
         this.jdbc = jdbc;
         this.json = json;
@@ -373,77 +351,6 @@ class FinancialPersistenceIT {
         assertTrue(prepare(fixture).isPresent());
     }
 
-    @Test
-    void competingRefundPlansCannotReserveMoreThanTheRealSucceededCapacity(FixtureSession db) throws Exception {
-        var fixture = seedCapacity();
-        String firstId = id("refund-request");
-        String secondId = id("refund-request");
-        var ready = new CountDownLatch(2);
-        var start = new CountDownLatch(1);
-        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            Function<String, Callable<Boolean>> contender = request -> () -> {
-                ready.countDown();
-                await(start);
-                try {
-                    transactions.writeLocal(() -> {
-                        insertPlan(fixture, request, 7000L);
-                        return true;
-                    });
-                    return true;
-                } catch (CommonException exhausted) {
-                    assertEquals(INVALID_ARGUMENT, exhausted.getResultCode());
-                    return false;
-                }
-            };
-            var first = workers.submit(contender.apply(firstId));
-            var second = workers.submit(contender.apply(secondId));
-            await(ready);
-            start.countDown();
-            assertEquals(
-                    1L,
-                    Stream.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS))
-                            .filter(Boolean::booleanValue)
-                            .count());
-        } finally {
-            start.countDown();
-        }
-        transactions.readSnapshot(() -> {
-            var after = capacity(fixture);
-            assertEquals(7000L, after.reservedMinor());
-            assertEquals(3000L, after.availableMinor());
-            assertEquals(1L, after.version());
-            assertPlanCounts(fixture, 1L);
-            boolean firstExists = refunds.reference(firstId).isPresent();
-            boolean secondExists = refunds.reference(secondId).isPresent();
-            assertTrue(firstExists ^ secondExists);
-            var persisted = refunds.load(firstExists ? firstId : secondId);
-            assertEquals(7000L, persisted.request().amount().getCent());
-            assertEquals(RefundRequestState.INIT, persisted.request().state());
-            return true;
-        });
-        String paymentId = fixture.command().paymentId();
-        db.assertNow().expect(RowKey.of("payment_refund_capacity", "payment_id", paymentId), "payment_id", paymentId);
-    }
-
-    @Test
-    void refundHeaderPlanChildrenAndCapacityAllRollBackOnAFailureAfterInsertPlan() {
-        var fixture = seedCapacity();
-        String request = id("refund-request");
-        assertThrows(
-                IllegalStateException.class,
-                () -> transactions.writeLocal(() -> {
-                    insertPlan(fixture, request, 7000L);
-                    throw new IllegalStateException("Injected after request, child, plan and capacity writes");
-                }));
-        transactions.readSnapshot(() -> {
-            assertTrue(refunds.reference(request).isEmpty());
-            assertPlanCounts(fixture, 0L);
-            assertEquals(0L, capacity(fixture).reservedMinor());
-            assertEquals(0L, capacity(fixture).version());
-            return true;
-        });
-    }
-
     private FinancialPersistenceFixtures.Fixture seed() {
         var fixture = FinancialPersistenceFixtures.prepared(codec, bindingCodec);
         transactions.writeLocal(() -> {
@@ -471,124 +378,9 @@ class FinancialPersistenceIT {
         return fixture;
     }
 
-    private FinancialPersistenceFixtures.Fixture seedCapacity() {
-        var fixture = seed();
-        var capacity = new PaymentRefundCapacity(
-                fixture.command().paymentId(),
-                fixture.command().orderId(),
-                fixture.command().payeeMerchantId(),
-                AT.minusHours(1),
-                Money.ofMinor(10000L, "CNY"),
-                0L,
-                0L,
-                0L);
-        transactions.writeLocal(() -> {
-            assertEquals(
-                    1,
-                    jdbc.update(
-                            """
-                            INSERT INTO payment_refund_capacity (id, created_at, updated_at, deleted, payment_id,
-                                order_id, payee_merchant_id, succeeded_at, succeeded_minor, currency, refunded_minor, reserved_minor, row_version)
-                            VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, ?, 'CNY', 0, 0, 0)
-                            """,
-                            id("capacity"),
-                            AT,
-                            AT,
-                            capacity.paymentId(),
-                            capacity.orderId(),
-                            capacity.payeeMerchantId(),
-                            capacity.succeededAt(),
-                            capacity.succeededAmount().getCent()));
-            return true;
-        });
-        return fixture;
-    }
-
     private Optional<PaymentSubmissionTicket> prepare(FinancialPersistenceFixtures.Fixture fixture) {
         return preparation.prepare(
                 fixture.command().paymentId(), fixture.attempt().attempt().id());
-    }
-
-    private void insertPlan(FinancialPersistenceFixtures.Fixture fixture, String requestId, long minor) {
-        payments.lockParent(fixture.command().orderId()).orElseThrow();
-        var candidates = refunds.lockCapacities(fixture.command().orderId());
-        var items = new FifoRefundPolicy()
-                .plan(
-                        fixture.command().orderId(),
-                        fixture.command().payeeMerchantId(),
-                        Money.ofMinor(minor, "CNY"),
-                        true,
-                        candidates);
-        assertEquals(1, items.size());
-        var item = items.getFirst();
-        var before = candidates.getFirst();
-        var child = RefundOrder.init(
-                id("refund"),
-                requestId,
-                item.paymentId(),
-                item.amount(),
-                UUID.randomUUID().toString().replace("-", ""));
-        var storedChild = new StoredRefundChild(
-                child,
-                item.sequenceNo(),
-                fixture.attempt().attempt().identity(),
-                "synthetic-original-transaction",
-                before.succeededAt());
-        var request = RefundRequest.init(
-                requestId,
-                fixture.command().orderId(),
-                fixture.command().payeeMerchantId(),
-                requestId,
-                Money.ofMinor(minor, "CNY"),
-                List.of(child));
-        String payload = json.writeValueAsString(fixture.command().admittedTerms());
-        var stored = new StoredRefundRequest(
-                request,
-                "CUSTOMER_REQUEST",
-                codec.checksum(requestId),
-                "d".repeat(64),
-                fixture.command().admissionId(),
-                payload,
-                codec.checksum(payload),
-                AT,
-                List.of(storedChild));
-        refunds.insertPlan(
-                stored,
-                List.of(new RefundCapacityReservation(
-                        before, before.reserve(item.amount().getCent()))));
-    }
-
-    private PaymentRefundCapacity capacity(FinancialPersistenceFixtures.Fixture fixture) {
-        var row = jdbc.queryForObject(
-                """
-                SELECT id, payment_id, order_id, payee_merchant_id, succeeded_at, succeeded_minor,
-                       currency, refunded_minor, reserved_minor, row_version FROM payment_refund_capacity
-                WHERE payment_id = ? AND deleted = FALSE
-                """,
-                BeanPropertyRowMapper.newInstance(PaymentRefundCapacityDO.class),
-                fixture.command().paymentId());
-        return capacityConverter.toCapacity(row);
-    }
-
-    private void assertPlanCounts(FinancialPersistenceFixtures.Fixture fixture, long expected) {
-        assertEquals(
-                expected,
-                jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_request WHERE order_id = ?",
-                        Long.class,
-                        fixture.command().orderId()));
-        assertEquals(
-                expected,
-                jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_order WHERE payment_id = ? AND deleted = FALSE",
-                        Long.class,
-                        fixture.command().paymentId()));
-        assertEquals(
-                expected,
-                jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_allocation_plan WHERE payment_id = ?",
-                        Long.class,
-                        fixture.command().paymentId()));
     }
 
     static class RemotePorts {
@@ -678,7 +470,6 @@ class FinancialPersistenceIT {
         PaymentAttemptGatewayImpl.class,
         PaymentInputGatewayImpl.class,
         ChannelBindingGatewayImpl.class,
-        RefundGatewayImpl.class,
         PaymentAcceptanceCodecImpl.class,
         ChannelBindingCodecImpl.class,
         PaymentExecutionLocks.class,

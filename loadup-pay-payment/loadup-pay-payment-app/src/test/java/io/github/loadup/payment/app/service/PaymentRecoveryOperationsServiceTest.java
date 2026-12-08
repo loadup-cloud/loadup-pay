@@ -62,17 +62,17 @@ import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.client.query.PaymentFailedRecoveryQuery;
 import io.github.loadup.payment.client.query.PaymentRecoveryTaskQuery;
+import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryRetryGateway;
-import io.github.loadup.payment.domain.gateway.RefundGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
+import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.NoCollectionEvidence;
 import io.github.loadup.payment.domain.model.PaymentRecoveryCursor;
 import io.github.loadup.payment.domain.model.PaymentRecoveryRetryReceipt;
 import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
-import io.github.loadup.payment.domain.model.StoredRefundRequest;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
@@ -105,8 +105,7 @@ class PaymentRecoveryOperationsServiceTest {
     final PaymentAcceptanceGateway payments = mock(PaymentAcceptanceGateway.class);
     final PaymentExecutionLocks paymentLocks = mock(PaymentExecutionLocks.class);
     final PaymentRecoveryGateway paymentCursors = mock(PaymentRecoveryGateway.class);
-    final RefundExecutionLocks refundLocks = mock(RefundExecutionLocks.class);
-    final RefundGateway refunds = mock(RefundGateway.class);
+    final ChannelRefundExecutionGateway refunds = mock(ChannelRefundExecutionGateway.class);
     final RefundRecoveryGateway refundCursors = mock(RefundRecoveryGateway.class);
     final TaskTemplate tasks = mock(TaskTemplate.class);
     final FailedRecoveryTaskReader failedTasks = mock(FailedRecoveryTaskReader.class);
@@ -114,9 +113,9 @@ class PaymentRecoveryOperationsServiceTest {
     final AtomicReference<StoredPaymentAcceptance> accepted = new AtomicReference<>(AttemptFixtures.accepted(false));
     final AtomicReference<PaymentRecoveryCursor> cursor =
             new AtomicReference<>(PaymentRecoveryCursor.init("payment", NOW));
-    final AtomicReference<StoredRefundRequest> refund = new AtomicReference<>(RefundResultFixtures.initial());
+    final AtomicReference<ChannelRefundExecution> refund = new AtomicReference<>(RefundResultFixtures.initial());
     final AtomicReference<RefundRecoveryCursor> refundCursor = new AtomicReference<>(
-            RefundRecoveryCursor.init("refund", refund.get().plannedAt()));
+            RefundRecoveryCursor.init("refund", refund.get().createdAt()));
     final AtomicInteger receiptIds = new AtomicInteger();
     final Map<String, PaymentRecoveryRetryReceipt> ledger = new HashMap<>();
     final Map<String, TaskExecution> nativeTasks = new HashMap<>();
@@ -126,7 +125,6 @@ class PaymentRecoveryOperationsServiceTest {
             payments,
             paymentLocks,
             paymentCursors,
-            refundLocks,
             refunds,
             refundCursors,
             tasks,
@@ -150,16 +148,13 @@ class PaymentRecoveryOperationsServiceTest {
             assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
             return Optional.of(cursor.get());
         });
-        when(refundLocks.originalRequestId("refund")).thenReturn("request");
-        when(refundLocks.refund(any(), eq("refund")))
-                .thenAnswer(c -> refund.get().request().children().getFirst());
         when(refundCursors.find("refund")).thenAnswer(c -> Optional.of(refundCursor.get()));
-        when(refunds.load("request")).thenAnswer(c -> {
+        when(refunds.find("refund")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
-            return refund.get();
+            return Optional.of(refund.get());
         });
         when(paymentCursors.lock("payment")).thenAnswer(c -> Optional.of(cursor.get()));
-        when(refundLocks.request("request")).thenAnswer(c -> {
+        when(refunds.lock("refund")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             return refund.get();
         });
@@ -247,10 +242,10 @@ class PaymentRecoveryOperationsServiceTest {
         assertEquals("native-task", dto.nativeTaskId());
         assertEquals("FAILED", dto.nativeStatus());
         assertFalse(JsonUtil.toJson(dto).contains("private-wire-error"));
-        verifyNoInteractions(paymentLocks, refundLocks);
+        verifyNoInteractions(paymentLocks, refunds);
         verify(paymentCursors, never()).lock(anyString());
         verify(tasks, never()).retryFailed(anyString(), anyString(), anyString());
-        verifyNoInteractions(refundLocks, refundCursors, receipts);
+        verifyNoInteractions(refunds, refundCursors, receipts);
     }
 
     @Test
@@ -330,9 +325,9 @@ class PaymentRecoveryOperationsServiceTest {
         put(RefundRecoveryService.TYPE, "refund.0", NOW, TaskStatus.FAILED);
         assertTrue(service.detail(new PaymentRecoveryTaskQuery(PaymentRecoveryKind.REFUND_CHILD, "refund", 0L))
                 .retryable());
-        verify(refunds).load("request");
+        verify(refunds).find("refund");
         verify(refundCursors).find("refund");
-        verify(refundLocks, never()).request(anyString());
+        verify(refunds, never()).lock(anyString());
         verifyNoInteractions(paymentLocks);
         verify(refundCursors, never()).lock(anyString());
     }
@@ -370,7 +365,7 @@ class PaymentRecoveryOperationsServiceTest {
         assertEquals("order", ledger.values().iterator().next().orderId());
         assertEquals(kind.name(), ledger.values().iterator().next().kind());
         verify(tasks).retryFailed("native-task", "pay-ops", RETRY_REASON);
-        verifyNoInteractions(paymentLocks, refundLocks);
+        verifyNoInteractions(paymentLocks, refunds);
     }
 
     @Test
@@ -404,8 +399,8 @@ class PaymentRecoveryOperationsServiceTest {
         assertEquals("refund", result.subjectId());
         verify(tasks).retryFailed("native-refund-task", "pay-ops", RETRY_REASON);
         verifyNoInteractions(payments, paymentLocks, paymentCursors);
-        var sequence = inOrder(refundLocks, refundCursors, tasks);
-        sequence.verify(refundLocks).request("request");
+        var sequence = inOrder(refunds, refundCursors, tasks);
+        sequence.verify(refunds).lock("refund");
         sequence.verify(refundCursors).lock("refund");
         sequence.verify(tasks).find(RefundRecoveryService.TYPE, "refund.0");
     }

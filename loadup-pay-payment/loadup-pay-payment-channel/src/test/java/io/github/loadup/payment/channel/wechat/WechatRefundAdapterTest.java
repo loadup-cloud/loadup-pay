@@ -160,13 +160,13 @@ class WechatRefundAdapterTest {
                 Map.of(),
                 Map.of(
                         "revision-1",
-                        URI.create("https://payments.example/api/payment/channel-callbacks/wx-v1/refund")));
+                        URI.create("https://payments.example/api/acquire/channel-callbacks/wx-v1/refund")));
         var configured = new WechatRefundAdapter(client, json, CLOCK, properties);
         when(client.call(eq(direct.binding()), eq(WechatMethod.REFUND), eq(Map.of()), eq(Map.of()), anyString()))
                 .thenReturn(verified(WechatMethod.REFUND, 200, submitPayload("PROCESSING")));
         configured.submit(direct, refund);
         assertEquals(
-                "https://payments.example/api/payment/channel-callbacks/wx-v1/refund",
+                "https://payments.example/api/acquire/channel-callbacks/wx-v1/refund",
                 json.readValue(capturedBody(WechatMethod.REFUND), Map.class).get("notify_url"));
     }
 

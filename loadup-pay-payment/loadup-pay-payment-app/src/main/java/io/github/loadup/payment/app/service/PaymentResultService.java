@@ -275,18 +275,14 @@ public class PaymentResultService {
                     || !Objects.equals(accepted.terminalEvidenceId(), own.get().receiptId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            requireCapacity(accepted, observation.succeededAt());
             return receipt(accepted, id, observation, digest, payload, IGNORED, null);
         }
-        if (claimed.isPresent()
-                || own.isPresent()
-                || results.capacity(accepted.payment().id()).isPresent()) {
+        if (claimed.isPresent() || own.isPresent()) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         var updated = attempt.applyOutcome(outcome(observation, id), false);
         var succeeded = updates.withPayment(accepted, accepted.payment().applyAttempt(updated.attempt()), id);
         results.insertClaim(converter.toClaim(ids.generate(), observation, id));
-        results.insertCapacity(ids.generate(), converter.toCapacity(accepted, observation.succeededAt()));
         attempts.update(updated, attempt.rowVersion());
         results.completeSuccess(succeeded, accepted.payment().version(), observation.succeededAt());
         var applied = receipt(succeeded, id, observation, digest, payload, APPLIED, null);
@@ -342,17 +338,6 @@ public class PaymentResultService {
                 && claim.amount().equals(observation.amount())
                 && claim.channelTransactionNo().equals(observation.channelTransactionNo())
                 && claim.succeededAt().equals(observation.succeededAt());
-    }
-
-    private void requireCapacity(StoredPaymentAcceptance accepted, LocalDateTime succeededAt) {
-        var capacity =
-                results.capacity(accepted.payment().id()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        if (!capacity.orderId().equals(accepted.payment().orderId())
-                || !capacity.payeeMerchantId().equals(accepted.payment().payeeMerchantId())
-                || !capacity.succeededAmount().equals(accepted.payment().amount())
-                || !capacity.succeededAt().equals(succeededAt)) {
-            throw new CommonException(SNAPSHOT_INVALID);
-        }
     }
 
     private ChannelPaymentOutcome outcome(PaymentObservation observation, String evidenceId) {

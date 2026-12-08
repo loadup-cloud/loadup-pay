@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20260101000005__sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
--- SHA-256: 597eec1ee484c4b27ccaae129c3547fadc991adbcf06c25db21ec63fda6c4804
+-- SHA-256: b4cee9511148eb0e3f68a1f2fe83c0052e42ecba1704bb9e6e4315587abccb02
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE order_create_intent
@@ -386,27 +386,6 @@ CREATE UNIQUE INDEX uk_fee_adjust_trigger ON fee_adjustment (fee_id, trigger_key
 
 CREATE INDEX ix_fee_adjust_order ON fee_adjustment (order_id, created_at, id);
 
-CREATE TABLE fee_refund_receipt
-(
-    id                VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
-    created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
-    delivery_id       VARCHAR(64) COLLATE "C" NOT NULL,
-    business_event_id VARCHAR(64) COLLATE "C" NOT NULL,
-    order_id          VARCHAR(64) COLLATE "C" NOT NULL,
-    source_version    BIGINT                  NOT NULL,
-    applied_version   BIGINT                  NOT NULL,
-    request_digest    CHAR(64) COLLATE "C"    NOT NULL,
-    caller_service_id VARCHAR(64) COLLATE "C" NOT NULL,
-    accepted_at       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (deleted = FALSE AND source_version > 0 AND applied_version >= source_version)
-);
-
-CREATE UNIQUE INDEX uk_fee_refund_delivery ON fee_refund_receipt (delivery_id);
-
-CREATE INDEX ix_fee_refund_order ON fee_refund_receipt (order_id, applied_version);
-
 CREATE TABLE merchant_notification_delivery
 (
     id                    VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -454,32 +433,6 @@ CREATE INDEX ix_notification_order ON merchant_notification_delivery (order_id, 
 CREATE INDEX ix_notification_pending ON merchant_notification_delivery (state, next_attempt_at, id);
 
 CREATE INDEX ix_notification_merchant ON merchant_notification_delivery (payee_merchant_id, occurred_at, id);
-
-CREATE TABLE refund_notification_receipt
-(
-    id                VARCHAR(64) COLLATE "C" NOT NULL,
-    created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
-    delivery_id       VARCHAR(64) COLLATE "C" NOT NULL,
-    business_event_id VARCHAR(64) COLLATE "C" NOT NULL,
-    aggregate_id      VARCHAR(64) COLLATE "C" NOT NULL,
-    source_version    BIGINT                  NOT NULL,
-    order_id          VARCHAR(64) COLLATE "C" NOT NULL,
-    payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
-    request_digest    CHAR(64) COLLATE "C"    NOT NULL,
-    caller_service_id VARCHAR(64) COLLATE "C" NOT NULL,
-    merchant_event_id CHAR(64) COLLATE "C"    NOT NULL,
-    disposition       VARCHAR(24) COLLATE "C" NOT NULL,
-    accepted_at       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    PRIMARY KEY (id),
-    CHECK (source_version > 0),
-    CHECK (disposition IN ('ENQUEUED', 'DISABLED'))
-);
-
-CREATE UNIQUE INDEX uk_refund_notification_delivery ON refund_notification_receipt (delivery_id);
-
-CREATE INDEX ix_refund_notification_order ON refund_notification_receipt (order_id, accepted_at, id);
 
 CREATE TABLE merchant_notification_wake_receipt
 (
@@ -582,4 +535,74 @@ CREATE TABLE acquire_recovery_retry_receipt
 CREATE UNIQUE INDEX uk_acquire_recovery_retry ON acquire_recovery_retry_receipt (caller_scope_hash, request_key);
 
 CREATE INDEX ix_acquire_recovery_retry_order ON acquire_recovery_retry_receipt (order_id, accepted_at);
+
+CREATE TABLE payment_refund_capacity
+(
+    payment_id           VARCHAR(64) COLLATE "C" PRIMARY KEY,
+    order_id             VARCHAR(64) COLLATE "C" NOT NULL,
+    payment_amount_minor BIGINT NOT NULL CHECK (payment_amount_minor > 0),
+    paid_at              TIMESTAMP(6) NOT NULL,
+    payment_evidence     TEXT NOT NULL,
+    refunded_minor       BIGINT NOT NULL DEFAULT 0,
+    reserved_minor       BIGINT NOT NULL DEFAULT 0,
+    row_version          BIGINT NOT NULL DEFAULT 0,
+    FOREIGN KEY (order_id) REFERENCES acquire_order (id),
+    CHECK (refunded_minor >= 0 AND reserved_minor >= 0
+        AND refunded_minor <= payment_amount_minor AND reserved_minor <= payment_amount_minor - refunded_minor)
+);
+CREATE INDEX ix_acquire_refund_capacity_order
+    ON payment_refund_capacity (order_id, paid_at, payment_id);
+
+CREATE TABLE refund_request
+(
+    id                 VARCHAR(64) COLLATE "C" PRIMARY KEY,
+    order_id           VARCHAR(64) COLLATE "C" NOT NULL,
+    payee_merchant_id  VARCHAR(64) COLLATE "C" NOT NULL,
+    merchant_refund_no VARCHAR(64) COLLATE "C" NOT NULL,
+    amount_minor       BIGINT NOT NULL CHECK (amount_minor > 0),
+    currency           VARCHAR(3) COLLATE "C" NOT NULL CHECK (currency = 'CNY'),
+    reason_code        VARCHAR(64) COLLATE "C" NOT NULL,
+    applicant          VARCHAR(192) COLLATE "C" NOT NULL,
+    request_digest     VARCHAR(64) COLLATE "C" NOT NULL,
+    state              VARCHAR(24) COLLATE "C" NOT NULL
+        CHECK (state IN ('INIT','PROCESSING','SUCCEEDED','PARTIAL_SUCCEEDED','FAILED')),
+    succeeded_minor    BIGINT NOT NULL DEFAULT 0,
+    failed_minor       BIGINT NOT NULL DEFAULT 0,
+    unknown_count      INT NOT NULL DEFAULT 0 CHECK (unknown_count >= 0),
+    created_at         TIMESTAMP(6) NOT NULL,
+    row_version        BIGINT NOT NULL DEFAULT 0,
+    FOREIGN KEY (order_id) REFERENCES acquire_order (id),
+    CHECK (succeeded_minor >= 0 AND failed_minor >= 0
+        AND succeeded_minor <= amount_minor AND failed_minor <= amount_minor - succeeded_minor)
+);
+CREATE UNIQUE INDEX uk_acquire_refund_merchant_no ON refund_request (payee_merchant_id, merchant_refund_no);
+
+CREATE TABLE refund_allocation_plan
+(
+    id                 VARCHAR(64) COLLATE "C" PRIMARY KEY,
+    refund_request_id  VARCHAR(64) COLLATE "C" NOT NULL,
+    payment_id         VARCHAR(64) COLLATE "C" NOT NULL,
+    sequence_no        INT NOT NULL CHECK (sequence_no > 0),
+    amount_minor       BIGINT NOT NULL CHECK (amount_minor > 0),
+    state              VARCHAR(16) COLLATE "C" NOT NULL CHECK (state IN ('INIT','PROCESSING','UNKNOWN','SUCCEEDED','FAILED')),
+    created_at         TIMESTAMP(6) NOT NULL,
+    row_version        BIGINT NOT NULL DEFAULT 0,
+    execution_id       VARCHAR(64) COLLATE "C",
+    execution_version  BIGINT NOT NULL DEFAULT -1,
+    evidence_id        VARCHAR(64) COLLATE "C",
+    succeeded_at       TIMESTAMP(6),
+    FOREIGN KEY (refund_request_id) REFERENCES refund_request (id),
+    FOREIGN KEY (payment_id) REFERENCES payment_refund_capacity (payment_id)
+);
+CREATE UNIQUE INDEX uk_acquire_refund_plan_sequence ON refund_allocation_plan (refund_request_id, sequence_no);
+CREATE UNIQUE INDEX uk_acquire_refund_plan_execution ON refund_allocation_plan (execution_id);
+
+CREATE TABLE order_refund_summary
+(
+    order_id        VARCHAR(64) COLLATE "C" PRIMARY KEY,
+    refunded_minor  BIGINT NOT NULL DEFAULT 0 CHECK (refunded_minor >= 0),
+    reserved_minor  BIGINT NOT NULL DEFAULT 0 CHECK (reserved_minor >= 0),
+    row_version     BIGINT NOT NULL DEFAULT 0,
+    FOREIGN KEY (order_id) REFERENCES acquire_order (id)
+);
 -- END loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql

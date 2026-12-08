@@ -20,6 +20,7 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.facade.TradeProjectionFacade;
@@ -65,5 +66,12 @@ public class TradeProjectionController {
     public SuccessResponse<ProjectionAckDTO> refundSummary(
             @Valid @RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request) {
         return SuccessResponse.of(projection.applyRefundSummary(request));
+    }
+
+    @PostMapping(RealtimeHttpService.REFUND_REQUEST_PATH)
+    @Operation(summary = "Acquire refund request using verified caller identity")
+    public SuccessResponse<ProjectionAckDTO> refundRequest(
+            @Valid @RequestBody EventEnvelope<RefundRequestSnapshotDTO> request) {
+        return SuccessResponse.of(projection.applyRefundRequest(request));
     }
 }

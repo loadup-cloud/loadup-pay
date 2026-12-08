@@ -82,14 +82,7 @@ class RefundChannelCallbackServiceTest {
             "application/json", Map.of("wechatpay-signature", List.of("sig")), "{\"refund\":true}".getBytes());
 
     private PreparedChannelRefund target() {
-        var child = RefundResultFixtures.initial().allocations().getFirst();
-        return new PreparedChannelRefund(
-                child.original(),
-                child.refund().id(),
-                child.refund().channelRefundNo(),
-                child.refund().amount(),
-                Money.ofMinor(1000, "CNY"),
-                child.channelTransactionNo());
+        return RefundResultFixtures.initial().prepared();
     }
 
     private RefundObservation query() {
@@ -144,7 +137,7 @@ class RefundChannelCallbackServiceTest {
         when(facts.factsDigest(any())).thenReturn(FACTS_DIGEST);
         when(results.record(any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-            return new RefundResultApplication(RefundReceiptDisposition.APPLIED, "receipt", null);
+            return new RefundResultApplication(RefundReceiptDisposition.APPLIED, "receipt");
         });
         when(notifications.acknowledgement(any(), anyBoolean())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
@@ -332,7 +325,7 @@ class RefundChannelCallbackServiceTest {
     void resultConflictOrFailureReturnsNegativeAck() {
         setup();
         when(results.record(any()))
-                .thenReturn(new RefundResultApplication(RefundReceiptDisposition.CONFLICT, "conflict", null));
+                .thenReturn(new RefundResultApplication(RefundReceiptDisposition.CONFLICT, "conflict"));
         assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
         when(results.record(any())).thenThrow(new IllegalStateException("unavailable"));
         assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
