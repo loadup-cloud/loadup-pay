@@ -34,6 +34,22 @@ management:
 loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}
+  webmvc:
+    deployment-code:
+      # Protocol callers are framework clients that never send X-Tenant-Code.
+      excluded-paths:
+        - /actuator/health
+        - /actuator/health/**
+        - /actuator/info
+        - /actuator/prometheus
+        - /error
+        - /
+        - /index.html
+        - /favicon.ico
+        - /assets/**
+        - /static/**
+        - /oauth2/token
+        - /oauth2/jwks
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
   kms:
