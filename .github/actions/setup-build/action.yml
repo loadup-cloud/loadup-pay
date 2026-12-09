@@ -1,5 +1,14 @@
 name: Set up LoadUp Pay build
 description: Set up Temurin 25, the Maven dependency cache, and Maven Packages access.
+inputs:
+  cache-read-only:
+    description: Restore Maven dependencies without saving; only the owner of each cache key writes.
+    default: 'true'
+  cache-dependency-path:
+    description: Files defining the Maven cache key for this job.
+    default: |
+      **/pom.xml
+      .github/actions/setup-build/action.yml
 runs:
   using: composite
   steps:
@@ -14,11 +23,40 @@ runs:
         distribution: temurin
         java-version: '25'
         cache: maven
-        cache-dependency-path: '**/pom.xml'
+        cache-read-only: ${{ inputs.cache-read-only }}
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
         server-id: github
         server-username-env-var: MAVEN_USERNAME
         server-password-env-var: MAVEN_TOKEN
         mvn-repositories: github:https://maven.pkg.github.com/loadup-cloud/loadup-packages:true
+    - name: Use Google's mirror for Maven Central only
+      shell: bash
+      run: |
+        python3 - <<'PYTHON'
+        import xml.etree.ElementTree as ET
+        from pathlib import Path
+
+        path = Path.home() / ".m2" / "settings.xml"
+        tree = ET.parse(path)
+        root = tree.getroot()
+        ns = root.tag.removesuffix("settings")
+        if ns:
+            ET.register_namespace("", ns[1:-1])
+
+        mirror_id = "google-maven-central"
+        url = "https://maven-central.storage-download.googleapis.com/maven2/"
+        mirrors = root.find(ns + "mirrors")
+        if mirrors is None:
+            mirrors = ET.SubElement(root, ns + "mirrors")
+        for existing in mirrors.findall(ns + "mirror"):
+            if existing.findtext(ns + "id") == mirror_id or existing.findtext(ns + "mirrorOf") == "central":
+                raise SystemExit("Conflicting Maven Central mirror in generated settings")
+        mirror = ET.SubElement(mirrors, ns + "mirror")
+        for key, value in (("id", mirror_id), ("url", url), ("mirrorOf", "central")):
+            ET.SubElement(mirror, ns + key).text = value
+        tree.write(path, encoding="utf-8", xml_declaration=True)
+        print(f"Maven mirror: central -> {mirror_id} ({url}); github remains direct")
+        PYTHON
     - name: Clear cached Maven download failures
       shell: bash
       run: |
