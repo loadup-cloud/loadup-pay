@@ -1,5 +1,9 @@
 name: Set up LoadUp Pay build
 description: Set up Temurin 25, the Maven dependency cache, and Maven Packages access.
+inputs:
+  cache-read-only:
+    description: Restore Maven dependencies without saving; only full Verify should write.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -14,7 +18,10 @@ runs:
         distribution: temurin
         java-version: '25'
         cache: maven
-        cache-dependency-path: '**/pom.xml'
+        cache-read-only: ${{ inputs.cache-read-only }}
+        cache-dependency-path: |
+          **/pom.xml
+          .github/actions/setup-build/action.yml
         server-id: github
         server-username-env-var: MAVEN_USERNAME
         server-password-env-var: MAVEN_TOKEN

@@ -69,6 +69,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
+        with:
+          cache-read-only: 'false'
       - name: Compile, run unit and integration tests, and enforce dependency rules
         run: |
           docker info
