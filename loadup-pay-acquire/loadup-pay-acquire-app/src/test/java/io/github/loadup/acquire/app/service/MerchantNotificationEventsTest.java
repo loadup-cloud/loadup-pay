@@ -372,7 +372,7 @@ class MerchantNotificationEventsTest {
         assertEquals(receivedAt.plusSeconds(delivery.policy().retryWindowSeconds()), delivery.expiresAt());
         var body = json(delivery.body());
         var data = (Map<?, ?>) body.get("data");
-        assertEquals("payment", body.get("producer"));
+        assertEquals("acquire", body.get("producer"));
         assertEquals("RefundSucceeded", body.get("eventType"));
         assertEquals("refund", body.get("aggregateId"));
         assertEquals("request", data.get("refundRequestId"));
@@ -431,7 +431,7 @@ class MerchantNotificationEventsTest {
         return new EventEnvelope<>(
                 "internal-delivery",
                 "internal-business",
-                "payment",
+                "acquire",
                 RefundMerchantEventDTO.TYPE,
                 1,
                 data.aggregateId(),
