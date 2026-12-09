@@ -1,7 +1,12 @@
-# Local OrbStack deployment; TLS material is stored only in the Kubernetes Secret.
-hostname: pay.loadup.local
+# OrbStack issues the browser certificates. Envoy also uses TLS on its upstream hop.
+hostname: cashier.k8s.orb.local
 tlsSecret:
-  name: loadup-pay-local-tls
+  name: loadup-pay-native-upstream-tls
   namespace: ""
+admin:
+  hostname: admin.k8s.orb.local
+  tlsSecretName: loadup-pay-native-upstream-tls
+  allowedCIDRs:
+    - 192.168.194.1/32
 proxy:
   replicas: 2

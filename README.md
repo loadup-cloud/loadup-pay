@@ -11,12 +11,12 @@ Payment 的内部渠道适配器提供。项目采用 Java 25、Spring Boot 4.1.
 | [merchantcenter](loadup-pay-merchantcenter/README.md) | 商户主档、资格、关系与授权核心 |
 | [productcenter](loadup-pay-productcenter/README.md) | 产品、合约、下单准入、规则发布核心 |
 | [notificationcenter](loadup-pay-notificationcenter/README.md) | 通用通知中心；当前组装站内信，可靠渠道投递按设计分阶段实施 |
-| [admin](loadup-pay-admin/README.md) | UPMS 登录、RBAC、审计及商户/产品/OAuth 客户端管理 BFF |
+| [admin](loadup-pay-admin/README.md) | UPMS 登录、RBAC、审计、商户/产品/OAuth 客户端管理及交易查询代理 |
 | [oauth2-server](loadup-pay-oauth2-server/README.md) | 机器/商户应用凭证和令牌签发 |
-| [acquire](loadup-pay-acquire/README.md) | 订单、Checkout/DirectPay、多笔付款占用与通知 |
-| [payment](loadup-pay-payment/README.md) | 付款、退款、渠道绑定、回调及未知结果恢复 |
-| [limitcenter](loadup-pay-limitcenter/README.md) | 限额预占、执行门禁、确认与释放 |
-| [realtime](loadup-pay-realtime/README.md) | 商户查询投影和重放 |
+| [acquire](loadup-pay-acquire/README.md) | 交易入口、订单、Checkout/DirectPay、退款业务主单、可退余额与商户通知 |
+| [payment](loadup-pay-payment/README.md) | 内部付款与渠道退款执行、渠道绑定、验签、查证及结果回传 |
+| [limitcenter](loadup-pay-limitcenter/README.md) | 限额预占、执行门禁、确认、释放及退款额度恢复 |
+| [realtime](loadup-pay-realtime/README.md) | 商户和管理端的交易查询、投影与重放 |
 | [contracts](loadup-pay-contracts/README.md) | 商业合约引用、共享支付值类型和跨服务事件 |
 | [bom](loadup-pay-bom/README.md) | Pay 及配套 Framework、Modules 的依赖版本 |
 
@@ -27,6 +27,8 @@ Payment 基础设施通过一个内部 JAR 调用支付宝和微信。JAR 内按
 通知体系设计及实施状态见 [Notification Center](loadup-pay-notificationcenter/ARCHITECTURE.md)。
 
 架构、HTTP 与数据库约束见 [ARCHITECTURE](ARCHITECTURE.md)，脚本用法见 [scripts](scripts/README.md)，监控部署见 [deploy](deploy/README.md)。
+
+支付宝沙箱 ¥1.00 下单、付款、异步回调和全额退款的验证结果见 [沙箱验收记录](design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)。
 
 后续工作及验收按 [Roadmap](ROADMAP.md) 执行：K8s Service DNS、HTTP Service Clients、版本化配置及 Gateway API / Envoy Gateway 为目标默认；当前实现与迁移验收状态分别记录。
 

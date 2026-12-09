@@ -12,14 +12,14 @@
 
 | 应用 | 权威事实与职责 |
 |---|---|
-| admin | 自有 UPMS 账号、权限与审计；商户/产品管理及 OAuth 客户端管理 BFF |
+| admin | 自有 UPMS 账号、权限与审计；商户/产品和 OAuth 客户端管理；通过 Realtime 查询交易 |
 | oauth2-server | 机器/商户客户端注册、授权及 client_credentials 令牌签发 |
 | merchantcenter | 商户主档、资格、关系和授权 |
 | productcenter | 产品目录、商业合约、条款快照、准入与额度准备 |
-| acquire | 收单订单、付款金额占用、订单终态、商户通知 |
+| acquire | 收单订单、付款金额占用、订单终态、退款主单与分配、可退余额、费用和商户通知 |
 | payment | 付款、attempt、渠道退款执行、渠道绑定及证据 |
 | limitcenter | 周期限额、预占、执行凭证、消耗、释放及退款恢复 |
-| realtime | 订单/付款/退款投影与来源版本 |
+| realtime | 订单、付款、退款主单、退款分配与退款汇总投影，为商户及管理端提供查询 |
 | notificationcenter | 站内信受理与收件箱；Gotone 渠道投递装配 |
 
 merchantmng/productmng 已合并进 admin，不再作为独立部署单元。admin 不直接访问两个 center 或 OAuth server 的数据库。

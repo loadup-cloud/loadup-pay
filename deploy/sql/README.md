@@ -10,3 +10,7 @@
 python3 scripts/export_deploy_sql.py
 python3 scripts/export_deploy_sql.py --check
 ```
+
+## 沙箱基础数据
+
+Flyway 初始化完成后，可恢复支付宝沙箱的商户、合约、额度策略、渠道路由和 Admin 登录。 [清库初始化](sandbox/README.md)

@@ -4,6 +4,11 @@ tlsSecret:
   name: ""
   # Empty means the Gateway namespace. A different namespace creates a narrow ReferenceGrant there.
   namespace: ""
+admin:
+  # Optional private management listener. Its certificate Secret is in loadup-pay.
+  hostname: ""
+  tlsSecretName: ""
+  allowedCIDRs: []
 proxy:
   replicas: 2
 # Per route and per Envoy replica, not a global quota or a proven downstream capacity.

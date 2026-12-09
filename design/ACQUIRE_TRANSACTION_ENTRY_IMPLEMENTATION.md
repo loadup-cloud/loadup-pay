@@ -149,7 +149,7 @@ Realtime 可按 `refundRequestId` 或 `merchantRefundNo` 查询主单，退款�
 
 ## 8. 支付宝沙箱验收记录
 
-2026-12-08（Asia/Shanghai）。在 OrbStack 的独立 PostgreSQL 数据库与当前代码镜像上验证。Acquire、Payment 和 Realtime 的初始化 SQL 在 PostgreSQL 空 schema 执行通过，部署 SQL 通过生成一致性检查。当时的双库（PostgreSQL/MySQL）脚本与 18 份导出记录已随 Pay 固定 PostgreSQL 失效。153 个定向单元测试通过。
+2026-12-08（Asia/Shanghai）。业务链路使用当日镜像和 OrbStack 的独立 PostgreSQL 数据库验收，153 个定向单元测试通过。当日版本的 Acquire、Payment 和 Realtime 初始化 SQL 在 PostgreSQL 空 schema 执行通过，部署 SQL 通过生成一致性检查。Pay 现行部署使用 PostgreSQL。 [数据库配置](../README.md#本地数据库配置)
 
 | 项目 | 结果 |
 | --- | --- |

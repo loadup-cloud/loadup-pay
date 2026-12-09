@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import subprocess
 import sys
 from zipfile import BadZipFile, ZipFile
@@ -29,6 +30,19 @@ def executable_jar(path) -> bool:
         return False
 
 
+def build_admin_ui() -> Path:
+    frontend = Path(os.environ.get("ADMIN_FRONTEND_DIR", common.PAY_ROOT.parent / "loadup-admin")).resolve()
+    if not (frontend / "pnpm-lock.yaml").is_file():
+        common.fail(f"Admin frontend checkout is missing: {frontend}. Set ADMIN_FRONTEND_DIR.")
+    common.require_command("pnpm")
+    common.run(["pnpm", "install", "--frozen-lockfile"], cwd=frontend)
+    common.run(["pnpm", "run", "build"], cwd=frontend)
+    dist = frontend / "dist"
+    if not (dist / "index.html").is_file():
+        common.fail(f"Admin frontend build did not produce {dist / 'index.html'}.")
+    return dist
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if args and args[0] in {"--help", "-h"}:
@@ -47,6 +61,7 @@ def main(argv=None):
         if image_exists(image):
             common.fail(f"Image tag already exists: {image}. Choose a new tag or deploy with SKIP_BUILD=1.")
     projects = ",".join(common.bootstrap_project(app) for app in apps)
+    admin_resources = [f"-Dadmin.ui.dist={build_admin_ui()}"] if "admin" in apps else []
     common.run(
         [
             "mvnd",
@@ -59,6 +74,7 @@ def main(argv=None):
             "-Dmaven.test.skip=true",
             "-Dspotless.skip=true",
             "-Dspotbugs.skip=true",
+            *admin_resources,
             *args,
         ],
         cwd=common.PAY_ROOT,
@@ -70,6 +86,10 @@ def main(argv=None):
         jars = [jar for jar in sorted(target.glob(f"{artifact}-*.jar")) if executable_jar(jar)]
         if len(jars) != 1:
             common.fail(f"Expected one executable JAR for {app}; found {len(jars)}.")
+        if app == "admin":
+            with ZipFile(jars[0]) as archive:
+                if "BOOT-INF/classes/static/index.html" not in archive.namelist():
+                    common.fail("Admin executable JAR is missing the frontend index.html.")
         os.chmod(jars[0], 0o644)
         image = f"{common.image_prefix()}/{app}:{os.environ['IMAGE_TAG']}"
         common.run(

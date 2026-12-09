@@ -90,6 +90,11 @@ loadup:
         - /favicon.ico
         - /assets/**
         - /static/**
+        - /checkout
+        - /checkout.js
+        - /checkout-core.mjs
+        - /checkout-bridge.mjs
+        - /checkout.css
         - /api/acquire/channel-callbacks/**
     request-body:
       path-prefix: /api/internal/

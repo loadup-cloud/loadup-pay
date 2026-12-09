@@ -1,6 +1,9 @@
 {{- if ne .Release.Namespace "loadup-pay" }}
 {{- fail "The Pay gateway and application policies require namespace loadup-pay" }}
 {{- end }}
+{{- if and .Values.admin.hostname (eq .Values.admin.hostname .Values.hostname) }}
+{{- fail "The Admin hostname must differ from the Pay hostname" }}
+{{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -42,6 +45,19 @@ spec:
             {{- end }}
       allowedRoutes:
         namespaces: { from: Same }
+    {{- if .Values.admin.hostname }}
+    - name: admin-https
+      hostname: {{ .Values.admin.hostname | quote }}
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: {{ required "admin.tlsSecretName is required when admin.hostname is set" .Values.admin.tlsSecretName | quote }}
+      allowedRoutes:
+        namespaces: { from: Same }
+    {{- end }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy

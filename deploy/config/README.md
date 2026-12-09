@@ -47,7 +47,7 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 
 realtime 交易查询要求商户身份，因此不用 `admin.default.realtime`，而是预置商户应用注册 `trade-query.default.realtime`：`pay.service.principal-type=MERCHANT_APP`、`pay.service.merchant-id` 等于 Admin 的 `REALTIME_MERCHANT_ID`、scope 为 `pay:realtime:trade:read`。Admin 的 `registrations.realtime.service-id` 固定为 `trade-query`。
 
-Admin 不直连 realtime，而是以 `PAY_GATEWAY_BASE_URL`（默认 `https://pay.loadup.local`）经 Gateway 的 `/api/realtime/trades` 调用。dev 网关使用自签名证书：将网关 `tls.crt` 保存为 `deploy/config/dev/admin/gateway-ca.crt`，`configmap.py create admin` 会把它放入 `admin-files` Secret，`SPRING_APPLICATION_JSON` 中的 `loadup-gateway` trust bundle 引用该文件；集群 DNS 需把 `pay.loadup.local` 指向网关地址。test/prod 使用公共证书和环境 DNS，不需要该文件。
+Admin 不直连 realtime，而是以 `PAY_GATEWAY_BASE_URL`（默认 `https://cashier.k8s.orb.local`）经 Gateway 的 `/api/realtime/trades` 调用。OrbStack 的 dev 配置使用 `https://cashier.k8s.orb.local`。将收银台的网关证书保存为 `deploy/config/dev/admin/gateway-ca.crt`，`configmap.py create admin` 会把它放入 `admin-files` Secret，`SPRING_APPLICATION_JSON` 的 `loadup-gateway` trust bundle 从该文件读取证书。集群 DNS 需把收银台域名指向网关地址。test/prod 使用公共证书和环境 DNS，不需要该文件。
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 

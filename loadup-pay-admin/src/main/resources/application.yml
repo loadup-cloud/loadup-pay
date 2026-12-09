@@ -54,6 +54,34 @@ loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}
   webmvc:
+    deployment-code:
+      excluded-paths:
+        - /actuator/health
+        - /actuator/health/**
+        - /actuator/info
+        - /actuator/prometheus
+        - /error
+        - /
+        - /index.html
+        - /favicon.ico
+        - /assets/**
+        - /static/**
+        - /admin-config.json
+        - /auth/**
+        - /account/**
+        - /forms/**
+        - /workbench
+        - /trades
+        - /users
+        - /roles
+        - /departments
+        - /permissions
+        - /audit
+        - /dictionaries
+        - /notifications
+        - /approval
+        - /files
+        - /transfer
     request-body:
       path-prefix: /api/
       max-size: 1MB
@@ -133,7 +161,7 @@ loadup.http.clients.oauth-management:
   max-response-bytes: 65536
 # Operator trade queries enter through the Gateway like any other caller.
 loadup.http.clients.realtime:
-  base-url: ${PAY_GATEWAY_BASE_URL:https://pay.loadup.local}
+  base-url: ${PAY_GATEWAY_BASE_URL:https://cashier.k8s.orb.local}
   internal-service: true
   allow-private-addresses: true
   max-request-bytes: 65536

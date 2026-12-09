@@ -1,0 +1,86 @@
+{{- if .Values.admin.hostname }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: loadup-pay-admin-console
+  namespace: loadup-pay
+spec:
+  parentRefs:
+    - name: loadup-pay
+      sectionName: admin-https
+  hostnames: [{{ .Values.admin.hostname | quote }}]
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /api }
+      backendRefs:
+        - name: admin
+          port: 8080
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-envoy-retry-on
+              - x-envoy-retry-grpc-on
+              - x-envoy-max-retries
+              - x-envoy-hedge-on-per-try-timeout
+              - x-envoy-upstream-rq-timeout-ms
+              - x-envoy-upstream-rq-per-try-timeout-ms
+              - x-envoy-upstream-rq-per-try-idle-timeout-ms
+              - x-envoy-expected-rq-timeout-ms
+      timeouts:
+        request: 30s
+        backendRequest: 30s
+    - matches:
+        {{- range list "/" "/index.html" "/admin-config.json" "/workbench" "/trades" "/users" "/roles" "/departments" "/permissions" "/audit" "/dictionaries" "/notifications" "/approval" "/files" "/transfer" }}
+        - path: { type: Exact, value: {{ . | quote }} }
+          method: GET
+        {{- end }}
+        {{- range list "/assets" "/auth" "/account" "/forms" }}
+        - path: { type: PathPrefix, value: {{ . | quote }} }
+          method: GET
+        {{- end }}
+      backendRefs:
+        - name: admin
+          port: 8080
+      timeouts:
+        request: 10s
+        backendRequest: 10s
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: loadup-pay-admin-console
+  namespace: loadup-pay
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loadup-pay-admin-console
+  requestBuffer:
+    limit: 1Mi
+  rateLimit:
+    local:
+      rules:
+        - limit:
+            requests: {{ .Values.requestsPerSecond }}
+            unit: Second
+{{- with .Values.admin.allowedCIDRs }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loadup-pay-admin-console
+  namespace: loadup-pay
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loadup-pay-admin-console
+  authorization:
+    defaultAction: Deny
+    rules:
+      - action: Allow
+        principal:
+          clientCIDRs: {{ . | toJson }}
+{{- end }}
+{{- end }}

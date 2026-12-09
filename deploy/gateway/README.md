@@ -1,4 +1,4 @@
-> 管理入口 `/api/auth/login`、`/api/trades/**`、`/api/merchantmng/**`、`/api/productmng/**` 和 `/api/oauth/clients/**` 路由至 Admin；商户交易投影 `/api/realtime/trades` 路由至 realtime。Admin 的操作员交易查询同样经本网关调用 realtime，不直连服务。OAuth server 管理 API 通过集群内部访问。
+> 配置独立管理域名后，Admin 页面和管理 API 使用管理域名。商户交易投影 `/api/realtime/trades` 继续由 Pay 域名路由至 Realtime，Admin 的操作员查询也使用该链路。
 
 # Gateway API + Envoy Gateway
 
@@ -65,6 +65,26 @@ Gateway/Route 位于 loadup-pay，代理采用默认 envoy-gateway-system namesp
 TLS Secret 默认同 namespace，无需 ReferenceGrant。指定 tlsSecret.namespace 时，仅跨 namespace 场景创建该 namespace 中的 ReferenceGrant，
 授权来自 loadup-pay 的 Gateway 读取指定 Secret 名称；目标 namespace 和证书由平台先准备。原生 Grant 不支持限定来源 Gateway 名称，因此写 Gateway 的权限必须受控。
 没有跨 namespace 后端 Service 引用，也没有宽泛的 Secret 授权。
+
+## OrbStack 本地域名
+
+管理端使用 `https://admin.k8s.orb.local/trades`，收银台使用 `https://cashier.k8s.orb.local/checkout`。OrbStack 解析原生域名并为浏览器连接签发 HTTPS 证书。管理端和收银台通过各自的虚拟主机路由。 [OrbStack Kubernetes 网络](https://docs.orbstack.dev/kubernetes/#loadbalancer-ingress)
+
+OrbStack 的 HTTPS 代理通过 443 转发到 Envoy。Envoy 使用 `loadup-pay-native-upstream-tls` 加密这段连接，证书 SAN 包含两个域名。这个证书只用于 Kubernetes 部署和 Admin 的出站信任。浏览器使用 OrbStack 签发的证书，本机系统已信任 OrbStack 开发 CA 时即可访问。
+
+```sh
+kubectl --context orbstack -n loadup-pay create secret tls loadup-pay-native-upstream-tls \
+  --cert=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.crt \
+  --key=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.key
+
+helm --kube-context orbstack -n loadup-pay upgrade loadup-pay-gateway ./deploy/gateway \
+  -f deploy/gateway/values-local.yaml
+
+curl --noproxy '*' https://admin.k8s.orb.local/trades
+curl --noproxy '*' https://cashier.k8s.orb.local/checkout
+```
+
+集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 设置 `PAY_GATEWAY_BASE_URL=https://cashier.k8s.orb.local`，并在 `loadup-gateway` trust bundle 引用 Envoy 证书。Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../CONFIGURATION.md#退款与渠道回调授权)
 
 ## 历史本地部署结果（2026-11-03）
 
