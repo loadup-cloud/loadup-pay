@@ -1,0 +1,14 @@
+# Local kube-state-metrics: single replica, limited to the namespaces that are
+# actually inspected while debugging.
+fullnameOverride: kube-state-metrics
+replicas: 1
+
+# Only watch the business namespace and kube-system; avoid cluster-wide state.
+namespaces: "loadup-pay,kube-system"
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 192Mi

@@ -48,8 +48,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -124,8 +122,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -196,8 +192,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -268,8 +262,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -340,8 +332,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -412,8 +402,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:
@@ -554,8 +542,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           volumeMounts:
             - name: signing-keys
               mountPath: /var/run/loadup/secrets
@@ -634,8 +620,6 @@ spec:
           env:
             - name: METRICS_ENABLED
               value: "true"
-            - name: OTLP_TRACING_ENDPOINT
-              value: "http://cluster.local/v1/traces"
           lifecycle:
             preStop:
               exec:

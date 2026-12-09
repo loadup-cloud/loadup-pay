@@ -1,0 +1,249 @@
+// Grafana Alloy local collector.
+//
+// One DaemonSet collects all three signals for local debugging:
+//   metrics -> Prometheus (remote_write)
+//   logs    -> Loki
+//   traces  -> Tempo
+//
+// Scope is deliberately reduced to the business namespace `loadup-pay` plus the
+// `kube-system` core endpoints (kubelet, cAdvisor, kube-state-metrics). No
+// cluster-wide pod scraping and no cluster-wide container metrics.
+
+logging {
+  level = "info"
+}
+
+// ---------------------------------------------------------------------------
+// Metrics: application pods in loadup-pay (annotation driven)
+// ---------------------------------------------------------------------------
+discovery.kubernetes "app_pods" {
+  role = "pod"
+  namespaces {
+    names = ["loadup-pay"]
+  }
+}
+
+discovery.relabel "app_pods" {
+  targets = discovery.kubernetes.app_pods.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_phase"]
+    regex         = "Running"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_port_name"]
+    regex         = "http"
+    action        = "keep"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_port", "__meta_kubernetes_pod_ip"]
+    regex         = "(.+);(.+)"
+    target_label  = "__address__"
+    replacement   = "$2:$1"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_path"]
+    regex         = "(.+)"
+    target_label  = "__metrics_path__"
+    replacement   = "$1"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "application"
+  }
+}
+
+prometheus.scrape "app_pods" {
+  targets         = discovery.relabel.app_pods.output
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+  job_name        = "loadup-pay"
+  scrape_interval = "15s"
+  scrape_timeout  = "10s"
+}
+
+// ---------------------------------------------------------------------------
+// Metrics: kube-system core endpoints (one target per node)
+// ---------------------------------------------------------------------------
+discovery.kubernetes "nodes" {
+  role = "node"
+}
+
+discovery.relabel "kubelet_nodes" {
+  targets = discovery.kubernetes.nodes.targets
+
+  rule {
+    source_labels = ["__meta_kubernetes_node_address_InternalIP"]
+    regex         = "(.+)"
+    target_label  = "__address__"
+    replacement   = "$1:10250"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_node_name"]
+    target_label  = "node"
+  }
+}
+
+prometheus.scrape "kubelet" {
+  targets           = discovery.relabel.kubelet_nodes.output
+  forward_to        = [prometheus.remote_write.prometheus.receiver]
+  job_name          = "kubelet"
+  metrics_path      = "/metrics"
+  scheme            = "https"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  scrape_interval   = "30s"
+  scrape_timeout    = "15s"
+
+  // kubelet serving certificates are self-signed in the local cluster.
+  tls_config {
+    insecure_skip_verify = true
+  }
+}
+
+prometheus.scrape "cadvisor" {
+  targets           = discovery.relabel.kubelet_nodes.output
+  forward_to        = [prometheus.relabel.cadvisor_scope.receiver]
+  job_name          = "cadvisor"
+  metrics_path      = "/metrics/cadvisor"
+  scheme            = "https"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  scrape_interval   = "30s"
+  scrape_timeout    = "15s"
+
+  tls_config {
+    insecure_skip_verify = true
+  }
+}
+
+// Drop container metrics outside the business and kube-system namespaces so a
+// local cluster does not ingest every namespace's container series. The empty
+// alternative also keeps series without a namespace label (target health and
+// machine-level metrics); OrbStack's kubelet currently returns only machine_*
+// from /metrics/cadvisor, while runtimes with container metrics get filtered.
+prometheus.relabel "cadvisor_scope" {
+  forward_to = [prometheus.remote_write.prometheus.receiver]
+
+  rule {
+    source_labels = ["namespace"]
+    regex         = "loadup-pay|kube-system|"
+    action        = "keep"
+  }
+}
+
+// kube-state-metrics is already limited to loadup-pay and kube-system through
+// its --namespaces flag; scrape its service directly.
+prometheus.scrape "kube_state_metrics" {
+  targets         = [{"__address__" = "kube-state-metrics.observability.svc.cluster.local:8080"}]
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+  job_name        = "kube-state-metrics"
+  metrics_path    = "/metrics"
+  scrape_interval = "30s"
+  scrape_timeout  = "15s"
+}
+
+prometheus.scrape "prometheus" {
+  targets         = [{"__address__" = "prometheus-server.observability.svc.cluster.local:80"}]
+  forward_to      = [prometheus.remote_write.prometheus.receiver]
+  job_name        = "prometheus"
+  metrics_path    = "/metrics"
+  scrape_interval = "30s"
+}
+
+prometheus.remote_write "prometheus" {
+  endpoint {
+    url = "http://prometheus-server.observability.svc.cluster.local/api/v1/write"
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Logs: pod logs from loadup-pay and kube-system only
+// ---------------------------------------------------------------------------
+local.file_match "pod_logs" {
+  path_targets = [{
+    __path__ = "/var/log/pods/*/*/*.log",
+  }]
+}
+
+discovery.relabel "pod_logs_scope" {
+  targets = local.file_match.pod_logs.targets
+
+  rule {
+    source_labels = ["__path__"]
+    regex         = `/var/log/pods/(loadup-pay|kube-system)_[^/]+/[^/]+/[0-9]+\.log`
+    action        = "keep"
+  }
+}
+
+loki.source.file "pod_logs" {
+  targets    = discovery.relabel.pod_logs_scope.output
+  forward_to = [loki.process.pod_logs.receiver]
+}
+
+loki.process "pod_logs" {
+  forward_to = [loki.write.loki.receiver]
+
+  // /var/log/pods/<namespace>_<pod>_<uid>/<container>/<restart>.log
+  stage.regex {
+    source     = "filename"
+    expression = `.*/var/log/pods/(?P<namespace>[^_]+)_(?P<pod>[^_]+)_(?P<uid>[^/]+)/(?P<container>[^/]+)/(?P<restart>[0-9]+)\.log`
+  }
+
+  stage.labels {
+    values = {
+      namespace = "",
+      pod       = "",
+      container = "",
+    }
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push"
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Traces: OTLP in, Tempo out
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo.observability.svc.cluster.local:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}

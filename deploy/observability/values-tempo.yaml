@@ -1,0 +1,39 @@
+# Local Tempo: monolithic single-binary deployment, one replica, emptyDir.
+fullnameOverride: tempo
+replicas: 1
+
+tempo:
+  storage:
+    trace:
+      backend: local
+      local:
+        path: /var/tempo/traces
+      wal:
+        path: /var/tempo/wal
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+  metricsGenerator:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # Back the trace/WAL directories with an explicit emptyDir instead of the
+  # container writable layer.
+  extraVolumeMounts:
+    - name: tempo-data
+      mountPath: /var/tempo
+
+persistence:
+  enabled: false
+
+extraVolumes:
+  - name: tempo-data
+    emptyDir: {}

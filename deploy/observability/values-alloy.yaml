@@ -1,0 +1,45 @@
+# Grafana Alloy: single DaemonSet collector for local debugging.
+#
+# The River config is injected at install time so the collector logic stays in
+# alloy.alloy instead of being embedded in YAML:
+#   --set-file alloy.configMap.content=deploy/observability/alloy.alloy
+fullnameOverride: alloy
+
+alloy:
+  stabilityLevel: generally-available
+  mounts:
+    # Mount host /var/log so loki.source.file can tail /var/log/pods.
+    varlog: true
+    # Pod log files are symlinks into /var/lib/docker/containers; mount that
+    # directory too so the symlinks resolve inside the collector.
+    dockercontainers: true
+    extra:
+      # Keep the Alloy positions/WAL across container restarts inside the pod.
+      - name: alloy-data
+        mountPath: /tmp/alloy
+  extraPorts:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+      protocol: TCP
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+controller:
+  type: daemonset
+  # loadup-pay ingress NetworkPolicies only admit observability pods carrying
+  # this label on TCP 8080, so the collector itself must be labeled.
+  podLabels:
+    loadup.io/metrics-scraper: "true"
+  volumes:
+    extra:
+      - name: alloy-data
+        emptyDir: {}

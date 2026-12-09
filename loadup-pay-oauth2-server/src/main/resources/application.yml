@@ -33,6 +33,10 @@ management:
       group:
         readiness:
           include: [ readinessState, db ]
+  otlp:
+    metrics:
+      export:
+        enabled: false
 loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}

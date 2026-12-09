@@ -19,7 +19,7 @@
 公开入口 Admin、Acquire、Realtime 另允许 envoy-gateway-system 中 app.kubernetes.io/name=envoy 且归属 loadup-pay/loadup-pay Gateway 的代理 Pod。oauth2-server 仅接受声明的内部调用方；Admin 经自己的管理 BFF 调用它，OAuth 服务本身不经 Gateway 暴露。
 网关控制器本身和其他 Gateway 的代理不在该选择器中。使用 Gateway Namespace Mode 或 mergeGateways 时，必须先调整并验证选择器。
 
-监控允许 observability 中带 loadup.io/metrics-scraper=true 的 Pod。prometheus-values.yaml 已为 server 配置此 Pod label；已有监控实例需要同步更新。
+监控允许 observability 中带 loadup.io/metrics-scraper=true 的 Pod。[observability/values-alloy.yaml](observability/values-alloy.yaml) 已为 Alloy 采集器配置此 Pod label；已在运行的采集器实例需要同步更新。
 8080 同时承载指标和业务入口，L3/L4 策略不能按 URL 分离，监控标签也不授予业务 JWT 权限。应用继续验证可信身份和租户。
 
 策略与清单可审查，但只有支持并执行 NetworkPolicy 的网络实现才会生效。仅创建对象或看到 Pod ready 不能证明隔离。

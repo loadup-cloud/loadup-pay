@@ -1,0 +1,66 @@
+# Local Prometheus: single replica, no persistent volume, storage only.
+#
+# Scraping is owned by Alloy, which remote-writes into this server. The embedded
+# scrape configs are disabled and the server exposes only the remote-write
+# receiver, keeping the local footprint and cardinality small.
+fullnameOverride: prometheus
+
+server:
+  persistentVolume:
+    enabled: false
+  emptyDir:
+    sizeLimit: 5Gi
+  retention: 24h
+  strategy:
+    type: Recreate
+  global:
+    scrape_interval: 30s
+    evaluation_interval: 30s
+  extraArgs:
+    web.enable-remote-write-receiver: null
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+alertmanager:
+  enabled: false
+
+kube-state-metrics:
+  enabled: false
+
+prometheus-node-exporter:
+  enabled: false
+
+prometheus-pushgateway:
+  enabled: false
+
+# Disable every default scrape job; Alloy owns service discovery and scope.
+scrapeConfigs:
+  prometheus:
+    enabled: false
+  kubernetes-api-servers:
+    enabled: false
+  kubernetes-nodes:
+    enabled: false
+  kubernetes-nodes-cadvisor:
+    enabled: false
+  kubernetes-service-endpoints:
+    enabled: false
+  kubernetes-service-endpoints-slow:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  kubernetes-services:
+    enabled: false
+  kubernetes-pods:
+    enabled: false
+  kubernetes-pods-slow:
+    enabled: false
+
+# The chart always renders its own global/scrape_configs; leave serverFiles empty.
+# All scrape jobs above are disabled, so the generated scrape_configs is empty.
