@@ -170,8 +170,12 @@ class PaymentFactPublisherTest {
     void routingConfigurationHasOneOwnerAndAllowsAnExplicitExtendedRegistry() {
         try (var context = new AnnotationConfigApplicationContext(PaymentFactDeliveryConfiguration.class)) {
             assertEquals(1, context.getBeansOfType(PaymentFactRoutes.class).size());
+            var defaults = context.getBean(PaymentFactRoutes.class);
+            assertEquals(4, defaults.subscriptions().size());
             assertEquals(
-                    4, context.getBean(PaymentFactRoutes.class).subscriptions().size());
+                    List.of(new PaymentFactRoutes.Subscription(
+                            BusinessEventTypes.PAYMENT_SNAPSHOT, PaymentDeliveryRoutes.REALTIME)),
+                    defaults.forFact(BusinessEventTypes.PAYMENT_SNAPSHOT));
         }
         var routes = new ArrayList<>(PaymentFactRoutes.defaults().subscriptions());
         routes.add(new PaymentFactRoutes.Subscription(BusinessEventTypes.PAYMENT_FINANCIAL, "additional.route.v1"));
