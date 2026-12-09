@@ -171,7 +171,7 @@ class PaymentFactPublisherTest {
         try (var context = new AnnotationConfigApplicationContext(PaymentFactDeliveryConfiguration.class)) {
             assertEquals(1, context.getBeansOfType(PaymentFactRoutes.class).size());
             assertEquals(
-                    9, context.getBean(PaymentFactRoutes.class).subscriptions().size());
+                    4, context.getBean(PaymentFactRoutes.class).subscriptions().size());
         }
         var routes = new ArrayList<>(PaymentFactRoutes.defaults().subscriptions());
         routes.add(new PaymentFactRoutes.Subscription(BusinessEventTypes.PAYMENT_FINANCIAL, "additional.route.v1"));
