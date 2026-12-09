@@ -417,8 +417,8 @@ class ProjectionPersistenceIT {
     enum Kind {
         ORDER("acquire", "order", "trade_order_projection", "order_id"),
         PAYMENT("payment", "payment", "trade_payment_projection", "payment_id"),
-        REFUND("payment", "refund", "trade_refund_projection", "refund_id"),
-        SUMMARY("payment", "refund-summary", "trade_refund_summary", "order_id");
+        REFUND("acquire", "refund", "trade_refund_projection", "refund_id"),
+        SUMMARY("acquire", "refund-summary", "trade_refund_summary", "order_id");
         final String producer;
         final String permission;
         final String table;
