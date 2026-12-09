@@ -113,7 +113,7 @@ class PaymentEventContractTest {
         var envelope = new EventEnvelope<>(
                 "delivery",
                 "business-event",
-                "payment",
+                "acquire",
                 "pay.payment.refund.realtime.v1",
                 1,
                 "refund",
@@ -126,7 +126,7 @@ class PaymentEventContractTest {
                 () -> event.requireEnvelope(new EventEnvelope<>(
                         "delivery",
                         "business-event",
-                        "payment",
+                        "acquire",
                         "pay.payment.refund.realtime.v1",
                         1,
                         "other-refund",
@@ -138,7 +138,7 @@ class PaymentEventContractTest {
                 () -> event.requireEnvelope(new EventEnvelope<>(
                         "delivery",
                         "business-event",
-                        "payment",
+                        "acquire",
                         "pay.payment.refund.realtime.v1",
                         2,
                         "refund",
