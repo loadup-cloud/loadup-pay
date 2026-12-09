@@ -1136,7 +1136,6 @@ class PaymentResultPersistenceIT {
 
     enum FailurePoint {
         AFTER_CLAIM,
-        AFTER_CAPACITY,
         AFTER_SUCCESS_STATE,
         AFTER_RECEIPT,
         AFTER_OUTBOX
