@@ -18,7 +18,7 @@ PaymentCaptureContracts 保留旧 Wire 验证的状态/字段存在性、金额/
 PaymentEvidenceContracts 与 DTO 构造器保留 statement 字节哈希和 verification 状态/证据约束。
 敏感 interaction 使用现有显式 subtype 白名单，DiagnosticHidden 只控制诊断输出，不抹除实际内部请求内容。
 
-原全部 proto、共享事件 Wire mapper、生成与自动装配已删除；acquire/realtime 使用独立 contracts-events 中的事件 DTO 与 EventEnvelope。受理响应、付款终态、各目标持久 ACK 和商户送达是不同完成条件，见[阶段 0 流程](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)。
+Acquire 和 Realtime 使用 contracts-events 的事件 DTO 与 EventEnvelope。付款受理、付款终态、目标持久 ACK 和商户送达各有独立完成条件。 [付款与退款执行](../ARCHITECTURE.md#从受理到结果交付)
 
 退款执行结果回传 Acquire 的 `/api/internal/v1/acquire/events/refund-execution`。商户在 Acquire 发起退款，在 Realtime 查询结果。 [Acquire 结果契约](../../loadup-pay-acquire/loadup-pay-acquire-client/ARCHITECTURE.md)
 

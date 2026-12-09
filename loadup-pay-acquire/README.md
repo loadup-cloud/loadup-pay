@@ -16,11 +16,11 @@
 | `ACQUIRE_PAYMENT_RECOVERY_POLL_DELAY_SECONDS`、`ACQUIRE_ORDER_CLOSE_POLL_DELAY_SECONDS` | 付款恢复、关单续办间隔，默认 30 秒 |
 | `ACQUIRE_TASK_*` | Task 批量、重试和租约参数；轮询使用 loadup.task.poll-interval |
 
-HTTP 客户端按 productcenter/payment/realtime 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。部署流程及脚本限制见 [路线图](../ROADMAP.md) 和 [配置与发布](../deploy/CONFIGURATION.md)。
+HTTP 客户端按 productcenter、payment、realtime 和 limitcenter 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。[部署流程](../deploy/README.md)
 
 ## API 与身份
 
-AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。主体、商户绑定、权限与幂等规则不变；本地缺身份/凭证仍拒绝，远端认证失败仍按依赖故障处理。实现和未运行的回归清单见[阶段 1A](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)。
+AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。本地缺身份或凭证时拒绝请求，远端认证失败按依赖故障处理。 [身份与同步委托](ARCHITECTURE.md#身份与同步委托)
 
 以下均为 POST JSON；业务响应使用 SuccessResponse/FailureResponse，分页使用 PageResponse。完整 Command/Query/DTO 以 client 契约为准。
 
@@ -57,7 +57,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 `amountMinor` 为人民币分。受理响应含 `refundRequestId`、业务状态和已退金额，提交后可按退款主单 ID 或商户退款号查询最终结果。 [Realtime 查询说明](../loadup-pay-realtime/README.md#退款查询)
 
-把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 转发原始通知并回传渠道 ACK，后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/CONFIGURATION.md#退款与渠道回调授权)
+把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 转发原始通知并回传渠道 ACK，后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/config/README.md#退款与渠道回调授权)
 
 ## 托管收银台与通知
 
@@ -69,9 +69,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 跨主体订单访问、跨设备会话恢复、超原窗口强行补发和无证据释放未知付款占用均受限。首次输入准备在途、地址变化恢复、目标引用发布前验证、紧急吊销与迁移和历史密钥保留仍需完善。
 
-2026-12-08 支付宝沙箱 ¥1.00 订单经有效渠道回调变为 `PAID`，同单全额退款后业务主单为 `SUCCEEDED`，已退 100 分，预占与可退余额均为 0 分。退款原请求重放、同号改金额拒绝、超额拒绝和无效签名拒绝均已验证。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
-
-并发多笔部分退款、其他渠道和商户通知签收仍需分别运行验收。 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md) · [部署验收](../deploy/ACCEPTANCE.md)
+并发多笔部分退款、其他渠道和商户通知签收仍需分别运行验收。 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md) · [发布验证](../deploy/README.md#发布验证)
 
 ## 子模块入口
 

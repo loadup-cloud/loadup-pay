@@ -6,18 +6,15 @@ Admin 是操作员控制台和后端代理（BFF），负责 UPMS 登录、权�
 
 Pay Admin 使用一个镜像提供页面和 API。发布脚本在并列的 `loadup-admin` 仓库安装锁定依赖并执行 `pnpm run build`，再通过 Maven 把 `dist/` 放入 Admin JAR。前端位于其他路径时设置 `ADMIN_FRONTEND_DIR`。同一镜像可用于不同环境，浏览器通过 `/admin-config.json` 取得服务器的 `DEPLOYMENT_CODE`。
 
-从 `loadup-pay` 根目录构建。OrbStack 的 Admin 部署直接使用本地镜像。
+从 Pay 仓库根目录执行发布。直接构建镜像时用 `scripts/build.py admin`。
 
 ```sh
-APP_ENV=dev IMAGE_TAG=admin-console-20261209-1 python3 scripts/build.py admin
-kubectl --context orbstack -n loadup-pay set image deployment/admin \
-  admin=loadup-pay/admin:admin-console-20261209-1
-kubectl --context orbstack -n loadup-pay rollout status deployment/admin
+APP_ENV=dev IMAGE_TAG=admin-console-dev-001 python3 scripts/up.py admin
 ```
 
-每次发布使用新镜像标签。首次发布或配置变更按 [配置发布](../deploy/CONFIGURATION.md#发布) 准备数据库、ConfigMap 和 Secret。清库后从 [沙箱基础数据](../deploy/sql/sandbox/README.md) 初始化 Admin 账号、OAuth 和商户合约。
+首次发布先准备数据库、配置快照与 Admin 签名材料。开发库可从沙箱基础数据初始化账号、OAuth 注册和商户合约。 [配置发布](../deploy/README.md#发布) · [沙箱基础数据](../deploy/sql/sandbox/README.md)
 
-管理站点使用独立 HTTPS 域名，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 继续使用其 HTTP 和业务错误约定。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
+管理站点使用独立 HTTPS 域名，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 保留自身的业务响应契约。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
 
 修改前端时可通过 Vite 获取热更新。在一个终端转发 K8s 后端，在第二个终端从 `loadup-admin` 启动开发服务器。
 
@@ -29,8 +26,6 @@ kubectl --context orbstack -n loadup-pay port-forward svc/admin 18080:8080
 LOADUP_API_TARGET=http://127.0.0.1:18080 VITE_LOADUP_TENANT_CODE=local \
   pnpm run dev --port 15173 --strictPort
 ```
-
-2026-12-09 已部署合并镜像 `admin-console-20261209-1`。通过管理域名的 HTTPS 验证了登录、直接请求 `/trades`、页面静态资源和订单详情。沙箱订单 `20261209010000000000000000010002` 返回 `PAID`、已付 100 分。浏览器使用 OrbStack 自动签发的本地 HTTPS 证书。
 
 ## OAuth 客户端管理
 
@@ -77,7 +72,9 @@ Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需�
 
 查询范围由服务端配置 `loadup.admin.trade.merchant-id`（环境变量 `REALTIME_MERCHANT_ID`）固定，Admin 覆盖请求中的收款商户，不接受客户端自报商户身份。Admin 不直连 realtime，而是通过 Gateway 的 `/api/realtime/trades`（`PAY_GATEWAY_BASE_URL`）访问，并用 Service Auth 获取令牌：注册 `realtime` 的 `service-id` 为 `trade-query`，令牌身份为 MERCHANT_APP，商户为同一配置值；OAuth 客户端 `trade-query.default.realtime` 需在 OAuth server 预置。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
 
-2026-12-09 清库后，通过本地前端代理完成 Admin 登录和订单详情查询，返回支付宝沙箱新订单 `PAID`、已付 100 分。 [清库验收记录](../deploy/sql/sandbox/README.md#2026-12-09-验收)
+## Payment 恢复运营
+
+`POST /api/admin/payment/recovery/tasks/{failed,detail,retry}` 提供失败任务列表、详情与重排。Admin 校验 UPMS 用户权限并向 Payment 传递已认证操作员身份，Payment 核对原任务、业务状态和重试回执。 [任务类型与请求字段](../loadup-pay-payment/README.md#失败恢复任务)
 
 ## UPMS、签名密钥与启动配置
 
@@ -85,7 +82,7 @@ Admin 直接依赖 UPMS infrastructure、web 和 authserver 装配。`AdminAppli
 
 Admin 使用本地 KMS binder 装载 PKCS12 keystore：路径由 `ADMIN_KEYSTORE_LOCATION` 指定，默认 `file:/var/run/loadup/secrets/admin.p12`；密码从 `KMS_KEYSTORE_PASSWORD` 环境变量读取。JWT 签名密钥名称由 `ADMIN_SIGNING_KEY` 指定，默认 `admin-jwt`，版本为 1。密钥文件及密码应由部署 Secret 安全挂载和注入。应用自身 OAuth2 协议端点关闭；公开的 `GET /oauth2/jwks` 仅用于提供 Admin 的公钥。
 
-主配置位于 `src/main/resources/application.yml`。运行需设置 `ADMIN_JDBC_URL`、`ADMIN_JDBC_USERNAME`、`ADMIN_JDBC_PASSWORD`、`DEPLOYMENT_CODE`、`DEPLOYMENT_DATABASE_SCHEMA`，以及按部署设置 `JWT_ISSUER_URI`、`JWT_AUDIENCE` 和 keystore 配置。默认 issuer 为 `http://admin:8080`，audience 为 `admin`；`/api/auth/login` 是安全配置中的公开登录入口。虚拟线程默认关闭，管理端点不会因本地配置自动开放。
+HTTP 默认 8080。运行需设置 `ADMIN_JDBC_URL`、`ADMIN_JDBC_USERNAME`、`ADMIN_JDBC_PASSWORD`、`DEPLOYMENT_CODE`、`DEPLOYMENT_DATABASE_SCHEMA`，以及按部署设置 `JWT_ISSUER_URI`、`JWT_AUDIENCE` 和 keystore 配置。默认 issuer 为 `http://admin:8080`，audience 为 `admin`；`/api/auth/login` 是安全配置中的公开登录入口。虚拟线程默认关闭。 [应用配置](src/main/resources/application.yml) · [应用架构](ARCHITECTURE.md)
 
 ## 装配与验收状态
 

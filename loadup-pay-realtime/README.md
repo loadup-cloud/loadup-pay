@@ -8,7 +8,7 @@
 
 - 设置 `REALTIME_JDBC_URL/USERNAME/PASSWORD`、`JWT_ISSUER_URI` 和 JWKS/公钥，入站 audience 为 realtime。
 - `REALTIME_ACQUIRE_SERVICE_ID` 默认 acquire，`REALTIME_PAYMENT_SERVICE_ID` 默认 payment；生产方通过 OAuth2 SERVICE 凭证调用，不转发商户令牌。
-- 默认 schema 与业务本地时间遵循 [总体架构](../ARCHITECTURE.md)，不启用动态多租户路由。
+- 设置 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`。Flyway 读取 Realtime 业务迁移和 Framework Sequence 迁移。 [发布流程](../deploy/README.md)
 
 | POST 路径 | 身份与权限 |
 |---|---|
@@ -35,8 +35,6 @@
 ```
 
 退款主单响应包含状态、申请金额、成功和失败金额、未知分配数及来源版本。需要查看各笔原付款分配时，调用 `/api/realtime/trades/refunds` 并传入 `refundRequestId`。订单累计已退、退款占用和净收以订单详情及其退款汇总为准。投影异步更新，刚受理的退款可能尚未可查。 [Admin 查询入口](../loadup-pay-admin/README.md#交易查询)
-
-2026-12-08 支付宝沙箱已用主单 ID 和商户退款号查到同一笔 `SUCCEEDED` 退款，越商户范围被拒绝。订单仍为 `PAID`，原付及已退均为 100 分，退款预占和净收为 0 分。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 流级重建、查询新鲜度证明、多商户操作员授权属于后续范围。持久化回滚与乱序测试见 [测试说明](loadup-pay-realtime-service/src/test/README.md)。
 

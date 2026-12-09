@@ -1,16 +1,8 @@
 # Product Center 架构
 
-阶段 0 的[准入和额度发布时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)及[依赖例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)保留历史证据。[阶段 2](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)已在源码中拆开领域完整解析、条款投影与额度片段编译；不再以 INIT 的 ActivatedLimitPolicy 触发完整条款校验。源码和回归源码已同步，构建与测试未运行。
+ProductCenter 持有目录、合约和交易准入事实，负责向 LimitCenter 可靠发布初始额度策略。目录发布、签约和状态变更在本地事务中执行。暂停合约与新单准入使用同一合约锁。签约前通过独立 SERVICE 凭证查询 MerchantCenter 的安全商户资料。 [应用接入](README.md)
 
-产品目录、条件、组合、销售方案、商户合约、条款解析以及支付准入和额度发布的权威服务。原 productcore 已合并到本应用。
-
-目录发布、签约和合约状态变更在本地执行。暂停合约与新单准入继续使用同一数据库和合约锁。签约前通过独立服务凭证查询 merchantcenter 安全商户资料；不连接商户数据库。
-
-交易查询与业务命令仅通过 `/api/internal/v1/` 提供。管理应用转发已验证的原操作者 JWT；中心再次校验权限，并在进入数据库事务前使用本地固定部署配置确定部署标识与 schema。不信任请求体中的操作者身份或租户 header。
-
-Admin BFF 根据 UPMS 用户权限受理管理命令，再使用目标受众的 SERVICE 令牌调用中心。中心独立校验令牌、调用服务和作用域。
-
-接入及配置见 [README](README.md)，跨服务协议与数据库基线见 [总体架构](../ARCHITECTURE.md)。
+内部接口位于 `/api/internal/v1/`。管理接口接收 Admin 的 SERVICE JWT，并校验调用身份与操作 scope。商户准入使用 Acquire 转交的原商户凭证；数据库事务使用本地固定部署编号和 schema。 [身份与授权](../ARCHITECTURE.md#身份与业务结果)
 
 ## 目录、发布与准入
 
@@ -35,13 +27,12 @@ flowchart LR
   transaction.amountMinor/currency。未知事实由合约解析器拒绝或判为不确定，不从商户 JSON 补充。
 - 编译严格读取 CONTRACT-SCHEMA 的标量类型和已知路径，未知字段/枚举或不支持的 LIFO、自动迟到收款退款等策略拒绝。固定
   CNY、总额、全额计费、FIFO顺序退款语义不可配置绕过。
-- AcquiringTermsDTO 新增 routingProfileRef、returnTargetCode，LimitPolicyRefDTO 新增 parentPolicyRef，避免编译丢失对应受控引用。两类
+- AcquiringTermsDTO 保留 routingProfileRef、returnTargetCode，LimitPolicyRefDTO 保留 parentPolicyRef。两类
   hash 保持区分：原 snapshotHash 来自本地合约快照，compiledTermsHash 绑定 compilerVersion、contractId/revision、原 hash、typed条款与来源。
 - 对 capability 组和 methods 集合排序后，使用本地 ContractCodec 的递归 map 规范化计算 SHA-256。私有 mapper 的 untyped
   数值转换使用 BigDecimal/BigInteger，不经过 double。compiled_terms 以 TEXT 保存应用产生的原始
   JSON；读取时再次校验身份、版本、hash与Bean Validation。
-- 新增 order_admission、contract_limit_publication 实际 Flyway
-  迁移。前者保存完整意图和商户/授权事实版本；后者由下述可靠发布工作流写入并供准入读取。合约表迁移归 productcenter，序列组件使用本应用冻结快照，设计SQL草案不能重复应用。
+- `order_admission` 保存完整意图和商户/授权事实版本。`contract_limit_publication` 由可靠发布工作流写入并供准入读取。Flyway 加载应用业务迁移以及 Framework 的 Task 和 Sequence 迁移。
 - READ_COMMITTED 本地短事务；同一合约等待锁后重读原 admission；orderId 唯一键兜底跨范围竞争。显式禁止本地外层事务包裹
   merchantcenter 网络调用。商户经营状态是读取到的可信事实，不承诺与 merchantcenter 状态变更的跨库全局零窗口。
 
@@ -69,12 +60,10 @@ ruleScope只绑定协议v1和payee（UTF-8长度分帧SHA-256），不含policyI
 
 本地state与deliveryStatus独立：state=PUBLISHING表示尚无可信ACK，即使Task已FAILED也不放行。detail返回队列状态及本轮次数，不暴露载荷/令牌。Task默认最多8次、5秒起指数退避、2分钟租约；失败后只有replay权限可带审核理由重放FAILED事件，沿用原ID/载荷并由框架记录操作者和原因。不会在详情查询中自动重试或伪造ACK。ACTIVE且投递完成前崩溃的重放跳过HTTP，直接让框架完成事件。
 
-contract_limit_publication 保存来源字段、冻结载荷、Task 绑定、请求时刻和 publication_schema_version，并有每商户初始绑定及 Task 唯一约束。当前结构以本应用的 PostgreSQL 迁移为准，不将旧批次增量说明视为独立待执行脚本。若现有库含 schemaVersion=0 的历史记录，须先设计受控升级；不得直接改版本或 ACTIVE 状态伪造来源证据。
+contract_limit_publication 保存来源字段、冻结载荷、Task 绑定、请求时刻和 publication_schema_version，并有每商户初始绑定及 Task 唯一约束。结构以本应用的 PostgreSQL 初始迁移为准。激活状态由对应的发布回执推进。
 
-## 商业策略编译（阶段 2）
+## 商业策略编译
 
 CommercialPolicyParser 位于 domain/policy，不依赖 Spring/Jakarta Validator 或公开 DTO。ValidatedCommercialPolicy 保留原 ResolvedConfiguration 和来源，包含订单、付款、费用、退款、通知、额度、渠道七类不可变片段。完整发布和新单准入都在原合约/资格/ACTIVE 检查位置调用统一解析，原幂等回放不进入新解析。
 
 AcquiringTermsCompiler 只核对真实发布引用并投影条款，CommercialPolicyConverter 使用 runtime 的 MapStruct Spring 配置，原 Validator 保留为应用边界补充。LimitPolicyCompiler 只消费 LimitPolicy 与受信 tenant/payee，保留范围 ID、八组规则和 v1 哈希，不读其他片段或伪造激活。内部片段不写入公开快照；现有 client DTO、compilerVersion/schemaVersion、codec、存储与 acquire/payment 消费模型不变。
-
-完整字段校验、通知参数分类、固定快照/hash 期望及待运行验收见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)。未进行构建、测试或真实 PostgreSQL 验证。

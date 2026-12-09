@@ -2,14 +2,13 @@
 
 ## 受理执行和交付边界
 
-当前[付款与退款时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)以源码为基线：accept 只提交付款、门禁、恢复任务与快照，不同步扣款；原恢复任务创建 attempt、在事务外获取额度许可，以 Y2 的唯一 ticket 进行首次提交，再由 Y3 应用可信观察。SUBMITTING 后的恢复沿原请求查询/关闭，超时不构成未收款证明。H5 交互动作本身不产生成功事实。
+accept 提交付款、门禁、恢复任务与快照，由后台恢复任务发起渠道扣款。原恢复任务创建 attempt、在事务外获取额度许可，以 Y2 的唯一 ticket 进行首次提交，再由 Y3 应用可信观察。SUBMITTING 后的恢复沿原请求查询/关闭，超时不构成未收款证明。H5 交互动作本身不产生成功事实。
 
 发起风控咨询前在原 attempt 持久化咨询标记，以 attempt ID 作为下游幂等键。远程决定返回后先保存决定，再准备额度。关单保留咨询标记与已知决定，风控结果投递用原键恢复仍未记录的决定。风控提供方须对同一咨询键的并发和重试返回同一决定与引用。
 
 渠道成功时间保留原精度。整秒成功结果可以与微秒级受理时间处在同一秒，快照、资金证据与交易投影遵守同一规则。
 
-付款终态、acquire 落账、limit 结算、费用/退款通知与 realtime 投影分别有独立完成条件。阶段 3 已将新业务事实类型与目标 Task 路由分开，付款/退款事实经本地订阅配置分发；完整付款证据路径已替代满足条件的远端回查，退款最新累计读取与旧冻结载荷查证保留。阶段 0 的[现状例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)保留历史含义，当前边界及待运行证据门禁见[阶段 3 记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)，运行验收尚未完成。本文不以目标 ACK 代替资金证据或商户送达。
-
+付款终态、Acquire 落账、LimitCenter 结算、退款通知与 Realtime 投影各有独立完成条件。付款与退款业务事实由本地订阅配置分发。完整付款证据可用于支持该类型的终态消费，退款最新累计读取与旧冻结载荷查证继续按消费端规则处理。
 
 ## 从受理到结果交付
 
@@ -107,12 +106,11 @@ RecoveryExecutionMetrics 使用共享 MeterRegistry，不建立私有 SimpleMete
 指标写入的常规 RuntimeException 不覆盖原业务异常，诊断只含固定 kind/outcome 与异常类型；不据指标改写资金或重试。
 这些指标是调用流量、耗时及本进程在途量，不是 UNKNOWN 库存、最老年龄、真实 held 金额、FAILED 任务存量或 Task 新鲜度的替代品。
 
-
 ## 存量观测与升级查证
 
 库存分为 UNKNOWN 付款、UNKNOWN 子退款和待查证的 CLOSING 付款。进入 CLOSING 保留首次未知时间，此前没有 UNKNOWN 记录时从关单开始计时。运营列表返回当前状态，指标以 `payment_closing` 标识关单库存。金额为名义金额。采样由后台定期执行，不在 Prometheus scrape 时查库。当前适配通过参数化 Spring JDBC 聚合；以首次 UNKNOWN 时间判断 REVIEW/URGENT，缺失、过期或未初始化库存不能伪装为零。
 
-配置入口为 `loadup.modules.payment.recovery-inventory` 与 `recovery-escalation`，默认库存采样关闭，启用时必须限定可信租户。只读查证和原 FAILED 任务重试不允许人工注入成功事实。详见 [模块接入](README.md) 与 [监控部署](../deploy/README.md)。
+配置入口为 `loadup.modules.payment.recovery-inventory` 与 `recovery-escalation`，默认库存采样关闭，启用时必须限定可信租户。只读查证和原 FAILED 任务重试不允许人工注入成功事实。详见 [模块接入](README.md) 与 [观测栈](../deploy/observability/README.md)。
 
 ## 支付宝 H5 动作与关闭
 
@@ -126,8 +124,6 @@ Y3。Y3 失败后的原任务优先应用旧确认，避免把随后模糊的 CL
 约束保持；真实关闭回复丢失、确认写前崩溃和数据库独立提交需运行验收。
 
 ## 待验收
-
-2026-12-08 已验证支付宝 H5 付款回调签名、原交易查证、原生 ACK，以及 ¥1.00 全额退款的签名查单和终态投递。回调首次因实例缺少已发布绑定的端点配置返回 400，补齐后重放原签名通知通过。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 其他渠道回调、并发回滚、原任务租约交错、密钥轮换和恢复告警仍需独立场景验证。 [持久化测试说明](loadup-pay-payment-infrastructure/src/test/README.md)
 

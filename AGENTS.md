@@ -37,7 +37,7 @@
 
 ## 项目定位
 
-LoadUp Pay 是基于 Framework 与 Modules 的支付应用仓库。当前十个部署应用、数据所有权与认证边界见 [总体架构](ARCHITECTURE.md)。前端位于并列的 loadup-admin，通用业务模块位于并列的 loadup-modules，测试工具位于并列的 loadup-testify。
+LoadUp Pay 是基于 Framework 与 Modules 的支付应用仓库。当前九个部署应用、数据所有权与认证边界见 [总体架构](ARCHITECTURE.md)。前端位于并列的 loadup-admin，通用业务模块位于并列的 loadup-modules，测试工具位于并列的 loadup-testify。
 
 ---
 
@@ -311,7 +311,7 @@ multipart，下载可以返回流式二进制。`loadup-components-webmvc` 对 A
 
 ## 技术栈速查
 
-- Java **25** | Spring Boot **4.1.1** | Spring Data JDBC（版本由 Spring Boot 管理）
+- Java **25** | Spring Boot **4.2.0** | Spring Data JDBC（版本由 Spring Boot 管理）
 - PostgreSQL | Caffeine（本地）| Redis/Redisson（分布式）
 - Resilience4j **2.3.0**（容错；版本由 loadup-framework-bom BOM 统一，跟随 Spring Cloud 2025.1.x）
 - JUnit **6.0.3**（由 Spring Boot BOM 管理）+ `loadup-testify` + Testcontainers
@@ -474,16 +474,16 @@ multipart，下载可以返回流式二进制。`loadup-components-webmvc` 对 A
 
 ## 应用间调用与系统时区
 
-- 按 [Roadmap](ROADMAP.md) 和 [当前 HTTP 架构](ARCHITECTURE.md) 维护 Spring HTTP Service Clients + RestClient。
+- 按 [当前 HTTP 架构](ARCHITECTURE.md#应用间-http) 维护 Spring HTTP Service Clients + RestClient。
   当前应用间使用 HTTP；源码能力与部署、测试及真实业务验收分别核对，不延用历史操作数作为当前覆盖率。
   Pay 已清除内部 Protobuf/Wire/Dubbo 生成与运行依赖；框架可选 binder 独立保留。
 - 使用现有 HTTP 组件的命名客户端共享资源，按提供方配置基础地址、超时、池容量与 TLS。K8s 默认普通 Service DNS，
-  支持环境地址覆盖；写调用无自动重试/重定向，保留幂等键、事务外联网与未知结果恢复。Nacos 按需启用。
+  支持环境地址覆盖；写调用无自动重试/重定向，保留幂等键、事务外联网与未知结果恢复。
 - Gateway API 默认使用 Envoy Gateway，配置版本随 ConfigMap/Secret 与镜像滚动发布；虚拟线程经压测后启用。
-  阶段完成以运行验收为准，未执行构建、测试或真实调用时明确记录。
-- 修改线程模型、任务传播或默认启用策略时读取 [最终验收](deploy/ACCEPTANCE.md)；压测及正确性证据缺失时保留默认平台线程。
-- 修改公网路由、Envoy 策略或 Pod 选择器时读取 [网关说明](deploy/gateway/README.md) 和 [HTTP 网络策略](deploy/NETWORK_POLICY.md)；保留内部 API/Actuator 不公开及无自动重试约束。
-- 修改部署渲染或凭证挂载时读取 [配置与发布](deploy/CONFIGURATION.md)，保留不可变环境快照、签名 KeyStore 与自动获取的短期令牌之间的职责边界。
+  运行验收按目标版本记录，未执行构建、测试或真实调用时明确记录。
+- 修改线程模型、任务传播或默认启用策略时读取 [线程模型](ARCHITECTURE.md#线程模型)；压测及正确性证据缺失时保留默认平台线程。
+- 修改公网路由、Envoy 策略或 Pod 选择器时读取 [网关架构](deploy/gateway/ARCHITECTURE.md) 和 [HTTP 网络策略](deploy/ARCHITECTURE.md#http-入站网络策略)；保留内部 API/Actuator 不公开及无自动重试约束。
+- 修改部署渲染或凭证挂载时读取 [部署架构](deploy/ARCHITECTURE.md#配置快照与滚动发布)，保留不可变环境快照、签名 KeyStore 与自动获取的短期令牌之间的职责边界。
 - 修改调用或发布配置时读取 [总体架构](ARCHITECTURE.md) 和当前 HTTP 架构；HTTP 使用完整 JWT 校验，原 RPC 共享配置前缀改为 loadup.http.client。
 - 业务时间采用系统默认 zone 或业务 Clock 的 zone；JWT epoch、Instant 保持绝对时间。不强制 JVM/JDBC/K8s 固定时区。
 

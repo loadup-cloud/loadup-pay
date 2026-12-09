@@ -12,11 +12,15 @@
 | 业务身份 | SERVICE、MERCHANT_APP、MERCHANT |
 | 租户 | OAuth 不携带或强制 tenant_id |
 
-## 数据库和配置
+## 启动与配置
+
+应用工件为 `loadup-pay-oauth2-server`，HTTP 默认 8080，`local` profile 为 8089。配置 `AUTHSERVER_JDBC_*`、部署编号和固定 schema、`JWT_ISSUER_URI`、`AUTHSERVER_SIGNING_KEY` 与签名 KeyStore。先准备 OAuth 数据库及客户端注册，再启动依赖服务。 [应用配置](src/main/resources/application.yml) · [本地配置](src/main/resources/application-local.yml) · [KeyStore 与发布配置](../deploy/config/README.md#oauth2-server-签名与客户端)
+
+## 数据库和客户端登记
 
 开启 `loadup.security.auth-server.enabled` 与 `loadup.security.oauth.persistence.enabled`。
 应用加载框架 OAuth、审计迁移及 Framework 的 Sequence 建表迁移；审计主键所需的号段表由组件迁移创建，应用不再维护自己的迁移。
-已有注册通过一次数据迁移保留密钥散列、scope、有效期，并移除旧 tenant 设置；新数据库需先显式创建客户端。
+新数据库先显式创建调用方的客户端注册。
 
 客户端管理通过 `OAuthClientManager`，以标准 `RegisteredClient` 作为授权字段模板。以下代码由受控的管理进程或管理适配器调用，**不要注册成应用启动回调或未经保护的 HTTP API**：
 
@@ -46,8 +50,6 @@ OAuthClientPolicy 是应用扩展点；Pay 策略验证 Pay 专有身份与授�
 下单凭证使用 `MERCHANT_APP` 或 `MERCHANT` 注册，主受众为 `acquire`。请求令牌时同时申请 `pay:product:admit` 与入口所需的 `pay:acquire:create` 或 `pay:acquire:checkout`。这组权限均经注册校验后，令牌受众覆盖 `acquire`、`productcenter` 和 `merchantcenter`，商户主体和已授权权限原样保留。其它令牌沿用单一受众。MerchantCenter 继续核验收款商户和建单授权。
 
 禁用或凭证过期的客户端会从所有协议仓储查找中排除；每次签发还重新验证当前 enabled 状态、凭证版本、grant 和 scope。凭证轮换立即替换唯一有效 secret，没有宽限期，也没有 OpenBao KV 存取集成；KMS JWT 签名路径不变。修改授权、轮换或停用不能撤销已签发 JWT，它仍可验证至过期。
-
-应用仍使用 AUTHSERVER_JDBC_*、JWT_ISSUER_URI 和 AUTHSERVER_SIGNING_KEY 等部署变量；构建目标是 `loadup-pay-oauth2-server`。
 
 ## Admin 客户端管理适配器
 

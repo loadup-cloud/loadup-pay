@@ -1,73 +1,43 @@
-# LoadUp Pay 指标与本地观测栈
+# Pay 部署
 
-指标链路：Spring Boot 应用 `/actuator/prometheus` → Grafana Alloy 抓取 → Prometheus（远端写入）→ Grafana。
-日志链路：Alloy 读取 `loadup-pay`、`kube-system` Pod 日志 → Loki。
-追踪链路：Alloy 接收 OTLP → Tempo。
+部署脚本从 `pay.yml` 渲染九个应用的 NetworkPolicy、Deployment 和 Service，并将镜像与配置版本写入 Pod 模板。请使用渲染脚本生成清单。 [部署架构](ARCHITECTURE.md)
 
-本地观测栈（Alloy + Prometheus + kube-state-metrics + Loki + Tempo + Grafana）的单副本、无持久化部署、
-抓取范围与安装命令见 [observability/README.md](observability/README.md)。
+## 发布
 
-## 1. 应用
-
-本地开发默认关闭指标注册及 Prometheus exporter，不向 localhost:4318 推送 OTLP metrics。
-需要本地查看指标时，设置环境变量 `METRICS_ENABLED=true` 后重启应用。
-`pay.yml` 已为八个业务 Deployment 设置此变量为 true 并声明抓取注解；`oauth2-server` 不抓取指标。
-
-七个 bootstrap 与 `notificationcenter` 单模块均引入 `micrometer-registry-prometheus`，版本沿用 Spring Boot BOM，
-开放 health 和 prometheus。统一附加 application 标签，启用 HTTP 延迟直方图用于 P95。
-指标包含 Actuator 自动采集的 JVM、进程、HTTP 指标；支付成功率、订单金额等业务指标需要另行埋点，
-HTTP 5xx 比例不代表支付失败率。
-
-按项目现有方式重新构建应用镜像并更新部署。`pay.yml` 的 Pod 模板已声明：
-
-```yaml
-prometheus.io/scrape: "true"
-prometheus.io/port: "8080"
-prometheus.io/path: "/actuator/prometheus"
-```
-
-指标端口沿用 8080，容器端口名为 `http`。发布使用明确镜像标签与配置版本，按
-[配置与发布](CONFIGURATION.md) 准备不可变配置和可变令牌 Secret。不要直接 apply `pay.yml`；它是渲染模板。
+1. 准备 Java 25、Maven Daemon、Docker、kubectl 和 Python 依赖，确认目标集群及匹配的 Framework、Modules 和 Testify 制品。 [脚本要求](../scripts/README.md)
+2. 为每个应用创建空的 PostgreSQL 数据库或 schema。首次启动时由 Flyway 初始化。开发环境可用建库脚本，随后按需导入沙箱基础数据。 [部署 SQL](sql/README.md) · [支付宝沙箱](sql/sandbox/README.md)
+3. 选择 `APP_ENV`，准备环境变量、Secret、签名文件与 OAuth 客户端注册。test/prod 需要显式设置 `KUBE_CONTEXT`。 [环境配置](config/README.md) · [OAuth 客户端配置](config/README.md#oauth2-server-签名与客户端)
+4. 从 Pay 仓库根目录检查配置并发布。将 `all` 换为应用名可缩小范围。全量发布先等待 OAuth server 就绪，再更新其他应用。
 
 ```bash
-IMAGE_TAG=metrics-001 CONFIG_VERSION=cfg-001 SECRET_VERSION=sec-001 python3 loadup-pay/scripts/deploy.py all
-kubectl -n loadup-pay port-forward service/payment 18080:8080
-# 在另一个终端执行，应返回 Prometheus 文本格式，包含 application="payment"
-curl -fsS http://localhost:18080/actuator/prometheus
+APP_ENV=dev python3 scripts/configmap.py check all
+APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py all
+python3 scripts/verify.py all
 ```
 
-指标端点无需业务 JWT，仅应通过集群内网访问；不要通过公网 Ingress 暴露 `/actuator/prometheus`。
-各应用已提供入站 NetworkPolicy；采集器 Pod 使用 `loadup.io/metrics-scraper=true` 标签从 `observability`
-访问 TCP 8080。Alloy 已带此标签，真实 CNI 隔离待验收，见 [网络策略](NETWORK_POLICY.md)。
+`up.py` 自动计算选定范围的快照版本。`render.py` 可离线预览指定版本的清单。发布已有镜像时，先用 `configmap.py create` 创建快照，再将实际 `CONFIG_VERSION` 和 `SECRET_VERSION` 传给 `deploy.py`。 [脚本参数](../scripts/README.md#构建和发布)
 
-## 2. 本地观测栈
+## 回退与清理
 
-采集、存储与界面统一放在 `observability/`，采用 Helm chart，单副本、`emptyDir`、无高可用。
-抓取范围收窄为业务命名空间 `loadup-pay` 和 `kube-system` 核心端点，避免全集群无差别抓取。
+回退时使用归档中的镜像、配置和 Secret 组合，例如：
 
-安装、验证、卸载和版本锁定见 [observability/README.md](observability/README.md)。当前锁定版本：
+```bash
+APP_ENV=dev SKIP_BUILD=1 IMAGE_TAG=previous CONFIG_VERSION=cfg-previous SECRET_VERSION=sec-previous \
+  python3 scripts/deploy.py all
+```
 
-| 组件 | Chart | 版本 |
-| --- | --- | --- |
-| Grafana Alloy | `grafana/alloy` | 1.16.0 |
-| Prometheus | `prometheus-community/prometheus` | 31.0.2 |
-| kube-state-metrics | `prometheus-community/kube-state-metrics` | 9.1.1 |
-| Loki | `grafana/loki` | 7.7.0 |
-| Tempo | `grafana/tempo` | 1.24.4 |
-| Grafana | `grafana/grafana` | 10.5.15 |
+配置回退只更新工作负载引用。数据库迁移、OAuth 客户端注册及已提交的资金操作由各自业务流程处理。回退签名材料时考虑仍有效 JWT 对应的验证公钥。
 
-Prometheus 只开启远端写入接收，`scrape_configs` 为空；服务发现、namespace 过滤和 cAdvisor 命名空间
-过滤都在 Alloy 的 [alloy.alloy](observability/alloy.alloy) 中完成。Grafana 的 Prometheus、Loki、Tempo
-数据源和业务看板都通过 [values-grafana.yaml](observability/values-grafana.yaml) provisioning 预置。
+使用 `configmap.py status <app>` 核对旧版本引用，再使用 `configmap.py delete <app> config` 删除 ConfigMap。删除 Secret 需要显式指定 `secret` 或 `all`。工具会检查工作负载、历史 ReplicaSet 和发布归档，遇到引用或读取失败时拒绝删除。
 
-## 3. UNKNOWN 分级查证规则源码
+## 配套入口
 
-[规则文件](payment-recovery-alerts.yml) 是独立 Prometheus groups/rules，非 Helm values 或 Kubernetes 清单；需后续显式通过
-rule_files 加载，当前没有修改现有监控 release。
-规则按本进程阈值、采样间隔及完整样本新鲜度判断 REVIEW/URGENT。
-`kind=payment_closing` 表示仍待查证的关单，和 UNKNOWN 付款、子退款使用同一分级阈值。旧/未初始化库存单独告警。默认仍需显式启用
-PAYMENT_RECOVERY_INVENTORY_ENABLED 和可信租户范围。
-指标来源、运营 API 及限制见 [分级查证](../loadup-pay-payment/ARCHITECTURE.md)。本地观测栈不部署 Alertmanager、规则或通知通道。
-[promtool 用例](payment-recovery-alerts-test.yml) 覆盖阈值与互斥、新鲜度/初始化、禁用和 target-down；可后续在 deploy 目录运行
-promtool test rules payment-recovery-alerts-test.yml，本轮不执行。
-exporter 实际名称、PromQL 匹配、规则触发/恢复、多副本重复与真实通知均待运行验收；本文不将规则源码视为已上线告警。
+| 内容 | 文档 |
+| --- | --- |
+| 公网交易入口、独立管理域名与 TLS | [Gateway 接入](gateway/README.md) · [Gateway 架构](gateway/ARCHITECTURE.md) |
+| 指标、日志、链路与 Grafana 看板 | [观测栈接入](observability/README.md) · [观测栈架构](observability/ARCHITECTURE.md) |
+| 退款、渠道回调与权限 | [环境配置](config/README.md#退款与渠道回调授权) |
+
+## 发布验证
+
+按目标镜像和快照版本记录空库初始化、服务发现、JWT/TLS、CNI 入站隔离及滚动排空。金融链路还需覆盖付款、关单、退款、未知结果恢复和重复投递。查询端检查投影版本、金额与商户隔离。 `verify.py` 检查滚动进度和 Service 的就绪端点。 [应用架构与验证范围](../ARCHITECTURE.md#运行验证)

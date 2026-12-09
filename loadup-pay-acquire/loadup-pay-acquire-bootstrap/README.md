@@ -10,6 +10,6 @@
 
 以 `local` profile 运行 [`AcquireApplication`](src/main/java/io/github/loadup/acquire/AcquireApplication.java)，本地端口为 `8082`。本地参数见 [application-local.yml](src/main/resources/application-local.yml)。部署时按 [application.yml](src/main/resources/application.yml) 提供 `ACQUIRE_JDBC_URL`、数据库用户名和密码、部署代码与固定 schema。需对齐 productcenter、payment 和 realtime 目标。签发与校验托管收银台会话所需的密钥由宿主提供。
 
-打包或部署时按 [服务接入说明](../README.md) 选择依赖和 profile，环境发布流程见 [配置与发布](../../deploy/CONFIGURATION.md)。
+打包或部署时按 [服务接入说明](../README.md) 选择依赖和 profile，环境发布流程见 [配置与发布](../../deploy/README.md)。
 
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)

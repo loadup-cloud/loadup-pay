@@ -1,6 +1,6 @@
 # 支付宝沙箱清库初始化
 
-这组 PostgreSQL SQL 复用 2026-12-09 通过业务接口创建的基础数据。先让各 Pay 应用用 Flyway 初始化空库，再导入 sandbox 数据。本目录独立于 Flyway。
+这组 PostgreSQL SQL 提供通过业务接口创建的支付宝沙箱基础数据。先让各 Pay 应用用 Flyway 初始化空库，再导入 sandbox 数据。本目录独立于 Flyway。
 
 | 数据库 | SQL | 内容 |
 | --- | --- | --- |
@@ -31,11 +31,11 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 
 - Admin 设置 `REALTIME_MERCHANT_ID=20261209010000000000000000000001`，并配置到交易网关的 TLS 信任和 `PAY_GATEWAY_BASE_URL`。这是种子中 `trade-query.default.realtime` 的商户范围。
 - Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`。收银台启用 `ALIPAY` H5。
-- Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置本次可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../CONFIGURATION.md#退款与渠道回调授权)
+- Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置本次可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../config/README.md#退款与渠道回调授权)
 - 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productScopeKey=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。
 
-## 2026-12-09 验收
+## 验证导入和交易
 
-- 独立 PostgreSQL 空库先执行当前建表脚本，再连续导入六份 SQL 两次。核对商户、合约、额度策略、渠道绑定、Admin 用户和 OAuth 客户端各一条，付款表为空。
-- OrbStack 清库后用已重建的 `PAY-ALIPAY-SANDBOX` 商户和 `alipay-sandbox` 合约创建 ¥1.00 订单 `20261209010000000000000000010002`。支付宝沙箱付款成功，交易号为 `2026120922001490370509965806`。首次异步通知经 Acquire 转发，Payment 验签并返回 `HTTP 200 success`，订单自动更新为 `PAID`。
-- Admin 前端使用 Vite 本地代理。通过该代理登录并调用订单详情接口查到同一笔 `PAID` 订单，已付 100 分。 [Admin 部署方式](../../../loadup-pay-admin/README.md#admin-前端部署)
+- 导入后确认商户、合约、额度策略、渠道绑定、Admin 账号及 OAuth 客户端齐备。再次导入可核对重复执行是否保留原凭证和已有记录。
+- 发起新的沙箱订单，确认通知经 Acquire 转发，Payment 验签并返回渠道原生成功 ACK，订单更新为 `PAID`。在 Admin 交易查询中按订单号核对状态和付款金额。
+- 验证退款时使用独立商户退款号，检查退款主单、累计已退、预占以及可退余额。可用同一请求重放验证幂等，再分别核对金额冲突、超额退款和越商户查询。 [Acquire 退款接入](../../../loadup-pay-acquire/README.md#退款接入) · [Realtime 退款查询](../../../loadup-pay-realtime/README.md#退款查询)

@@ -1,11 +1,8 @@
 # LimitCenter 商户额度
 
-> 当前数据库基线为 PostgreSQL；运行验收状态不能由历史版本记录推断。
-
-额度提供端与 payment 证据查证均使用 HTTP；服务仅暴露 8080，已移除 Dubbo binder 与 Nacos profile。见[总体架构](../ARCHITECTURE.md)。
+额度提供端与 Payment 证据查证均使用内部 HTTP。默认监听 8080，`local` profile 监听 8084。 [总体架构](../ARCHITECTURE.md)
 
 提供规则激活、多桶预占、执行许可/校验、显式过期、确认/释放和成功退款恢复。事务与原桶恢复规则见 [架构](ARCHITECTURE.md)。
-
 
 实现边界与内部流程见 [ARCHITECTURE](ARCHITECTURE.md)。
 
@@ -69,12 +66,12 @@ java \
 active-key-id；保留旧键直至所有在途执行与响应重放不再需要它。不得在同一keyId下换密钥，重放时摘要不匹配会拒绝。移除旧键不会使已存许可通过假签名重发；旧许可的数据库摘要校验可继续工作，但Begin重放会明确报
 LIMIT_PERMIT_UNAVAILABLE。不要复用JWT/商户通知密钥。
 
-业务启动启用 Flyway，只扫描本服务的 `db/migration/pay/postgresql/limitcenter`；会执行未应用的迁移。数据库会话与 JVM/业务 Clock 使用同一系统本地时区，数据库使用 timestamp(6) without time zone。部署时还需按框架数据库约定稳定分配 ID sequence site。现有 deploy/pay.yml
+启动时 Flyway 读取 LimitCenter PostgreSQL 业务迁移和 Framework 的 Sequence 迁移。数据库会话与 JVM/业务 Clock 使用同一系统本地时区，数据库使用 timestamp(6) without time zone。部署时还需按框架数据库约定稳定分配 ID sequence site。现有 deploy/pay.yml
 没有这些配置，不直接用于业务上线；需外部覆盖层注入 Secret/ConfigMap 和 SPRING_PROFILES_ACTIVE。
 
 ## 验证边界
 
-2026-12-08 支付宝沙箱已验证 Acquire 用同一退款分配重投额度恢复任务，LimitCenter 确认累计成功退款为 100 分。冻结策略返回 `NO_ACTION`，本次额度恢复量为 0 分。实际恢复金额或笔数的策略、全桶并发回滚和许可密钥轮换仍需独立运行验收。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
+验证额度恢复时应覆盖返回 `NO_ACTION`、恢复金额和恢复笔数的实际策略，同时核对全桶并发回滚及许可密钥轮换。
 
 本地 `local` profile 的许可签名使用 `application-local.yml` 中的开发密钥。通过 `LIMITCENTER_PERMIT_SECRET` 提供至少 32 个 UTF-8 字节的环境专用密钥。
 

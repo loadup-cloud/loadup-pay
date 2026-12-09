@@ -31,6 +31,4 @@ Acquire 在对应业务事务内登记完整快照，Payment 在付款生命周�
 
 ## 能力限制与待验收
 
-2026-12-08 已用支付宝沙箱验证 Acquire 退款主单及金额汇总投递、商户双键查询和越商户拒绝。Admin 代理对接同一查询，后台登录流程另列验收。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
-
 流级重建、查询新鲜度证明及多商户操作员授权属于后续范围。进程重启投递、不同版本的乱序、并发和回滚验证参见 [持久化测试说明](loadup-pay-realtime-service/src/test/README.md)。

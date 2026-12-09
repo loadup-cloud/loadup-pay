@@ -1,22 +1,11 @@
-> 配置独立管理域名后，Admin 页面和管理 API 使用管理域名。商户交易投影 `/api/realtime/trades` 继续由 Pay 域名路由至 Realtime，Admin 的操作员查询也使用该链路。
+# Gateway API 与 Envoy Gateway
 
-# Gateway API + Envoy Gateway
-
-默认平台入口使用 Gateway API，控制器固定为 Envoy Gateway v1.9.3，对应 Gateway API v1.6.1。
-版本核对日期 2026-11-03；该系列支持 Kubernetes 1.33–1.36，见 [兼容矩阵](https://gateway.envoyproxy.io/news/releases/matrix/) 和
-[v1.9.3 发布说明](https://gateway.envoyproxy.io/news/releases/notes/v1.9.3/)。不覆盖控制器配套的 Envoy Proxy 镜像版本。
-
-2026-11-03 只读复核：本地 orbstack 服务端为 v1.36.5+orb1，客户端已升级为 v1.37.2；先前的客户端版本差距已解决。
-部署脚本现检查客户端与服务端相差不超过一个 minor，规则见 [Kubernetes 版本差距政策](https://kubernetes.io/releases/version-skew-policy/#kubectl)。
-2026-11-03 已按用户指令在 orbstack 部署控制器与 Pay 网关，复用现有兼容 CRD；本地入口为 pay.loadup.local，使用自签名证书。
-控制器、代理、策略与只读连通性检查结果见下方“本地部署结果”；未执行单元测试、金融请求或完整业务验收。
+本地 Helm chart 为 Pay 发布交易入口，可独立配置 Admin 管理域名。仓库锁定的控制器及 Gateway API 版本见 [versions.env](versions.env)。 [路由与治理](ARCHITECTURE.md)
 
 ## 平台安装与权限
 
 控制器、CRD、GatewayClass 属于平台管理，不打包进 Java SDK。下列命令供有权限的发布者审查后执行。
-当前集群已有 Gateway API v1.6.1 与 Envoy 扩展 CRD，控制器 release 为 envoy-gateway-system/eg；
-Pay chart release 为 loadup-pay/loadup-pay-gateway。再次部署前先核对现有 release，不重新接管共享 CRD。
-已有集群共享 CRD 时先核对版本、channel、所有者和其他消费者，不自动接管它们。
+示例中的控制器 release 为 `envoy-gateway-system/eg`，Pay chart release 为 `loadup-pay/loadup-pay-gateway`。使用现有集群时，先核对目标 context、共享 CRD 的版本、所有者和现有 release。
 
 ```bash
 # 在 loadup-pay 根目录核对本地客户端和目标集群版本。
@@ -45,7 +34,7 @@ helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
 ## Pay 入口配置
 
 本目录是只包含原生 Gateway API/Envoy 扩展资源的本地 Helm chart，不包含控制器、业务镜像或证书数据。
-先按 [配置发布说明](../CONFIGURATION.md) 准备应用与 namespace，再准备有效的 TLS Secret、域名和 LoadBalancer。
+先按 [配置发布说明](../README.md) 准备应用与 namespace，再准备有效的 TLS Secret、域名和 LoadBalancer。
 
 ```bash
 helm template loadup-pay-gateway ./deploy/gateway --namespace loadup-pay \
@@ -77,104 +66,17 @@ kubectl --context orbstack -n loadup-pay create secret tls loadup-pay-native-ups
   --cert=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.crt \
   --key=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.key
 
-helm --kube-context orbstack -n loadup-pay upgrade loadup-pay-gateway ./deploy/gateway \
+helm --kube-context orbstack -n loadup-pay upgrade --install loadup-pay-gateway ./deploy/gateway \
   -f deploy/gateway/values-local.yaml
 
 curl --noproxy '*' https://admin.k8s.orb.local/trades
 curl --noproxy '*' https://cashier.k8s.orb.local/checkout
 ```
 
-集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 设置 `PAY_GATEWAY_BASE_URL=https://cashier.k8s.orb.local`，并在 `loadup-gateway` trust bundle 引用 Envoy 证书。Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../CONFIGURATION.md#退款与渠道回调授权)
+集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 设置 `PAY_GATEWAY_BASE_URL=https://cashier.k8s.orb.local`，并在 `loadup-gateway` trust bundle 引用 Envoy 证书。Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../config/README.md#退款与渠道回调授权)
 
-## 历史本地部署结果（2026-11-03）
+## 升级与验证
 
-2026-11-03 部署到 orbstack，使用 [values-local.yaml](values-local.yaml)：
+升级前核对目标集群的 CRD 和控制器兼容性，归档 values、清单及 Helm revision。使用渲染结果核对主机名、端口、后端和证书引用；发布后检查 GatewayClass Accepted、Gateway Programmed、HTTPRoute Accepted/ResolvedRefs 及策略状态。换证后验证真实 TLS 握手。Helm 回退工作负载之前，先确认旧控制器能读取当前共享 CRD。
 
-- 控制器：Envoy Gateway v1.9.3，1/1 就绪；代理 Deployment 为 2/2 就绪。
-- GatewayClass Accepted=True，Gateway Accepted/Programmed=True；HTTP 与 HTTPS Listener 的 ResolvedRefs=True。
-- 8 个 BackendTrafficPolicy 与 1 个 ClientTrafficPolicy 均 Accepted=True。
-- 9 个 HTTPRoute 均 Accepted=True；其中 8 个 ResolvedRefs=True，reconciliation 为 BackendNotFound，等待该业务 Service 部署。
-- LoadBalancer 地址为 192.168.139.2，HTTP 80 / HTTPS 443；地址是当前本地集群快照，重建后需重新查询。
-- TLS Secret 为 loadup-pay/loadup-pay-local-tls。证书 SAN 为 pay.loadup.local，2026-12-03 到期；仅用于本地开发。
-
-复用部署配置：
-
-```bash
-helm upgrade --install loadup-pay-gateway ./deploy/gateway --namespace loadup-pay \
-  -f deploy/gateway/values-local.yaml --kube-context orbstack --wait --timeout 5m
-```
-
-公有证书保存在本地忽略目录 deploy/gateway/rendered/pay.loadup.local.crt；私钥由 Kubernetes Secret 保存。
-rendered/ 也通过 .helmignore 排除，避免下载的控制器 chart、生成清单及证书被打入 Pay chart 的 Helm release 记录。
-
-本地浏览器接入需核对 pay.loadup.local 的 DNS/hosts 和证书信任；本文未重新检查当前主机。需配置时使用目标环境的实际地址：
-
-```text
-192.168.139.2 pay.loadup.local
-```
-
-集群内调用本网关同样使用 pay.loadup.local：本地 OrbStack 把 `.local` 解析到 Pod 回环地址，需在 CoreDNS 的 `NodeHosts` 增加与上面一致的条目；Admin 调用 realtime 时还需在 `deploy/config/dev/admin/gateway-ca.crt` 放置网关证书并写入 `admin-files` Secret（见[部署配置](../config/README.md)）。test/prod 由环境 DNS 和公共证书直接满足。
-
-以下只读请求不依赖修改 hosts，并显式信任本次本地证书：
-
-```bash
-curl --noproxy '*' --resolve pay.loadup.local:443:192.168.139.2 \
-  --cacert deploy/gateway/rendered/pay.loadup.local.crt https://pay.loadup.local/checkout
-```
-
-实际检查：HTTP /checkout 返回 308 至 HTTPS；HTTPS 握手及证书校验成功。/checkout 与 /checkout.js 目前由 acquire 返回 404，
-绕过网关直连 acquire 的 /checkout 同样为 404；当前 acquire 镜像为 loadup-pay/acquire:20261022153640-24211，未在本次网关任务中更新业务镜像。
-GET /api/internal/v1/payment/operations/detail 与 GET /actuator/health 在网关返回 404。
-抽查一个代理的 connected_state=1，32 条配置更新 failure/rejected 计数均为 0；这不是双副本长期或业务压测结果。
-浏览器使用自签名证书仍需按本机策略信任公有证书；本次没有修改系统证书信任设置。
-
-随后用户授权发布七应用，现已全部更新为 release-001 并就绪，9 条 HTTPRoute 的 Accepted/ResolvedRefs 均为 True。
-HTTPS /checkout 和 /checkout.js 已返回 200，先前旧镜像的静态页面 404 已解除；当前发布组合及 RustFS 检查见 [本地环境结果](../LOCAL_DEVELOPMENT.md#本次发布结果)。
-
-## 当前路由与治理
-
-表中保留实际 URL 前缀，并区分应用所有者和模板遗留后端。merchantcenter/productcenter 无公开路由；旧 `/api/customer`、`/api/product` 不属于当前入口。
-
-| 入口 | 后端 | 请求上限 | 请求/后端超时 |
-| --- | --- | --- | --- |
-| POST /api/merchantmng | admin | 1 MiB | 15s |
-| POST /api/productmng | admin | 1 MiB | 15s |
-| POST /api/trades/detail、orders、payments、refunds | admin | 64 KiB | 15s |
-| POST /api/acquire、/api/cashier | acquire | 1 MiB | 15s |
-| POST /api/acquire/channel-callbacks | acquire | 64 KiB | 15s |
-| POST /api/oauth/clients/{registrationId}/{create,detail,authorization,disable,expiry,rotate} | admin | 64 KiB | 15s |
-| POST /api/realtime/trades | realtime | 1 MiB | 15s |
-| GET /checkout 及四个脚本/样式文件的精确路径 | acquire | 1 KiB | 10s |
-
-没有 HTTPS catch-all、/api/internal、Actuator、内部 Payment 和 LimitCenter 或未声明 HTTP 方法的后端路由。
-80 端口唯一 catch-all 只重定向，不连接后端。静态文件精确匹配，不能把 /checkout.js/extra 当成静态入口。
-前端连接软缓存上限设为 32 MiB，以配合最大请求缓存；它不是全局内存或请求大小限制。
-代理对上传头部接收、完整接收与空闲流分别设置 10s/75s/75s 上限，超时与原应用幂等/未知结果恢复分别处理。
-
-BackendTrafficPolicy 执行有上限的请求缓存和每路由、每代理本地 100 次/秒限流，requestsPerSecond 可显式调整。
-两个代理的总限额不等于 100；这不是商户/租户配额，也不是已验证的连接池或数据库容量。缓存增加并发内存需求，必须压测后确定生产容量。
-大小超限/限流保持传输 413/429，不伪造成业务受理或渠道成功 ACK。
-这些是 Envoy 扩展能力，替换控制器时需重新实现和验证，不能仅保留标准 HTTPRoute。
-参见 [请求缓存](https://gateway.envoyproxy.io/v1.9/tasks/traffic/request-buffering/) 和 [本地限流](https://gateway.envoyproxy.io/v1.9/tasks/traffic/local-rate-limit/)。
-
-不设置重试策略、镜像、故障重放或 URL rewrite。路由移除请求中的 Envoy 重试/hedge/超时控制头，避免调用者开启隐式重试或改写时间预算；
-Authorization、渠道验签头、traceparent/tracestate 与请求原字节不重写。
-Payment 回调 Controller 显式使用 ProtocolResponse，避免通用 MVC 信封改变原生 ACK、内容类型与状态；源码回归已补，未运行。控制头行为见 [Envoy Router](https://www.envoyproxy.io/docs/envoy/v1.39.6/configuration/http/http_filters/router_filter)。
-编码斜线拒绝，规范路径保持原路由；非规范路径、重复斜线及签名验证行为必须纳入验收。
-
-访问日志仅包含时间、静态路由名、状态、字节和耗时，不记录 URL/查询串、请求头、原文、令牌或用户身份。
-内部服务仍执行完整 JWT、租户与业务权限校验，不能信任未保护的网关注入身份头；审计仍在原业务负责层，原追踪上下文正常转发。
-不默认加入 Spring Cloud Gateway；明确需要 BFF/聚合/Java 业务过滤时再增加独立职责。
-
-## 升级、回退与验收
-
-升级前重新核对兼容矩阵，审查两套 CRD、Envoy 扩展 schema、RBAC 与 chart 差异；归档旧 values、清单和 Helm revision。
-先完成兼容 CRD 迁移，再更新控制器和 Pay chart，检查 GatewayClass Accepted、Gateway Programmed、每个 HTTPRoute 的 Accepted/ResolvedRefs 及策略 Accepted 条件。
-CRD 不由 helm rollback 自动回退，不能直接删除或降级共享 CRD。回退先确认旧控制器能读取当前 CRD，再由发布者回退相应 Helm revision 和匹配的 Pay 配置。
-证书换版由平台更新有效 Secret，需验证控制器观察及代理证书切换，不能以对象更新成功代替 TLS 握手验收。
-
-部署前已渲染清单并通过 API Server dry-run；部署后检查结果见“本地部署结果”。IDE 未识别 Helm 原模板的 Go 语法，静态检查以 Helm 渲染后文件为准；
-集群已有 CRD 不代表 IDE 已加载其 schema；IDE 的 Unknown API/resource 提示不能证明集群缺少 CRD，也不等于完成控制器验证。
-
-仍需验证 CNI 网络隔离、真实 JWT/TLS、回调签名原文/头/路径、伪造重试头、异常响应、大报文、多副本、证书轮换、滚动和 xDS 拒绝指标。
-外部金融请求须另行获得明确授权。示例渲染和 HTTP 健康不能证明这些项目通过。
+以实际环境的探针和业务流量验证路由、JWT、回调原文、超时、限流和 NetworkPolicy。 [发布验证](../README.md#发布验证)

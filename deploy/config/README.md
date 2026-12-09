@@ -1,6 +1,6 @@
 # 按环境维护配置
 
-直接维护 dev、test、prod；APP_ENV 默认 dev。不使用模板生成或 init。
+通过 `APP_ENV` 选择 `dev`、`test` 或 `prod`，默认 `dev`。可用 `CONFIG_DIR` 指向独立配套目录。 [发布操作](../README.md)
 
 ```text
 deploy/config/dev/
@@ -11,7 +11,7 @@ deploy/config/dev/
   admin/admin.p12                  # 操作员登录签名密钥，仅挂载 Admin，忽略提交
   acquire/config.env
   acquire/secret.env             # 业务密钥、数据库密码、本应用 SERVICE_AUTH_CLIENT_SECRET
-  ...                           # 其他六个业务应用
+  ...                           # 其他应用配置
 ```
 
 Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDIENCE=admin`。业务服务使用 OAuth server 签发的目标受众令牌。OAuth 管理地址可通过 `OAUTH_MANAGEMENT_BASE_URL` 覆盖。
@@ -20,15 +20,17 @@ Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDI
 
 `common.env` 设置 `TZ=Asia/Shanghai` 并注入全部应用容器；JVM 默认时区、`BusinessTime` 与 JDBC 会话时区因此一致。部署必须保留该变量，不得让容器退回 UTC；个别环境确需其他本地时区时在该环境覆盖同名变量。
 
-每个应用配置 `<APP>_JDBC_URL`、`<APP>_JDBC_USERNAME`、`<APP>_JDBC_PASSWORD`。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。新部署不再使用离线 JWT 文件或静态公钥目录。
+每个应用配置对应的 JDBC 地址、用户名与密码。OAuth2 Server 使用 `AUTHSERVER_JDBC_*`，其余应用以各自 `application.yml` 为准。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。服务令牌由 OAuth2 Server 按需签发。
+
+## 服务调用凭证
 
 admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
 
-在 OAuth server 为业务服务登记 `<caller>.default.<audience>`，令牌身份设为调用服务，audience 设为被调用服务。为每个注册授予对应应用 `loadup.security.service-auth.registrations.<audience>.scopes` 中列出的权限。升级原来仅授权 `internal` 的注册时，先同步这些 scope，再启动使用新配置的调用方。
+在 OAuth server 为业务服务登记 `<caller>.default.<audience>`，令牌身份设为调用服务，audience 设为被调用服务。为每个注册授予对应应用 `loadup.security.service-auth.registrations.<audience>.scopes` 中列出的权限。
 
 | 调用服务 | Audience | 配置 |
 | --- | --- | --- |
-| acquire | payment、realtime | [Acquire application.yml](../../loadup-pay-acquire/loadup-pay-acquire-bootstrap/src/main/resources/application.yml) |
+| acquire | payment、realtime、limitcenter | [Acquire application.yml](../../loadup-pay-acquire/loadup-pay-acquire-bootstrap/src/main/resources/application.yml) |
 | payment | acquire、limitcenter、realtime | [Payment application.yml](../../loadup-pay-payment/loadup-pay-payment-bootstrap/src/main/resources/application.yml) |
 | limitcenter | payment | [LimitCenter application.yml](../../loadup-pay-limitcenter/loadup-pay-limitcenter-bootstrap/src/main/resources/application.yml) |
 | productcenter | limitcenter、merchantcenter | [ProductCenter application.yml](../../loadup-pay-productcenter/loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) |
@@ -51,20 +53,17 @@ Admin 不直连 realtime，而是以 `PAY_GATEWAY_BASE_URL`（默认 `https://ca
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 
-dev 的 `up.py admin` 准备缺失的 Admin PKCS12，`up.py oauth2-server` 准备 OAuth PKCS12 和调用方凭证，`up.py all` 准备两者。需先在 OAuth server 数据库中创建对应客户端记录。test/prod 手动准备独立签名材料。
+## Admin 签名密钥
 
-在目标环境的 `admin/` 生成独立的 PKCS12，文件名为 `admin.p12`，默认签名别名为 `admin-jwt`。将独立密码保存为 Admin `secret.env` 的 `ADMIN_KEYSTORE_PASSWORD`。配置工具将文件保存为 `admin-files-<SECRET_VERSION>` 并只读挂载。首次切换密钥后，已有 Admin 登录令牌需重新登录获取。
+在目标环境的 `admin/` 准备独立 PKCS12 `admin.p12`，默认签名别名为 `admin-jwt`。将密码保存为 Admin `secret.env` 的 `ADMIN_KEYSTORE_PASSWORD`。文件放入版本化的 `admin-files` Secret 并只读挂载。dev 的 `up.py admin` 和 `up.py all` 可准备缺失的 Admin KeyStore，test/prod 需自行准备独立签名材料。
 
-```bash
-# 先准备 OAuth server 数据库并预置 RegisteredClient 客户端记录，并完成 framework 的本地构建安装。
-APP_ENV=dev python3 scripts/configmap.py check all
-APP_ENV=dev IMAGE_TAG=oauth-001 python3 scripts/up.py oauth2-server
-APP_ENV=dev IMAGE_TAG=auth-002 python3 scripts/up.py all
-```
+## OAuth2 Server 签名与客户端
 
-配置工具按内容计算 immutable 快照版本；配置换版通过滚动重启生效，ConfigMap 不自动刷新 Bean。test/prod 集群操作还需显式指定 KUBE_CONTEXT；namespace 固定 loadup-pay，当前镜像流程仍面向 OrbStack 本地镜像，不自动推送远程镜像。
+在目标环境的 `oauth2-server/` 放置 `oauth2-server.p12`，包含 `AUTHSERVER_SIGNING_KEY` 指定的 RSA alias。在同目录的 `secret.env` 提供 `AUTHSERVER_JDBC_PASSWORD` 与 `KMS_KEYSTORE_PASSWORD`。发布工具仅将签名文件挂载到 OAuth2 Server。dev 的 `up.py oauth2-server` 和 `up.py all` 会准备缺失的 KeyStore 与调用方配置，保留现有凭证。
 
-每套部署必须在 `config.env` 显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`；应用配置不提供默认值，缺失时启动失败。业务表不含 tenant_id，隔离由固定 schema 和数据库权限保证。旧 ignored JWT 文件和已运行旧资源没有自动删除，须在完成迁移验收后退役。
+各调用方的 `SERVICE_AUTH_CLIENT_SECRET` 须与数据库中对应的 RegisteredClient 匹配。发布之前完成客户端注册，应用启动只读取数据库配置。 [OAuth2 Server](../../loadup-pay-oauth2-server/README.md) · [开发沙箱初始化](../sql/sandbox/README.md)
+
+每套部署为各应用显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`，并使用匹配的数据库角色。快照生效、轮转与回退见 [部署架构](../ARCHITECTURE.md#配置快照与滚动发布)。
 
 ## Payment 安全输入密钥库
 
@@ -79,3 +78,18 @@ keytool -genseckey -alias payment-input -keyalg AES -keysize 256 \
 ```
 
 发布工具将文件放入独立的不可变 Secret `payment-files-<SECRET_VERSION>` 并只读挂载。Payment 启动时执行一次合成数据的加解密验证。直接运行 JAR 时可通过 `PAYMENT_KMS_KEYSTORE_LOCATION` 指向本地文件，并提供相同的密码环境变量。
+
+## 退款与渠道回调授权
+
+在 OAuth 注册库中按调用方登记以下权限。同一个目标注册还需保留该调用方在应用配置中声明的其他业务权限。
+
+| 调用方 | audience | 权限 |
+| --- | --- | --- |
+| Acquire SERVICE | payment | `pay:payment:refund-execution`、`pay:payment:callback:receive` |
+| Payment SERVICE | acquire | `pay:acquire:refund:execution-outcome` |
+| Acquire SERVICE | realtime | `pay:realtime:projection:refund`、`pay:realtime:projection:refund-summary`、`pay:realtime:projection:refund-request` |
+| Acquire SERVICE | limitcenter | `pay:limit:refund:restore` |
+| 具有退款权限的商户 | acquire | `pay:acquire:refund:create` |
+| 商户查询 | realtime | `pay:realtime:trade:read` |
+
+Payment 的 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 需要设置 `channel` 和已发布的 `binding-revision-id`。渠道通知地址指向网关的 `/api/acquire/channel-callbacks/<endpointRef>`，使用独立退款通知的渠道加上 `/refund`。如果环境配置覆盖 Acquire 的部署头排除列表，保留 `/api/acquire/channel-callbacks/**`。回调转发客户端使用 Acquire 的部署标识及 SERVICE 凭证。

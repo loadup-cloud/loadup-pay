@@ -159,7 +159,7 @@ def main(argv=None):
                     )
                     print(
                         "Prepare ConfigMaps, environment Secrets and required KeyStore Secrets for every "
-                        "selected application; see deploy/CONFIGURATION.md.",
+                        "selected application; see deploy/README.md.",
                         file=sys.stderr,
                     )
                     raise SystemExit(1)

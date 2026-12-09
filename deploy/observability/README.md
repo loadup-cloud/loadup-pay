@@ -1,57 +1,15 @@
 # 本地观测组件部署
 
-本地调试用的单机观测栈，面向 OrbStack 单节点集群。所有组件单副本、关闭高可用、
-不使用持久卷，数据落在 `emptyDir`，Pod 重建即丢弃。
+观测栈用于本地 Kubernetes 排障，统一部署在 `observability` 命名空间。Alloy 以 DaemonSet 运行，存储和查询组件使用单副本。 [信号链路与运行边界](ARCHITECTURE.md)
 
 | 组件 | Chart | 版本 | 作用 | 本地存储 |
 | --- | --- | --- | --- | --- |
 | Grafana Alloy | `grafana/alloy` | 1.16.0 | 唯一采集器：抓取指标、读取日志、接收 OTLP | 位置文件用 `emptyDir` |
-| Prometheus | `prometheus-community/prometheus` | 31.0.2 | 指标存储与查询，仅开启远端写入接收 | `emptyDir` |
+| Prometheus | `prometheus-community/prometheus` | 31.0.2 | 指标远端写入接收、存储与查询 | `emptyDir` |
 | kube-state-metrics | `prometheus-community/kube-state-metrics` | 9.1.1 | Kubernetes 对象状态指标 | 无 |
 | Loki | `grafana/loki` | 7.7.0 | 日志存储，SingleBinary 单进程 | `emptyDir` |
 | Tempo | `grafana/tempo` | 1.24.4 | 链路存储，单进程 | `emptyDir` |
 | Grafana | `grafana/grafana` | 10.5.15 | 查询与看板，数据源已预置 | `emptyDir` |
-
-## 信号流
-
-```text
-loadup-pay Pods (/actuator/prometheus) ─┐
-kubelet / cAdvisor (kube-system) ───────┼─> Alloy ──remote_write──> Prometheus ─┐
-kube-state-metrics ─────────────────────┘                                        │
-loadup-pay / kube-system Pod 日志 ─────────> Alloy ──push──────────> Loki ───────┼─> Grafana
-应用 OTLP (4317/4318) ─────────────────────> Alloy ──OTLP──────────> Tempo ──────┘
-```
-
-服务地址（均在本命名空间内）：
-
-| 用途 | 地址 |
-| --- | --- |
-| Alloy OTLP gRPC / HTTP | `alloy.observability.svc.cluster.local:4317` / `:4318` |
-| Alloy UI | `alloy.observability.svc.cluster.local:12345` |
-| Prometheus 写入 | `http://prometheus-server.observability.svc.cluster.local/api/v1/write` |
-| Prometheus 查询 | `http://prometheus-server.observability.svc.cluster.local:80` |
-| Loki | `http://loki.observability.svc.cluster.local:3100` |
-| Tempo | `http://tempo.observability.svc.cluster.local:3200` |
-| Grafana | `http://grafana.observability.svc.cluster.local` |
-
-## 抓取范围
-
-`Alloy` 是唯一抓取引擎，按 namespace 收窄范围，不做全集群无差别抓取：
-
-- **业务指标**：只发现 `loadup-pay` 中 `prometheus.io/scrape=true` 的 Pod，端口取
-  `prometheus.io/port`，路径取 `prometheus.io/path`，并保留容器端口名为 `http` 的目标。
-- **kube-system 核心指标**：每个节点抓一次 kubelet `/metrics` 和 `/metrics/cadvisor`；
-  cAdvisor 只保留 `namespace=loadup-pay|kube-system` 的容器指标，并保留不带 namespace
-  的 `up` 等目标级序列。OrbStack 的 kubelet 当前只返回 `machine_*`，没有容器级序列，
-  因此本地看不到 `container_*`，但 `up{job="cadvisor"}` 仍为 1；换到暴露 cAdvisor
-  容器指标的运行时后，namespace 过滤即生效。
-- **kube-state-metrics**：通过 `--namespaces=loadup-pay,kube-system` 只监听这两个命名空间，
-  Alloy 直接抓取其 Service。
-- **日志**：只读取 `/var/log/pods` 下 `loadup-pay_*` 与 `kube-system_*` 的日志文件，
-  其余命名空间在 Alloy 中直接丢弃。
-
-Prometheus 自身的 `scrape_configs` 为空，所有样本都经 Alloy `remote_write` 写入；
-`values-prometheus.yaml` 关闭了 chart 自带的全部默认抓取任务。
 
 ## 安装
 
@@ -86,7 +44,7 @@ helm upgrade --install alloy grafana/alloy --version 1.16.0 -n "$NS" \
   --set-file alloy.configMap.content=deploy/observability/alloy.alloy
 ```
 
-先安装 Loki、Tempo、Prometheus、kube-state-metrics，再安装 Alloy；Alloy 依赖这些 Service。
+Alloy 依赖 Loki、Tempo、Prometheus 和 kube-state-metrics 的 Service，安装顺序见上方命令。
 
 ## 验证
 
@@ -95,7 +53,7 @@ kubectl -n observability get pods
 kubectl -n observability get svc
 ```
 
-期望：每个组件至少 1 个 Pod 为 `Running`，Alloy 为 DaemonSet（单节点即 1 个 Pod）。
+检查存储和查询组件的 Pod 就绪，以及合适节点上的 Alloy DaemonSet Pod 就绪。
 
 ```bash
 # Alloy UI：查看组件健康与抓取目标
@@ -108,14 +66,15 @@ kubectl -n observability port-forward svc/prometheus-server 9090:80
 在 Prometheus 中执行：
 
 ```promql
-up{job="loadup-pay"}            # 8 个已暴露 /actuator/prometheus 的应用
+up{job="loadup-pay"}            # 共八个声明抓取注解的应用，滚动时可能各有多个 Pod
 up{job="kubelet"}               # 单节点应为 1
 up{job="cadvisor"}              # 单节点应为 1
 up{job="kube-state-metrics"}    # 应为 1
+up{job="prometheus"}           # Alloy 抓取 Prometheus 自身
 sum by (namespace) (container_cpu_usage_seconds_total{namespace=~"loadup-pay|kube-system"})
 ```
 
-`container_*` 在 OrbStack 上为空，原因见“抓取范围”。
+若 `up{job="cadvisor"}` 有值但 `container_*` 为空，查看 kubelet 是否提供容器级样本。 [采集范围与约束](ARCHITECTURE.md#采集范围)
 
 ```bash
 # Loki：确认已有 loadup-pay 日志标签
@@ -131,40 +90,29 @@ kubectl -n observability port-forward svc/grafana 3000:80
 ```
 
 Grafana 地址 `http://localhost:3000`，默认 `admin` / `loadup-local`。Prometheus、Loki、Tempo
-三个数据源与业务看板均由 [values-grafana.yaml](values-grafana.yaml) provisioning 预置，Pod
-重启后自动恢复。Loki 日志中的 `[traceId,spanId]` 可通过日志详情的 TraceID 链接跳到 Tempo；
-Tempo 的 Trace 也能按 `traceId` 反查 `loadup-pay` 命名空间日志：数据源开启了 `customQuery`，
-`Logs for this span` 使用 `{namespace="loadup-pay"} |= "<traceId>"`，而不是默认的
-`service_name` / `namespace` 标签组合。
+三个数据源与业务看板均由 [values-grafana.yaml](values-grafana.yaml) provisioning 预置，Grafana Pod 重建时重新加载这些预置配置。Loki 日志中的 `[traceId,spanId]` 可通过日志详情的 TraceID 链接跳到 Tempo；
+Tempo 的 `Logs for this span` 按 trace ID 查询 `loadup-pay` 命名空间日志。实际链路应在产生一条应用请求后通过 Grafana Explore 核对。
 
-## 与应用对接
+## 应用配置
 
-- 应用已声明 `prometheus.io/scrape=true`、`prometheus.io/port=8080`、
-  `prometheus.io/path=/actuator/prometheus`，容器端口名为 `http`。
-- 应用 Pod 的入站 NetworkPolicy 只允许 `observability` 中带
-  `loadup.io/metrics-scraper=true` 标签的 Pod 访问 8080；Alloy 的 Pod 已带该标签。
-- 应用通过 `loadup-components-observability` 传递引入 `spring-boot-starter-opentelemetry`，
-  无需额外依赖；应用自身已关闭 OTLP 指标导出，指标继续走 Prometheus。
-- `config/dev/common.env` 为全部应用统一开启链路导出：
+Kubernetes 环境通过 `common.env` 设置 `METRICS_ENABLED=true`。单独运行支持 Prometheus 的应用时，可设置此变量并访问 `/actuator/prometheus`。当前八个应用声明 Prometheus 抓取注解。OAuth2 Server 的 Actuator 配置暴露健康检查。
 
-  ```text
-  MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://alloy.observability.svc.cluster.local:4318/v1/traces
-  MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0
-  ```
+dev 通过 [公共配置](../config/dev/common.env) 将链路发往 Alloy 的 OTLP HTTP 入口，并以 1.0 的概率采样。test/prod 当前未配置导出端点。修改环境变量后按新版本 ConfigMap 滚动发布。
 
-  修改 `common.env` 后需重新生成 `<app>-config` ConfigMap 并滚动应用 Pod；镜像本身无需改动。
-- test/prod 未设置导出端点；对接远端 Collector 时在对应环境的 `common.env` 覆盖同一个变量即可。
+```text
+MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://alloy.observability.svc.cluster.local:4318/v1/traces
+MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0
+```
 
-## 本地限制
+## Payment 恢复规则
 
-- 全部组件单副本、无高可用；节点或 Pod 重启后指标、日志、链路数据丢失。
-- Grafana 的 sqlite 也在 `emptyDir` 中，Pod 重建后登录会话失效，需要重新登录。
-- `readOnlyRootFilesystem` 下 Loki 与 Tempo 的数据目录由 `emptyDir` 显式挂载。
-- Alloy 同时挂载宿主 `/var/log` 与 `/var/lib/docker/containers`；后者用于解析
-  `/var/log/pods/*/*/*.log` 指向容器运行时日志的符号链接。
-- kubelet 抓取使用 `insecure_skip_verify` 适配本地自签证书，仅限本地使用。
-- 不部署 Alertmanager、Prometheus 规则或通知通道；`../payment-recovery-alerts.yml`
-  仍为独立的规则源码，未接入本栈。
+[Prometheus 规则](../payment-recovery-alerts.yml) 和 [promtool 用例](../payment-recovery-alerts-test.yml) 独立维护。本地 Helm 栈不加载这些规则，也未部署 Alertmanager。规则接入前可在 Pay 仓库根目录执行：
+
+```bash
+promtool test rules deploy/payment-recovery-alerts-test.yml
+```
+
+库存采样通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信部署范围显式启用。实际部署验收需核对 exporter 指标名、规则触发与恢复、多副本结果和通知流向。 [Payment 查证与指标](../../loadup-pay-payment/ARCHITECTURE.md#存量观测与升级查证)
 
 ## 卸载
 
@@ -177,5 +125,4 @@ kubectl delete namespace observability
 
 ## 版本升级
 
-版本集中记录在上表。升级时同步修改 `values-*.yaml` 中的兼容项，并重新执行安装命令；
-`helm upgrade --install` 会原地更新。Alloy 的 River 配置以 `alloy.alloy` 为准。
+版本集中记录在上表。升级时核对 `values-*.yaml` 的兼容项，审查渲染结果后重新执行安装命令。Alloy 的采集定义以 [alloy.alloy](alloy.alloy) 为准。

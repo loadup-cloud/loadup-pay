@@ -1,7 +1,20 @@
-# LoadUp Pay NotificationCenter
+# NotificationCenter 通知中心
 
-NotificationCenter 装配 Gotone 和 Inbox 模块，提供按 Service Code 的多渠道异步投递及 `/api/inbox` 用户收件箱。Maven 依赖 `loadup-modules-gotone-web` 和 `loadup-modules-inbox-web`，消费 Pay BOM 中引入的 Modules BOM。生产部署通过本应用的私有服务地址接入。
+NotificationCenter 组合 LoadUp Modules 的 Gotone 和 Inbox。Gotone 按已发布的服务编码受理异步通知，Inbox 提供收件箱查询和状态更新。 [架构](ARCHITECTURE.md)
 
-Flyway 读取 `classpath:db/migration/pay/postgresql/notificationcenter` 的基础表及 `classpath:db/migration/modules/postgresql/gotone`、`classpath:db/migration/modules/postgresql/inbox` 的业务表。脚本只创建表和索引；管理员需配置发送账号并发布服务编码。邮件适配器随宿主引入，供应商凭证及端点按部署配置。
+## 接入
 
-以 SERVICE JWT 调用 `POST /api/internal/v1/gotone/submit`，使用 `gotone:submit` scope。向 `GET /api/internal/v1/gotone/requests/{id}` 提交 `gotone:status` scope 可查询同来源的数据。配置与投递示例见 [Gotone 使用说明](../../loadup-modules/loadup-modules-gotone/README.md)。
+启动模块为 `loadup-pay-notificationcenter`，HTTP 默认 8080。应用走集群私有 Service，Pay Gateway 未配置该应用的路由。 [应用配置](src/main/resources/application.yml) · [环境配置](../deploy/config/README.md)
+
+1. 准备 PostgreSQL，设置 `NOTIFICATIONCENTER_JDBC_URL`、`NOTIFICATIONCENTER_JDBC_USERNAME`、`NOTIFICATIONCENTER_JDBC_PASSWORD`、`DEPLOYMENT_CODE` 和 `DEPLOYMENT_DATABASE_SCHEMA`。Flyway 创建本应用及 Gotone、Inbox 所用表。
+2. 设置 `JWT_ISSUER_URI` 和 `JWT_JWK_SET_URI`，为调用方签发 audience 为 `notificationcenter` 的凭证，按用途授予 scope。
+3. 管理员配置渠道账号、模板和目标路由并发布服务编码。邮件使用宿主引入的 SMTP 实现，外部渠道需准备对应供应商配置和凭证。 [Gotone 配置与请求示例](../../loadup-modules/loadup-modules-gotone/README.md)
+
+| 入口 | 身份与用途 |
+| --- | --- |
+| POST `/api/internal/v1/gotone/submit` | SERVICE JWT，`gotone:submit`。按服务编码和请求键受理。 |
+| GET `/api/internal/v1/gotone/requests/{id}` | SERVICE JWT，`gotone:status`。查询调用服务自己的请求。 |
+| `/api/gotone/**` | `ROLE_SUPER_ADMIN`。配置、发布、查证和运营处理。 |
+| POST `/api/inbox/{list,unread-count,read,read-all,archive}` | 已认证用户，仅访问自己的收件箱。 |
+
+部署可从 Pay 根目录运行 `APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py notificationcenter`。通过 `/actuator/health/readiness` 检查应用，使用站内信检查受理、投递和收件箱更新。外部渠道按实际供应商配置分别验证。 [部署流程](../deploy/README.md) · [指标采集](../deploy/observability/README.md)

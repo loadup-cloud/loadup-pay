@@ -27,6 +27,6 @@
 本地模型与远端模型的字段可以独立演进；调整远端协议时，更新对应基础设施 Converter 以及请求/响应测试。
 Converter 保留金额、时间、状态和摘要字段，不承担交易决策、重试或状态迁移。
 
-阶段 3 已区分目标无关业务事实与目标投递路由；原已冻结载荷保持读取与摘要语义，不把事件声明当认证或足够的资金证据。共享类型与配套消费者变更见[实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)，未构建或测试。
+事件契约区分目标无关业务事实与目标投递路由；原已冻结载荷保持读取与摘要语义，不把事件声明当认证或足够的资金证据。
 
-完整付款/退款证据契约已补齐，付款新证据消费路径取消同步回查，退款最新累计查询保留；见[财务证据记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_FINANCIAL_EVIDENCE.md)。未构建或测试。
+付款消费端可以使用符合要求的完整付款证据。退款恢复仍可按业务要求读取最新累计结果。 [付款与退款事实](loadup-pay-contracts-events/ARCHITECTURE.md)

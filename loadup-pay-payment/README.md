@@ -15,29 +15,23 @@ Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事�
 启动工件为 `loadup-pay-payment-bootstrap`。数据库连接使用 `PAYMENT_JDBC_URL`、`PAYMENT_JDBC_USERNAME` 和
 `PAYMENT_JDBC_PASSWORD`。资源端使用 `JWT_ISSUER_URI` 和 `JWT_JWK_SET_URI`，入站 audience 为应用名 `payment`。
 
-- HTTP 默认 8080；消费者普通读取 3 秒、零自动重试，账单下载单独配置较长超时。
+- HTTP 默认 8080，`local` profile 为 8081。消费者普通读取 3 秒，账单下载使用独立超时和响应大小上限。 [本地配置](loadup-pay-payment-bootstrap/src/main/resources/application-local.yml)
 - 向 acquire、realtime、limitcenter 调用分别配置可信租户、服务身份、目标 audience，并通过共享 OAuth2 客户端获取服务令牌，详见 bootstrap 的 `application.yml`。
 - 安全输入使用独立的 PKCS12 AES 密钥和单独配置的指纹键。Payment 启动时验证输入密钥的加解密能力。部署方式见 [Payment 密钥库](../deploy/config/README.md#payment-安全输入密钥库)。
 - Local Scheduler 默认每 30 秒扫描，Task 默认批量 100、最大 5 次、租约 5 分钟、失败重试间隔 1 分钟。业务正常轮询与 native 失败重试有不同语义。
 - 恢复 Bulkhead 按进程/渠道共享，默认并发 16、等待 0；首提不纳入恢复预算。
 - 异常库存采样默认关闭，通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信租户范围显式启用。
-- `METRICS_ENABLED` 默认 false；监控部署见 [deploy](../deploy/README.md)。
+- `METRICS_ENABLED` 默认 false。 [指标采集](../deploy/observability/README.md)
 
-完整参数及默认值以 [应用配置](loadup-pay-payment-bootstrap/src/main/resources/application.yml) 为准。当前迁移位于 payment-infrastructure；共享组件迁移随实际依赖装配。
+完整参数及默认值以 [应用配置](loadup-pay-payment-bootstrap/src/main/resources/application.yml) 为准。Payment 业务迁移位于 payment-infrastructure，Task 和 Sequence 迁移由 Framework 提供。 [部署流程](../deploy/README.md)
 
 ## 验证边界
 
-2026-12-08 支付宝沙箱通知经 Acquire 转发。补齐回调绑定后重放原签名报文，Payment 完成验签和原交易查证，记录 `CALLBACK / APPLIED` 并返回 `HTTP 200 success`。同单 ¥1.00 原路退款经签名主动查单确认 `REFUND_SUCCESS`，终态回传 Acquire。公网网关对旧 Payment 退款路径及 Payment 内部执行路径返回 404。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
-
-实际部署时须配置渠道回调端点和冻结绑定。退款的未知结果由恢复任务继续查证，待明确终态后再由 Acquire 结转业务余额。 [回调配置与权限](../deploy/CONFIGURATION.md#退款与渠道回调授权)
+实际部署时须配置渠道回调端点和冻结绑定。退款的未知结果由恢复任务继续查证，待明确终态后再由 Acquire 结转业务余额。 [回调配置与权限](../deploy/config/README.md#退款与渠道回调授权)
 
 ## 应用间 HTTP
 
-payment 全部 19 个提供操作与 acquire/realtime/limitcenter 出站调用均使用 HTTP。
-ACQUIRE、REALTIME、LIMITCENTER 目标按应用名默认 http://<app>:8080，本地 profile 使用 localhost 8082/8086/8084；仅特殊地址单独配置。
-原事务、幂等、未知结果恢复与错误白名单保留，逐次传递目标受众的服务凭证。
-capture 明细使用平面 PageResponse；statement 字节经 JSON Base64 传输，消费方保留独立 60s/32 MiB 有界组。
-原 Wire 检查已移至 DTO/协议无关 client.support，全部协议生成和 Dubbo/Nacos 装配已删除。源码与运行验收见 [总体架构](../ARCHITECTURE.md)。
+出站调用按目标应用名使用 `http://<app>:8080`，本地 profile 覆盖为 Acquire 8082、Realtime 8086、LimitCenter 8084。调用使用目标受众的 SERVICE JWT，保留业务幂等和未知结果恢复边界。capture 明细返回平面 PageResponse，账单使用 JSON Base64 和单独的 60s / 32 MiB 读取配置。 [总体架构](../ARCHITECTURE.md#应用间-http)
 
 渠道回调 Controller 通过 `ProtocolResponse` 保留原生正文、内容类型和 HTTP 状态。Payment 按渠道协议验签，提交结果后返回 ACK。
 

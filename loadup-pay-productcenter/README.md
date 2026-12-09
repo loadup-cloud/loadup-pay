@@ -1,28 +1,20 @@
 # Product Center
 
-产品目录、条件、组合、销售方案、商户合约、条款解析以及支付准入和额度发布的权威服务。原 productcore 已合并到本应用。
+产品目录、条件、组合、销售方案、商户合约、条款解析、支付准入和额度发布的权威服务。目录发布、签约和状态变更均在本地执行。暂停合约与新单准入使用同一合约锁，签约前通过 SERVICE 凭证查询 MerchantCenter 的安全商户资料。 [应用架构](ARCHITECTURE.md)
 
-目录发布、签约和合约状态变更在本地执行。暂停合约与新单准入继续使用同一数据库和合约锁。签约前通过独立服务凭证查询 merchantcenter 安全商户资料；不连接商户数据库。
-
-交易查询与业务命令仅通过 `/api/internal/v1/` 提供。管理应用转发已验证的原操作者 JWT；中心再次校验权限，并在进入数据库事务前使用本地固定部署配置确定部署标识与 schema。不信任请求体中的操作者身份或租户 header。
-
-Admin BFF 根据 UPMS 用户权限受理管理命令，再使用目标受众的 SERVICE 令牌调用中心。中心独立校验令牌、调用服务和作用域。
+Admin BFF 使用面向 ProductCenter 的 SERVICE 令牌管理目录及合约。Acquire 使用原商户凭证访问准入接口，ProductCenter 按合约和已校验的主体作出决策。
 
 ## 入口
 
 - 内部管理：`/api/internal/v1/productcenter/management/**`。
 - 交易准入：`/api/internal/v1/productcenter/admissions/authorize`、`/detail`。
-- 公网网关不将请求路由到 center。
+- 额度发布与回执：`/api/internal/v1/productcenter/management/limit-publications/**`。
 
 ## 构建与发布
 
-由开发者执行 `python3 scripts/build.py productcenter`；完成配置后使用 `python3 scripts/up.py productcenter`。配置目录为 `deploy/config/<env>/productcenter`，既有物理数据库名称与迁移版本保持不变。
+启动模块为 `loadup-pay-productcenter-bootstrap`，默认端口 8080，`local` profile 为 8085。配置 `PRODUCTCENTER_JDBC_*`、固定部署标识、JWT issuer/JWKS，以及调用 MerchantCenter、LimitCenter 的服务凭证。Flyway 读取 ProductCenter 业务迁移及 Framework 的 Task 和 Sequence 迁移。 [应用配置](loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) · [本地配置](loadup-pay-productcenter-bootstrap/src/main/resources/application-local.yml)
 
-待验收：当前版本的数据库迁移、管理链路、服务鉴权与真实业务调用。
-
-## 策略编译边界
-
-阶段 2 已分离 domain CommercialPolicyParser、类型化策略片段、应用条款投影和额度命令编译。发布/准入总入口仍校验完整配置，额度片段不依赖完整收单编译器。公开 DTO、来源、快照与哈希协议保持原结构，未新增配置覆盖或通知执行策略。源码及回归源码已同步，未构建或测试；文件和验收清单见[阶段 2 记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)。
+从 Pay 根目录发布可运行 `APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py productcenter`。目录或额度配置变更后，核对发布版本、交易准入快照和 LimitCenter 回执。 [发布流程](../deploy/README.md) · [商业策略编译](ARCHITECTURE.md#商业策略编译)
 
 ## 子模块入口
 

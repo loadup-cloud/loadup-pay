@@ -46,4 +46,4 @@ SKIP_BUILD=1 IMAGE_TAG=pay-dev-002 CONFIG_VERSION=cfg-example SECRET_VERSION=sec
 
 快照版本根据内容生成。配置或密钥改动后再次执行 `configmap.py create`，使用新快照的版本。通过 `configmap.py versions` 可读取版本号。test/prod 发布时显式指定 `KUBE_CONTEXT`。开发环境默认使用 OrbStack，本地镜像的默认前缀为 `loadup-pay`，命名空间为 `loadup-pay`。
 
-全量发布先等待 OAuth server 就绪，再发布业务应用。网关和可选的 Headlamp 各自使用部署清单，见 [网关说明](../deploy/gateway/README.md) 和 [Headlamp 清单](../deploy/headlamp.yml)。发布和配置版本的操作细节见 [部署配置](../deploy/CONFIGURATION.md)。
+全量发布先等待 OAuth server 就绪，再发布业务应用。网关和可选的 Headlamp 各自使用部署清单，见 [网关说明](../deploy/gateway/README.md) 和 [Headlamp 清单](../deploy/headlamp.yml)。发布和配置版本的操作细节见 [部署配置](../deploy/README.md)。

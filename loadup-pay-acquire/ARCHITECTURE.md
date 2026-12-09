@@ -1,6 +1,6 @@
 # Acquire 架构
 
-阶段 0 的[当前时序与契约登记](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)覆盖 A0/A1、A2/A3 和关单。当前未定位 A0 INIT 的专用后台扫描器，不能把已有 allocation/关单恢复任务描述成所有创单断点均自动续办；原调用方仍可按稳定意图重入。阶段 0 例外 E04 已按[1A 实施记录](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)调整源码，1B/1C 尚未实施；构建与测试未运行。
+Acquire 管理订单、收银台会话、付款金额占用、退款业务主单、可退余额和商户通知。提交付款意图后，由 Payment 生成付款及渠道退款执行证据。 [应用接入](README.md)
 
 ## 身份与同步委托
 
@@ -106,8 +106,6 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 4. Acquire 根据各笔分配推导主单状态，发布退款主单、分配与汇总快照。成功退款按原条款计算费用基数并登记额度恢复任务，终态产生对应的商户通知。
 
 持久任务分别使用 `pay.acquire.refund.dispatch.v1`、`pay.acquire.refund.project.v1` 和 `pay.acquire.refund.limit.v1`。额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)
-
-2026-12-08 沙箱验证了真实回调引发的自动落账与可退额度建立，以及同单全额退款后的余额结转。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 ## 事件边界
 

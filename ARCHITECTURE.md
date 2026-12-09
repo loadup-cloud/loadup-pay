@@ -1,12 +1,6 @@
 # LoadUp Pay 架构
 
-## 阶段 0 静态架构基线
-
-2026-11-15 已按当前工作区核对[五条核心流程时序](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_FLOWS.md)、[POM 依赖基线](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_DEPENDENCIES.md)与[所有权和例外](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE0_BASELINE.md)。[阶段 1A](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1A_IMPLEMENTATION.md)已分离 AcquireActor 与委托凭证并同步调用方/测试源码；未运行构建和测试。旧阶段 1B 已分离 Web/数据库入口并绑定部署 tenant；[1B 重设计](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1B_IMPLEMENTATION.md)现已改为固定部署 code、DataSource/schema 与 Header 校验，已有源码实现，旧核心租户类已删除；2026-11-17 修复内部 HTTP 头与 schema 校验并补隔离测试，运行验收未完成；[阶段 1C](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE1C_IMPLEMENTATION.md)已明确 UPMS 默认持久化与应用层装配归属并同步 Admin；[阶段 2](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE2_IMPLEMENTATION.md)已拆分产品商业策略解析、条款投影与额度片段编译；[阶段 3](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE3_IMPLEMENTATION.md)已实施事实/投递边界、自包含财务证据及付款回查替代的源码，退款最新累计查询保留，运行验收仍开放；[阶段 4](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE4_IMPLEMENTATION.md)已调整商户准入事实投影及付款额度能力端口；[阶段 5](https://github.com/loadup-cloud/loadup-pay/blob/8716553a732dca1fda5e60f65ba822658b85d9e1/design/PHASE5_IMPLEMENTATION.md)记录架构、运维约束与部署组合评估，运行验收开放，不能将源码调整当作运行验收。
-
-当前交易由 Acquire 受理。Acquire 持有退款业务单、退款预占、可退余额和费用调整。Payment 保存付款与渠道退款执行，按可信渠道证据收敛后回传结果。Realtime 读取 Acquire 的订单及退款投影、Payment 的付款投影。接口、通知和恢复边界见[交易入口与退款实施方案](design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md)。
-
-本文描述当前工作区源码边界；接入入口见 [README](README.md)，后续工作见 [ROADMAP](ROADMAP.md)。构建、测试与真实环境验收分别记录。
+Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理额度，Realtime 提供交易投影。各应用使用独立 PostgreSQL 数据边界，内部调用使用 HTTP。 [接入与应用导航](README.md) · [部署架构](deploy/ARCHITECTURE.md)
 
 ## 应用与事实归属
 
@@ -20,9 +14,9 @@
 | payment | 付款、attempt、渠道退款执行、渠道绑定及证据 |
 | limitcenter | 周期限额、预占、执行凭证、消耗、释放及退款恢复 |
 | realtime | 订单、付款、退款主单、退款分配与退款汇总投影，为商户及管理端提供查询 |
-| notificationcenter | 站内信受理与收件箱；Gotone 渠道投递装配 |
+| notificationcenter | Gotone 通用通知受理、异步渠道投递与用户收件箱 |
 
-merchantmng/productmng 已合并进 admin，不再作为独立部署单元。admin 不直接访问两个 center 或 OAuth server 的数据库。
+Admin 在自己的数据库中保存 UPMS 和审计数据，通过 BFF 调用 MerchantCenter、ProductCenter 和 OAuth2 Server。
 签约前的商户事实查询在 productcenter 本地事务外完成，合约写入与状态锁由 productcenter 负责。
 realtime 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Payment 内部渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md) 提供。
 网关仅发布显式列出的公开路由，内部接口和 Actuator 不公开，具体以 [网关配置](deploy/gateway/README.md) 为准。
@@ -49,7 +43,6 @@ flowchart LR
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。
-- 当前能力说明以源码为依据；未完成能力集中在模块限制和 ROADMAP，运行状态只由对应版本的验收证据确认。日期化发布记录单独保存在 LOCAL_DEVELOPMENT，不作为当前架构描述。
 
 ## 分层与入口
 
@@ -61,8 +54,7 @@ merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分�
 
 Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝和微信。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
 跨服务共用的支付类型归 [共享支付契约](loadup-pay-contracts/loadup-pay-contracts-payment/ARCHITECTURE.md)。Payment 的 domain/app 使用 [内部执行模型](loadup-pay-payment/loadup-pay-payment-execution/ARCHITECTURE.md) 和自己的执行端口，
-基础设施桥接内部渠道 JAR，bootstrap 随基础设施加载渠道自动配置。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`，数据库迁移位于各
-service（保留完整分层的服务为 infrastructure）的 `src/main/resources/db/migration/pay/postgresql/<app>`。
+基础设施桥接内部渠道 JAR，bootstrap 随基础设施加载渠道自动配置。分层服务配置以 `*-bootstrap/src/main/resources/application.yml` 为准，admin/notificationcenter/oauth2-server 使用本模块 `src/main/resources/application.yml`。各应用的迁移位置以其 `spring.flyway.locations` 为准。
 
 ## 金额、状态与执行边界
 
@@ -70,7 +62,7 @@ service（保留完整分层的服务为 infrastructure）的 `src/main/resource
 - 订单遵守 `0 <= paid + reserved <= amount`；UNKNOWN 保留占用，超时不能作为未收款的证据。
 - PAID/CLOSED 订单不重新开放。退款使用独立请求和子退款，不减少原订单累计付款金额，也不修改原成功付款事实。
 - 首次渠道执行前提交本地资格/attempt，再在事务外发起外部调用，独立事务应用结果。查询/恢复沿用原金融请求身份，不因任务重试创建新付款或退款。
-- 本地业务变更、Task、receipt 和 Task 按业务边界同事务提交；跨服务调用不共享本地事务。
+- 本地业务变更、任务及接收回执按业务边界同事务提交；跨服务调用不共享本地事务。
 - `guarded` 只做业务错误映射，`readSnapshot` 提供只读快照，`writeLocal` 管理本地写事务。不能把错误映射 helper 当成只读事务。
 - 来源版本、事件身份和接收 receipt 防止重复投递与旧快照覆盖；退款额度、商户通知、费用和 realtime 投递分别保留目标 ACK。
 
@@ -82,23 +74,22 @@ Payment 提供渠道账单、交易证据归档和只读查证接口。部署可
 
 ## 应用间 HTTP
 
-应用间使用 Spring HTTP Service Clients + RestClient。提供方 client.http 与对应 Controller 是当前接口清单；旧 HTTP 迁移过程清单已移除。运行验收见 [最终验收](deploy/ACCEPTANCE.md)。
+应用间使用 Spring HTTP Service Clients + RestClient。以提供方 `client.http` 与对应 Controller 确认接口和权限。
 
 ### 契约与分层
 
 各提供方的 client 持有纯 Java Facade、Command/Query/DTO、结果码及 client.http 下的标准声明接口。
 标准接口只使用 Spring HTTP 注解/头类型；HttpTemplate、RestClient 实现和连接池配置属于消费方 infrastructure。
 app/domain 不直接引用 client.http。MVC Controller 将请求交给既有 app Facade，身份、事务和业务判断继续由原负责层承担。
-Pay 已删除内部 proto、Wire mapper、Dubbo 生成/自动装配、运行 binder 和 nacos profile；Framework 的可选 binder 独立保留。
 
 远端请求响应经消费方基础设施转换为本地模型；共享事件由独立 contracts-events 持有，不直接复用源服务的内部模型。无跨服务数据库依赖。
 
 ### 身份与业务结果
 
-内部业务入口使用 POST /api/internal/v1/，Resource Server 校验 JWT 签名、issuer、audience、有效期与 token_use。
+应用内部入口通常位于 `/api/internal/v1/`，Resource Server 校验 JWT 签名、issuer、audience、有效期与 token_use。
 主体来自验证后的 claims，producer、请求体和普通 Header 不是可信身份；部署租户由本地配置绑定。商户委托保留原主体和受众，不能替换成更高权限 SERVICE token。
 消费方在装配 Framework 具名 HTTP 客户端时绑定 SERVICE 凭证。loadup-components-service-auth 按 service/audience 缓存和续取 token，HTTP 客户端自动写入 Authorization，资源端经 JWKS 本地验签及授权。Admin 入口由 UPMS 权限控制，出站客户端绑定 admin 服务身份。Acquire → ProductCenter → MerchantCenter 下单链路通过普通具名客户端传递原商户令牌。OAuth 服务只为已授权下单及产品准入的 Acquire 商户令牌加入两个内部受众，各服务继续核验自身受众和业务权限。
-不采用原内部 Triple 的 exp-only 解析方式。网络调用位于本地事务外，未知受理结果、幂等身份和 Task 工作流保持原语义。
+网络调用位于本地事务外，未知受理结果、幂等身份和 Task 工作流保持原语义。
 
 普通成功/业务失败使用 HTTP 200 的 SuccessResponse/FailureResponse，capture 明细为平面 PageResponse。
 HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业务错误，未知码、认证/传输/JSON 失败按依赖失败处理。
@@ -108,35 +99,15 @@ HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业
 
 Service Client 以目标应用名命名，默认地址 `http://<目标应用名>:8080`，共享已有 HttpTemplate 命名连接池与 Boot Observation。
 K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 localhost 端口，环境变量仍可按需覆盖特殊环境。
-无需 K8s API 权限或独立注册中心。超时、连接池和大小限制使用框架默认值；只有偏离约定的客户端才单独配置。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责，
-未来网关也不得叠加隐式重试。
+无需 K8s API 权限或独立注册中心。超时、连接池和大小限制使用框架默认值；只有偏离约定的客户端才单独配置。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
-目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。token 缓存由 service-auth 管理。旧 loadup.rpc.client 配置不再读取。
-入站资源服务器 audience 取 `spring.application.name`，ConfigMap 不再维护 `<APP>_JWT_AUDIENCE` 和 `*_BASE_URL`。
+目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。令牌缓存由 Service Auth 管理。业务应用的入站 audience 取 `spring.application.name`，Admin 的操作员令牌使用自己的 issuer 和 audience。
 
-当前 reactor 包含八个业务/管理应用和独立 oauth2-server；部署清单仍需按当前目录与签名材料复核。版本化 ConfigMap/环境 Secret 与 AuthServer KeyStore 文件 Secret 已接入发布渲染；
-显式版本写入 Pod template，预检只读取 immutable 元数据，归档镜像/引用组合。滚动与排空源码已补，运行待验收；
-HTTP NetworkPolicy 与 Envoy Gateway 配置已补，CNI/控制器/流量验收与虚拟线程仍需后续完成。详见 [配置与发布](deploy/CONFIGURATION.md)。
-不承诺 ConfigMap 更新自动刷新 Bean。各应用同步匹配镜像与配置；回退旧协议也需匹配整组镜像/配置/Service，不能混用新旧协议。
-现有集群遗留资源不会被 apply 自动删除。本次未部署、未发送金融请求。
-
-### 验收边界
-
-源码覆盖、IDE 检查、编译、单测与真实环境验收分别报告。Boot 4.1.x、Java 25 保持不变。
-验收以当前镜像、配置和原始结果为准；源码、IDE 检查和历史运行记录不替代当前证明。
-
-## PostgreSQL 开发基线与验收
-
-数据库组件当前只装配配置的默认 schema，尚未实现运行时租户路由。下述独立数据库/schema 是服务所有权边界，不代表动态多租户隔离已经启用；详见[框架数据库组件](../loadup-framework/loadup-components/data/loadup-components-database/README.md)。
-
-状态：迁移源码已整理；真实 PostgreSQL 初始化、并发和故障恢复验收尚待执行。不要把 SQL 语法检查、编译或已有测试源码视为运行通过。
-
-## 配置与所有权
+## PostgreSQL 与事务
 
 acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
-schema；一个服务不得依赖另一个服务的表或事务。各服务使用对应的 `<SERVICE>_JDBC_URL`、
-`<SERVICE>_JDBC_USERNAME` 和 `<SERVICE>_JDBC_PASSWORD`，URL 使用 PostgreSQL JDBC URL。启动时显式选择 `classpath:db/migration/pay/postgresql/<app>` 及获准的 `classpath:db/migration/modules/postgresql/<module>`；oauth2-server 另按自身配置选择框架 OAuth 专用迁移目录；Task 和 Sequence 建表脚本来自 `classpath:db/migration/framework/postgresql/<component>`，表名前缀通过 `spring.flyway.placeholders` 绑定，默认 `loadup_`。
+schema。各应用只读写自己拥有的表，跨域操作使用 HTTP 和可靠任务。Flyway 按应用显式选择 Pay、Framework 和 Modules 的迁移路径。多数应用直接引用 Framework 的 Task/Sequence 迁移并通过 Flyway placeholder 绑定默认表名前缀 `loadup_`。NotificationCenter 当前从自己的 Pay 迁移建运行表。 [部署 SQL](deploy/sql/README.md) · [NotificationCenter 迁移](loadup-pay-notificationcenter/ARCHITECTURE.md#持久化与事务)
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行
 Flyway clean、repair 或数据搬迁。
 
@@ -150,31 +121,21 @@ GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT
 时间字段使用 `timestamp(6) without time zone`，JVM、业务 Clock、JDBC 和数据库会话采用同一部署本地时区；显式偏移的协议时间仍表示绝对时间。字符串列使用
 `C` collation；金额、版本和序列保持整数，证据 JSON 保持 TEXT。身份和分页比较遵循当前 PostgreSQL collation、索引和查询定义，必须在目标数据库上验证业务身份及分页语义。
 
-## 待验收
+## 平台入口与观测
 
-当前版本需记录数据库/JDBC/Flyway 版本、schema、时区、迁移清单及运行结果；验证空库初始化、幂等/receipt/Task/任务原子回滚、并发围栏、付款退款与未知结果恢复、时间与金额往返。运行场景与记录模板统一见 [最终验收](deploy/ACCEPTANCE.md)，各模块测试 README 维护窄范围入口。
+Gateway 以交易域名发布 Acquire、收银台和 Realtime，可为 Admin 分配独立管理域名。内部应用走 Kubernetes Service DNS，入站以 NetworkPolicy 限制来源。Alloy 在集群内采集 Actuator 指标、Kubernetes 日志与 OTLP 链路。 [网关架构](deploy/gateway/ARCHITECTURE.md) · [HTTP 入站策略](deploy/ARCHITECTURE.md#http-入站网络策略) · [观测架构](deploy/observability/ARCHITECTURE.md)
 
-父 POM 的 Failsafe 在 verify 阶段运行 IT，使用 `-Dit.test` 限定相关类；构建测试由开发者执行，始终 clean。单个测试结果不能证明全部应用通过。
+## 线程模型
 
-## 平台入口与网络边界
+基础配置关闭虚拟线程。六个分层应用可显式启用 `virtual-threads` profile 测试 Spring Boot 虚拟线程和 JVM keep-alive，并与已有业务 profile 叠加。任务上下文通过 Boot Micrometer 传播与框架包装传递；后台任务从持久记录重建身份，本地事务始终绑定执行线程。
 
-Gateway API + Envoy Gateway v1.9.3 是默认入口参考，见 [网关配置](deploy/gateway/README.md)。
-公开路由不包含内部接口或 Actuator；完整 JWT/租户/业务授权仍在服务内执行。协议不重试，Envoy 控制头移除，渠道原文与签名头不重写。
-各应用入站按调用图、指定 Gateway 代理与监控 Pod 限定，策略与渲染顺序见 [网络策略](deploy/NETWORK_POLICY.md)。
-网络策略对象、标签和 HTTP 健康不证明 CNI 隔离、xDS 以及金融链路已验收。
+调整默认线程模型前，用同一镜像、连接池、流量与环境比较平台线程和虚拟线程。核对主体隔离、任务租约与重复投递、P95/P99、错误率、连接等待及下游积压。数据库池、HTTP 池和业务 Bulkhead 继续约束并发。
 
-## 线程执行与验收
+## 运行验证
 
-各应用基础配置显式关闭虚拟线程，virtual-threads profile 仅作为压测候选，开启原生 Boot 虚拟线程和 keep-alive。
-两种模型均使用原生任务上下文传播与现有 LoadUpContextTaskDecorator；不替换全部执行器，不把数据库事务带到其他线程。
-同步 HTTP 池、超时、渠道恢复 Bulkhead 与金融围栏保留。Local fixed-delay 扫描不因开关而自动并行。
-实际模型/上下文/调度回归源码与容量门槛见 [最终验收](deploy/ACCEPTANCE.md)，未运行；没有新增生产诊断接口。
-
-## 身份与部署租户
-
-admin 通过 UPMS 负责操作员登录，oauth2-server 负责 SERVICE、MERCHANT_APP、MERCHANT 的机器令牌。OAuth 客户端和 JWT 不携带逻辑租户；物理 schema 由 `loadup.database.schema` 固定，一套部署只服务一个租户，动态 schema 路由不存在。
-
-Admin 使用 UPMS 用户的角色权限受理管理操作，并以独立的 Admin SERVICE 令牌调用目标服务。各服务校验目标受众和管理 scope。凭证轮换立即替换唯一 secret，既有 JWT 仍有效至到期。操作详情见 [OAuth2 Server](loadup-pay-oauth2-server/README.md)。
+- 启动与发布验证覆盖目标版本的空库、schema、时区、JWT/JWKS、网关 TLS、CNI、滚动排空和配置回退。
+- 金融链路验证覆盖原商户委托、付款与关单、并发围栏、额度结算、退款、未知结果恢复、渠道签名与原生 ACK、可靠投递和查询隔离。
+- 聚焦测试按模块测试 README 选择。Failsafe 在 `verify` 阶段运行 IT，可用 `-Dit.test` 指定类。实际结果随镜像和配置版本记录。 [发布验证](deploy/README.md#发布验证)
 
 ## 外部制品版本
 

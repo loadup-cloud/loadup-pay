@@ -19,13 +19,17 @@ Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目
 
 ## UPMS 和数据库
 
-POM 显式声明 UPMS infrastructure、web、authserver 与应用层组件。AdminApplication 限定自身包扫描，Boot imports 发现 UPMS persistence、app、web、authserver 自动配置。Admin 使用自有 JDBC 数据源；Flyway 仅扫描 Admin、UPMS 和 Audit 三组迁移目录。应用不扫描 merchantcenter/productcenter 包，也不访问它们的表。
+POM 显式声明 UPMS infrastructure、web、authserver 与应用层组件。AdminApplication 限定自身包扫描，Boot imports 发现 UPMS persistence、app、web、authserver 自动配置。Admin 使用自有 JDBC 数据源；Flyway 显式加载 Admin、UPMS、Audit 与 Framework Sequence 迁移。应用不扫描 merchantcenter/productcenter 包，也不访问它们的表。
 
 `UpmsAssemblyTest` 以 `ImportCandidates` 检查自动配置发现，并以 `ApplicationContextRunner` 组合 UPMS persistence/app/web/authserver 配置；夹具使用模拟 JDBC 与 Mapper，并关闭协议端点。该测试不等于真实登录或生产数据库迁移验收。
 
 ## KMS 与 JWT
 
 Admin 通过本地 KMS，从独立的 `admin-files-<SECRET_VERSION>` 读取 `admin.p12`，使用本地 JWKSource 签发和验证 UPMS 登录令牌。Admin 的密钥和密码单独管理，OAuth server 使用自己的密钥。
+
+## 页面和恢复运营
+
+同一 Admin 进程提供已打包的 SPA 与后端 API。页面入口由 `AdminUiController` 转发给前端，`/admin-config.json` 发布部署编号。业务请求由 UPMS 权限控制。Payment 恢复运营通过 BFF 传递动作 scope 与已认证操作员身份，由 Payment 保存业务重试及审计。 [页面部署](README.md#admin-前端部署) · [恢复运营](README.md#payment-恢复运营)
 
 ## BFF 调用序列
 

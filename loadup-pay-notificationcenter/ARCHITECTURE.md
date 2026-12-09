@@ -1,7 +1,27 @@
 # NotificationCenter 架构
 
-NotificationCenter 在同一个 PostgreSQL schema 内运行 Gotone 和 Inbox。Gotone 按已发布的 Service Code 对目标拆分，并在同一事务保存受理、投递和 Task。SMTP、短信、FCM 与 Webhook 在后台尝试；`IN_APP` 通过 `InboxReceiver` 幂等写入收件箱，与 Gotone 的投递状态更新共用本地事务。用户凭证仅允许读取自己的收件箱，平台管理与服务间提交通过不同授权进入。
+应用装配 `loadup-modules-gotone-web` 与 `loadup-modules-inbox-web`，在同一个 PostgreSQL schema 中运行 Gotone、Inbox 和任务队列。发布配置决定每个服务编码的渠道与路由。 [应用接入](README.md)
 
-支付商户回调由 Acquire 管理，支付渠道回调由 Pay Payment Channel 适配。Gotone 管理业务通知。
+## 受理与交付
 
-[Gotone 架构](../../loadup-modules/loadup-modules-gotone/ARCHITECTURE.md) · [接入](README.md)
+```mermaid
+flowchart LR
+    Submit["调用服务"] --> Gotone["Gotone 受理"]
+    Gotone --> Queue["请求、投递与 Task 同事务保存"]
+    Queue --> Worker["渠道 Task Handler"]
+    Worker --> Inbox["IN_APP · InboxReceiver"]
+    Worker --> Provider["SMTP / SMS / FCM / Webhook"]
+    User["用户"] --> Inbox
+```
+
+Gotone 冻结发布配置后拆分投递目标，受理和后台交付各自记录状态。外部发送在数据库事务外执行，响应不明时进入 `UNKNOWN`，由运营根据渠道证据核对。站内信以 `deliveryId` 幂等写入 Inbox，写入与投递状态更新共用本地事务。Acquire 继续负责支付商户通知，Payment 负责支付渠道回调。
+
+## 持久化与事务
+
+Flyway 加载 Pay 的 `db/migration/pay/postgresql/notificationcenter`，以及 Modules 的 `db/migration/modules/postgresql/gotone` 和 `db/migration/modules/postgresql/inbox`。当前 Pay 应用迁移创建 Task 和 Sequence 运行表，两个业务模块维护自身表和索引。账号、模板和服务编码由管理流程发布。 [应用迁移](src/main/resources/db/migration/pay/postgresql/notificationcenter/V20261126000003__create_notification_delivery_runtime.sql)
+
+## 身份与网络
+
+入口要求已验证的 JWT。提交和查询按 SERVICE 身份及 scope 授权，查询绑定原调用服务；平台管理员按角色操作，收件箱从已认证主体取得接收人。部署标识由框架入口校验。NetworkPolicy 允许 Pay 命名空间与指定采集器访问应用端口，入口仍执行应用授权。 [部署架构](../deploy/ARCHITECTURE.md#http-入站网络策略)
+
+[Gotone 架构](../../loadup-modules/loadup-modules-gotone/ARCHITECTURE.md) · [Inbox 架构](../../loadup-modules/loadup-modules-inbox/ARCHITECTURE.md)

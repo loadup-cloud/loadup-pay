@@ -26,3 +26,7 @@ OAuth server 使用本地签名 JWKSource 验证发给自身的服务令牌。�
 Admin 通过只读 GET `/oauth2/jwks` 发布本地签名公钥，以便 OAuth server 验证管理令牌。网络策略只允许 admin 与 oauth2-server 这两个方向的内部访问边，不增加 OAuth server 公网入口。
 
 创建时尚无可锁定的行，因此在 PostgreSQL 事务内分别锁定 client ID 与注册 ID（按固定顺序的标识级 advisory lock），防止标准仓储 upsert 覆盖并发创建；唯一索引继续作为最终约束。修改已有记录使用行锁。这些锁只覆盖单次管理操作，不存在启动目录同步或全局注册锁。
+
+## 运行入口
+
+OAuth2 Server 通过内网提供令牌签发、JWKS 和 Admin 客户端管理接口。集群 Service 监听 TCP 8080，Gateway 未声明该服务的公开路由。发布时将数据库注册与签名 KeyStore 配齐，并确认资源端信任对应 issuer/JWKS。 [配置与启动](README.md#启动与配置) · [部署入站策略](../deploy/ARCHITECTURE.md#http-入站网络策略)

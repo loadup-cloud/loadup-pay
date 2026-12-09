@@ -106,7 +106,6 @@ operation/payment/order/商户/金额/币种/原 initiatedAt 及终结版本/证
 ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事务写 FENCED，迟到 Reserve/BeginExecution
 无法再开门禁。原桶、明细、预占状态、门禁和回执原子提交。
 
-
 ## 成功退款恢复与权威事实
 
 内部 `POST /api/internal/v1/limitcenter/operations/restore-refund` 只接受配置的 Acquire SERVICE 和 `pay:limit:refund:restore`。Acquire 的 `LimitRefundRestoreCommand` 携带 `RefundFinancialEvidence`，绑定退款分配 ID、原付款和额度操作、成功退款金额、已提交的付款累计已退额、退款容量版本及终态证据。
@@ -114,8 +113,6 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 首先按原退款分配 ID 查询回执。同参数返回原结果，改参拒绝。首次处理检查命令与证据的一致性，再按原额度操作锁定门禁，复核原始 Payment 所有权、付款已经确认，以及本地确认回执的付款版本、证据和活动尝试。原预占仍为 `RESERVED` 或 `EXECUTING` 时返回 `DEPENDENCY_NOT_READY`，由投递任务重试。
 
 按原付款受理时间和冻结规则读取原桶。累计退款高水位决定金额恢复差额。策略为 `FULL_PAYMENT_REFUNDED_ONCE` 时，累计达到原付款全额才恢复笔数。旧版本和重复投递不会再次恢复。桶变更、恢复高水位和 `limit_refund_receipt` 同事务提交，依据实际差额返回 `RESTORED` 或 `NO_ACTION`。
-
-2026-12-08 沙箱以 100 分累计退款验证了该接口和回执，所用冻结策略返回 `NO_ACTION`。 [沙箱验收记录](../design/ACQUIRE_TRANSACTION_ENTRY_IMPLEMENTATION.md#8-支付宝沙箱验收记录)
 
 ## 能力限制与待验收
 
