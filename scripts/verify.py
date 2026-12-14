@@ -8,6 +8,7 @@ import sys
 import time
 
 import common
+from render_deploy import replica_count
 
 
 def wait_for_endpoint(app: str) -> None:
@@ -32,15 +33,19 @@ def wait_for_endpoint(app: str) -> None:
                 capture=True,
             ).stdout
         )
-        if any(
-            endpoint.get("conditions", {}).get("ready") and endpoint.get("addresses")
+        pods = {
+            endpoint["targetRef"]["uid"]
             for slice_ in data["items"]
             for endpoint in slice_.get("endpoints", [])
-        ):
+            if endpoint.get("conditions", {}).get("ready") and endpoint.get("addresses")
+            and endpoint.get("targetRef", {}).get("uid")
+            and not endpoint["conditions"].get("terminating")
+        }
+        if len(pods) >= replica_count(app):
             return
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            common.fail(f"No ready service endpoint for {app}.")
+            common.fail(f"Only {len(pods)} ready pods for {app}, need {replica_count(app)}.")
         time.sleep(min(2, remaining))
 
 

@@ -56,6 +56,20 @@ management:
         http.server.requests: true
 
 loadup:
+  http:
+    clients:
+      merchantcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 3s
+        max-connections: 20
+        max-connections-per-route: 20
+      limitcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 4s
+        max-connections: 20
+        max-connections-per-route: 20
   task:
     enabled: true
     worker-enabled: true

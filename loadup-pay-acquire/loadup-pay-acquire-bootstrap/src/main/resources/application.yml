@@ -56,6 +56,30 @@ management:
 loadup:
   http:
     clients:
+      productcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 6s
+        max-connections: 20
+        max-connections-per-route: 20
+      payment:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 8s
+        max-connections: 20
+        max-connections-per-route: 20
+      realtime:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 5s
+        max-connections: 20
+        max-connections-per-route: 20
+      limitcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 4s
+        max-connections: 20
+        max-connections-per-route: 20
       payment-callback:
         base-url: http://payment:8080
         internal-service: true

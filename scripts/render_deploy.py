@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 
 from common import PAY_APPS
 from manage_config import KEY_STORE_FILES
@@ -77,6 +78,15 @@ def http_ingress_spec(app):
     }
 
 
+def replica_count(app: str) -> int:
+    env = os.environ.get("APP_ENV", "dev")
+    if env not in {"dev", "test", "prod"}:
+        raise SystemExit("Unknown APP_ENV")
+    if env == "dev":
+        return 1
+    return 3 if env == "prod" and app in {"payment", "acquire", "limitcenter"} else 2
+
+
 def render(resources, scope, prefix, tag, config_version, secret_version):
     for version in (config_version, secret_version):
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?", version):
@@ -117,6 +127,19 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
             if kind == "Deployment":
                 template = resource["spec"]["template"]
                 pod = template["spec"]
+                replicas = replica_count(name)
+                resource["spec"]["replicas"] = replicas
+                if replicas > 1:
+                    selector = {"matchLabels": {"app": name}}
+                    pod["topologySpreadConstraints"] = [{
+                        "maxSkew": 1, "topologyKey": "kubernetes.io/hostname",
+                        "whenUnsatisfiable": "DoNotSchedule", "labelSelector": selector,
+                    }]
+                    output.append({
+                        "apiVersion": "policy/v1", "kind": "PodDisruptionBudget",
+                        "metadata": {"name": name, "namespace": "loadup-pay"},
+                        "spec": {"maxUnavailable": 1, "selector": selector},
+                    })
                 containers = pod["containers"]
                 matches = [container for container in containers if container["name"] == name]
                 if len(matches) != 1 or name in deployments:
@@ -202,6 +225,6 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
         raise SystemExit("Incomplete application manifest")
     # Install ingress boundaries before starting or replacing application pods.
     output.sort(
-        key=lambda resource: {"Namespace": 0, "NetworkPolicy": 1, "Deployment": 2, "Service": 3}[resource["kind"]]
+        key=lambda resource: {"Namespace": 0, "NetworkPolicy": 1, "PodDisruptionBudget": 2, "Deployment": 3, "Service": 4}[resource["kind"]]
     )
     return json.dumps({"apiVersion": "v1", "kind": "List", "items": output}) + "\n"

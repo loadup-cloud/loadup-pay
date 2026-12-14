@@ -18,7 +18,7 @@ Gotone 冻结发布配置后拆分投递目标，受理和后台交付各自记�
 
 ## 持久化与事务
 
-Flyway 加载 Pay 的 `db/migration/pay/postgresql/notificationcenter`，以及 Modules 的 `db/migration/modules/postgresql/gotone` 和 `db/migration/modules/postgresql/inbox`。当前 Pay 应用迁移创建 Task 和 Sequence 运行表，两个业务模块维护自身表和索引。账号、模板和服务编码由管理流程发布。 [应用迁移](src/main/resources/db/migration/pay/postgresql/notificationcenter/V20261126000003__create_notification_delivery_runtime.sql)
+Flyway 从 framework/postgresql/task、framework/postgresql/sequence、modules/postgresql/gotone 和 modules/postgresql/inbox 加载组件原始迁移。宿主绑定 taskTablePrefix 与 sequenceTablePrefix，默认 loadup_。
 
 ## 身份与网络
 

@@ -56,6 +56,26 @@ management:
         http.server.requests: true
 
 loadup:
+  http:
+    clients:
+      limitcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 4s
+        max-connections: 20
+        max-connections-per-route: 20
+      acquire:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 5s
+        max-connections: 20
+        max-connections-per-route: 20
+      realtime:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 5s
+        max-connections: 20
+        max-connections-per-route: 20
   task:
     enabled: true
     batch-size: ${PAYMENT_TASK_BATCH_SIZE:100}

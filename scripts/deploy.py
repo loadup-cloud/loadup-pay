@@ -97,8 +97,11 @@ def apply_all(manifest: str, release_dir: Path, apps: list[str]) -> None:
             for item in remaining
             if item["metadata"]["name"] in {app, f"{app}-http-ingress"}
         ]
-        if len(selected) != 3:
-            common.fail("Application rollout requires a NetworkPolicy, Deployment and Service")
+        required = {"NetworkPolicy", "Deployment", "Service"}
+        if render_deploy.replica_count(app) > 1:
+            required.add("PodDisruptionBudget")
+        if len(selected) != len(required) or {item["kind"] for item in selected} != required:
+            common.fail(f"Incomplete rollout resources for {app}")
         application = release_dir / "application.json"
         application.write_text(json.dumps({"apiVersion": "v1", "kind": "List", "items": selected}), encoding="utf-8")
         common.run(["kubectl", "--context", common.kube_context(), "apply", "-f", str(application)])

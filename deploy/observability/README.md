@@ -126,3 +126,17 @@ kubectl delete namespace observability
 ## 版本升级
 
 版本集中记录在上表。升级时核对 `values-*.yaml` 的兼容项，审查渲染结果后重新执行安装命令。Alloy 的采集定义以 [alloy.alloy](alloy.alloy) 为准。
+
+### 隔离验收环境
+
+使用现有 Prometheus 安装命令时追加第二个 values 文件。先在 Pay 根目录运行以下命令，将地址替换为实际集群内测试接收器。
+
+```bash
+python3 scripts/recovery_rules.py http://receiver.observability.svc.cluster.local/alerts > /tmp/payment-drill.yaml
+```
+
+在原 Helm 命令末尾追加 `-f /tmp/payment-drill.yaml`。确认 Prometheus 规则页加载 loadup-payment-recovery，Alertmanager 按应用和告警类型分组。先停采再恢复，核对通知接收器的 firing 和 resolved 时间，另以模拟渠道构造 UNKNOWN 并核对同一业务结果。测试和生产配置要求 0 < 采样间隔 < 复核时间 < 紧急时间。
+
+### Payment 单副本失联
+
+LoadUpPaymentRecoveryPodMissing 以 kube-state-metrics 的 Ready Pod 为基准，按 namespace 和 pod 比对 Payment 的 up 序列。目标存在且抓取失败由 TargetDown 处理。独立采集源不可用时检查 DiscoveryUnavailable。上线前核对实际标签与 Deployment 名称。在隔离环境移除一个就绪副本的抓取目标，保留另一副本，持续超过五分钟后恢复，核对触发和恢复消息。

@@ -70,6 +70,19 @@ class PaymentAcquireOutcomeDeliveryTest {
     }
 
     @Test
+    void lostAckRetriesOnlyOnNextDeliveryWithUnchangedIdentity() {
+        when(acquire.accept(any()))
+                .thenThrow(new CommonException(DEPENDENCY_UNAVAILABLE))
+                .thenReturn(new PaymentOutcomeAckDTO("delivery", "evidence", "payment", 2, "evidence", 2, true));
+        assertThrows(CommonException.class, () -> delivery.deliver(event));
+        verify(acquire, times(1)).accept(any());
+        delivery.deliver(event);
+        verify(acquire, times(2))
+                .accept(OutcomeDeliveryFixtures.snapshot(true, true, PaymentDeliveryRoutes.ACQUIRE)
+                        .envelope());
+    }
+
+    @Test
     void wrongPaymentVersionOrDeliveryCannotCompleteTheQueue() {
         when(acquire.accept(any()))
                 .thenReturn(new PaymentOutcomeAckDTO("delivery", "evidence", "payment", 3, "evidence", 2, true));

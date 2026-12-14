@@ -2,6 +2,58 @@
 -- notificationcenter initialization for postgresql, in Flyway version order.
 -- Select a fresh empty schema before importing. This script does not register Flyway history.
 
+-- BEGIN loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
+-- SHA-256: 787fd8ca136916d93aaf3e836dd450453a8f96d5e133b73b9444509801d13456
+-- PostgreSQL task schema; table names follow loadup_.
+CREATE TABLE loadup_task (
+    id VARCHAR(64) COLLATE "C" PRIMARY KEY,
+    created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    task_type VARCHAR(128) COLLATE "C" NOT NULL,
+    biz_id VARCHAR(128) COLLATE "C" NOT NULL,
+    payload TEXT,
+    trace_id VARCHAR(64),
+    next_execute_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    status VARCHAR(16) NOT NULL CHECK (status IN ('PENDING','RUNNING','FAILED','CANCELLED')),
+    attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    max_attempts INT NOT NULL CHECK (max_attempts > 0),
+    lease_until TIMESTAMP(6) WITHOUT TIME ZONE,
+    claim_token VARCHAR(64),
+    last_error VARCHAR(256)
+);
+CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
+CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
+CREATE TABLE loadup_task_operation (
+    id VARCHAR(64) PRIMARY KEY,
+    created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    task_id VARCHAR(64) NOT NULL,
+    operator_id VARCHAR(64) NOT NULL,
+    reason VARCHAR(512) NOT NULL
+);
+CREATE INDEX idx_loadup_task_operation_task_id ON loadup_task_operation(task_id);
+-- END loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
+
+-- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
+-- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
+CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
+(
+    id            VARCHAR(64) COLLATE "C"        NOT NULL,
+    created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
+    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
+    scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
+    max_allocated BIGINT                         NOT NULL,
+    max_value     BIGINT                         NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
+    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+);
+-- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
+
 -- BEGIN loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/migration/modules/postgresql/inbox/V20261126000001__create_inbox.sql
 -- SHA-256: 115b43ae673da98d9aa67e0219077c63085f8c6d7d89c89b527dd220bd503269
 CREATE TABLE IF NOT EXISTS inbox_message
@@ -192,55 +244,3 @@ CREATE TABLE gotone_delivery_retry
 
 CREATE INDEX gotone_request_recency ON gotone_request (accepted_at);
 -- END loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/migration/modules/postgresql/gotone/V20261126000002__create_gotone.sql
-
--- BEGIN loadup-pay/loadup-pay-notificationcenter/src/main/resources/db/migration/pay/postgresql/notificationcenter/V20261126000003__create_notification_delivery_runtime.sql
--- SHA-256: 4d5f571aca7c20f75ad8a52869b766604a7785b8629795e82e1ef7e13cd2bae5
--- NotificationCenter owns the Task queue and ID allocation tables in its deployment schema.
-
--- PostgreSQL sequence allocation schema.
-CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
-(
-    id            VARCHAR(64) COLLATE "C"        NOT NULL,
-    created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
-    scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
-    max_allocated BIGINT                         NOT NULL,
-    max_value     BIGINT                         NOT NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
-);
-
-CREATE TABLE IF NOT EXISTS loadup_task
-(
-    id              VARCHAR(64) COLLATE "C" PRIMARY KEY,
-    created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    task_type       VARCHAR(128) COLLATE "C" NOT NULL,
-    biz_id          VARCHAR(128) COLLATE "C" NOT NULL,
-    payload         TEXT,
-    trace_id        VARCHAR(64),
-    next_execute_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    status          VARCHAR(16)              NOT NULL CHECK (status IN ('PENDING', 'RUNNING', 'FAILED', 'CANCELLED')),
-    attempts        INT                      NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-    max_attempts    INT                      NOT NULL CHECK (max_attempts > 0),
-    lease_until     TIMESTAMP(6) WITHOUT TIME ZONE,
-    claim_token     VARCHAR(64),
-    last_error      VARCHAR(256)
-);
-CREATE INDEX IF NOT EXISTS loadup_task_ready ON loadup_task(status,next_execute_at,id);
-CREATE INDEX IF NOT EXISTS loadup_task_lease ON loadup_task(status,lease_until,id);
-CREATE UNIQUE INDEX IF NOT EXISTS loadup_task_business ON loadup_task(task_type,biz_id);
-CREATE TABLE IF NOT EXISTS loadup_task_operation
-(
-    id          VARCHAR(64) PRIMARY KEY,
-    created_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    task_id     VARCHAR(64)  NOT NULL,
-    operator_id VARCHAR(64)  NOT NULL,
-    reason      VARCHAR(512) NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_loadup_task_operation_task_id ON loadup_task_operation(task_id);
--- END loadup-pay/loadup-pay-notificationcenter/src/main/resources/db/migration/pay/postgresql/notificationcenter/V20261126000003__create_notification_delivery_runtime.sql

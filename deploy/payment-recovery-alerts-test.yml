@@ -1,4 +1,3 @@
-# Source-only Prometheus rule tests; intentionally not executed during the verification pause.
 rule_files:
   - payment-recovery-alerts.yml
 evaluation_interval: 1m
@@ -245,3 +244,105 @@ tests:
       - eval_time: 6m
         alertname: LoadUpPaymentRecoveryInventoryUnavailable
         exp_alerts: [ ]
+  - name: TargetMissing
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryTargetMissing
+        exp_alerts:
+          - exp_labels:
+              job: loadup-pay
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "No Payment scrape targets"
+  - name: TargetDown
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",application="payment"}'
+        values: '0x8'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryTargetDown
+        exp_alerts:
+          - exp_labels:
+              job: loadup-pay
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment scrape failed"
+  - name: Disabled
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",application="payment"}'
+        values: '1x8'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"}'
+        values: '0x8'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryDisabled
+        exp_alerts:
+          - exp_labels:
+              job: loadup-pay
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery sampling disabled"
+  - name: MetricsMissing
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",application="payment"}'
+        values: '1x8'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              job: loadup-pay
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+  - name: one-ready-replica-disappears-and-recovers
+    interval: 1m
+    input_series:
+      - series: 'up{job="kube-state-metrics"}'
+        values: '1x16'
+      - series: 'kube_pod_status_ready{job="kube-state-metrics",namespace="loadup-pay",pod="payment-abc-1",condition="true"}'
+        values: '1x16'
+      - series: 'kube_pod_status_ready{job="kube-state-metrics",namespace="loadup-pay",pod="payment-abc-2",condition="true"}'
+        values: '1x16'
+      - series: 'up{job="loadup-pay",application="payment",namespace="loadup-pay",pod="payment-abc-1",instance="one"}'
+        values: '1x16'
+      - series: 'up{job="loadup-pay",application="payment",namespace="loadup-pay",pod="payment-abc-2",instance="two"}'
+        values: '1 stale _ _ _ _ _ _ 1x8'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: LoadUpPaymentRecoveryPodMissing
+        exp_alerts:
+          - exp_labels:
+              namespace: loadup-pay
+              pod: payment-abc-2
+              severity: critical
+              application: payment
+            exp_annotations:
+              summary: "Ready Payment pod missing from scrape targets"
+      - eval_time: 9m
+        alertname: LoadUpPaymentRecoveryPodMissing
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: LoadUpPaymentRecoveryDiscoveryUnavailable
+        exp_alerts: []
+  - name: missing-independent-inventory
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryDiscoveryUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: payment
+            exp_annotations:
+              summary: "Payment pod inventory source unavailable"

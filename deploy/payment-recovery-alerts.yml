@@ -62,3 +62,63 @@ groups:
         annotations:
           summary: "Payment recovery inventory has no fresh complete sample"
           description: "Check the fixed deployment scope, scheduler, read-only snapshot and refresh failures. Missing/stale inventory is not zero UNKNOWN transactions. Target-down and missing-meter alerts are separate."
+
+      - alert: LoadUpPaymentRecoveryTargetMissing
+        expr: |
+          absent(up{job="loadup-pay",application="payment"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No Payment scrape targets"
+
+      - alert: LoadUpPaymentRecoveryTargetDown
+        expr: |
+          up{job="loadup-pay",application="payment"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Payment scrape failed"
+
+      - alert: LoadUpPaymentRecoveryDisabled
+        expr: |
+          loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Payment recovery sampling disabled"
+
+      - alert: LoadUpPaymentRecoveryMetricsMissing
+        expr: |
+          (up{job="loadup-pay",application="payment"} == 1) unless on(job, instance) (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Payment recovery metrics missing"
+
+      # A removed scrape target has no up series. Compare with an independent ready-pod inventory.
+      - alert: LoadUpPaymentRecoveryPodMissing
+        expr: |
+          max by (namespace, pod) (
+            kube_pod_status_ready{job="kube-state-metrics",namespace="loadup-pay",pod=~"payment-[a-z0-9]+-[a-z0-9]+",condition="true"} == 1
+          ) unless on (namespace, pod)
+          up{job="loadup-pay",application="payment",namespace="loadup-pay"}
+        for: 5m
+        labels:
+          severity: critical
+          application: payment
+        annotations:
+          summary: "Ready Payment pod missing from scrape targets"
+
+      - alert: LoadUpPaymentRecoveryDiscoveryUnavailable
+        expr: |
+          absent(up{job="kube-state-metrics"} == 1)
+        for: 5m
+        labels:
+          severity: warning
+          application: payment
+        annotations:
+          summary: "Payment pod inventory source unavailable"

@@ -41,3 +41,11 @@ APP_ENV=dev SKIP_BUILD=1 IMAGE_TAG=previous CONFIG_VERSION=cfg-previous SECRET_V
 ## 发布验证
 
 按目标镜像和快照版本记录空库初始化、服务发现、JWT/TLS、CNI 入站隔离及滚动排空。金融链路还需覆盖付款、关单、退款、未知结果恢复和重复投递。查询端检查投影版本、金额与商户隔离。 `verify.py` 检查滚动进度和 Service 的就绪端点。 [应用架构与验证范围](../ARCHITECTURE.md#运行验证)
+
+APP_ENV=dev 为单副本，test 各应用两副本，prod 的 payment、acquire、limitcenter 三副本，其余两副本。非开发环境渲染 PDB 与节点分布约束。verify.py 去重统计就绪 Pod。部署前核算数据库连接上限，按每个应用（副本数 + 1）乘连接池上限求和并预留管理连接。多节点上验证退出、排空、恢复和任务接管。
+
+### PostgreSQL 连接预算
+
+在 Pay 仓库执行 `APP_ENV=prod python3 scripts/connection_budget.py plan.json`，明确指定目标环境。输入 JSON 按物理实例分组，每组提供 maxConnections、reserved 和 applications。后者按应用名填写连接池上限 pool 和可选的 maxReplicas，九个应用各出现一次。不要填写地址和密码。
+
+例如单个应用的配置为 `"payment": {"pool": 10, "maxReplicas": 3}`。每个应用按 (最大副本数 + 1) × pool 计入峰值，覆盖滚动发布的一个额外副本。未指定上限时取渲染副本数。reserved 应包含运维、其他业务和终止中连接的余量。任一实例 remaining 小于零时命令失败。放行前核对生效值并记录发布时连接峰值。

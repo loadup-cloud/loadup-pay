@@ -119,6 +119,16 @@ def local_resources(app, directory):
         required_secret.append("LIMITCENTER_PERMIT_SECRET")
     if app == "payment":
         required_secret.append("PAYMENT_INPUT_FINGERPRINT_KEY")
+        if os.environ.get("APP_ENV", directory.parent.name) in {"test", "prod"}:
+            if config.get("PAYMENT_RECOVERY_INVENTORY_ENABLED") != "true":
+                fail("Payment recovery sampling must be enabled.")
+            try:
+                interval, review, urgent = (int(config["PAYMENT_RECOVERY_" + suffix]) for suffix in (
+                    "INVENTORY_INTERVAL_SECONDS", "REVIEW_AFTER_SECONDS", "URGENT_AFTER_SECONDS"))
+            except (KeyError, ValueError):
+                fail("Missing or invalid payment recovery timing.")
+            if not 0 < interval < review < urgent:
+                fail("Expected 0 < sample interval < review threshold < urgent threshold.")
     if app in SERVICE_CALLERS:
         required_config.append("SERVICE_AUTH_TOKEN_URI")
         required_secret.append("SERVICE_AUTH_CLIENT_SECRET")
