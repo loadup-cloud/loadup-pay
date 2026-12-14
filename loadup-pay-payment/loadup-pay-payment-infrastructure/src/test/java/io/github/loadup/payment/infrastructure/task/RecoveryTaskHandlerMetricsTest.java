@@ -20,12 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.same;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
 import io.github.loadup.payment.app.service.PaymentRecoveryService;
@@ -54,12 +56,13 @@ class RecoveryTaskHandlerMetricsTest {
         try {
             var registry = new SimpleMeterRegistry();
             var service = mock(PaymentRecoveryService.class);
+            var guard = mock(TaskLeaseGuard.class);
             var task = task(PaymentRecoveryService.TYPE);
-            when(service.handle(task)).thenReturn(RecoveryHandlingOutcome.CONTINUED);
+            when(service.handle(task, guard)).thenReturn(RecoveryHandlingOutcome.CONTINUED);
             var handler = new PaymentRecoveryTaskHandler(service, metrics(registry));
             assertEquals(PaymentRecoveryService.TYPE, handler.taskType());
-            handler.handle(task);
-            verify(service, times(1)).handle(task);
+            handler.handle(task, guard);
+            verify(service, times(1)).handle(same(task), same(guard));
             assertEquals(
                     1L,
                     registry.get(RecoveryExecutionMetrics.EXECUTION)
@@ -76,13 +79,14 @@ class RecoveryTaskHandlerMetricsTest {
         try {
             var registry = new SimpleMeterRegistry();
             var service = mock(RefundRecoveryService.class);
+            var guard = mock(TaskLeaseGuard.class);
             var task = task(RefundRecoveryService.TYPE);
             var original = new CommonException(DEPENDENCY_UNAVAILABLE);
-            when(service.handle(task)).thenThrow(original);
+            when(service.handle(task, guard)).thenThrow(original);
             var handler = new RefundRecoveryTaskHandler(service, metrics(registry));
             assertEquals(RefundRecoveryService.TYPE, handler.taskType());
-            assertSame(original, assertThrows(CommonException.class, () -> handler.handle(task)));
-            verify(service, times(1)).handle(task);
+            assertSame(original, assertThrows(CommonException.class, () -> handler.handle(task, guard)));
+            verify(service, times(1)).handle(same(task), same(guard));
             assertEquals(
                     1L,
                     registry.get(RecoveryExecutionMetrics.EXECUTION)

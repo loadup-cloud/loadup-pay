@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
@@ -73,7 +74,7 @@ public class RefundRecoveryService {
                 TYPE, new RefundRecoveryKey(cursor.refundId(), cursor.generation()).bizId(), cursor.dueAt()));
     }
 
-    public RecoveryHandlingOutcome handle(TaskExecution task) {
+    public RecoveryHandlingOutcome handle(TaskExecution task, TaskLeaseGuard guard) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -87,6 +88,7 @@ public class RefundRecoveryService {
                 return false;
             }
             requireCurrentClaim(task);
+            guard.lock();
             if (current.refund().terminal()) {
                 cursors.update(cursor, cursor.finish());
                 return false;
@@ -106,6 +108,7 @@ public class RefundRecoveryService {
                 return RecoveryHandlingOutcome.SKIPPED;
             }
             requireCurrentClaim(task);
+            guard.lock();
             if (current.refund().terminal()) {
                 cursors.update(before, before.finish());
                 return RecoveryHandlingOutcome.COMPLETED;

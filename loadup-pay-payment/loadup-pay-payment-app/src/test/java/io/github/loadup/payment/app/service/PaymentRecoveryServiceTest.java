@@ -29,8 +29,10 @@ import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -38,6 +40,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
@@ -51,6 +54,7 @@ import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +67,7 @@ class PaymentRecoveryServiceTest {
     final PaymentExecutionLocks locks = mock(PaymentExecutionLocks.class);
     final PaymentAcceptanceGateway payments = mock(PaymentAcceptanceGateway.class);
     final PaymentExecutionService execution = mock(PaymentExecutionService.class);
+    final TaskLeaseGuard guard = mock(TaskLeaseGuard.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
     final AtomicReference<StoredPaymentAcceptance> accepted = new AtomicReference<>(AttemptFixtures.accepted(false));
@@ -120,10 +125,16 @@ class PaymentRecoveryServiceTest {
                 })
                 .when(execution)
                 .progress("payment");
+        doAnswer(c -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    return null;
+                })
+                .when(guard)
+                .lock();
     }
 
     RecoveryHandlingOutcome handle() {
-        return recovery.handle(task);
+        return recovery.handle(task, guard);
     }
 
     private PaymentRecoveryService serviceWith(Clock serviceClock) {
@@ -161,6 +172,19 @@ class PaymentRecoveryServiceTest {
     private void assertProgressRunsAfterFirstCommit() {
         assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
         assertTrue(manager.commits > 0);
+    }
+
+    private void failGuardLockOn(int call, IllegalStateException failure) {
+        var calls = new AtomicInteger();
+        doAnswer(c -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    if (calls.incrementAndGet() == call) {
+                        throw failure;
+                    }
+                    return null;
+                })
+                .when(guard)
+                .lock();
     }
 
     private StoredPaymentAcceptance terminalAcceptance() {
@@ -235,7 +259,7 @@ class PaymentRecoveryServiceTest {
         assertSame(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, this::handle).getResultCode());
-        assertThrows(CommonException.class, () -> recovery.handle(task));
+        assertThrows(CommonException.class, () -> recovery.handle(task, guard));
 
         var expired = new TaskExecution(
                 task.id(),
@@ -284,7 +308,7 @@ class PaymentRecoveryServiceTest {
         when(tasks.find(PaymentRecoveryService.TYPE, task.bizId())).thenReturn(Optional.of(delayed));
         var handler = serviceWith(lateClock);
         var original = accepted.get();
-        handler.handle(delayed);
+        handler.handle(delayed, guard);
         assertSame(original, accepted.get());
         assertFalse(cursor.get().completed());
         assertEquals(1L, cursor.get().generation());
@@ -440,7 +464,7 @@ class PaymentRecoveryServiceTest {
                 .when(execution)
                 .progress("payment");
 
-        assertEquals(RecoveryHandlingOutcome.CONTINUED, serviceWith(moving).handle(task));
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, serviceWith(moving).handle(task, guard));
 
         var successorDueAt = afterOldLease.plusSeconds(30);
         assertEquals(1, cursor.get().generation());
@@ -451,5 +475,77 @@ class PaymentRecoveryServiceTest {
                         TaskSubmission.scheduled(PaymentRecoveryService.TYPE, "payment.1", successorDueAt)));
         assertEquals(2, manager.commits);
         assertEquals(0, manager.rollbacks);
+    }
+
+    @Test
+    void firstGuardLockFailureStopsBeforeProgressWritesOrSuccessor() {
+        var leaseLost = new IllegalStateException("Task lease lost");
+        failGuardLockOn(1, leaseLost);
+        var before = cursor.get();
+
+        assertSame(leaseLost, assertThrows(IllegalStateException.class, this::handle));
+
+        assertSame(before, cursor.get());
+        verify(execution, never()).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        verify(guard).lock();
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void secondGuardLockFailureRollsBackWithoutCompletingCurrentTerminalSnapshot() {
+        var leaseLost = new IllegalStateException("Task lease lost");
+        failGuardLockOn(2, leaseLost);
+        doAnswer(c -> {
+                    accepted.set(terminalAcceptance());
+                    return null;
+                })
+                .when(execution)
+                .progress("payment");
+        var before = cursor.get();
+
+        assertSame(leaseLost, assertThrows(IllegalStateException.class, this::handle));
+
+        assertSame(before, cursor.get());
+        assertFalse(cursor.get().completed());
+        verify(execution).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        verify(guard, times(2)).lock();
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void secondGuardLockFailureRollsBackWithoutSchedulingSuccessor() {
+        var leaseLost = new IllegalStateException("Task lease lost");
+        failGuardLockOn(2, leaseLost);
+        var before = cursor.get();
+
+        assertSame(leaseLost, assertThrows(IllegalStateException.class, this::handle));
+
+        assertSame(before, cursor.get());
+        verify(execution).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        verify(guard, times(2)).lock();
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void guardLocksAfterBusinessAndCursorInBothTransactionsAroundProgress() {
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, handle());
+
+        var ordered = inOrder(locks, cursors, guard, execution);
+        ordered.verify(locks).lock("payment", "acquire");
+        ordered.verify(cursors).lock("payment");
+        ordered.verify(guard).lock();
+        ordered.verify(execution).progress("payment");
+        ordered.verify(locks).lock("payment", "acquire");
+        ordered.verify(cursors).lock("payment");
+        ordered.verify(guard).lock();
     }
 }

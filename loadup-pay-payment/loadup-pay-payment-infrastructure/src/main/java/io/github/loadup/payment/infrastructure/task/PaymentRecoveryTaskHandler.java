@@ -15,15 +15,16 @@
  */
 package io.github.loadup.payment.infrastructure.task;
 
+import io.github.loadup.components.task.GuardedTaskHandler;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskHandler;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.payment.app.service.PaymentRecoveryService;
 import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
 import org.springframework.stereotype.Component;
 
 /** Scheduled task handler that drives payment recovery scans. */
 @Component
-public class PaymentRecoveryTaskHandler implements TaskHandler {
+public class PaymentRecoveryTaskHandler implements GuardedTaskHandler {
     private final PaymentRecoveryService recovery;
     private final RecoveryExecutionMetrics metrics;
 
@@ -38,7 +39,7 @@ public class PaymentRecoveryTaskHandler implements TaskHandler {
     }
 
     @Override
-    public void handle(TaskExecution task) {
-        metrics.observe(RecoveryExecutionMetrics.Kind.PAYMENT, () -> recovery.handle(task));
+    public void handle(TaskExecution task, TaskLeaseGuard guard) {
+        metrics.observe(RecoveryExecutionMetrics.Kind.PAYMENT, () -> recovery.handle(task, guard));
     }
 }

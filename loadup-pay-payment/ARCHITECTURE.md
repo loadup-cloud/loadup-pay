@@ -58,9 +58,11 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 
 ## 恢复任务租约复核边界
 
-付款与退款恢复 handler 在入口及两次本地写事务内（取得业务锁和游标锁、且游标仍为当前代之后），重新读取任务最新快照并通过 `RecoveryTaskProtocol.requireClaim` 复核身份、状态、attempts、nextExecuteAt 与 leaseUntil。校验使用当前时钟；快照缺失报 SNAPSHOT_INVALID，租约过期或新 attempt 接管报 INVALID_STATE 并原样抛出。复核先于终态分支、游标更新、后继调度与第一次放行 progress；失败不视为成功 ACK，不写游标、不提交后继，旧代游标仍返回 SKIPPED。
+付款与退款恢复 handler 在入口重新读取任务最新快照，通过 `RecoveryTaskProtocol.requireClaim` 复核身份、状态、attempts、nextExecuteAt 与 leaseUntil；快照缺失报 SNAPSHOT_INVALID，租约失效或已被接管报 INVALID_STATE 并原样抛出。
 
-复核读取的是 READ_COMMITTED 快照，属于应用层一致性检查，不承诺原子隔离或 fence：复核通过后到事务提交前，租约仍可能到期或被接管。`execution.progress` 仍在事务外执行，金融保护由原付款/退款、attempt、门禁与游标约束负责。原生任务 ACK 由 Native claim token 保护，应用层复核不替代该机制；同一 attempt 的租约续期允许继续是兼容行为，不代表框架会自动续租。真实 PostgreSQL 与原生任务调度环境中的租约到期或接管交错仍需验收。
+两次本地写事务均按业务行 -> 游标 -> 当前代与任务快照复核 -> 队列行加锁的顺序执行：先锁业务行和游标，确认游标仍为当前代（过代直接返回 SKIPPED）且任务快照复核通过，再调用 Framework `TaskLeaseGuard.lock()` 锁队列行，核验原 claim token 与数据库时间下的租约。终态分支、游标更新与后继登记都在该持锁事务内完成，失败整体回滚；guard 加锁或复核失败不视为成功 ACK，不写游标、不提交后继，异常原样传出。
+
+队列锁只覆盖上述短本地写事务，不跨渠道调用持锁；两次事务之间的 `execution.progress` 在事务和队列锁外执行，框架也不会自动续租。原生 ACK 另行校验 claim token；应用层复核不替代该保护，金融幂等仍由领域保障。本地 `PaymentResultPersistenceIT` 使用 PostgreSQL 测试容器与渠道桩覆盖过期重领、旧令牌和迟到结果，多 Pod 交错演练尚待进行。
 
 ## 失败重试与资金事实
 

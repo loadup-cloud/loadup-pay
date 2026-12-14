@@ -519,6 +519,14 @@ class PaymentResultPersistenceIT {
             verifyNoInteractions(remote.channels);
 
             var current = claim(fixture, 0L);
+            var leaseLost = assertThrows(
+                    IllegalStateException.class,
+                    () -> handle(
+                            fixture,
+                            new JdbcTaskRepository.Claim(current.event(), expired.token(), current.attempt())));
+            assertEquals("Task lease lost", leaseLost.getMessage());
+            verifyNoInteractions(remote.channels);
+            assertCursor(fixture, 0L, false);
             var staleClaim = assertThrows(CommonException.class, () -> handle(fixture, expired));
             assertEquals(INVALID_STATE, staleClaim.getResultCode());
             verifyNoInteractions(remote.channels);
@@ -1077,7 +1085,7 @@ class PaymentResultPersistenceIT {
 
     private void handle(Fixture fixture, JdbcTaskRepository.Claim claimed) {
         transactions.guarded(() -> {
-            handler.handle(claimed.event());
+            handler.handle(claimed.event(), () -> taskStore.requireOwner(claimed));
             return true;
         });
     }
