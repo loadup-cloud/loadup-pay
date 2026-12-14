@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -33,12 +34,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.infrastructure.config.PaymentTransportProperties;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpCallException;
@@ -60,14 +64,24 @@ import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,23 +94,156 @@ import tools.jackson.databind.json.JsonMapper;
 class PaymentAcceptanceHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-22T04:00:00Z"), ZoneId.systemDefault());
     final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
-    final PaymentAcceptanceRequest request = new PaymentAcceptanceRequest(
-            "payment",
-            "order",
-            "allocation",
-            "admission",
-            "merchant",
-            100,
-            "CNY",
-            "a".repeat(64),
-            new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
-            null,
-            null,
-            "subject",
-            OffsetDateTime.now(Clock.systemUTC()));
+    final PaymentAcceptanceRequest request = acceptanceRequest("payment");
     final PaymentHttpService paymentHttp = mock(PaymentHttpService.class);
 
     PaymentAcceptanceHttpClient client;
+
+    private static PaymentAcceptanceRequest acceptanceRequest(String paymentId) {
+        return new PaymentAcceptanceRequest(
+                paymentId,
+                "order",
+                "allocation",
+                "admission",
+                "merchant",
+                100,
+                "CNY",
+                "a".repeat(64),
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                null,
+                null,
+                "subject",
+                OffsetDateTime.now(Clock.systemUTC()));
+    }
+
+    private static final Duration ACQUIRE_TIMEOUT = Duration.ofMillis(200);
+
+    private TransportFixture startFixture(Map<String, HttpHandler> handlers) throws IOException {
+        var handlerFailure = new AtomicReference<Throwable>();
+        var meterRegistry = new SimpleMeterRegistry();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var serverExecutor = Executors.newFixedThreadPool(4);
+        server.setExecutor(serverExecutor);
+        handlers.forEach((path, handler) -> server.createContext(path, exchange -> {
+            try {
+                handler.handle(exchange);
+            } catch (Throwable failure) {
+                handlerFailure.compareAndSet(null, failure);
+                exchange.close();
+            }
+        }));
+        server.start();
+        var target = new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                true,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(5),
+                ACQUIRE_TIMEOUT,
+                1,
+                1,
+                null,
+                null,
+                null,
+                null,
+                true,
+                null,
+                null,
+                null);
+        HttpTemplate http = null;
+        try {
+            http = new HttpTemplate(
+                    new HttpProperties(Map.of("payment", target)),
+                    RestClient::builder,
+                    mapper,
+                    null,
+                    null,
+                    meterRegistry);
+            var proxy = new PaymentHttpConfiguration()
+                    .paymentHttpService(
+                            http,
+                            (service, audience) -> {
+                                assertEquals("acquire", service);
+                                assertEquals("payment", audience);
+                                return "synthetic-service-token";
+                            },
+                            new PaymentTransportProperties("acquire", "payment"));
+            return new TransportFixture(
+                    server,
+                    serverExecutor,
+                    http,
+                    meterRegistry,
+                    new PaymentAcceptanceHttpClient(proxy),
+                    handlerFailure);
+        } catch (RuntimeException failure) {
+            try {
+                try (AutoCloseable registry = meterRegistry::close) {
+                    if (http != null) {
+                        http.close();
+                    }
+                }
+            } catch (Exception closeFailure) {
+                failure.addSuppressed(closeFailure);
+            } finally {
+                stopServer(server, serverExecutor);
+            }
+            throw failure;
+        }
+    }
+
+    private static void stopServer(HttpServer server, ExecutorService serverExecutor) {
+        server.stop(0);
+        serverExecutor.shutdownNow();
+        try {
+            if (!serverExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
+                throw new AssertionError("HTTP server executor did not terminate");
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while stopping HTTP server", interrupted);
+        }
+    }
+
+    private static void respondJson(HttpExchange exchange, byte[] response) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, response.length);
+        exchange.getResponseBody().write(response);
+    }
+
+    private HttpHandler detailHandler(byte[] response, AtomicInteger requests, AtomicReference<JsonNode> body) {
+        return exchange -> {
+            try (exchange) {
+                requests.incrementAndGet();
+                body.set(mapper.readTree(exchange.getRequestBody()));
+                respondJson(exchange, response);
+            }
+        };
+    }
+
+    private record TransportFixture(
+            HttpServer server,
+            ExecutorService serverExecutor,
+            HttpTemplate http,
+            SimpleMeterRegistry meterRegistry,
+            PaymentAcceptanceHttpClient client,
+            AtomicReference<Throwable> handlerFailure)
+            implements AutoCloseable {
+        @Override
+        public void close() throws Exception {
+            try (AutoCloseable registry = meterRegistry::close) {
+                http.close();
+            } finally {
+                stopServer(server, serverExecutor);
+            }
+            assertNoHandlerFailure();
+        }
+
+        private void assertNoHandlerFailure() {
+            var failure = handlerFailure.get();
+            if (failure != null) {
+                throw new AssertionError("HTTP server handler failed", failure);
+            }
+        }
+    }
 
     private static RuntimeException remoteFailure(String code) {
         var result = Arrays.stream(PaymentResultCodeEnum.values())
@@ -165,53 +312,161 @@ class PaymentAcceptanceHttpClientTest {
         var authorization = new AtomicReference<String>();
         var method = new AtomicReference<String>();
         var body = new AtomicReference<JsonNode>();
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
-        server.createContext(PaymentHttpService.ACCEPT_PATH, request -> {
+        try (var fixture = startFixture(Map.of(PaymentHttpService.ACCEPT_PATH, request -> {
             try (request) {
                 authorization.set(request.getRequestHeaders().getFirst("Authorization"));
                 method.set(request.getRequestMethod());
                 body.set(mapper.readTree(request.getRequestBody()));
-                request.getResponseHeaders().set("Content-Type", "application/json");
-                request.sendResponseHeaders(200, response.length);
-                request.getResponseBody().write(response);
+                respondJson(request, response);
             }
-        });
-        server.start();
-        var target = new HttpProperties.Client(
-                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                true,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                true,
-                null,
-                null,
-                null);
-        var routes = new HttpProperties(Map.of("payment", target));
-        try (var http = new HttpTemplate(routes, RestClient::builder, mapper, null, null, null)) {
-            var proxy = new PaymentHttpConfiguration()
-                    .paymentHttpService(
-                            http,
-                            (service, audience) -> {
-                                assertEquals("acquire", service);
-                                assertEquals("payment", audience);
-                                return "synthetic-service-token";
-                            },
-                            new PaymentTransportProperties("acquire", "payment"));
-            var remote = new PaymentAcceptanceHttpClient(proxy);
-            assertEquals("payment", remote.accept(local).paymentId());
+        }))) {
+            assertEquals("payment", fixture.client().accept(local).paymentId());
             assertEquals("Bearer synthetic-service-token", authorization.get());
             assertEquals("POST", method.get());
             assertEquals(mapper.readTree(mapper.writeValueAsBytes(expected)), body.get());
-        } finally {
-            server.stop(0);
+        }
+    }
+
+    @Test
+    void closedConnectionAfterAcceptPostIsUnavailableThenSameIdentityDetailSucceeds() throws Exception {
+        var acceptPosts = new AtomicInteger();
+        var acceptMethod = new AtomicReference<String>();
+        var acceptPaymentId = new AtomicReference<String>();
+        var detailPosts = new AtomicInteger();
+        var detailBody = new AtomicReference<JsonNode>();
+        byte[] detailResponse = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        try (var fixture = startFixture(Map.of(
+                PaymentHttpService.ACCEPT_PATH,
+                exchange -> {
+                    try (exchange) {
+                        acceptMethod.set(exchange.getRequestMethod());
+                        acceptPaymentId.set(mapper.readTree(exchange.getRequestBody())
+                                .path("paymentId")
+                                .asString());
+                        acceptPosts.incrementAndGet();
+                    }
+                },
+                PaymentHttpService.DETAIL_PATH,
+                detailHandler(detailResponse, detailPosts, detailBody)))) {
+            var failure =
+                    assertThrows(CommonException.class, () -> fixture.client().accept(request));
+            assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+            assertNull(failure.getCause());
+            assertEquals(1, acceptPosts.get());
+            assertEquals("POST", acceptMethod.get());
+            assertEquals("payment", acceptPaymentId.get());
+
+            var detail = fixture.client().detail("payment");
+            assertEquals("payment", detail.paymentId());
+            assertEquals(1, detailPosts.get());
+            assertEquals(mapper.readTree(mapper.writeValueAsBytes(new IdQuery("payment"))), detailBody.get());
+            assertEquals("payment", detailBody.get().get("id").asString());
+            assertEquals(detailBody.get().get("id").asString(), acceptPaymentId.get());
+            assertEquals(1, acceptPosts.get());
+        }
+    }
+
+    @Test
+    void saturatedSingleConnectionPoolFailsSecondAcceptAfterAcquireTimeoutAndReturnsForDetail() throws Exception {
+        var acceptReceived = new CountDownLatch(1);
+        var releaseFirstAccept = new CountDownLatch(1);
+        var acceptRequests = new AtomicInteger();
+        var acceptPaymentId = new AtomicReference<String>();
+        var detailRequests = new AtomicInteger();
+        var detailBody = new AtomicReference<JsonNode>();
+        byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        try (var fixture = startFixture(Map.of(
+                PaymentHttpService.ACCEPT_PATH,
+                exchange -> {
+                    try (exchange) {
+                        var body = mapper.readTree(exchange.getRequestBody());
+                        acceptRequests.incrementAndGet();
+                        acceptPaymentId.set(body.path("paymentId").asString());
+                        acceptReceived.countDown();
+                        try {
+                            if (!releaseFirstAccept.await(5, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException("first acceptance was not released");
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("interrupted while waiting to release first acceptance", interrupted);
+                        }
+                        respondJson(exchange, response);
+                    }
+                },
+                PaymentHttpService.DETAIL_PATH,
+                detailHandler(response, detailRequests, detailBody)))) {
+            var worker = Executors.newSingleThreadExecutor();
+            Future<PaymentExecutionDTO> firstAccept = null;
+            try {
+                firstAccept = worker.submit(() -> fixture.client().accept(request));
+                assertTrue(acceptReceived.await(5, TimeUnit.SECONDS));
+
+                var blocked = assertThrows(
+                        CommonException.class, () -> fixture.client().accept(acceptanceRequest("payment-2")));
+                assertSame(DEPENDENCY_UNAVAILABLE, blocked.getResultCode());
+                assertNull(blocked.getCause());
+                assertEquals(
+                        1L,
+                        fixture.meterRegistry()
+                                .get("loadup.http.pool.acquire")
+                                .tag("client", "payment")
+                                .tag("outcome", "timeout")
+                                .timer()
+                                .count());
+                assertEquals(1, acceptRequests.get());
+                assertEquals("payment", acceptPaymentId.get());
+
+                releaseFirstAccept.countDown();
+                assertEquals("payment", firstAccept.get(5, TimeUnit.SECONDS).paymentId());
+
+                var detail = fixture.client().detail("payment");
+                assertEquals("payment", detail.paymentId());
+                assertEquals(1, detailRequests.get());
+                assertEquals(mapper.readTree(mapper.writeValueAsBytes(new IdQuery("payment"))), detailBody.get());
+                assertEquals("payment", detailBody.get().get("id").asString());
+                assertEquals(1, acceptRequests.get());
+                assertEquals(
+                        0.0,
+                        fixture.meterRegistry()
+                                .get("loadup.http.pool.leased")
+                                .tag("client", "payment")
+                                .gauge()
+                                .value(),
+                        0.0);
+            } finally {
+                releaseFirstAccept.countDown();
+                if (firstAccept != null) {
+                    firstAccept.cancel(true);
+                }
+                worker.shutdownNow();
+            }
+        }
+    }
+
+    @Test
+    void http200WhitelistedPaymentRejectionMapsLocallyOnceWithoutLeakingRemoteDetail() throws Exception {
+        var acceptPosts = new AtomicInteger();
+        var acceptMethod = new AtomicReference<String>();
+        byte[] rejection = mapper.writeValueAsBytes(
+                FailureResponse.of(PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT, "synthetic-secret-trace"));
+        assertTrue(new String(rejection, StandardCharsets.UTF_8).contains("synthetic-secret-trace"));
+        try (var fixture = startFixture(Map.of(PaymentHttpService.ACCEPT_PATH, exchange -> {
+            try (exchange) {
+                acceptMethod.set(exchange.getRequestMethod());
+                mapper.readTree(exchange.getRequestBody());
+                acceptPosts.incrementAndGet();
+                respondJson(exchange, rejection);
+            }
+        }))) {
+            var failure =
+                    assertThrows(CommonException.class, () -> fixture.client().accept(request));
+            assertSame(IDEMPOTENCY_CONFLICT, failure.getResultCode());
+            assertNull(failure.getCause());
+            assertFalse(failure.toString().contains("synthetic-secret-trace"));
+            assertEquals(1, acceptPosts.get());
+            assertEquals("POST", acceptMethod.get());
         }
     }
 
