@@ -56,6 +56,12 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 配置修改只影响之后登记的后继，不重写既有 executeAt。
 所有时间沿用系统本地时区，数据库业务时间为 timestamp(6) without time zone；不更改机器时区或绝对协议时间。
 
+## 恢复任务租约复核边界
+
+付款与退款恢复 handler 在入口及两次本地写事务内（取得业务锁和游标锁、且游标仍为当前代之后），重新读取任务最新快照并通过 `RecoveryTaskProtocol.requireClaim` 复核身份、状态、attempts、nextExecuteAt 与 leaseUntil。校验使用当前时钟；快照缺失报 SNAPSHOT_INVALID，租约过期或新 attempt 接管报 INVALID_STATE 并原样抛出。复核先于终态分支、游标更新、后继调度与第一次放行 progress；失败不视为成功 ACK，不写游标、不提交后继，旧代游标仍返回 SKIPPED。
+
+复核读取的是 READ_COMMITTED 快照，属于应用层一致性检查，不承诺原子隔离或 fence：复核通过后到事务提交前，租约仍可能到期或被接管。`execution.progress` 仍在事务外执行，金融保护由原付款/退款、attempt、门禁与游标约束负责。原生任务 ACK 由 Native claim token 保护，应用层复核不替代该机制；同一 attempt 的租约续期允许继续是兼容行为，不代表框架会自动续租。真实 PostgreSQL 与原生任务调度环境中的租约到期或接管交错仍需验收。
+
 ## 失败重试与资金事实
 
 - 传输/依赖失败继续由原 native 任务 attempts/lease/retry-delay/max-attempts 管理；不是一次新的业务付款/退款。

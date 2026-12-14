@@ -79,14 +79,14 @@ public class RefundRecoveryService {
         }
         var identity = RecoveryTaskProtocol.receive(TYPE, task);
         var key = new RefundRecoveryKey(identity.subjectId(), identity.generation());
-        var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
+        requireCurrentClaim(task);
         boolean active = transactions.writeLocal(() -> {
             var current = executions.lock(key.refundId());
             var cursor = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, cursor.position(), task.nextExecuteAt())) {
                 return false;
             }
+            requireCurrentClaim(task);
             if (current.refund().terminal()) {
                 cursors.update(cursor, cursor.finish());
                 return false;
@@ -105,6 +105,7 @@ public class RefundRecoveryService {
             if (!RecoveryTaskProtocol.current(identity, before.position(), task.nextExecuteAt())) {
                 return RecoveryHandlingOutcome.SKIPPED;
             }
+            requireCurrentClaim(task);
             if (current.refund().terminal()) {
                 cursors.update(before, before.finish());
                 return RecoveryHandlingOutcome.COMPLETED;
@@ -125,6 +126,11 @@ public class RefundRecoveryService {
                 return RecoveryHandlingOutcome.CONTINUED;
             }
         });
+    }
+
+    private void requireCurrentClaim(TaskExecution task) {
+        var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
     }
 
     private RefundRecoveryCursor cursor(RefundRecoveryKey key) {

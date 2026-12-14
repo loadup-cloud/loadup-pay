@@ -48,6 +48,7 @@ import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,8 +67,7 @@ class RefundRecoveryServiceTest {
     final AtomicReference<RefundRecoveryCursor> cursor = new AtomicReference<>(
             RefundRecoveryCursor.init("refund", request.get().createdAt()));
     final Clock clock = Clock.fixed(NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
-    final RefundRecoveryService recovery = new RefundRecoveryService(
-            cursors, tasks, locks, execution, transactions, clock, new RecoveryPollingPolicy(30, 1800, 900, 0));
+    final RefundRecoveryService recovery = serviceWith(clock);
     final TaskExecution task = new TaskExecution(
             "task",
             RefundRecoveryService.TYPE,
@@ -109,8 +109,7 @@ class RefundRecoveryServiceTest {
                 .when(tasks)
                 .submit(ArgumentMatchers.any(TaskSubmission.class));
         doAnswer(c -> {
-                    assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                    assertTrue(manager.commits > 0);
+                    assertProgressRunsAfterFirstCommit();
                     return null;
                 })
                 .when(execution)
@@ -119,6 +118,41 @@ class RefundRecoveryServiceTest {
 
     RecoveryHandlingOutcome handle() {
         return recovery.handle(task);
+    }
+
+    private RefundRecoveryService serviceWith(Clock serviceClock) {
+        return new RefundRecoveryService(
+                cursors,
+                tasks,
+                locks,
+                execution,
+                transactions,
+                serviceClock,
+                new RecoveryPollingPolicy(30, 1800, 900, 0));
+    }
+
+    private AtomicReference<TaskExecution> replaceableClaim() {
+        var registered = new AtomicReference<>(task);
+        when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenAnswer(c -> Optional.ofNullable(registered.get()));
+        return registered;
+    }
+
+    private TaskExecution claim(int attempts, LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                task.id(),
+                task.taskType(),
+                task.bizId(),
+                task.nextExecuteAt(),
+                task.status(),
+                attempts,
+                task.maxAttempts(),
+                leaseUntil,
+                null);
+    }
+
+    private void assertProgressRunsAfterFirstCommit() {
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertTrue(manager.commits > 0);
     }
 
     ChannelRefundExecution terminal() {
@@ -273,8 +307,7 @@ class RefundRecoveryServiceTest {
                 late.plusMinutes(5),
                 null);
         when(tasks.find(RefundRecoveryService.TYPE, task.bizId())).thenReturn(Optional.of(delayed));
-        var handler = new RefundRecoveryService(
-                cursors, tasks, locks, execution, transactions, lateClock, new RecoveryPollingPolicy(30, 1800, 900, 0));
+        var handler = serviceWith(lateClock);
         handler.handle(delayed);
         assertSame(original, request.get());
         assertFalse(cursor.get().completed());
@@ -306,5 +339,127 @@ class RefundRecoveryServiceTest {
         verify(cursors, never()).update(any(), any());
         assertEquals(1, manager.commits);
         assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void claimTakeoverDuringInitialCursorLockPreventsProgressAndCursorWrites() {
+        var registered = replaceableClaim();
+        when(cursors.lock("refund")).thenAnswer(c -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            registered.set(claim(task.attempts() + 1, task.leaseUntil()));
+            return Optional.of(cursor.get());
+        });
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution, never()).progress("refund");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void expiredLeaseDuringInitialCursorLockPreventsProgressAndCursorWrites() {
+        var registered = replaceableClaim();
+        when(cursors.lock("refund")).thenAnswer(c -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            registered.set(claim(task.attempts(), NOW));
+            return Optional.of(cursor.get());
+        });
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution, never()).progress("refund");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void claimTakeoverDuringProgressPreventsCursorUpdateAndSuccessor() {
+        var registered = replaceableClaim();
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    registered.set(claim(task.attempts() + 1, task.leaseUntil()));
+                    return null;
+                })
+                .when(execution)
+                .progress("refund");
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution).progress("refund");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void terminalPersistenceWithMissingClaimDuringProgressIsSnapshotInvalid() {
+        var registered = replaceableClaim();
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    request.set(terminal());
+                    registered.set(null);
+                    return null;
+                })
+                .when(execution)
+                .progress("refund");
+        var before = cursor.get();
+
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertEquals(before, cursor.get());
+        assertFalse(cursor.get().completed());
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void sameAttemptLeaseRenewalDuringProgressContinues() {
+        var registered = replaceableClaim();
+        var moving = mock(Clock.class);
+        when(moving.getZone()).thenReturn(BusinessTime.zone());
+        when(moving.instant()).thenReturn(clock.instant());
+        var afterOldLease = NOW.plusMinutes(10);
+        var renewedLease = NOW.plusMinutes(15);
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    when(moving.instant())
+                            .thenReturn(
+                                    afterOldLease.atZone(BusinessTime.zone()).toInstant());
+                    registered.set(claim(task.attempts(), renewedLease));
+                    return null;
+                })
+                .when(execution)
+                .progress("refund");
+
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, serviceWith(moving).handle(task));
+
+        var successorDueAt = afterOldLease.plusSeconds(30);
+        assertEquals(1, cursor.get().generation());
+        assertEquals(successorDueAt, cursor.get().dueAt());
+        verify(execution).progress("refund");
+        verify(tasks)
+                .submit(ArgumentMatchers.eq(
+                        TaskSubmission.scheduled(RefundRecoveryService.TYPE, "refund.1", successorDueAt)));
+        assertEquals(2, manager.commits);
+        assertEquals(0, manager.rollbacks);
     }
 }

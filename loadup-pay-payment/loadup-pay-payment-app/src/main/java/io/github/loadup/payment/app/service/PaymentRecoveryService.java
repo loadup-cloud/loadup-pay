@@ -89,14 +89,14 @@ public class PaymentRecoveryService {
         }
         var identity = RecoveryTaskProtocol.receive(TYPE, task);
         var key = new PaymentRecoveryKey(identity.subjectId(), identity.generation());
-        var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
+        requireCurrentClaim(task);
         boolean active = transactions.writeLocal(() -> {
             var request = lockPayment(key.paymentId());
             var cursor = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, cursor.position(), task.nextExecuteAt())) {
                 return false;
             }
+            requireCurrentClaim(task);
             if (terminal(request)) {
                 cursors.update(cursor, cursor.finish());
                 return false;
@@ -116,6 +116,7 @@ public class PaymentRecoveryService {
             if (!RecoveryTaskProtocol.current(identity, before.position(), task.nextExecuteAt())) {
                 return RecoveryHandlingOutcome.SKIPPED;
             }
+            requireCurrentClaim(task);
             if (terminal(request)) {
                 cursors.update(before, before.finish());
                 return RecoveryHandlingOutcome.COMPLETED;
@@ -136,6 +137,11 @@ public class PaymentRecoveryService {
                 return RecoveryHandlingOutcome.CONTINUED;
             }
         });
+    }
+
+    private void requireCurrentClaim(TaskExecution task) {
+        var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
     }
 
     private PaymentRecoveryCursor cursor(PaymentRecoveryKey key) {

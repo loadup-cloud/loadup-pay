@@ -49,6 +49,7 @@ import io.github.loadup.payment.domain.model.PaymentRecoveryCursor;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,15 +70,7 @@ class PaymentRecoveryServiceTest {
             new AtomicReference<>(PaymentRecoveryCursor.init("payment", AttemptFixtures.NOW));
     final Clock clock =
             Clock.fixed(AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
-    final PaymentRecoveryService recovery = new PaymentRecoveryService(
-            cursors,
-            tasks,
-            locks,
-            execution,
-            payments,
-            transactions,
-            clock,
-            new RecoveryPollingPolicy(30, 1800, 900, 0));
+    final PaymentRecoveryService recovery = serviceWith(clock);
     final TaskExecution task = new TaskExecution(
             "task",
             PaymentRecoveryService.TYPE,
@@ -122,8 +115,7 @@ class PaymentRecoveryServiceTest {
                 .when(tasks)
                 .submit(ArgumentMatchers.any(TaskSubmission.class));
         doAnswer(c -> {
-                    assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                    assertTrue(manager.commits > 0);
+                    assertProgressRunsAfterFirstCommit();
                     return null;
                 })
                 .when(execution)
@@ -132,6 +124,56 @@ class PaymentRecoveryServiceTest {
 
     RecoveryHandlingOutcome handle() {
         return recovery.handle(task);
+    }
+
+    private PaymentRecoveryService serviceWith(Clock serviceClock) {
+        return new PaymentRecoveryService(
+                cursors,
+                tasks,
+                locks,
+                execution,
+                payments,
+                transactions,
+                serviceClock,
+                new RecoveryPollingPolicy(30, 1800, 900, 0));
+    }
+
+    private AtomicReference<TaskExecution> replaceableClaim() {
+        var registered = new AtomicReference<>(task);
+        when(tasks.find(PaymentRecoveryService.TYPE, "payment.0"))
+                .thenAnswer(c -> Optional.ofNullable(registered.get()));
+        return registered;
+    }
+
+    private TaskExecution claim(int attempts, LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                task.id(),
+                task.taskType(),
+                task.bizId(),
+                task.nextExecuteAt(),
+                task.status(),
+                attempts,
+                task.maxAttempts(),
+                leaseUntil,
+                null);
+    }
+
+    private void assertProgressRunsAfterFirstCommit() {
+        assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+        assertTrue(manager.commits > 0);
+    }
+
+    private StoredPaymentAcceptance terminalAcceptance() {
+        var before = accepted.get();
+        var failed = before.payment().fail(new NoCollectionEvidence("evidence", "payment", true));
+        return new StoredPaymentAcceptance(
+                failed,
+                before.admissionId(),
+                before.requestDigest(),
+                before.callerServiceId(),
+                before.intentPayload(),
+                before.payloadHash(),
+                "evidence");
     }
 
     @Test
@@ -177,16 +219,7 @@ class PaymentRecoveryServiceTest {
         verifyNoInteractions(execution);
         verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
 
-        var original = accepted.get();
-        var terminal = original.payment().fail(new NoCollectionEvidence("evidence", "payment", true));
-        accepted.set(new StoredPaymentAcceptance(
-                terminal,
-                original.admissionId(),
-                original.requestDigest(),
-                original.callerServiceId(),
-                original.intentPayload(),
-                original.payloadHash(),
-                "evidence"));
+        accepted.set(terminalAcceptance());
         cursor.set(PaymentRecoveryCursor.init("payment", AttemptFixtures.NOW));
         clearInvocations(cursors, tasks, execution);
         assertEquals(RecoveryHandlingOutcome.SKIPPED, handle());
@@ -249,15 +282,7 @@ class PaymentRecoveryServiceTest {
                 late.plusMinutes(5),
                 null);
         when(tasks.find(PaymentRecoveryService.TYPE, task.bizId())).thenReturn(Optional.of(delayed));
-        var handler = new PaymentRecoveryService(
-                cursors,
-                tasks,
-                locks,
-                execution,
-                payments,
-                transactions,
-                lateClock,
-                new RecoveryPollingPolicy(30, 1800, 900, 0));
+        var handler = serviceWith(lateClock);
         var original = accepted.get();
         handler.handle(delayed);
         assertSame(original, accepted.get());
@@ -273,16 +298,7 @@ class PaymentRecoveryServiceTest {
     @Test
     void finalExecutionReportsCompletionOnlyAfterTheCursorTransactionCommits() {
         doAnswer(call -> {
-                    var before = accepted.get();
-                    var failed = before.payment().fail(new NoCollectionEvidence("proof", "payment", true));
-                    accepted.set(new StoredPaymentAcceptance(
-                            failed,
-                            before.admissionId(),
-                            before.requestDigest(),
-                            before.callerServiceId(),
-                            before.intentPayload(),
-                            before.payloadHash(),
-                            "proof"));
+                    accepted.set(terminalAcceptance());
                     return null;
                 })
                 .when(execution)
@@ -313,5 +329,127 @@ class PaymentRecoveryServiceTest {
         verify(cursors, never()).update(any(), any());
         assertEquals(1, manager.commits);
         assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void claimTakeoverDuringInitialCursorLockPreventsProgressAndCursorWrites() {
+        var registered = replaceableClaim();
+        when(cursors.lock("payment")).thenAnswer(c -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            registered.set(claim(task.attempts() + 1, task.leaseUntil()));
+            return Optional.of(cursor.get());
+        });
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution, never()).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void expiredLeaseDuringInitialCursorLockPreventsProgressAndCursorWrites() {
+        var registered = replaceableClaim();
+        when(cursors.lock("payment")).thenAnswer(c -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            registered.set(claim(task.attempts(), AttemptFixtures.NOW));
+            return Optional.of(cursor.get());
+        });
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution, never()).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void claimTakeoverDuringProgressPreventsCursorUpdateAndSuccessor() {
+        var registered = replaceableClaim();
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    registered.set(claim(task.attempts() + 1, task.leaseUntil()));
+                    return null;
+                })
+                .when(execution)
+                .progress("payment");
+        var before = cursor.get();
+
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertSame(before, cursor.get());
+        verify(execution).progress("payment");
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void terminalPersistenceWithMissingClaimDuringProgressIsSnapshotInvalid() {
+        var registered = replaceableClaim();
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    accepted.set(terminalAcceptance());
+                    registered.set(null);
+                    return null;
+                })
+                .when(execution)
+                .progress("payment");
+        var before = cursor.get();
+
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertEquals(before, cursor.get());
+        assertFalse(cursor.get().completed());
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+        assertEquals(1, manager.commits);
+        assertEquals(1, manager.rollbacks);
+    }
+
+    @Test
+    void sameAttemptLeaseRenewalDuringProgressContinues() {
+        var registered = replaceableClaim();
+        var moving = mock(Clock.class);
+        when(moving.getZone()).thenReturn(BusinessTime.zone());
+        when(moving.instant()).thenReturn(clock.instant());
+        var afterOldLease = AttemptFixtures.NOW.plusMinutes(10);
+        var renewedLease = AttemptFixtures.NOW.plusMinutes(15);
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    when(moving.instant())
+                            .thenReturn(
+                                    afterOldLease.atZone(BusinessTime.zone()).toInstant());
+                    registered.set(claim(task.attempts(), renewedLease));
+                    return null;
+                })
+                .when(execution)
+                .progress("payment");
+
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, serviceWith(moving).handle(task));
+
+        var successorDueAt = afterOldLease.plusSeconds(30);
+        assertEquals(1, cursor.get().generation());
+        assertEquals(successorDueAt, cursor.get().dueAt());
+        verify(execution).progress("payment");
+        verify(tasks)
+                .submit(ArgumentMatchers.eq(
+                        TaskSubmission.scheduled(PaymentRecoveryService.TYPE, "payment.1", successorDueAt)));
+        assertEquals(2, manager.commits);
+        assertEquals(0, manager.rollbacks);
     }
 }
