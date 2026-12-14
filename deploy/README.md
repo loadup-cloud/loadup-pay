@@ -44,7 +44,15 @@ APP_ENV=dev SKIP_BUILD=1 IMAGE_TAG=previous CONFIG_VERSION=cfg-previous SECRET_V
 
 APP_ENV=dev 为单副本，test 各应用两副本，prod 的 payment、acquire、limitcenter 三副本，其余两副本。非开发环境渲染 PDB 与节点分布约束。渲染脚本校验每个 Deployment 的滚动策略。部署前核算数据库连接上限，按每个应用的渲染副本数加上清单实际声明的 maxSurge，乘连接池上限求和并预留管理连接。多节点上验证退出、排空、恢复和任务接管。
 
-`verify.py` 独立运行时先通过 `select_environment` 解析 `APP_ENV`；非 dev 环境必须显式设置 `KUBE_CONTEXT`，否则在访问集群前失败，不会回落到默认集群。它保留 `kubernetes.io/service-name` 选择器，在 `rollout status` 通过后读取同一 context、同一命名空间的实际 Deployment，要求 `spec.replicas` 为严格整数且不低于该环境基线，并以实际副本数作为端点就绪门槛，扩缩容后的部署不会按较低基线提前放行。就绪端点仅统计带 `http`/TCP/8080 端口的 EndpointSlice 中地址非空、`ready`、非 `terminating`、`targetRef` 指向本命名空间 Pod 且 uid 有效的条目，跨 slice 按 uid 去重，最多等待 30 秒。该结果只代表 Deployment 与 Service 端点已就绪，不承诺真实业务流量、鉴权或数据一致性已验证。
+`verify.py` 独立运行时按下列步骤检查，不发送业务请求：
+
+1. 通过 `select_environment` 解析 `APP_ENV`；非 dev 环境必须显式设置 `KUBE_CONTEXT`，否则在访问集群前失败，不回落到默认集群。
+2. 执行 `rollout status`，再读取同一 context、同一命名空间的实际 Deployment：`spec.replicas` 必须是严格整数且不低于该环境基线，并以实际副本数作为端点就绪门槛，扩缩容后不会按较低基线提前放行。
+3. 读取同名 Service，校验 `metadata.name`、`namespace`、非空 `uid`、未处于删除中，以及非 headless ClusterIP、`selector` 恰为当前应用、单一 `http`/TCP/8080/`targetPort=http` 端口且未设置 `publishNotReadyAddresses: true`，并拒绝空或未分配的 `clusterIP`。
+4. 按 `kubernetes.io/service-name` 读取 EndpointSlice，只统计 `ownerReferences` 中存在 `apiVersion: v1`、`kind: Service`、`controller: true`、名称与 UID 均匹配当前 Service 且自身未删除的 slice；旧 UID、无 owner、其他 kind、名称不符、非 controller 或删除中的 slice 一律忽略。就绪端点需带 `http`/TCP/8080 端口、地址非空、`ready`、非 `terminating`，且 `targetRef` 指向本命名空间、uid 有效的 Pod，跨 slice 按 uid 去重。
+5. 每轮轮询重新读取 Service 以处理重建，并在每轮开始和最后一次查询返回后检查单调时钟；成功前再次读取确认 UID 未变化。30 秒是就绪判定窗口，正在执行的 `kubectl` 可能晚于窗口才返回，该结果不会用于放行。
+
+该流程需要目标命名空间的 `get services`、`get deployments` 与 `list endpointslices` 只读权限；缺少 `get services` 时会在读取 Service 阶段失败。结果只代表 Deployment、Service 路由与端点已就绪，不承诺真实业务流量、鉴权或数据一致性已验证。
 
 ### PostgreSQL 连接预算
 

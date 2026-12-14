@@ -13,8 +13,10 @@ python3 -m pip install -r scripts/requirements.txt
 | `python3 scripts/configmap.py <动作> [all|应用]` | 检查配置、计算版本、创建快照，以及查看或删除指定版本 |
 | `python3 scripts/render.py [all|应用]` | 离线输出绑定了镜像和配置版本的发布清单 |
 | `python3 scripts/deploy.py [all|应用]` | 发布使用指定配置版本的镜像 |
-| `python3 scripts/verify.py [all|应用]` | 等待 Deployment 完成滚动发布并检查 Service 的就绪端点 |
+| `python3 scripts/verify.py [all|应用]` | 等待 Deployment 完成滚动发布，校验实时 Service 路由与按 Service UID 归属的 EndpointSlice 就绪端点 |
 | `python3 scripts/export_deploy_sql.py [--check]` | 按各应用的 Flyway 配置生成或校验 [部署 SQL](../deploy/sql/README.md) |
+
+`verify.py` 在原有 `rollout status` 检查之外，额外读取同名 Service 的路由、ClusterIP 与归属 UID，因此相较原 rollout 检查还需要目标命名空间的 `get services` 只读权限；缺少时会在读取 Service 阶段失败，不会跳过校验。EndpointSlice 仍按 `kubernetes.io/service-name` 选择器读取，只统计由当前 Service UID 拥有且自身未删除的 slice。`verify.py` 只检查控制面对象，不发送业务请求，也不验证真实流量、鉴权或数据一致性。
 
 ## PostgreSQL 空库初始化
 

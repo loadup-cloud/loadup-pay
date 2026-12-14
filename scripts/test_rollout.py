@@ -34,15 +34,47 @@ class RolloutTest(unittest.TestCase):
         }
 
     @staticmethod
-    def endpoint_slice(*endpoints, ports=None):
+    def owner(uid="service-uid", *, name="payment", kind="Service", api_version="v1", controller=True):
         return {
+            "apiVersion": api_version,
+            "kind": kind,
+            "name": name,
+            "uid": uid,
+            "controller": controller,
+        }
+
+    @classmethod
+    def endpoint_slice(cls, *endpoints, ports=None, owners=None, omit_owner=False, deleted=False):
+        metadata = {}
+        if not omit_owner:
+            metadata["ownerReferences"] = [cls.owner()] if owners is None else list(owners)
+        if deleted:
+            metadata["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+        return {
+            "metadata": metadata,
             "ports": ports if ports is not None
             else [{"name": "http", "port": 8080, "protocol": "TCP"}],
             "endpoints": list(endpoints),
         }
 
     @staticmethod
-    def kubectl(replicas=None, slices=None):
+    def service(app="payment", uid="service-uid", spec=None, metadata=None):
+        base_metadata = {"name": app, "namespace": common.NAMESPACE, "uid": uid}
+        base_metadata.update(metadata or {})
+        base_spec = {
+            "type": "ClusterIP",
+            "clusterIP": "10.43.0.10",
+            "selector": {"app": app},
+            "ports": [{"name": "http", "port": 8080, "targetPort": "http", "protocol": "TCP"}],
+        }
+        base_spec.update(spec or {})
+        return {"metadata": base_metadata, "spec": base_spec}
+
+    @staticmethod
+    def kubectl(replicas=None, slices=None, service=None, services=None):
+        sequence = list(services) if services is not None else None
+        state = {"index": 0}
+
         def run(args, **kwargs):
             args = [str(arg) for arg in args]
             if "rollout" in args:
@@ -51,6 +83,13 @@ class RolloutTest(unittest.TestCase):
                 stdout = json.dumps({"spec": {"replicas": replicas}})
             elif "endpointslices" in args:
                 stdout = json.dumps({"items": slices or []})
+            elif "service" in args:
+                if sequence is not None:
+                    data = sequence[min(state["index"], len(sequence) - 1)]
+                    state["index"] += 1
+                else:
+                    data = service if service is not None else RolloutTest.service()
+                stdout = json.dumps(data)
             else:
                 stdout = ""
             return types.SimpleNamespace(stdout=stdout)
@@ -220,7 +259,8 @@ class RolloutTest(unittest.TestCase):
         duplicate = self.endpoint("one")
         terminating = self.endpoint("two", terminating=True)
         with patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(
                 slices=[self.endpoint_slice(duplicate, duplicate, terminating)]
             )
@@ -247,7 +287,8 @@ class RolloutTest(unittest.TestCase):
     @patch.dict(os.environ, {"APP_ENV": "test", "KUBE_CONTEXT": "test-cluster"})
     def test_verify_waits_for_actual_scaled_replicas(self):
         with patch.object(common, "require_command"), patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(
                 replicas=3,
                 slices=[self.endpoint_slice(self.endpoint("a"), self.endpoint("b"))],
@@ -256,7 +297,8 @@ class RolloutTest(unittest.TestCase):
                 verify.main(["payment"])
 
         with patch.object(common, "require_command"), patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(
                 replicas=3,
                 slices=[self.endpoint_slice(
@@ -272,7 +314,8 @@ class RolloutTest(unittest.TestCase):
         }
         for label, ports in invalid_ports.items():
             with self.subTest(port=label), patch.object(common, "run") as run, \
-                    patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                    patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                    patch.object(verify.time, "sleep"):
                 run.side_effect = self.kubectl(
                     slices=[self.endpoint_slice(
                         self.endpoint("a"), self.endpoint("b"), ports=ports)]
@@ -295,7 +338,8 @@ class RolloutTest(unittest.TestCase):
         }
         for label, endpoint in invalid_targets.items():
             with self.subTest(target=label), patch.object(common, "run") as run, \
-                    patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                    patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                    patch.object(verify.time, "sleep"):
                 run.side_effect = self.kubectl(
                     slices=[self.endpoint_slice(endpoint, self.endpoint("b"))]
                 )
@@ -314,7 +358,8 @@ class RolloutTest(unittest.TestCase):
             ),
         ]
         with patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(slices=dual_stack)
             verify.wait_for_endpoint("payment", 2)
 
@@ -323,7 +368,8 @@ class RolloutTest(unittest.TestCase):
             self.endpoint_slice(self.endpoint("a", addresses=("fd00::1",))),
         ]
         with patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(slices=duplicate_only)
             with self.assertRaises(SystemExit):
                 verify.wait_for_endpoint("payment", 2)
@@ -331,7 +377,8 @@ class RolloutTest(unittest.TestCase):
     def test_verify_success_path_uses_dev_default_context(self):
         with patch.dict(os.environ, {"APP_ENV": "dev"}, clear=True), \
                 patch.object(common, "require_command"), patch.object(common, "run") as run, \
-                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
             run.side_effect = self.kubectl(
                 replicas=1,
                 slices=[self.endpoint_slice(self.endpoint("only"))],
@@ -340,11 +387,187 @@ class RolloutTest(unittest.TestCase):
                 verify.main(["payment"])
             self.assertIn("PASS", output.getvalue())
             commands = [[str(arg) for arg in call.args[0]] for call in run.call_args_list]
-            self.assertEqual(len(commands), 3)
+            self.assertEqual(len(commands), 5)
             for command in commands:
                 self.assertEqual(
                     command[:5], ["kubectl", "--context", "orbstack", "-n", common.NAMESPACE]
                 )
+            service_reads = [c for c in commands if len(c) > 7 and c[7] == "service"]
+            self.assertEqual(len(service_reads), 2)
+
+    def test_service_spec_validation_accepts_defaults_and_rejects_abnormal(self):
+        valid = {
+            "selector": {"app": "payment"},
+            "ports": [{"name": "http", "port": 8080, "targetPort": "http"}],
+        }
+        render_deploy.validate_service_spec("payment", dict(valid))
+        render_deploy.validate_service_spec("payment", dict(valid, type="ClusterIP"))
+        render_deploy.validate_service_spec("payment", dict(valid, publishNotReadyAddresses=False))
+        invalid = {
+            "not_mapping": None,
+            "publish_true": dict(valid, publishNotReadyAddresses=True),
+            "publish_string": dict(valid, publishNotReadyAddresses="true"),
+            "headless": dict(valid, clusterIP="None"),
+            "selector": dict(valid, selector={"app": "other"}),
+            "extra_selector": dict(valid, selector={"app": "payment", "tier": "web"}),
+            "type": dict(valid, type="NodePort"),
+            "no_ports": dict(valid, ports=[]),
+            "ports_mapping": dict(valid, ports={"name": "http", "port": 8080, "targetPort": "http"}),
+            "port_text": dict(valid, ports=["http"]),
+            "port_number": dict(valid, ports=[{"name": "http", "port": 8080, "targetPort": 8080}]),
+            "port_name": dict(valid, ports=[{"name": "grpc", "port": 8080, "targetPort": "http"}]),
+            "port_value": dict(valid, ports=[{"name": "http", "port": 9090, "targetPort": "http"}]),
+            "port_protocol": dict(valid, ports=[
+                {"name": "http", "port": 8080, "targetPort": "http", "protocol": "UDP"}]),
+            "two_ports": dict(valid, ports=[
+                {"name": "http", "port": 8080, "targetPort": "http"},
+                {"name": "admin", "port": 8081, "targetPort": "http"},
+            ]),
+        }
+        for label, spec in invalid.items():
+            with self.subTest(case=label):
+                with self.assertRaises(SystemExit):
+                    render_deploy.validate_service_spec("payment", spec)
+
+    @patch.dict(os.environ, APP_ENV="test")
+    def test_render_rejects_publish_not_ready_addresses(self):
+        for value in (True, "true", 1):
+            with self.subTest(value=value):
+                drifted = copy.deepcopy(render.source_manifest())
+                service = next(resource for resource in drifted
+                               if resource.get("kind") == "Service"
+                               and resource["metadata"]["name"] == "payment")
+                service["spec"]["publishNotReadyAddresses"] = value
+                with self.assertRaisesRegex(SystemExit, "payment.*not-ready"):
+                    render_deploy.render(copy.deepcopy(drifted), "all", "loadup-pay", "test-01", "v1", "v1")
+
+    def test_verify_rejects_invalid_live_service(self):
+        spec_cases = {
+            "selector": {"selector": {"app": "other"}},
+            "extra_selector": {"selector": {"app": "payment", "tier": "web"}},
+            "type": {"type": "NodePort"},
+            "headless": {"clusterIP": "None"},
+            "target": {"ports": [{"name": "http", "port": 8080, "targetPort": 8080}]},
+            "publish": {"publishNotReadyAddresses": True},
+            "cluster_none": {"clusterIP": None},
+            "cluster_blank": {"clusterIP": "  "},
+        }
+        metadata_cases = {
+            "name": {"name": "other"},
+            "namespace": {"namespace": "other"},
+            "uid": {"uid": ""},
+            "deleted": {"deletionTimestamp": "2026-01-01T00:00:00Z"},
+        }
+        for label, spec in spec_cases.items():
+            with self.subTest(spec=label), patch.object(common, "run") as run, \
+                    patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                    patch.object(verify.time, "sleep"):
+                run.side_effect = self.kubectl(
+                    service=self.service(spec=spec),
+                    slices=[self.endpoint_slice(self.endpoint("a"), self.endpoint("b"))],
+                )
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+        for label, metadata in metadata_cases.items():
+            with self.subTest(metadata=label), patch.object(common, "run") as run, \
+                    patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                    patch.object(verify.time, "sleep"):
+                run.side_effect = self.kubectl(
+                    service=self.service(metadata=metadata),
+                    slices=[self.endpoint_slice(self.endpoint("a"), self.endpoint("b"))],
+                )
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+
+    def test_verify_ignores_slices_owned_by_previous_service_uid(self):
+        stale = self.endpoint_slice(
+            self.endpoint("a"), self.endpoint("b"), owners=[self.owner(uid="old-uid")]
+        )
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep"):
+            run.side_effect = self.kubectl(
+                service=self.service(uid="new-uid"),
+                slices=[stale],
+            )
+            with self.assertRaises(SystemExit):
+                verify.wait_for_endpoint("payment", 2)
+
+    def test_verify_ignores_slices_without_valid_service_owner(self):
+        valid = self.endpoint_slice(self.endpoint("ok"))
+        invalid = {
+            "no_owner": self.endpoint_slice(self.endpoint("x"), omit_owner=True),
+            "kind": self.endpoint_slice(self.endpoint("x"), owners=[self.owner(kind="Pod")]),
+            "name": self.endpoint_slice(self.endpoint("x"), owners=[self.owner(name="other")]),
+            "uid": self.endpoint_slice(self.endpoint("x"), owners=[self.owner(uid="other-uid")]),
+            "api_version": self.endpoint_slice(
+                self.endpoint("x"), owners=[self.owner(api_version="apps/v1")]),
+            "not_controller": self.endpoint_slice(
+                self.endpoint("x"), owners=[self.owner(controller=False)]),
+            "missing_controller": self.endpoint_slice(
+                self.endpoint("x"), owners=[self.owner(controller=None)]),
+            "deleting": self.endpoint_slice(self.endpoint("x"), deleted=True),
+        }
+        for label, bad in invalid.items():
+            with self.subTest(slice=label), patch.object(common, "run") as run, \
+                    patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                    patch.object(verify.time, "sleep"):
+                run.side_effect = self.kubectl(
+                    service=self.service(),
+                    slices=[valid, bad],
+                )
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+
+    def test_verify_recovers_after_service_uid_changes_between_rounds(self):
+        old = self.service(uid="old-uid")
+        new = self.service(uid="new-uid")
+        slices = [
+            self.endpoint_slice(self.endpoint("a"), self.endpoint("b"),
+                                owners=[self.owner(uid="old-uid")]),
+            self.endpoint_slice(self.endpoint("c"), self.endpoint("d"),
+                                owners=[self.owner(uid="new-uid")]),
+        ]
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 3, 4]), \
+                patch.object(verify.time, "sleep") as sleep:
+            run.side_effect = self.kubectl(services=[old, new], slices=slices)
+            verify.wait_for_endpoint("payment", 2)
+        self.assertEqual(sleep.call_count, 1)
+        slice_reads = [
+            c for c in run.call_args_list
+            if "endpointslices" in [str(arg) for arg in c.args[0]]
+        ]
+        self.assertEqual(len(slice_reads), 2)
+
+    def test_verify_rejects_success_when_final_service_read_expires(self):
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 31]), \
+                patch.object(verify.time, "sleep"):
+            run.side_effect = self.kubectl(
+                service=self.service(),
+                slices=[self.endpoint_slice(self.endpoint("a"), self.endpoint("b"))],
+            )
+            with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+        self.assertIn("30s", stderr.getvalue())
+
+    def test_verify_does_not_query_again_after_sleep_exceeds_window(self):
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 1, 2, 31]), \
+                patch.object(verify.time, "sleep") as sleep:
+            run.side_effect = self.kubectl(
+                slices=[self.endpoint_slice(self.endpoint("a"))],
+            )
+            with self.assertRaises(SystemExit):
+                verify.wait_for_endpoint("payment", 2)
+        self.assertEqual(sleep.call_count, 1)
+        slice_reads = [
+            c for c in run.call_args_list
+            if "endpointslices" in [str(arg) for arg in c.args[0]]
+        ]
+        self.assertEqual(len(slice_reads), 1)
 
 
 if __name__ == "__main__":

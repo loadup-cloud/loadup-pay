@@ -105,6 +105,34 @@ def replica_count(app: str) -> int:
     return 3 if env == "prod" and app in {"payment", "acquire", "limitcenter"} else 2
 
 
+def validate_service_spec(app: str, spec) -> None:
+    """Require a non-headless ClusterIP routing only to the application's HTTP port."""
+    if not isinstance(spec, dict):
+        raise SystemExit(f"{app}: Service spec must be a mapping")
+    published = spec.get("publishNotReadyAddresses")
+    if published is not None and published is not False:
+        raise SystemExit(f"{app}: Service must not publish not-ready addresses")
+    if spec.get("clusterIP") == "None":
+        raise SystemExit(f"{app}: Service must not be headless")
+    if spec.get("selector") != {"app": app}:
+        raise SystemExit(f"{app}: Service selector must select only app={app}")
+    if spec.get("type", "ClusterIP") != "ClusterIP":
+        raise SystemExit(f"{app}: Service type must be ClusterIP")
+    ports = spec.get("ports")
+    if not isinstance(ports, list) or len(ports) != 1:
+        raise SystemExit(f"{app}: Service must expose exactly one HTTP port")
+    port = ports[0]
+    if not isinstance(port, dict):
+        raise SystemExit(f"{app}: Service port must be a mapping")
+    if (
+        port.get("name") != "http"
+        or port.get("port") != 8080
+        or port.get("targetPort") != "http"
+        or port.get("protocol", "TCP") != "TCP"
+    ):
+        raise SystemExit(f"{app}: Service must expose http 8080 targeting http over TCP")
+
+
 def render(resources, scope, prefix, tag, config_version, secret_version):
     for version in (config_version, secret_version):
         if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?", version):
@@ -220,19 +248,7 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
             else:
                 if name in services:
                     raise SystemExit("Duplicate service")
-                spec = resource["spec"]
-                ports = spec.get("ports", [])
-                if (
-                    spec.get("clusterIP") == "None"
-                    or spec.get("selector") != {"app": name}
-                    or spec.get("type", "ClusterIP") != "ClusterIP"
-                    or len(ports) != 1
-                    or ports[0].get("name") != "http"
-                    or ports[0].get("port") != 8080
-                    or ports[0].get("targetPort") != "http"
-                    or ports[0].get("protocol", "TCP") != "TCP"
-                ):
-                    raise SystemExit("Application Service must route ClusterIP HTTP 8080")
+                validate_service_spec(name, resource.get("spec"))
                 services.add(name)
             output.append(resource)
     if (
