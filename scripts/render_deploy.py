@@ -78,6 +78,24 @@ def http_ingress_spec(app):
     }
 
 
+def rolling_surge(deployment):
+    name = deployment["metadata"]["name"]
+    spec = deployment.get("spec", {})
+    strategy = spec.get("strategy")
+    if not isinstance(strategy, dict) or strategy.get("type") != "RollingUpdate":
+        raise SystemExit(f"{name}: strategy.type must be RollingUpdate")
+    rolling = strategy.get("rollingUpdate")
+    if not isinstance(rolling, dict):
+        raise SystemExit(f"{name}: strategy.rollingUpdate is required")
+    unavailable = rolling.get("maxUnavailable")
+    if type(unavailable) is not int or unavailable != 0:
+        raise SystemExit(f"{name}: strategy.rollingUpdate.maxUnavailable must be integer 0")
+    surge = rolling.get("maxSurge")
+    if type(surge) is not int or surge != 1:
+        raise SystemExit(f"{name}: strategy.rollingUpdate.maxSurge must be integer 1")
+    return surge
+
+
 def replica_count(app: str) -> int:
     env = os.environ.get("APP_ENV", "dev")
     if env not in {"dev", "test", "prod"}:
@@ -125,6 +143,7 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
             if resource["metadata"].get("namespace") != "loadup-pay":
                 raise SystemExit("Unexpected resource namespace")
             if kind == "Deployment":
+                rolling_surge(resource)
                 template = resource["spec"]["template"]
                 pod = template["spec"]
                 replicas = replica_count(name)
