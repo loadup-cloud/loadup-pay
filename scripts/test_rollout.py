@@ -1,8 +1,10 @@
 """Offline checks for release grouping and replica readiness. No cluster required."""
 import copy
+import io
 import json
 import os
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +23,39 @@ class RolloutTest(unittest.TestCase):
         for name, value in (replicas or {}).items():
             apps[name]["maxReplicas"] = value
         return {"primary": {"maxConnections": max_connections, "reserved": reserved, "applications": apps}}
+
+    @staticmethod
+    def endpoint(uid, *, ready=True, terminating=False, addresses=("10.0.0.1",), kind="Pod",
+                 namespace=common.NAMESPACE):
+        return {
+            "addresses": list(addresses),
+            "conditions": {"ready": ready, "terminating": terminating},
+            "targetRef": {"kind": kind, "namespace": namespace, "uid": uid},
+        }
+
+    @staticmethod
+    def endpoint_slice(*endpoints, ports=None):
+        return {
+            "ports": ports if ports is not None
+            else [{"name": "http", "port": 8080, "protocol": "TCP"}],
+            "endpoints": list(endpoints),
+        }
+
+    @staticmethod
+    def kubectl(replicas=None, slices=None):
+        def run(args, **kwargs):
+            args = [str(arg) for arg in args]
+            if "rollout" in args:
+                stdout = ""
+            elif "deployment" in args:
+                stdout = json.dumps({"spec": {"replicas": replicas}})
+            elif "endpointslices" in args:
+                stdout = json.dumps({"items": slices or []})
+            else:
+                stdout = ""
+            return types.SimpleNamespace(stdout=stdout)
+
+        return run
 
     @patch.dict(os.environ, APP_ENV="prod")
     def test_capacity_includes_surge_and_rejects_incomplete_assignment(self):
@@ -182,16 +217,134 @@ class RolloutTest(unittest.TestCase):
 
     @patch.dict(os.environ, APP_ENV="test")
     def test_duplicate_endpoints_and_terminating_pods_do_not_satisfy_readiness(self):
-        def endpoint(uid, terminating=False):
-            return {"targetRef": {"uid": uid}, "addresses": ["127.0.0.1"],
-                    "conditions": {"ready": True, "terminating": terminating}}
-
-        with patch.object(common, "run") as run, patch.object(common, "kube_context", return_value="test"), \
+        duplicate = self.endpoint("one")
+        terminating = self.endpoint("two", terminating=True)
+        with patch.object(common, "run") as run, \
                 patch.object(verify.time, "monotonic", side_effect=[0, 31]):
-            run.return_value.stdout = json.dumps({"items": [{"endpoints": [
-                endpoint("one"), endpoint("one"), endpoint("two", True)]}]})
+            run.side_effect = self.kubectl(
+                slices=[self.endpoint_slice(duplicate, duplicate, terminating)]
+            )
             with self.assertRaises(SystemExit):
-                verify.wait_for_endpoint("payment")
+                verify.wait_for_endpoint("payment", 2)
+
+    def test_standalone_verify_requires_explicit_context_outside_dev(self):
+        with patch.dict(os.environ, {"APP_ENV": "prod"}, clear=True), \
+                patch.object(common, "require_command"), patch.object(common, "run") as run:
+            with self.assertRaises(SystemExit):
+                verify.main(["payment"])
+            run.assert_not_called()
+
+    @patch.dict(os.environ, {"APP_ENV": "test", "KUBE_CONTEXT": "test-cluster"})
+    def test_verify_rejects_deployment_below_replica_baseline(self):
+        with patch.object(common, "require_command"), patch.object(common, "run") as run:
+            run.side_effect = self.kubectl(replicas=1)
+            with self.assertRaises(SystemExit):
+                verify.main(["payment"])
+            commands = [" ".join(call.args[0]) for call in run.call_args_list]
+            self.assertTrue(any("rollout status" in command for command in commands))
+            self.assertFalse(any("endpointslices" in command for command in commands))
+
+    @patch.dict(os.environ, {"APP_ENV": "test", "KUBE_CONTEXT": "test-cluster"})
+    def test_verify_waits_for_actual_scaled_replicas(self):
+        with patch.object(common, "require_command"), patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+            run.side_effect = self.kubectl(
+                replicas=3,
+                slices=[self.endpoint_slice(self.endpoint("a"), self.endpoint("b"))],
+            )
+            with self.assertRaises(SystemExit):
+                verify.main(["payment"])
+
+        with patch.object(common, "require_command"), patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+            run.side_effect = self.kubectl(
+                replicas=3,
+                slices=[self.endpoint_slice(
+                    self.endpoint("a"), self.endpoint("b"), self.endpoint("c"))],
+            )
+            verify.main(["payment"])
+
+    def test_verify_ignores_slices_without_http_port_or_valid_target(self):
+        invalid_ports = {
+            "name": [{"name": "grpc", "port": 8080, "protocol": "TCP"}],
+            "number": [{"name": "http", "port": 9090, "protocol": "TCP"}],
+            "protocol": [{"name": "http", "port": 8080, "protocol": "UDP"}],
+        }
+        for label, ports in invalid_ports.items():
+            with self.subTest(port=label), patch.object(common, "run") as run, \
+                    patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                run.side_effect = self.kubectl(
+                    slices=[self.endpoint_slice(
+                        self.endpoint("a"), self.endpoint("b"), ports=ports)]
+                )
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+
+        invalid_targets = {
+            "kind": self.endpoint("a", kind="Node"),
+            "namespace": self.endpoint("a", namespace="other"),
+            "addresses": self.endpoint("a", addresses=()),
+            "blank_addresses": self.endpoint("a", addresses=("", "  ")),
+            "ready": self.endpoint("a", ready=False),
+            "null_target": {"addresses": ["10.0.0.1"],
+                            "conditions": {"ready": True, "terminating": False},
+                            "targetRef": None},
+            "uid": {"addresses": ["10.0.0.1"],
+                    "conditions": {"ready": True, "terminating": False},
+                    "targetRef": {"kind": "Pod", "namespace": common.NAMESPACE, "uid": ""}},
+        }
+        for label, endpoint in invalid_targets.items():
+            with self.subTest(target=label), patch.object(common, "run") as run, \
+                    patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+                run.side_effect = self.kubectl(
+                    slices=[self.endpoint_slice(endpoint, self.endpoint("b"))]
+                )
+                with self.assertRaises(SystemExit):
+                    verify.wait_for_endpoint("payment", 2)
+
+    def test_verify_deduplicates_dual_stack_endpoints_by_pod_uid(self):
+        dual_stack = [
+            self.endpoint_slice(
+                self.endpoint("a", addresses=("10.0.0.1",)),
+                self.endpoint("b", addresses=("10.0.0.2",)),
+            ),
+            self.endpoint_slice(
+                self.endpoint("a", addresses=("fd00::1",)),
+                self.endpoint("b", addresses=("fd00::2",)),
+            ),
+        ]
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+            run.side_effect = self.kubectl(slices=dual_stack)
+            verify.wait_for_endpoint("payment", 2)
+
+        duplicate_only = [
+            self.endpoint_slice(self.endpoint("a", addresses=("10.0.0.1",))),
+            self.endpoint_slice(self.endpoint("a", addresses=("fd00::1",))),
+        ]
+        with patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+            run.side_effect = self.kubectl(slices=duplicate_only)
+            with self.assertRaises(SystemExit):
+                verify.wait_for_endpoint("payment", 2)
+
+    def test_verify_success_path_uses_dev_default_context(self):
+        with patch.dict(os.environ, {"APP_ENV": "dev"}, clear=True), \
+                patch.object(common, "require_command"), patch.object(common, "run") as run, \
+                patch.object(verify.time, "monotonic", side_effect=[0, 31]):
+            run.side_effect = self.kubectl(
+                replicas=1,
+                slices=[self.endpoint_slice(self.endpoint("only"))],
+            )
+            with patch("sys.stdout", new_callable=io.StringIO) as output:
+                verify.main(["payment"])
+            self.assertIn("PASS", output.getvalue())
+            commands = [[str(arg) for arg in call.args[0]] for call in run.call_args_list]
+            self.assertEqual(len(commands), 3)
+            for command in commands:
+                self.assertEqual(
+                    command[:5], ["kubectl", "--context", "orbstack", "-n", common.NAMESPACE]
+                )
 
 
 if __name__ == "__main__":

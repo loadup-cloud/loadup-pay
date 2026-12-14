@@ -12,7 +12,7 @@
 ```bash
 APP_ENV=dev python3 scripts/configmap.py check all
 APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py all
-python3 scripts/verify.py all
+APP_ENV=dev python3 scripts/verify.py all
 ```
 
 `up.py` 自动计算选定范围的快照版本。`render.py` 可离线预览指定版本的清单。发布已有镜像时，先用 `configmap.py create` 创建快照，再将实际 `CONFIG_VERSION` 和 `SECRET_VERSION` 传给 `deploy.py`。 [脚本参数](../scripts/README.md#构建和发布)
@@ -40,9 +40,11 @@ APP_ENV=dev SKIP_BUILD=1 IMAGE_TAG=previous CONFIG_VERSION=cfg-previous SECRET_V
 
 ## 发布验证
 
-按目标镜像和快照版本记录空库初始化、服务发现、JWT/TLS、CNI 入站隔离及滚动排空。金融链路还需覆盖付款、关单、退款、未知结果恢复和重复投递。查询端检查投影版本、金额与商户隔离。 `verify.py` 检查滚动进度和 Service 的就绪端点。 [应用架构与验证范围](../ARCHITECTURE.md#运行验证)
+按目标镜像和快照版本记录空库初始化、服务发现、JWT/TLS、CNI 入站隔离及滚动排空。金融链路还需覆盖付款、关单、退款、未知结果恢复和重复投递。查询端检查投影版本、金额与商户隔离。 `verify.py` 只检查控制面滚动进度与 EndpointSlice 就绪状态，不发送业务请求，也不验证真实流量、鉴权或数据一致性。 [应用架构与验证范围](../ARCHITECTURE.md#运行验证)
 
-APP_ENV=dev 为单副本，test 各应用两副本，prod 的 payment、acquire、limitcenter 三副本，其余两副本。非开发环境渲染 PDB 与节点分布约束。verify.py 去重统计就绪 Pod。渲染脚本校验每个 Deployment 的滚动策略。部署前核算数据库连接上限，按每个应用的渲染副本数加上清单实际声明的 maxSurge，乘连接池上限求和并预留管理连接。多节点上验证退出、排空、恢复和任务接管。
+APP_ENV=dev 为单副本，test 各应用两副本，prod 的 payment、acquire、limitcenter 三副本，其余两副本。非开发环境渲染 PDB 与节点分布约束。渲染脚本校验每个 Deployment 的滚动策略。部署前核算数据库连接上限，按每个应用的渲染副本数加上清单实际声明的 maxSurge，乘连接池上限求和并预留管理连接。多节点上验证退出、排空、恢复和任务接管。
+
+`verify.py` 独立运行时先通过 `select_environment` 解析 `APP_ENV`；非 dev 环境必须显式设置 `KUBE_CONTEXT`，否则在访问集群前失败，不会回落到默认集群。它保留 `kubernetes.io/service-name` 选择器，在 `rollout status` 通过后读取同一 context、同一命名空间的实际 Deployment，要求 `spec.replicas` 为严格整数且不低于该环境基线，并以实际副本数作为端点就绪门槛，扩缩容后的部署不会按较低基线提前放行。就绪端点仅统计带 `http`/TCP/8080 端口的 EndpointSlice 中地址非空、`ready`、非 `terminating`、`targetRef` 指向本命名空间 Pod 且 uid 有效的条目，跨 slice 按 uid 去重，最多等待 30 秒。该结果只代表 Deployment 与 Service 端点已就绪，不承诺真实业务流量、鉴权或数据一致性已验证。
 
 ### PostgreSQL 连接预算
 
