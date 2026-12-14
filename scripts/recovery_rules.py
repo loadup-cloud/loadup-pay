@@ -15,7 +15,7 @@ rules = yaml.safe_load((Path(__file__).resolve().parents[1] / "deploy/payment-re
 print(yaml.safe_dump({
     "serverFiles": {"alerting_rules.yml": rules},
     "alertmanager": {"enabled": True, "config": {
-        "route": {"receiver": "drill", "group_by": ["alertname", "application", "kind"]},
+        "route": {"receiver": "drill", "group_by": ["alertname", "cluster", "namespace", "job", "application", "kind"]},
         "receivers": [{"name": "drill", "webhook_configs": [{"url": args.receiver, "send_resolved": True}]}]
     }}
 }))

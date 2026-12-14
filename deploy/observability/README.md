@@ -112,6 +112,29 @@ MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0
 promtool test rules deploy/payment-recovery-alerts-test.yml
 ```
 
+`LoadUpPaymentUnknownNeedsReview` 和 `LoadUpPaymentUnknownUrgent` 先按实例计算：`fresh` 与各自动态阈值只在 `cluster`、`namespace`、`job`、`instance` 完全一致时匹配，复核区间的上下限按实例并对齐 `kind` 求交，避免同实例 `payment` 与 `refund` 串级；再按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合该等级新鲜副本的最大年龄。两副本同时进入同一等级时只产生一条组告警，副本交替成为最大值时 `for: 2m` 不会因 `instance` 变化重置；任一新鲜副本进入 URGENT 会抑制同组 REVIEW。过期、未初始化、禁用或抓取失败的副本不参与业务分组，仍由保留 `instance` 的采样健康告警定位。用例覆盖双副本去重与最大值、副本交替、过期高值排除、跨副本升级互斥、同实例跨 `kind` 隔离、恢复和分组隔离。
+
+分组假设同一 `cluster`、`namespace`、`job`、`application` 只对应一个部署组。规则中的 `job="loadup-pay"` 与 `application="payment"` 已硬编码，不能靠改名隔离；若同一命名空间并存两个使用相同 `job`、`application` 标签的独立部署，业务告警会合并，此时须改用不同命名空间，或为各部署维护独立的规则实例（独立规则文件与评估）来隔离。`cluster`、`namespace` 等参与聚合和匹配的标签必须实际写入样本：external labels 只在对外通信（remote write、federation、Alertmanager）时附加，不进入本地存储，也不参与本地查询和规则评估，因此需在 Alloy 抓取 relabel 中把 `cluster`、`namespace` 附加到 `up` 和全部恢复指标，否则会破坏组内匹配与跨组隔离。滚动期间新旧配置副本可短暂并存，阈值仍按各自实例判定。
+
+组告警不携带 `instance`，用以下查询定位副本：
+
+```promql
+# 参与业务判定的新鲜副本
+loadup_payment_recovery_inventory:fresh{job="loadup-pay",application="payment"}
+
+# 各副本的 UNKNOWN 年龄和动态阈值
+loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
+loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",application="payment"}
+loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"}
+
+# 组内新鲜副本最大年龄
+max by (cluster, namespace, job, application, kind) (
+  loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
+  and on (cluster, namespace, job, instance)
+  loadup_payment_recovery_inventory:fresh
+)
+```
+
 库存采样通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信部署范围显式启用。实际部署验收需核对 exporter 指标名、规则触发与恢复、多副本结果和通知流向。 [Payment 查证与指标](../../loadup-pay-payment/ARCHITECTURE.md#存量观测与升级查证)
 
 ## 卸载
@@ -135,8 +158,8 @@ kubectl delete namespace observability
 python3 scripts/recovery_rules.py http://receiver.observability.svc.cluster.local/alerts > /tmp/payment-drill.yaml
 ```
 
-在原 Helm 命令末尾追加 `-f /tmp/payment-drill.yaml`。确认 Prometheus 规则页加载 loadup-payment-recovery，Alertmanager 按应用和告警类型分组。先停采再恢复，核对通知接收器的 firing 和 resolved 时间，另以模拟渠道构造 UNKNOWN 并核对同一业务结果。测试和生产配置要求 0 < 采样间隔 < 复核时间 < 紧急时间。
+在原 Helm 命令末尾追加 `-f /tmp/payment-drill.yaml`。确认 Prometheus 规则页加载 loadup-payment-recovery，Alertmanager 按 `alertname`、`cluster`、`namespace`、`job`、`application`、`kind` 分组（与 `scripts/recovery_rules.py` 生成的 `group_by` 一致）。先停采再恢复，核对通知接收器的 firing 和 resolved 时间，另以模拟渠道构造 UNKNOWN 并核对同一业务结果。测试和生产配置要求 0 < 采样间隔 < 复核时间 < 紧急时间。
 
 ### Payment 单副本失联
 
-LoadUpPaymentRecoveryPodMissing 以 kube-state-metrics 的 Ready Pod 为基准，按 namespace 和 pod 比对 Payment 的 up 序列。目标存在且抓取失败由 TargetDown 处理。独立采集源不可用时检查 DiscoveryUnavailable。上线前核对实际标签与 Deployment 名称。在隔离环境移除一个就绪副本的抓取目标，保留另一副本，持续超过五分钟后恢复，核对触发和恢复消息。
+LoadUpPaymentRecoveryPodMissing 以 kube-state-metrics 的 Ready Pod 为基准，按 `cluster`、`namespace`、`pod` 比对 Payment 的 `up` 序列；两侧标签需一致，`cluster` 缺失会按空值匹配，多集群场景必须在 `kube_pod_status_ready` 与 `up` 上实际附加。目标存在且抓取失败由 TargetDown 处理。独立采集源不可用时检查 DiscoveryUnavailable。上线前核对实际标签与 Deployment 名称。在隔离环境移除一个就绪副本的抓取目标，保留另一副本，持续超过五分钟后恢复，核对触发和恢复消息。

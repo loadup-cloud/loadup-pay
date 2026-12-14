@@ -8,54 +8,70 @@ groups:
       - record: loadup_payment_recovery_inventory:fresh
         expr: |
           (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} == 1)
-          and on (job, instance)
+          and on (cluster, namespace, job, instance)
           (loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} == 1)
-          and on (job, instance)
+          and on (cluster, namespace, job, instance)
           (loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"}
-            <= on (job, instance)
+            <= on (cluster, namespace, job, instance)
             (2 * loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"} + 60))
-          and on (job, instance) (up{job="loadup-pay"} == 1)
+          and on (cluster, namespace, job, instance) (up{job="loadup-pay"} == 1)
+
+      # Keep instance on the level records for diagnosis; the alerts below aggregate them.
+      - record: loadup_payment_recovery_unknown:review
+        expr: |
+          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
+            >= on (cluster, namespace, job, instance) group_left
+            loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",application="payment"})
+          and on (cluster, namespace, job, instance, kind)
+          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
+            < on (cluster, namespace, job, instance) group_left
+            loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"})
+          and on (cluster, namespace, job, instance)
+          loadup_payment_recovery_inventory:fresh
+
+      - record: loadup_payment_recovery_unknown:urgent
+        expr: |
+          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
+            >= on (cluster, namespace, job, instance) group_left
+            loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"})
+          and on (cluster, namespace, job, instance)
+          loadup_payment_recovery_inventory:fresh
 
       - alert: LoadUpPaymentUnknownNeedsReview
         expr: |
-          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
-            >= on (job, instance) group_left
-            loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",application="payment"})
-          and on (job, instance, kind)
-          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
-            < on (job, instance) group_left
-            loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"})
-          and on (job, instance) loadup_payment_recovery_inventory:fresh
+          max by (cluster, namespace, job, application, kind)
+            (loadup_payment_recovery_unknown:review)
+          unless on (cluster, namespace, job, application, kind)
+          max by (cluster, namespace, job, application, kind)
+            (loadup_payment_recovery_unknown:urgent)
         for: 2m
         labels:
           severity: warning
         annotations:
           summary: "Payment UNKNOWN inventory needs investigation ({{ $labels.kind }})"
-          description: "Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+          description: "Maximum fresh replica age {{ $value }}s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
 
       - alert: LoadUpPaymentUnknownUrgent
         expr: |
-          (loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment"}
-            >= on (job, instance) group_left
-            loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"})
-          and on (job, instance) loadup_payment_recovery_inventory:fresh
+          max by (cluster, namespace, job, application, kind)
+            (loadup_payment_recovery_unknown:urgent)
         for: 2m
         labels:
           severity: critical
         annotations:
           summary: "Long-running payment UNKNOWN inventory ({{ $labels.kind }})"
-          description: "Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+          description: "Maximum fresh replica age {{ $value }}s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
 
       - alert: LoadUpPaymentRecoveryInventoryUnavailable
         expr: |
           (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} == 1)
-          and on (job, instance)
+          and on (cluster, namespace, job, instance)
           ((loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} == 0)
-            or on (job, instance)
+            or on (cluster, namespace, job, instance)
             (loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"}
-              > on (job, instance)
+              > on (cluster, namespace, job, instance)
               (2 * loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"} + 60)))
-          and on (job, instance) (up{job="loadup-pay"} == 1)
+          and on (cluster, namespace, job, instance) (up{job="loadup-pay"} == 1)
         for: 5m
         labels:
           severity: warning
@@ -92,7 +108,7 @@ groups:
 
       - alert: LoadUpPaymentRecoveryMetricsMissing
         expr: |
-          (up{job="loadup-pay",application="payment"} == 1) unless on(job, instance) (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"} and on(job, instance) loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"})
+          (up{job="loadup-pay",application="payment"} == 1) unless on (cluster, namespace, job, instance) (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"})
         for: 5m
         labels:
           severity: critical
@@ -102,9 +118,9 @@ groups:
       # A removed scrape target has no up series. Compare with an independent ready-pod inventory.
       - alert: LoadUpPaymentRecoveryPodMissing
         expr: |
-          max by (namespace, pod) (
+          max by (cluster, namespace, pod) (
             kube_pod_status_ready{job="kube-state-metrics",namespace="loadup-pay",pod=~"payment-[a-z0-9]+-[a-z0-9]+",condition="true"} == 1
-          ) unless on (namespace, pod)
+          ) unless on (cluster, namespace, pod)
           up{job="loadup-pay",application="payment",namespace="loadup-pay"}
         for: 5m
         labels:
