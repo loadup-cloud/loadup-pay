@@ -19,11 +19,12 @@ Acquire 在对应业务事务内登记完整快照，Payment 在付款生命周�
 - 高版本以 CAS 推进；同版本同内容幂等，低版本返回 STALE ACK，同版本不同内容或不合法金额/身份/状态拒绝覆盖。
 - 完整强类型 payload、索引列及规范哈希必须一致；读取重新校验，snapshotAt 不进入源内容哈希。单消息上限 1 MiB。
 - 投影变更和 trade_projection_receipt 同事务；原 delivery 重放返回首次语义 ACK，不依赖来源在线。回滚不得留下孤立 receipt 或半个投影。
-- 付款/退款可先于订单落库，不因缺父投影阻塞接收，也不拼造订单总额。商户读模型按认证 merchant_id 过滤，在本地默认 schema 运行。
+- 退款主单的 refund_request_id 全局唯一：写入按 refund_request_id + deleted=false 加行锁，复用读取完整性校验与来源兼容检查；同一 ID 换商户的新 delivery 拒绝为 SOURCE_CONFLICT。首次插入由 uk_refund_request 兜底；命中第二唯一索引 uk_merchant_refund_no（payee_merchant_id, merchant_refund_no）时，在同一 READ_COMMITTED 事务内按商户退款号复查：被不同主单 ID 占用则拒绝为 SOURCE_CONFLICT，不写新行或 receipt；同 ID 或不可见走既有本地写竞争重试。另一商户复用相同商户退款号不受影响，按 payee_merchant_id 隔离。
+- 付款/退款可先于订单落库，不因缺父投影阻塞接收，也不拼造订单总额。商户读模型按认证 merchant_id 过滤，退款主单查询同样强制商户过滤，不提供跨商户或可选商户绕过，在本地默认 schema 运行。
 
 ## 金额与查询
 
-订单原始已付金额取 Acquire 订单快照。订单退款汇总携带累计已退与预占，按独立版本推进，累计已退单调递增。净收为原始已付减累计已退。申请详情读 `trade_refund_request_projection`，逐笔分配按退款主单 ID 分页。
+订单原始已付金额取 Acquire 订单快照。订单退款汇总携带累计已退与预占，按独立版本推进，累计已退单调递增。净收为原始已付减累计已退。申请详情在认证商户范围内读 `trade_refund_request_projection`，逐笔分配按退款主单 ID 分页。
 
 缺汇总时 refunded/net/refundSourceVersion 为 null。不同来源暂不同步、退款额领先订单 paid 时保留两者版本、实际净额（可为负）和 amountsConsistent=false；不裁零，不改变原金额或提供 availableToPay。
 
@@ -31,4 +32,4 @@ Acquire 在对应业务事务内登记完整快照，Payment 在付款生命周�
 
 ## 能力限制与待验收
 
-流级重建、查询新鲜度证明及多商户操作员授权属于后续范围。进程重启投递、不同版本的乱序、并发和回滚验证参见 [持久化测试说明](loadup-pay-realtime-service/src/test/README.md)。
+流级重建、查询新鲜度证明及多商户操作员授权属于后续范围。进程重启投递、不同版本的乱序与原始 delivery 重放、退款主单全局身份与商户退款号冲突、并发和回滚验证参见 [持久化测试说明](loadup-pay-realtime-service/src/test/README.md)；这些用例尚未实际构建或执行。

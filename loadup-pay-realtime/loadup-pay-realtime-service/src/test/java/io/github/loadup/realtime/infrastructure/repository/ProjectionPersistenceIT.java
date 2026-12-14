@@ -20,6 +20,7 @@ import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.SOUR
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
@@ -30,6 +31,7 @@ import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.AccessMode;
@@ -41,6 +43,7 @@ import io.github.loadup.realtime.app.security.RealtimeActorProvider;
 import io.github.loadup.realtime.app.service.RealtimeTransactions;
 import io.github.loadup.realtime.app.service.TradeProjectionService;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
+import io.github.loadup.realtime.domain.gateway.TradeProjectionGateway;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import io.github.loadup.realtime.infrastructure.codec.TradeProjectionCodecImpl;
 import io.github.loadup.realtime.infrastructure.converter.TradeStorageConverter;
@@ -85,6 +88,7 @@ class ProjectionPersistenceIT {
     private final RealtimeTransactions transactions;
     private final Actors actors;
     private final FaultingReceipts receipts;
+    private final TradeProjectionGateway projections;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
 
@@ -94,12 +98,14 @@ class ProjectionPersistenceIT {
             RealtimeTransactions transactions,
             Actors actors,
             FaultingReceipts receipts,
+            TradeProjectionGateway projections,
             JdbcTemplate jdbc,
             JsonMapper json) {
         this.service = service;
         this.transactions = transactions;
         this.actors = actors;
         this.receipts = receipts;
+        this.projections = projections;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -176,6 +182,10 @@ class ProjectionPersistenceIT {
                         200L,
                         json.readValue(payload, OrderRefundSummaryEventDTO.class)
                                 .refundReservedMinor());
+            case REFUND_REQUEST ->
+                assertEquals(
+                        200L,
+                        json.readValue(payload, RefundRequestSnapshotDTO.class).succeededMinor());
         }
         var stale = apply(fixture, "late", 1L, false);
         assertEquals("STALE", stale.disposition());
@@ -183,6 +193,13 @@ class ProjectionPersistenceIT {
         assertEquals(latest, row(fixture));
         assertCounts(fixture, 1, 4);
         assertVersion(fixture, 3L, db);
+
+        var replayedOlder = apply(fixture, "older", 2L, false);
+        var replayedNewer = apply(fixture, "newer", 3L, true);
+        assertEquals(results.getFirst().ack(), replayedOlder);
+        assertEquals(results.getLast().ack(), replayedNewer);
+        assertEquals(latest, row(fixture));
+        assertCounts(fixture, 1, 4);
     }
 
     @ParameterizedTest
@@ -253,6 +270,63 @@ class ProjectionPersistenceIT {
                                     Long.class,
                                     "order")
                             .longValue());
+            return true;
+        });
+    }
+
+    @Test
+    void refundRequestIdentityIsGlobalWhileMerchantQueriesStayIsolated() {
+        var fixture = new Fixture(Kind.REFUND_REQUEST);
+        apply(fixture, "original", 1L, false);
+        var before = row(fixture);
+        var otherMerchant = new Fixture(Kind.REFUND_REQUEST, fixture.aggregate, "another-merchant");
+        var conflict =
+                assertThrows(CommonException.class, () -> apply(otherMerchant, "same-id-other-merchant", 1L, false));
+        assertEquals(SOURCE_CONFLICT.getCode(), conflict.getResultCode().getCode());
+        assertEquals(before, row(fixture));
+        assertCounts(fixture, 1, 1);
+        transactions.readSnapshot(() -> {
+            assertTrue(projections
+                    .findRefundRequest("merchant", fixture.aggregate, null)
+                    .isPresent());
+            assertTrue(projections
+                    .findRefundRequest("another-merchant", fixture.aggregate, null)
+                    .isEmpty());
+            return true;
+        });
+    }
+
+    @Test
+    void merchantRefundNoOccupiedByAnotherRequestIdConflictsWithoutExtraWrites() {
+        var first = new Fixture(Kind.REFUND_REQUEST);
+        apply(first, "original", 1L, false);
+
+        var rival =
+                new Fixture(Kind.REFUND_REQUEST, "aggregate-" + UUID.randomUUID(), "merchant", first.merchantRefundNo);
+        var conflict = assertThrows(CommonException.class, () -> apply(rival, "rival", 1L, false));
+        assertEquals(SOURCE_CONFLICT.getCode(), conflict.getResultCode().getCode());
+
+        assertCounts(rival, 0, 0);
+        assertCounts(first, 1, 1);
+
+        var otherMerchant = new Fixture(
+                Kind.REFUND_REQUEST, "aggregate-" + UUID.randomUUID(), "another-merchant", first.merchantRefundNo);
+        var ack = apply(otherMerchant, "other-merchant", 1L, false);
+        assertEquals("APPLIED", ack.disposition());
+        assertCounts(otherMerchant, 1, 1);
+
+        transactions.readSnapshot(() -> {
+            var firstView = projections
+                    .findRefundRequest("merchant", null, first.merchantRefundNo)
+                    .orElseThrow();
+            assertEquals(first.aggregate, firstView.refundRequestId());
+            var otherView = projections
+                    .findRefundRequest("another-merchant", null, first.merchantRefundNo)
+                    .orElseThrow();
+            assertEquals(otherMerchant.aggregate, otherView.refundRequestId());
+            assertTrue(projections
+                    .findRefundRequest("merchant", rival.aggregate, null)
+                    .isEmpty());
             return true;
         });
     }
@@ -340,6 +414,25 @@ class ProjectionPersistenceIT {
                         "pay.payment.refund-summary.realtime.v1",
                         new OrderRefundSummaryEventDTO(
                                 fixture.aggregate, "merchant", "CNY", 0, changed ? 200 : 100, version)));
+            case REFUND_REQUEST ->
+                service.applyRefundRequest(envelope(
+                        fixture,
+                        delivery,
+                        version,
+                        RefundRequestSnapshotDTO.TYPE,
+                        new RefundRequestSnapshotDTO(
+                                fixture.aggregate,
+                                "order",
+                                fixture.payee,
+                                fixture.merchantRefundNo,
+                                1000,
+                                "CNY",
+                                "PROCESSING",
+                                changed ? 200 : 100,
+                                0,
+                                0,
+                                BusinessTime.external(AT.minusMinutes(1)),
+                                version)));
         });
     }
 
@@ -418,7 +511,8 @@ class ProjectionPersistenceIT {
         ORDER("acquire", "order", "trade_order_projection", "order_id"),
         PAYMENT("payment", "payment", "trade_payment_projection", "payment_id"),
         REFUND("acquire", "refund", "trade_refund_projection", "refund_id"),
-        SUMMARY("acquire", "refund-summary", "trade_refund_summary", "order_id");
+        SUMMARY("acquire", "refund-summary", "trade_refund_summary", "order_id"),
+        REFUND_REQUEST("acquire", "refund-request", "trade_refund_request_projection", "refund_request_id");
         final String producer;
         final String permission;
         final String table;
@@ -434,10 +528,23 @@ class ProjectionPersistenceIT {
 
     private static class Fixture {
         final Kind kind;
-        final String aggregate = "aggregate-" + UUID.randomUUID();
+        final String aggregate;
+        final String payee;
+        final String merchantRefundNo;
 
         Fixture(Kind kind) {
+            this(kind, "aggregate-" + UUID.randomUUID(), "merchant");
+        }
+
+        Fixture(Kind kind, String aggregate, String payee) {
+            this(kind, aggregate, payee, "mr-" + aggregate);
+        }
+
+        Fixture(Kind kind, String aggregate, String payee, String merchantRefundNo) {
             this.kind = kind;
+            this.aggregate = aggregate;
+            this.payee = payee;
+            this.merchantRefundNo = merchantRefundNo;
         }
     }
 

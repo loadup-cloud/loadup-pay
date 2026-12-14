@@ -47,8 +47,10 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -451,8 +453,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
     }
 
-    private Optional<TradeRefundRequestDO> refundRequest(
-            String payee, String requestId, String merchantRefundNo, boolean lock) {
+    private Optional<TradeRefundRequestDO> refundRequest(String payee, String requestId, String merchantRefundNo) {
         var sql = "SELECT * FROM trade_refund_request_projection WHERE deleted = FALSE "
                 + "AND payee_merchant_id = :payee AND ";
         var args = new MapSqlParameterSource().addValue("payee", payee);
@@ -463,16 +464,22 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             sql += "merchant_refund_no = :merchantRefundNo";
             args.addValue("merchantRefundNo", merchantRefundNo);
         }
-        if (lock) {
-            return jdbc
-                    .query(sql + " FOR UPDATE", args, BeanPropertyRowMapper.newInstance(TradeRefundRequestDO.class))
-                    .stream()
-                    .findFirst();
-        }
         return queries.sql(sql)
                 .params(args.getValues())
                 .query(TradeRefundRequestDO.class)
                 .optional();
+    }
+
+    private Optional<TradeRefundRequestDO> refundRequestForUpdate(String requestId) {
+        var args = new MapSqlParameterSource().addValue("requestId", requestId);
+        return jdbc
+                .query(
+                        "SELECT * FROM trade_refund_request_projection WHERE "
+                                + "refund_request_id = :requestId AND deleted = FALSE FOR UPDATE",
+                        args,
+                        BeanPropertyRowMapper.newInstance(TradeRefundRequestDO.class))
+                .stream()
+                .findFirst();
     }
 
     private TradeRefundRequestProjection read(TradeRefundRequestDO row) {
@@ -500,21 +507,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        var row = refundRequest(value.payeeMerchantId(), value.refundRequestId(), null, true)
-                .orElse(null);
+        var row = refundRequestForUpdate(value.refundRequestId()).orElse(null);
         if (row == null) {
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
-            int count =
-                    JdbcInsert.ifAbsent(jdbc, "uk_refund_request", """
-                INSERT INTO trade_refund_request_projection (id, created_at, updated_at, deleted,
-                    refund_request_id, order_id, payee_merchant_id, merchant_refund_no, state,
-                    business_created_at, source_version, content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :refundRequestId, :orderId, :payeeMerchantId,
-                    :merchantRefundNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+            int count = insertRefundRequestIfAbsent(created);
             if (count == 0) {
                 throw new ProjectionWriteRaceException("Refund request projection business key already exists");
             }
@@ -556,10 +555,32 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         return new ProjectionAdvance("APPLIED", value.source().number());
     }
 
+    private int insertRefundRequestIfAbsent(TradeRefundRequestDO created) {
+        try {
+            return JdbcInsert.ifAbsent(jdbc, "uk_refund_request", """
+                INSERT INTO trade_refund_request_projection (id, created_at, updated_at, deleted,
+                    refund_request_id, order_id, payee_merchant_id, merchant_refund_no, state,
+                    business_created_at, source_version, content_hash, payload, snapshot_at)
+                VALUES (:id, :createdAt, :updatedAt, FALSE, :refundRequestId, :orderId, :payeeMerchantId,
+                    :merchantRefundNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
+                """, new BeanPropertySqlParameterSource(created));
+        } catch (DuplicateKeyException collision) {
+            if (!JdbcInsert.violates(collision, "uk_merchant_refund_no")) {
+                throw collision;
+            }
+            var occupant = refundRequest(created.getPayeeMerchantId(), null, created.getMerchantRefundNo())
+                    .orElse(null);
+            if (occupant != null && !Objects.equals(occupant.getRefundRequestId(), created.getRefundRequestId())) {
+                throw new CommonException(SOURCE_CONFLICT);
+            }
+            return 0;
+        }
+    }
+
     @Override
     public Optional<TradeRefundRequestProjection> findRefundRequest(
             String payee, String refundRequestId, String merchantRefundNo) {
-        return refundRequest(payee, refundRequestId, merchantRefundNo, false).map(this::read);
+        return refundRequest(payee, refundRequestId, merchantRefundNo).map(this::read);
     }
 
     @Override
