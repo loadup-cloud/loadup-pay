@@ -99,10 +99,30 @@ HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业
 
 Service Client 以目标应用名命名，默认地址 `http://<目标应用名>:8080`，共享已有 HttpTemplate 命名连接池与 Boot Observation。
 K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 localhost 端口，环境变量仍可按需覆盖特殊环境。
-无需 K8s API 权限或独立注册中心。超时、连接池和大小限制使用框架默认值；只有偏离约定的客户端才单独配置。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
+无需 K8s API 权限或独立注册中心。表中九个跨应用客户端的超时与连接池在各 bootstrap 中显式配置并受静态预算校验，请求体大小限制仍用框架默认值。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
 目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。令牌缓存由 Service Auth 管理。业务应用的入站 audience 取 `spring.application.name`，Admin 的操作员令牌使用自己的 issuer 和 audience。
+
+### HTTP 静态预算
+
+九个跨应用客户端在各自 bootstrap 的 `loadup.http.clients` 中显式设置 `acquire-timeout`、`connect-timeout`、`read-timeout`（正整数加 `ms` 或 `s`，每项 1ms 至 86400000ms）以及 `max-connections`、`max-connections-per-route`（每项 1 至 2147483647，且单路不超过全池），不依赖框架默认超时。当前配置均为全池 20、单路 20，连接池等待 250ms、建立连接 750ms，读取超时如下：
+
+| 调用方 → 提供方 | 读取超时 | 失败时 |
+| --- | --- | --- |
+| acquire → productcenter | 6s | 准入网络失败保留 INIT，调用方沿原 orderId 和命令恢复 |
+| acquire → payment | 8s | 超时为结果未知，保留占用；由 acquire 付款恢复任务按原 paymentId 查证，耗尽后经 acquire 恢复重试接口重投；退款由原派发任务恢复 |
+| acquire → realtime | 5s | 订单快照 outbox 任务重试；FAILED 后无公开重投接口，需人工排查 |
+| acquire → limitcenter | 4s | 退款额度恢复任务重试；FAILED 后无公开重投接口，需人工排查 |
+| productcenter → merchantcenter | 3s | 准入和合约事实请求同步失败，由调用方重试；不创建任务 |
+| productcenter → limitcenter | 4s | 策略激活 outbox 任务重试；FAILED 后由操作员通过 replay 重新入队 |
+| payment → limitcenter | 4s | Payment 后台恢复任务在事务外取得额度许可，未取得许可不得首次提交渠道。确认与释放由结算任务恢复 |
+| payment → acquire | 5s | 结果投递 outbox 任务重试，耗尽后经 pay-ops 恢复接口重投；acquire 付款恢复任务也会按原 paymentId 轮询 payment 收敛 |
+| payment → realtime | 5s | 快照投递 outbox 任务重试，耗尽后经 pay-ops 恢复接口重投；仅影响投影 |
+
+同步准入链 acquire → productcenter → merchantcenter 要求内层 `productcenter → merchantcenter` 的 acquire、connect、read 三项之静态和严格小于外层 `acquire → productcenter` 的读取超时。当前内层 250ms + 750ms + 3s = 4s，外层 6s，裕量 2s。这个静态和只用于比较阶段超时配置，不是端到端 deadline：它不含应用调度、队列等待、服务处理、网络抖动及外层自身的连接池等待等实际耗时。超时只终止单次等待，客户端不自动重试；金融请求必须沿用原身份查证，恢复和重投以原 paymentId 或退款身份继续，不创建新付款或退款。
+
+本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。该检查只覆盖表中九条边：运行时环境变量覆盖、渠道与 payment-callback 客户端、端到端 P99 deadline、任务剩余租约以及断连饱和演练仍需单独验证。
 
 ## PostgreSQL 与事务
 
@@ -146,5 +166,3 @@ Pay parent 只导入本仓库同版本的 Pay BOM 和内部测试所需的 Testi
 ## Database 编译期处理器
 
 持久化入口使用 Spring Data JDBC 或业务 SQL。MapStruct 处理器版本通过 Framework BOM 管理。
-
-关键 HTTP 客户端初始连接等待 250ms、连接 750ms、单目标并发上限 20。ProductCenter 查询商户读取 3s，Acquire 调用产品 6s、支付 8s，额度 4s，结果与投影 5s。数值待压测。客户端不自动重试，任务负责重投，金融请求必须沿用原身份查证。

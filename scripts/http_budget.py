@@ -1,0 +1,129 @@
+"""Statically check Pay inter-service HTTP timeouts and connection pools."""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+APPS = ("acquire", "productcenter", "payment")
+EDGES = (
+    ("acquire", "productcenter"),
+    ("acquire", "payment"),
+    ("acquire", "realtime"),
+    ("acquire", "limitcenter"),
+    ("productcenter", "merchantcenter"),
+    ("productcenter", "limitcenter"),
+    ("payment", "limitcenter"),
+    ("payment", "acquire"),
+    ("payment", "realtime"),
+)
+DURATION_FIELDS = ("acquire-timeout", "connect-timeout", "read-timeout")
+DURATION = re.compile(r"([1-9][0-9]*)(ms|s)")
+MAX_TIMEOUT_MS = 86_400_000
+MAX_POOL = 2_147_483_647
+
+
+class BudgetError(ValueError):
+    pass
+
+
+def config_path(root, app):
+    module = f"loadup-pay-{app}"
+    return root / module / f"{module}-bootstrap" / "src" / "main" / "resources" / "application.yml"
+
+
+def clients(document, app):
+    node = document
+    for key in ("loadup", "http", "clients"):
+        if not isinstance(node, dict) or key not in node:
+            raise BudgetError(f"{app}.loadup.http.clients: not configured")
+        node = node[key]
+    if not isinstance(node, dict):
+        raise BudgetError(f"{app}.loadup.http.clients: not configured")
+    return node
+
+
+def load(root):
+    loaded = {}
+    for app in APPS:
+        path = config_path(root, app)
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            raise BudgetError(f"{app}.loadup.http.clients: cannot be read") from None
+        loaded[app] = clients(document, app)
+    return loaded
+
+
+def client(loaded, consumer, provider):
+    app = loaded.get(consumer)
+    settings = app.get(provider) if isinstance(app, dict) else None
+    if not isinstance(settings, dict):
+        raise BudgetError(f"{consumer}.loadup.http.clients.{provider}: client is not configured")
+    return settings
+
+
+def duration(settings, consumer, provider, field):
+    where = f"{consumer}.loadup.http.clients.{provider}.{field}"
+    value = settings.get(field)
+    match = DURATION.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        raise BudgetError(f"{where}: expected a positive integer followed by ms or s")
+    number, unit = match.groups()
+    milliseconds = int(number) * (1000 if unit == "s" else 1)
+    if milliseconds > MAX_TIMEOUT_MS:
+        raise BudgetError(f"{where}: expected at most {MAX_TIMEOUT_MS}ms")
+    return milliseconds
+
+
+def positive(settings, consumer, provider, field, maximum):
+    where = f"{consumer}.loadup.http.clients.{provider}.{field}"
+    value = settings.get(field)
+    if type(value) is not int or value <= 0 or value > maximum:
+        raise BudgetError(f"{where}: expected an integer between 1 and {maximum}")
+    return value
+
+
+def validate(loaded):
+    budgets = {}
+    for consumer, provider in EDGES:
+        settings = client(loaded, consumer, provider)
+        budgets[consumer, provider] = {
+            field: duration(settings, consumer, provider, field) for field in DURATION_FIELDS
+        }
+        pool = positive(settings, consumer, provider, "max-connections", MAX_POOL)
+        route = positive(settings, consumer, provider, "max-connections-per-route", MAX_POOL)
+        if route > pool:
+            raise BudgetError(
+                f"{consumer}.loadup.http.clients.{provider}.max-connections-per-route: "
+                "must not exceed max-connections"
+            )
+    inner = sum(budgets["productcenter", "merchantcenter"].values())
+    outer = budgets["acquire", "productcenter"]["read-timeout"]
+    if inner >= outer:
+        raise BudgetError(
+            "acquire.loadup.http.clients.productcenter.read-timeout: "
+            "must exceed the productcenter -> merchantcenter acquire, connect and read timeouts"
+        )
+    return outer - inner
+
+
+def main(root=None):
+    root = Path(root or Path(__file__).resolve().parent.parent).resolve()
+    try:
+        margin = validate(load(root))
+    except BudgetError as error:
+        print(f"HTTP budget check failed: {error}", file=sys.stderr)
+        return 1
+    print(
+        "HTTP budget check passed: acquire -> productcenter read timeout leaves "
+        f"{margin}ms margin over productcenter -> merchantcenter."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    sys.exit(main(parser.parse_args().root))

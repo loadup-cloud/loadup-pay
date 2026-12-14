@@ -78,11 +78,12 @@ jobs:
       - uses: ./.github/actions/setup-build
         with:
           cache-read-only: 'false'
-      - name: Check rollout budgets and Payment alert rules
+      - name: Check rollout and HTTP budgets and Payment alert rules
         run: |
           python3 -m venv "$RUNNER_TEMP/rollout"
           "$RUNNER_TEMP/rollout/bin/pip" install -r scripts/requirements.txt
           "$RUNNER_TEMP/rollout/bin/python" scripts/test_rollout.py
+          "$RUNNER_TEMP/rollout/bin/python" scripts/test_http_budget.py
           docker run --rm --entrypoint /bin/promtool -v "$PWD/deploy:/rules:ro" -w /rules \
             prom/prometheus:v3.5.0 test rules payment-recovery-alerts-test.yml
       - name: Compile, run unit and integration tests, and enforce dependency rules
