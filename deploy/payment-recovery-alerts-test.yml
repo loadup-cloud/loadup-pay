@@ -35,6 +35,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 1800s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentUnknownUrgent
         exp_alerts: [ ]
@@ -104,6 +106,8 @@ tests:
             exp_annotations:
               summary: "Long-running payment UNKNOWN inventory (payment)"
               description: "Maximum fresh replica age 90000s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentRecoveryInventoryUnavailable
         exp_alerts: [ ]
@@ -143,6 +147,8 @@ tests:
             exp_annotations:
               summary: "Long-running payment UNKNOWN inventory (payment)"
               description: "Maximum fresh replica age 15s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentRecoveryInventoryUnavailable
         exp_alerts: [ ]
@@ -327,6 +333,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 2400s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentUnknownUrgent
         exp_alerts: [ ]
@@ -382,6 +390,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 1800s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentUnknownUrgent
         exp_alerts: [ ]
@@ -437,6 +447,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 1800s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentUnknownUrgent
         exp_alerts: [ ]
@@ -508,6 +520,8 @@ tests:
             exp_annotations:
               summary: "Long-running payment UNKNOWN inventory (payment)"
               description: "Maximum fresh replica age 90000s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentRecoveryInventoryUnavailable
         exp_alerts: [ ]
@@ -563,6 +577,8 @@ tests:
             exp_annotations:
               summary: "Long-running payment UNKNOWN inventory (payment)"
               description: "Maximum fresh replica age 90000s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 6m
         alertname: LoadUpPaymentUnknownNeedsReview
         exp_alerts: [ ]
@@ -621,6 +637,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 1800s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
           - exp_labels:
               cluster: remote
               namespace: loadup-pay-drill
@@ -631,6 +649,8 @@ tests:
             exp_annotations:
               summary: "Payment UNKNOWN inventory needs investigation (payment)"
               description: "Maximum fresh replica age 2400s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
       - eval_time: 3m
         alertname: LoadUpPaymentUnknownUrgent
         exp_alerts: [ ]
@@ -697,6 +717,8 @@ tests:
               severity: critical
             exp_annotations:
               summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
   - name: one-ready-replica-disappears-and-recovers
     interval: 1m
     input_series:
@@ -740,3 +762,351 @@ tests:
               application: payment
             exp_annotations:
               summary: "Payment pod inventory source unavailable"
+  - name: three-kinds-zero-inventory-is-normal
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownNeedsReview
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownUrgent
+        exp_alerts: [ ]
+  - name: review-threshold-missing-is-not-normal
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownNeedsReview
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownUrgent
+        exp_alerts: [ ]
+  - name: urgent-threshold-missing-is-not-normal
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownNeedsReview
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownUrgent
+        exp_alerts: [ ]
+  - name: one-kind-age-missing-with-extra-kind-is-not-normal
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="dispute"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+  - name: cross-instance-does-not-complement
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'up{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8081",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8081
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+  - name: missing-input-fires-at-five-minutes-and-recovers
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x11'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x11'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x11'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x11'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x11'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x11'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x11'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x11'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x11'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x2 stale _ _ _ _ _ _ 0x2'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts: [ ]
+      - eval_time: 8m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+      - eval_time: 10m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts: [ ]
+  - name: valid-kind-still-alerts-when-another-kind-missing
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '90000x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment recovery metrics missing"
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownNeedsReview
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentUnknownUrgent
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              application: payment
+              severity: critical
+              kind: payment
+            exp_annotations:
+              summary: "Long-running payment UNKNOWN inventory (payment)"
+              description: "Maximum fresh replica age 90000s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+              runbook: "deploy/observability/README.md#payment-恢复告警查证"
+              query: "POST /api/payment/operations/recovery/unknown/list"
+  - name: up-zero-does-not-duplicate-missing
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_enabled{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_initialized{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '1x7'
+      - series: 'loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '300x7'
+      - series: 'loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '900x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay"}'
+        values: '86400x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="refund"}'
+        values: '0x7'
+      - series: 'loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",instance="payment-test:8080",application="payment",cluster="local",namespace="loadup-pay",kind="payment_closing"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryMetricsMissing
+        exp_alerts: [ ]
+      - eval_time: 6m
+        alertname: LoadUpPaymentRecoveryTargetDown
+        exp_alerts:
+          - exp_labels:
+              cluster: local
+              namespace: loadup-pay
+              job: loadup-pay
+              instance: payment-test:8080
+              application: payment
+              severity: critical
+            exp_annotations:
+              summary: "Payment scrape failed"

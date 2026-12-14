@@ -50,6 +50,8 @@ groups:
         annotations:
           summary: "Payment UNKNOWN inventory needs investigation ({{ $labels.kind }})"
           description: "Maximum fresh replica age {{ $value }}s reached the review threshold. Use the authenticated UNKNOWN list for this deployment. Inspect the current original task before any audited retry. Never infer a financial failure or release from this alert."
+          runbook: "deploy/observability/README.md#payment-恢复告警查证"
+          query: "POST /api/payment/operations/recovery/unknown/list"
 
       - alert: LoadUpPaymentUnknownUrgent
         expr: |
@@ -61,6 +63,8 @@ groups:
         annotations:
           summary: "Long-running payment UNKNOWN inventory ({{ $labels.kind }})"
           description: "Maximum fresh replica age {{ $value }}s reached the urgent threshold. Escalate original payment/refund investigation. Age is observational; preserve all financial evidence and occupied capacity. No automatic status changes, resubmission or manual success injection."
+          runbook: "deploy/observability/README.md#payment-恢复告警查证"
+          query: "POST /api/payment/operations/recovery/unknown/list"
 
       - alert: LoadUpPaymentRecoveryInventoryUnavailable
         expr: |
@@ -107,13 +111,37 @@ groups:
           summary: "Payment recovery sampling disabled"
 
       - alert: LoadUpPaymentRecoveryMetricsMissing
+        # Per instance. Each required input must exist; an extra kind or duplicate labels cannot
+        # stand in for a missing payment/refund/payment_closing series.
         expr: |
-          (up{job="loadup-pay",application="payment"} == 1) unless on (cluster, namespace, job, instance) (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"} and on (cluster, namespace, job, instance) loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"})
+          (up{job="loadup-pay",application="payment"} == 1)
+          unless on (cluster, namespace, job, instance)
+          (
+            loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_initialized{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_sample_age_seconds{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_sample_interval_seconds{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_unknown_review_after_seconds{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_unknown_urgent_after_seconds{job="loadup-pay",application="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment",kind="payment"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment",kind="refund"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment",kind="payment_closing"}
+          )
         for: 5m
         labels:
           severity: critical
         annotations:
           summary: "Payment recovery metrics missing"
+          runbook: "deploy/observability/README.md#payment-恢复告警查证"
+          query: "POST /api/payment/operations/recovery/unknown/list"
 
       # A removed scrape target has no up series. Compare with an independent ready-pod inventory.
       - alert: LoadUpPaymentRecoveryPodMissing

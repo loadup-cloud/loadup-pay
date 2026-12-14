@@ -137,6 +137,22 @@ max by (cluster, namespace, job, application, kind) (
 
 库存采样通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信部署范围显式启用。实际部署验收需核对 exporter 指标名、规则触发与恢复、多副本结果和通知流向。 [Payment 查证与指标](../../loadup-pay-payment/ARCHITECTURE.md#存量观测与升级查证)
 
+### Payment 恢复告警查证
+
+`LoadUpPaymentRecoveryMetricsMissing` 以 `up{job="loadup-pay",application="payment"} == 1` 为入口，按 `cluster`、`namespace`、`job`、`instance` 逐实例核对完整输入：`enabled`、`initialized`、`sample_age_seconds`、`sample_interval_seconds` 四个基础指标，`unknown_review_after_seconds`、`unknown_urgent_after_seconds` 两个分级阈值，以及 `unknown_oldest_age_seconds` 的 `payment`、`refund`、`payment_closing` 三种 `kind`。每一种都必须存在；额外 `kind` 或重复标签不能替代缺失项，跨实例也不互补。缺失只影响依赖该输入的判定：缺少某个 `kind` 时仅该 `kind` 的等级判定静默，其余有效 `kind` 仍按各自阈值告警；因此该告警触发时先恢复采集，而不是把缺失当作零 UNKNOWN；`up{...} == 0` 由 TargetDown 处理，不重复报缺失。
+
+诊断步骤：
+
+1. 在 Prometheus 按涉事实例查询 `up{job="loadup-pay",application="payment"}` 和上述指标，确认缺失的具体指标或 `kind`。
+2. 用 `loadup_payment_recovery_inventory:fresh{job="loadup-pay",application="payment"}` 查看副本新鲜度，并结合 `LoadUpPaymentRecoveryInventoryUnavailable`、`LoadUpPaymentRecoveryTargetDown`、`LoadUpPaymentRecoveryTargetMissing` 区分采样失败、目标失联与输入缺失。
+3. 核对 `PAYMENT_RECOVERY_INVENTORY_ENABLED`、可信部署范围、调度器与只读快照刷新失败原因；缺失或过期都不等于零 UNKNOWN。
+
+授权查证：登录后通过 `POST /api/payment/operations/recovery/unknown/list` 分页读取当前部署范围内待查 UNKNOWN。该接口只接受已配置的运维 SERVICE（`loadup.modules.payment.recovery-operations-service-id`，默认 `pay-ops`）且须具备 `pay:payment:recovery:read` 权限；结果按租户限定并返回 `Cache-Control: no-store`。请求体按指标 `kind` 选择查询集合：`payment`、`payment_closing` 查 `COLLECTION`，`refund` 查 `REFUND_CHILD`（交付类 `kind` 不受理），并必填 `minimumLevel`（如 `REVIEW` 或 `URGENT`）与 `limit`（1 到 100，如 `50`），例如 `{"kind":"COLLECTION","minimumLevel":"REVIEW","limit":50}`；当 `hasMore` 为 true 时，将响应的 `nextFirstUnknownAt`、`nextRecordId` 分别填入下次请求的 `afterFirstUnknownAt`、`afterRecordId`。只通过既有审计流程对原始任务做受控重试。
+
+禁止按告警改金融状态：等级年龄、计数和名义金额都是观测值。不得依据告警自动改单、补成功、释放额度，或推断支付、退款失败；必须保留全部金融证据与已占用容量。
+
+上述规则仅在本地 Prometheus 规则与 promtool 用例层面验证，未在真实网络、真实 Alertmanager 或真实资金渠道上做过演练。
+
 ## 卸载
 
 ```bash
