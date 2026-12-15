@@ -284,6 +284,14 @@ class HttpMerchantNotificationTransportTest {
         }
     }
 
+    private static boolean send(Fixture fixture, MerchantNotificationDelivery delivery) {
+        return send(fixture, delivery, Duration.ofMillis(1000));
+    }
+
+    private static boolean send(Fixture fixture, MerchantNotificationDelivery delivery, Duration budget) {
+        return fixture.transport().send(delivery, budget);
+    }
+
     private static ResponseEntity<byte[]> ok(byte[] body) {
         return ResponseEntity.ok(body);
     }
@@ -323,8 +331,8 @@ class HttpMerchantNotificationTransportTest {
             return signature;
         });
 
-        assertTrue(fixture.transport().send(fixture.delivery()));
-        assertTrue(fixture.transport().send(fixture.delivery()));
+        assertTrue(send(fixture, fixture.delivery()));
+        assertTrue(send(fixture, fixture.delivery()));
         assertEquals(2, content.size());
         for (RequestContent signed : content) {
             assertEquals("POST", signed.method());
@@ -358,8 +366,8 @@ class HttpMerchantNotificationTransportTest {
                         any(HttpRequestSigner.class),
                         anyLong());
 
-        assertTrue(fixture.transport().send(fixture.delivery()));
-        assertTrue(fixture.transport().send(fixture.delivery()));
+        assertTrue(send(fixture, fixture.delivery()));
+        assertTrue(send(fixture, fixture.delivery()));
         assertEquals(2, nonces.size());
         assertNotEquals(nonces.get(0), nonces.get(1));
     }
@@ -386,7 +394,7 @@ class HttpMerchantNotificationTransportTest {
                         any(HttpRequestSigner.class),
                         anyLong());
 
-        assertTrue(fixture.transport().send(fixture.delivery()));
+        assertTrue(send(fixture, fixture.delivery()));
         List<byte[]> rejected = List.of(
                 new byte[0],
                 ack("foreign-event"),
@@ -398,18 +406,18 @@ class HttpMerchantNotificationTransportTest {
                 bytes("{\"eventId\":\"event-a\",\"result\":1}"));
         for (byte[] body : rejected) {
             response.set(ok(body));
-            assertFalse(fixture.transport().send(fixture.delivery()));
+            assertFalse(send(fixture, fixture.delivery()));
         }
         response.set(ResponseEntity.status(204).build());
-        assertFalse(fixture.transport().send(fixture.delivery()));
+        assertFalse(send(fixture, fixture.delivery()));
         response.set(ResponseEntity.status(503).body(ack(EVENT)));
-        assertFalse(fixture.transport().send(fixture.delivery()));
+        assertFalse(send(fixture, fixture.delivery()));
     }
 
     @Test
     void rejectsInvalidNotificationCatalogAndHttpConfigurationBeforeHttp() {
         var disabled = fixture(properties(Map.of()), validHttpProperties());
-        assertThrows(CommonException.class, () -> disabled.transport().send(disabled.delivery()));
+        assertThrows(CommonException.class, () -> send(disabled, disabled.delivery()));
         verify(disabled.httpTemplate(), never())
                 .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
@@ -419,13 +427,13 @@ class HttpMerchantNotificationTransportTest {
                         new MerchantNotificationProperties.Target(
                                 "merchant-b", "merchant-hook", "deliver", TARGET_URI))),
                 validHttpProperties());
-        assertThrows(CommonException.class, () -> wrongMerchant.transport().send(wrongMerchant.delivery()));
+        assertThrows(CommonException.class, () -> send(wrongMerchant, wrongMerchant.delivery()));
         verify(wrongMerchant.httpTemplate(), never())
                 .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
         for (HttpProperties bad : List.of(httpProperties(true, false), httpProperties(false, true))) {
             var rejected = fixture(validProperties(), bad);
-            assertThrows(CommonException.class, () -> rejected.transport().send(rejected.delivery()));
+            assertThrows(CommonException.class, () -> send(rejected, rejected.delivery()));
             verify(rejected.httpTemplate(), never())
                     .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
         }
@@ -435,7 +443,7 @@ class HttpMerchantNotificationTransportTest {
     void rejectsMismatchedFingerprintAndTamperedFinalRequestBeforeSigning() {
         var valid = fixture(validProperties(), validHttpProperties());
         var changed = withRoute(valid.delivery(), "0".repeat(64));
-        assertThrows(CommonException.class, () -> valid.transport().send(changed));
+        assertThrows(CommonException.class, () -> send(valid, changed));
         verify(valid.httpTemplate(), never())
                 .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
 
@@ -453,7 +461,7 @@ class HttpMerchantNotificationTransportTest {
                         any(HttpCall.class),
                         any(HttpRequestSigner.class),
                         anyLong());
-        assertThrows(CommonException.class, () -> valid.transport().send(valid.delivery()));
+        assertThrows(CommonException.class, () -> send(valid, valid.delivery()));
         verify(signer, never()).sign(any(), any(RequestContent.class));
 
         doAnswer(call -> {
@@ -469,7 +477,7 @@ class HttpMerchantNotificationTransportTest {
                         any(HttpCall.class),
                         any(HttpRequestSigner.class),
                         anyLong());
-        assertThrows(CommonException.class, () -> valid.transport().send(valid.delivery()));
+        assertThrows(CommonException.class, () -> send(valid, valid.delivery()));
         verify(signer, never()).sign(any(), any(RequestContent.class));
     }
 
@@ -484,7 +492,7 @@ class HttpMerchantNotificationTransportTest {
                 BODY.replace("\"amountMinor\":1250", "\"amountMinor\":0"));
 
         for (String body : invalidBodies) {
-            assertThrows(CommonException.class, () -> fixture.transport().send(withBody(fixture.delivery(), body)));
+            assertThrows(CommonException.class, () -> send(fixture, withBody(fixture.delivery(), body)));
         }
         verify(fixture.httpTemplate(), never())
                 .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
@@ -516,10 +524,9 @@ class HttpMerchantNotificationTransportTest {
         var successBody = refundBody("RefundSucceeded", "RefundOrder", "refund-a", "SUCCEEDED", 1250, 0);
         var requestBody =
                 refundBody("RefundRequestCompleted", "RefundRequest", "request-a", "PARTIAL_SUCCEEDED", 1000, 250);
-        assertTrue(fixture.transport()
-                .send(refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", successBody)));
-        assertTrue(fixture.transport()
-                .send(refundDelivery(fixture.delivery(), "RefundRequestCompleted", "request-a", requestBody)));
+        assertTrue(send(fixture, refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", successBody)));
+        assertTrue(
+                send(fixture, refundDelivery(fixture.delivery(), "RefundRequestCompleted", "request-a", requestBody)));
         assertEquals(2, sent.size());
         assertArrayEquals(bytes(successBody), sent.get(0));
         assertArrayEquals(bytes(requestBody), sent.get(1));
@@ -538,10 +545,40 @@ class HttpMerchantNotificationTransportTest {
                 valid.replace("\"state\":\"SUCCEEDED\"", "\"state\":\"UNKNOWN\""))) {
             assertThrows(
                     CommonException.class,
-                    () -> fixture.transport()
-                            .send(refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", corrupt)));
+                    () -> send(fixture, refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", corrupt)));
         }
         verify(fixture.httpTemplate(), never())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
+    }
+
+    @Test
+    void capsExchangeDeadlineByCallerBudgetAndRejectsNonPositiveBudget() {
+        var fixture = fixture(validProperties(), validHttpProperties());
+        fixture.signers().set(mock(RequestSigner.class));
+        var deadline = new AtomicReference<Long>();
+        doAnswer(call -> {
+                    deadline.set(call.getArgument(4));
+                    return ok(ack(EVENT));
+                })
+                .when(fixture.httpTemplate())
+                .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
+
+        long started = System.nanoTime();
+        assertTrue(send(fixture, fixture.delivery(), Duration.ofMillis(80)));
+        long leaseBound = deadline.get() - started;
+        assertTrue(leaseBound > 0);
+        assertTrue(leaseBound <= Duration.ofMillis(500).toNanos());
+
+        long policyStarted = System.nanoTime();
+        assertTrue(send(fixture, fixture.delivery(), Duration.ofSeconds(30)));
+        long policyBound = deadline.get() - policyStarted;
+        assertTrue(policyBound > Duration.ofMillis(9000).toNanos());
+        assertTrue(policyBound <= Duration.ofMillis(11000).toNanos());
+
+        var noBudget = fixture(validProperties(), validHttpProperties());
+        assertFalse(noBudget.transport().send(noBudget.delivery(), Duration.ZERO));
+        assertFalse(noBudget.transport().send(noBudget.delivery(), Duration.ofMillis(-1)));
+        verify(noBudget.httpTemplate(), never())
                 .exchangeUntil(any(), any(), any(), any(HttpRequestSigner.class), anyLong());
     }
 

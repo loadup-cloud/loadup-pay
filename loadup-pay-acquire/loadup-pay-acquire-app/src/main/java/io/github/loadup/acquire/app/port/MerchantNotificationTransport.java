@@ -16,13 +16,15 @@
 package io.github.loadup.acquire.app.port;
 
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
+import java.time.Duration;
 
 /**
  * Resolution is local configuration only; sending must never run in a local database transaction.
+ * The budget is the caller-owned upper bound on the whole send and must fit within the task lease.
  */
 /** Delivers merchant notifications to the merchant endpoint. */
 public interface MerchantNotificationTransport {
     String fingerprint(MerchantNotificationDelivery delivery);
 
-    boolean send(MerchantNotificationDelivery delivery);
+    boolean send(MerchantNotificationDelivery delivery, Duration budget);
 }

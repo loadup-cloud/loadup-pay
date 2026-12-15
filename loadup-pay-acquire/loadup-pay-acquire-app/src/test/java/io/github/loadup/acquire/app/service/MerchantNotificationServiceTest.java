@@ -42,6 +42,7 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -52,6 +53,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -131,7 +133,7 @@ class MerchantNotificationServiceTest {
                 .when(tasks)
                 .submit(ArgumentMatchers.any(TaskSubmission.class));
         when(transport.fingerprint(ArgumentMatchers.any())).thenReturn(ROUTE);
-        when(transport.send(ArgumentMatchers.any())).thenReturn(false);
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenReturn(false);
     }
 
     @AfterEach
@@ -144,7 +146,7 @@ class MerchantNotificationServiceTest {
     void registersSuccessorBeforeSendingAndFalseAcknowledgementLeavesDeliveryPending() {
         var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
         nativeTasks.put(task.bizId(), task);
-        when(transport.send(ArgumentMatchers.any())).thenAnswer(call -> {
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(MerchantNotificationState.PENDING, current.get().state());
             assertTrue(operations.stream().anyMatch(value -> value.startsWith("register:delivery:1")));
@@ -170,7 +172,7 @@ class MerchantNotificationServiceTest {
     void acknowledgesOnlyAfterTheTransportReturnsOutsideTheTransaction() {
         var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
         nativeTasks.put(task.bizId(), task);
-        when(transport.send(ArgumentMatchers.any())).thenAnswer(call -> {
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(MerchantNotificationState.PENDING, current.get().state());
             operations.add("send");
@@ -196,7 +198,7 @@ class MerchantNotificationServiceTest {
         invoke(duplicate, service(NOW.plusSeconds(1)));
 
         assertEquals(1, current.get().attemptCount());
-        verify(transport, times(1)).send(ArgumentMatchers.any());
+        verify(transport, times(1)).send(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -216,7 +218,7 @@ class MerchantNotificationServiceTest {
                 assertThrows(CommonException.class, () -> invoke(expired, service(NOW)))
                         .getResultCode());
         verify(deliveries, never()).lock(eq("delivery"));
-        verify(transport, never()).send(ArgumentMatchers.any());
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -228,14 +230,14 @@ class MerchantNotificationServiceTest {
 
         invoke(atLimit, service(atLimit.nextExecuteAt()));
         assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
-        verify(transport, never()).send(ArgumentMatchers.any());
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
 
         current.set(delivery(policy(5, 5, 1)));
         var expired = runningTask("delivery:0", NOW, "native-expired-window", 1, NOW.plusMinutes(1));
         nativeTasks.put(expired.bizId(), expired);
         invoke(expired, service(NOW.plusSeconds(1)));
         assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
-        verify(transport, never()).send(ArgumentMatchers.any());
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -253,9 +255,37 @@ class MerchantNotificationServiceTest {
         assertEquals(ROUTE, current.get().routeFingerprint());
         assertEquals(2, current.get().attemptCount());
         verify(transport, times(2))
-                .send(ArgumentMatchers.argThat(value -> ((MerchantNotificationDelivery) value)
-                        .routeFingerprint()
-                        .equals(ROUTE)));
+                .send(
+                        ArgumentMatchers.argThat(value -> ((MerchantNotificationDelivery) value)
+                                .routeFingerprint()
+                                .equals(ROUTE)),
+                        ArgumentMatchers.any());
+    }
+
+    @Test
+    void capsTransportBudgetToRemainingLeaseMinusCommitReserve() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plus(Duration.ofMillis(600)));
+        nativeTasks.put(task.bizId(), task);
+        var budget = ArgumentCaptor.forClass(Duration.class);
+
+        invoke(task, service(NOW));
+
+        verify(transport).send(ArgumentMatchers.any(), budget.capture());
+        assertEquals(Duration.ofMillis(350), budget.getValue());
+        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+    }
+
+    @Test
+    void skipsTransportWhenRemainingLeaseCannotCoverCommitReserve() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plus(Duration.ofMillis(250)));
+        nativeTasks.put(task.bizId(), task);
+
+        invoke(task, service(NOW));
+
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
+        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+        assertEquals(1, current.get().attemptCount());
+        assertTrue(operations.stream().anyMatch(value -> value.startsWith("register:delivery:1")));
     }
 
     private MerchantNotificationService service(LocalDateTime now) {

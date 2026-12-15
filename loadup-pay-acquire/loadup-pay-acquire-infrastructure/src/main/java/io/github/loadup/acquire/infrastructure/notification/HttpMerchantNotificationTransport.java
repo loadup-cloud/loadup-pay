@@ -42,6 +42,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -106,14 +107,22 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
     }
 
     @Override
-    public boolean send(MerchantNotificationDelivery delivery) {
+    public boolean send(MerchantNotificationDelivery delivery, Duration budget) {
+        if (budget == null || budget.isZero() || budget.isNegative()) {
+            return false;
+        }
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         if (delivery.state() != MerchantNotificationState.PENDING || delivery.attemptCount() <= 0) {
             throw new CommonException(INVALID_STATE);
         }
-        long deadline = System.nanoTime() + (long) delivery.policy().timeoutMillis() * 1_000_000L;
+        var policyBudget = Duration.ofMillis(delivery.policy().timeoutMillis());
+        var effectiveBudget = budget.compareTo(policyBudget) < 0 ? budget : policyBudget;
+        if (effectiveBudget.toNanos() <= 0) {
+            return false;
+        }
+        long deadline = System.nanoTime() + effectiveBudget.toNanos();
         if (delivery.routeFingerprint() == null || !delivery.routeFingerprint().equals(fingerprint(delivery))) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

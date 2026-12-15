@@ -89,6 +89,7 @@ class MerchantNotificationDeliveryTest {
         assertEquals(initial.occurredAt(), begun.occurredAt());
         assertEquals(initial.expiresAt(), begun.expiresAt());
         assertEquals(1, begun.attemptCount());
+        assertEquals(NOW.plusSeconds(6), begun.nextAttemptAt());
         assertEquals(MerchantNotificationState.PENDING, begun.state());
         assertEquals(FINGERPRINT, begun.routeFingerprint());
         assertEquals(1, begun.rowVersion());

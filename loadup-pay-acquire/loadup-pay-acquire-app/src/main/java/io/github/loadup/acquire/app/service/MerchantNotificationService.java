@@ -30,6 +30,7 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -43,6 +44,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class MerchantNotificationService implements TaskHandler {
     public static final String TYPE = "pay.acquire.merchant-notification";
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final MerchantNotificationGateway deliveries;
     private final MerchantNotificationTransport transport;
     private final TaskTemplate tasks;
@@ -130,9 +132,18 @@ public class MerchantNotificationService implements TaskHandler {
         if (sending == null) {
             return;
         }
+        var remainingLease = Duration.between(now(), nativeTask.leaseUntil());
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            return;
+        }
+        var budget = remainingLease.minus(LEASE_COMMIT_RESERVE);
+        var policyBudget = Duration.ofMillis(sending.policy().timeoutMillis());
+        if (budget.compareTo(policyBudget) > 0) {
+            budget = policyBudget;
+        }
         boolean ack = false;
         try {
-            ack = transport.send(sending);
+            ack = transport.send(sending, budget);
         } catch (RuntimeException unavailable) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
