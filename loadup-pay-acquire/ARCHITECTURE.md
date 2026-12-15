@@ -105,7 +105,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 3. 任务将固定分配交给 Payment。Acquire 收到执行结果后在原订单锁内复核归属、金额、币种、执行 ID 和版本。成功结转预占为已退，明确失败释放预占，未知结果继续占用。原订单的 `PAID` 和原始已付金额保留。
 4. Acquire 根据各笔分配推导主单状态，发布退款主单、分配与汇总快照。成功退款按原条款计算费用基数并登记额度恢复任务，终态产生对应的商户通知。
 
-持久任务分别使用 `pay.acquire.refund.dispatch.v1`、`pay.acquire.refund.project.v1` 和 `pay.acquire.refund.limit.v1`。额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)
+持久任务分别使用 `pay.acquire.refund.dispatch.v1`、`pay.acquire.refund.project.v1` 和 `pay.acquire.refund.limit.v1`。额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)。2026-12-15 本地 OrbStack 双 Pod 演练以 `ACQUIRE_TASK_LEASE=PT3S` 和 Payment 表锁阻塞验证 `dispatch` 租约到期接管：旧领取完成被拒（旧 Pod `lease_lost=1`），新领取完成并删除任务，Payment 退款执行单与模拟器提交各一次；演练后恢复单副本与默认配置。未覆盖多节点、真实进程冻结、其余任务类型及额度实际归还。
 
 ## 事件边界
 

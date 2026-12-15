@@ -60,4 +60,5 @@ OAuth server 校验 `principal_type=SERVICE`、`sub=service_id=admin` 和对应�
 管理操作不自动重试。创建或轮换的响应若丢失，调用方无法判断明文凭证是否已交付；先查详情，再显式轮换并安全交付新凭证。创建和轮换响应设置 `Cache-Control: no-store`。轮换立即替换单一凭证，没有宽限窗口；既有 JWT 仍有效至过期。Admin BFF 的成功、失败和拒绝请求诊断为尽力记录，不取代 OAuth 数据库中成功变更的原子审计事件。
 
 Admin 部署凭证通过 OAuth 服务库预置。管理入口拒绝创建 Admin 身份以及修改既有 Admin 注册。
+本地部署验证（2026-12-15，OrbStack dev）：`/oauth2/token` 与 `/oauth2/jwks` 在不带 `X-Tenant-Code` 时均返回 200，商户令牌含 `MERCHANT_APP`、商户 ID 与目标受众，issuer 为集群内 HTTP 地址；外部 TLS 在 Gateway 终止，详见 [ROADMAP](../../ROADMAP.md)。
 设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。

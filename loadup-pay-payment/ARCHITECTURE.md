@@ -62,7 +62,17 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 
 两次本地写事务均按业务行 -> 游标 -> 当前代与任务快照复核 -> 队列行加锁的顺序执行：先锁业务行和游标，确认游标仍为当前代（过代直接返回 SKIPPED）且任务快照复核通过，再调用 Framework `TaskLeaseGuard.lock()` 锁队列行，核验原 claim token 与数据库时间下的租约。终态分支、游标更新与后继登记都在该持锁事务内完成，失败整体回滚；guard 加锁或复核失败不视为成功 ACK，不写游标、不提交后继，异常原样传出。
 
-队列锁只覆盖上述短本地写事务，不跨渠道调用持锁；两次事务之间的 `execution.progress` 在事务和队列锁外执行，框架也不会自动续租。原生 ACK 另行校验 claim token；应用层复核不替代该保护，金融幂等仍由领域保障。`PaymentResultPersistenceIT` 覆盖付款过期重领、旧令牌和迟到结果。`RefundRecoveryHandlerPersistenceIT` 使用 PostgreSQL 和渠道桩验证退款丢响应或结果事务回滚后，接管者沿原退款号查证且不重复提交。真实进程重启和多 Pod 演练待验证。
+队列锁只覆盖上述短本地写事务，不跨渠道调用持锁；两次事务之间的 `execution.progress` 在事务和队列锁外执行，框架也不会自动续租。原生 ACK 另行校验 claim token；应用层复核不替代该保护，金融幂等仍由领域保障。`PaymentResultPersistenceIT` 覆盖付款过期重领、旧令牌和迟到结果。`RefundRecoveryHandlerPersistenceIT` 使用 PostgreSQL 和渠道桩验证退款丢响应或结果事务回滚后，接管者沿原退款号查证且不重复提交。
+
+### 本地部署演练记录（2026-12-15）
+
+环境为 OrbStack `orbstack` / `loadup-pay`，Pay `52a98d1c`，应用镜像 `a02-drill-20261215-1`，本地回环支付宝模拟器；通过网关 `cashier.k8s.orb.local` 以 CA 校验创建订单、付款、退款并投递签名回调。
+
+- **F07 旧进程重启恢复（人工运营重试）**：订单 `...00005`、退款请求 `...00032`、分配 `...00033`、Payment `refund_order ...10011`，渠道退款号 `55e4100e2554e79682049cd82481a389`。模拟器丢弃首次退款响应后终止 Payment Pod；新 Pod 沿原退款号先进入 UNKNOWN，不重复提交渠道。自动恢复因本地模拟器当时未实现 `alipay.trade.fastpay.refund.query` 耗尽尝试，补齐模拟器后通过 Payment 运营重试接口（`requestKey=f07drillca04aaa9bdfb19ff`）完成查证，状态 UNKNOWN→SUCCEEDED，模拟器退款提交计数为 1，Acquire/Realtime 终态一致。LimitCenter 回执为 `NO_ACTION`（本地 `alipay-sandbox-limits` 策略为 `NO_RESTORE`），未验证实际额度归还；遗留一条 F07 前序 `pay.payment.collection.progress` FAILED 任务 `...00014.1`。
+- **F08 多 Pod 接管（租约到期）**：临时将 Acquire 扩到 2 副本并以 `ACQUIRE_TASK_LEASE=PT3S` 发布，持有 `payment.refund_order` 表级 `ExclusiveLock` 使 `pay.acquire.refund.dispatch.v1` 的 Payment 受理调用阻塞。订单 `...30002`、退款请求 `...40012`、分配 `...40013`、任务 `...40021`；首副本领取 attempt=1/lease 至 `17:19:01.927`，租约到期后第二副本 `17:19:02.383` 领取 attempt=2，两副本均阻塞。`17:19:02.542` 释放锁后，旧领取的完成被 claim token 围栏拒绝（旧 Pod 指标 `outcome="lease_lost"` 计 1），新领取完成并删除任务；最终退款请求 SUCCEEDED/100，Payment `refund_order ...20091` 唯一、模拟器退款提交计数 1、Realtime 投影版本 3，LimitCenter 回执 `NO_ACTION`（`NO_RESTORE`）。演练后恢复 Acquire 1 副本、`livenessProbe.failureThreshold=3` 并移除临时租约覆盖。
+- **前一轮多 Pod 重试接管（对照）**：订单 `...20007`、退款请求 `...20015`、分配 `...20016`；第一副本的 Payment 调用在表锁上触发 8s 读超时失败并退避重投，第二副本接管成功。该轮验证了失败重调度与单次副作用，但未覆盖租约到期旧确认竞争，故不计为 F08 租约到期场景。
+
+未覆盖：同一集群多节点/节点故障与排空、自动渠道恢复（不依赖运营重试）、LimitCenter `RESTORE` 策略的实际额度归还、OS 级暂停/冻结旧 JVM 进程后恢复（本轮以表锁阻塞 HTTP 调用让旧 handler 跨过租约到期，确认旧领取完成被拒，未验证进程冻结）、完整 F01–F09 与告警送达。本地 NotificationCenter 因既有 schema 漂移处于 CrashLoopBackOff，本次未清库，商户通知链路未验证。
 
 ## 失败重试与资金事实
 
