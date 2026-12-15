@@ -40,6 +40,22 @@ class HttpBudgetTest(unittest.TestCase):
         del self.loaded["payment"]["limitcenter"]["read-timeout"]
         self.reject("payment.loadup.http.clients.limitcenter.read-timeout")
 
+    def test_payment_callback_timeout_is_validated(self):
+        del self.loaded["acquire"]["payment-callback"]["read-timeout"]
+        self.reject("acquire.loadup.http.clients.payment-callback.read-timeout")
+
+    def test_payment_callback_pool_route_limit_is_validated(self):
+        self.loaded["acquire"]["payment-callback"]["max-connections-per-route"] = 21
+        self.reject("acquire.loadup.http.clients.payment-callback.max-connections-per-route")
+
+    def test_channel_profile_timeout_is_validated(self):
+        del self.loaded["payment"]["alipay"]["connect-timeout"]
+        self.reject("payment.loadup.http.clients.alipay.connect-timeout")
+
+    def test_channel_profile_pool_route_limit_is_validated(self):
+        self.loaded["payment"]["wechat-bill-download"]["max-connections-per-route"] = 9
+        self.reject("payment.loadup.http.clients.wechat-bill-download.max-connections-per-route")
+
     def test_invalid_unit_is_rejected_without_leaking_value(self):
         self.loaded["acquire"]["payment"]["read-timeout"] = "8 seconds"
         message = self.reject("acquire.loadup.http.clients.payment.read-timeout")

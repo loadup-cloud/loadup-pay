@@ -16,7 +16,7 @@
 | `ACQUIRE_PAYMENT_RECOVERY_POLL_DELAY_SECONDS`、`ACQUIRE_ORDER_CLOSE_POLL_DELAY_SECONDS` | 付款恢复、关单续办间隔，默认 30 秒 |
 | `ACQUIRE_TASK_*` | Task 批量、重试和租约参数；轮询使用 loadup.task.poll-interval |
 
-HTTP 客户端按 productcenter、payment、realtime 和 limitcenter 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。[部署流程](../deploy/README.md)
+HTTP 客户端按 productcenter、payment、realtime、limitcenter 和 payment-callback 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口；各具名客户端超时和连接池受 [HTTP 静态预算](../ARCHITECTURE.md#http-静态预算) 校验。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。[部署流程](../deploy/README.md)
 
 ## API 与身份
 
@@ -57,7 +57,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 `amountMinor` 为人民币分。受理响应含 `refundRequestId`、业务状态和已退金额，提交后可按退款主单 ID 或商户退款号查询最终结果。 [Realtime 查询说明](../loadup-pay-realtime/README.md#退款查询)
 
-把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 转发原始通知并回传渠道 ACK，后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/config/README.md#退款与渠道回调授权)
+把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 通过具名 `payment-callback` 客户端转发原始通知并回传渠道 ACK，传输超时或断连返回 502 而不制造成功 ACK；后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/config/README.md#退款与渠道回调授权)
 
 ## 托管收银台与通知
 

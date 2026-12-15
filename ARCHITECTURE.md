@@ -99,7 +99,7 @@ HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业
 
 Service Client 以目标应用名命名，默认地址 `http://<目标应用名>:8080`，共享已有 HttpTemplate 命名连接池与 Boot Observation。
 K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 localhost 端口，环境变量仍可按需覆盖特殊环境。
-无需 K8s API 权限或独立注册中心。表中九个跨应用客户端的超时与连接池在各 bootstrap 中显式配置并受静态预算校验，请求体大小限制仍用框架默认值。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
+无需 K8s API 权限或独立注册中心。表中九个跨应用客户端以及 Acquire 的 `payment-callback` 中继客户端、Payment 渠道 profile 客户端的超时与连接池均显式配置并受静态预算校验，请求体大小限制在显式声明时使用配置值，其余仍用框架默认值。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
 目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。令牌缓存由 Service Auth 管理。业务应用的入站 audience 取 `spring.application.name`，Admin 的操作员令牌使用自己的 issuer 和 audience。
@@ -122,9 +122,13 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 
 同步准入链 acquire → productcenter → merchantcenter 要求内层 `productcenter → merchantcenter` 的 acquire、connect、read 三项之静态和严格小于外层 `acquire → productcenter` 的读取超时。当前内层 250ms + 750ms + 3s = 4s，外层 6s，裕量 2s。这个静态和只用于比较阶段超时配置，不是端到端 deadline：它不含应用调度、队列等待、服务处理、网络抖动及外层自身的连接池等待等实际耗时。超时只终止单次等待，客户端不自动重试；金融请求必须沿用原身份查证，恢复和重投以原 paymentId 或退款身份继续，不创建新付款或退款。
 
-本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。该检查只覆盖表中九条边：运行时环境变量覆盖、渠道与 payment-callback 客户端、端到端 P99 deadline、任务剩余租约以及断连饱和演练仍需单独验证。
+除表中九条边外，Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 15 个显式客户端，同步链裕量比较仍仅针对表内 acquire → productcenter → merchantcenter。
+
+本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。运行时环境变量覆盖、端到端 P99 deadline、任务剩余租约以及跨进程或真实网络下的断连饱和演练仍需单独验证。
 
 `PaymentAcceptanceHttpClientTest` 使用本地回环 `HttpServer`、真实 `HttpTemplate` 和具名 `payment` 客户端验证本地传输边界：服务端完整读取 accept POST 后无响应断开时仅发送一次并映射依赖不可用，单连接池饱和时第二个调用按 acquire-timeout 失败且连接归还后可查询 detail，HTTP 200 已知业务拒绝只恢复本地白名单错误且不泄露远端信息。该验证仅覆盖单进程本地回环、合成数据与静态配置边界，不代表跨进程故障恢复、真实网络抖动、JWT/JWKS/TLS 集成或端到端 P99 deadline 已验证。
+
+`PaymentChannelCallbackHttpClientTest` 使用本地回环 `HttpServer`、真实 `HttpTemplate` 和具名 `payment-callback` 客户端验证回调中继：请求携带 SERVICE 身份与原始回调字节，Payment 的 HTTP 200 原生 ACK 及非 2xx 状态（如 503 retry）原样返回；读超时和无响应断开映射为 502 且不自动重试，单连接池饱和时第二个调用按 acquire-timeout 失败并返回 502，连接归还后同一中继可恢复。该验证仅覆盖单进程本地回环、合成数据与静态配置边界，不代表跨进程故障恢复、真实网络抖动、渠道验签、JWT/JWKS/TLS 集成或端到端 P99 deadline 已验证。
 
 ## PostgreSQL 与事务
 

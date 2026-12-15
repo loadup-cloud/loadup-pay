@@ -84,6 +84,11 @@ loadup:
         base-url: http://payment:8080
         internal-service: true
         allow-private-addresses: true
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 5s
+        max-connections: 20
+        max-connections-per-route: 20
         max-request-bytes: 65536
         max-response-bytes: 65536
         operations:

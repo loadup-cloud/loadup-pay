@@ -7,6 +7,10 @@ from pathlib import Path
 import yaml
 
 APPS = ("acquire", "productcenter", "payment")
+PROFILES = (
+    ("payment", "application-payment-alipay.yml"),
+    ("payment", "application-payment-wechat.yml"),
+)
 EDGES = (
     ("acquire", "productcenter"),
     ("acquire", "payment"),
@@ -18,6 +22,15 @@ EDGES = (
     ("payment", "acquire"),
     ("payment", "realtime"),
 )
+EXTRA_CLIENTS = (
+    ("acquire", "payment-callback"),
+    ("payment", "alipay"),
+    ("payment", "wechat"),
+    ("payment", "wechat-v2"),
+    ("payment", "wechat-bill-download"),
+    ("payment", "wechat-bill-download-backup"),
+)
+CLIENTS = EDGES + EXTRA_CLIENTS
 DURATION_FIELDS = ("acquire-timeout", "connect-timeout", "read-timeout")
 DURATION = re.compile(r"([1-9][0-9]*)(ms|s)")
 MAX_TIMEOUT_MS = 86_400_000
@@ -33,6 +46,19 @@ def config_path(root, app):
     return root / module / f"{module}-bootstrap" / "src" / "main" / "resources" / "application.yml"
 
 
+def profile_path(root, app, profile):
+    module = f"loadup-pay-{app}"
+    return root / module / f"{module}-bootstrap" / "src" / "main" / "resources" / profile
+
+
+def read_clients(path, app):
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        raise BudgetError(f"{app}.loadup.http.clients: cannot be read") from None
+    return clients(document, app)
+
+
 def clients(document, app):
     node = document
     for key in ("loadup", "http", "clients"):
@@ -45,14 +71,12 @@ def clients(document, app):
 
 
 def load(root):
-    loaded = {}
-    for app in APPS:
-        path = config_path(root, app)
-        try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
-            raise BudgetError(f"{app}.loadup.http.clients: cannot be read") from None
-        loaded[app] = clients(document, app)
+    loaded = {app: read_clients(config_path(root, app), app) for app in APPS}
+    for app, profile in PROFILES:
+        for provider, settings in read_clients(profile_path(root, app, profile), app).items():
+            if provider in loaded[app]:
+                raise BudgetError(f"{app}.loadup.http.clients.{provider}: duplicate client configuration")
+            loaded[app][provider] = settings
     return loaded
 
 
@@ -87,7 +111,7 @@ def positive(settings, consumer, provider, field, maximum):
 
 def validate(loaded):
     budgets = {}
-    for consumer, provider in EDGES:
+    for consumer, provider in CLIENTS:
         settings = client(loaded, consumer, provider)
         budgets[consumer, provider] = {
             field: duration(settings, consumer, provider, field) for field in DURATION_FIELDS
