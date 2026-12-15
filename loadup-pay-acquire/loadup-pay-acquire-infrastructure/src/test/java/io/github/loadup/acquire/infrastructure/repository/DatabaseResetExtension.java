@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 /** Clears every business table before each test because integration tests share one schema. */
-final class DatabaseResetExtension implements BeforeEachCallback {
+public final class DatabaseResetExtension implements BeforeEachCallback {
     @Override
     public void beforeEach(ExtensionContext context) {
         ApplicationContext applicationContext = SpringExtension.getApplicationContext(context);

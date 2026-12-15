@@ -27,6 +27,17 @@ restoreLimit 抛出专用 `InjectedLimitRestoreException` 并由用例精确断�
 Testify 读取最终记录。退款用例验证本地受理、费用与 Outbox/原生 Task 的持久化边界，不涉及实际 payment、realtime 或
 limitcenter 消费端，也不代表真实进程重启或跨服务投递恢复已验证。
 
+## 退款额度 Task 的 HTTP 投递与重试
+
+`RefundLimitHttpDeliveryIT` 使用独立 PostgreSQL Testify 容器、真实 Flyway 与任务表，经 `DatabaseResetExtension` 在用例间清库；
+在写事务内调用真实 `RefundBusinessEvents.restoreLimit` 提交 `pay.acquire.refund.limit.v1` Task（后台 worker 关闭），
+测试线程手动驱动真实 `JdbcTaskRepository.claim/fail/complete` 与 handler/`HttpTemplate`；HTTP 层不自动重试，失败由任务层重试：
+定向 SQL 提前 `next_execute_at` 后真实 `claim` 重领，校验原 `id`/`bizId`/`payload` 不变、`attempts` 递增，两次投递命令完全一致
+（含原 `financialEvidence`），成功后 `complete` 删除任务且无后继。模拟端边界：`127.0.0.1` 随机端口 JDK `HttpServer` 模拟 LimitCenter
+restore-refund POST，核对路径、Bearer 合成令牌、`Content-Type`/`Accept` 与请求体映射，按 `refundId` 幂等、只应用一次并保存原
+ACK；覆盖断连（`TRANSPORT`/`CONNECTION`）、读超时（`TIMEOUT`）和 HTTP 200 错误/过期 ACK（`DEPENDENCY_UNAVAILABLE`）后的原命令重试。
+仅本地回环与合成身份，不连接真实 LimitCenter/OAuth/JWT/JWKS/TLS 或外部网络，不覆盖真实后台 worker 调度、租约抢占、HTTP Controller 适配或跨进程故障。
+
 ## 运行与当前状态
 
 父 POM 的 Failsafe 在 verify 阶段执行 IT；普通 test 阶段不运行这些 IT。前置条件：Docker、Java 25，以及当前版本
@@ -37,10 +48,11 @@ mvnd -B -ntp -nsu \
   -Dskip.spotless=true -Dspotless.skip=true -Dskip.spotbugs=true -Dspotbugs.skip=true \
   clean verify -pl loadup-pay-acquire/loadup-pay-acquire-infrastructure -am \
   -Dtest=RefundBusinessServiceTest -Dsurefire.failIfNoSpecifiedTests=false \
-  -Dit.test=AcquiringFinancialPersistenceIT -Dfailsafe.failIfNoSpecifiedTests=false
+  -Dit.test=RefundLimitHttpDeliveryIT,AcquiringFinancialPersistenceIT -Dfailsafe.failIfNoSpecifiedTests=false
 ```
 
-当前结果：`RefundBusinessServiceTest` 8 个用例通过，`AcquiringFinancialPersistenceIT` 9 个用例在真实 PostgreSQL 容器中通过，
-无失败、错误或跳过。这些用例验证本地受理/收敛与原生持久化边界，不代表真实 payment HTTP/JWT/TLS、渠道资金、商户签名投递或
+当前结果：`RefundBusinessServiceTest` 8 个用例通过，`RefundLimitHttpDeliveryIT` 4 个用例通过，
+`AcquiringFinancialPersistenceIT` 9 个用例在真实 PostgreSQL 容器中通过，无失败、错误或跳过。这些用例验证本地受理/收敛、
+退款额度 HTTP 投递重试与原生持久化边界，不代表真实 payment/limitcenter HTTP/JWT/TLS、渠道资金、商户签名投递或
 多实例故障演练已通过。
 投影版本并发、其他 R1 组合故障，以及 review 全清单继续推进。
