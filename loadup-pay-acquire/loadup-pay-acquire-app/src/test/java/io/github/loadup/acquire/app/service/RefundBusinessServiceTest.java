@@ -17,14 +17,20 @@ package io.github.loadup.acquire.app.service;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.AMOUNT_EXCEEDED;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.acquire.app.converter.AcquireOrderConverter;
@@ -44,9 +50,14 @@ import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
+import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
+import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentState;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -58,12 +69,19 @@ import org.mockito.ArgumentCaptor;
 
 class RefundBusinessServiceTest {
     private static final AcquireRefundCommand FULL = new AcquireRefundCommand("order", "refund-no", 10000, "RETURN");
+    private static final String REQUEST_ID = "refund-request";
+    private static final String ALLOCATION_ID = "allocation";
+    private static final String EXECUTION_ID = "execution";
+    private static final OffsetDateTime SUCCEEDED_AT = BusinessTime.external(CheckoutFixtures.NOW.minusMinutes(1));
     private final RefundBusinessStore refunds = mock(RefundBusinessStore.class);
     private final OrderCreationGateway orders = mock(OrderCreationGateway.class);
     private final OrderCreationCodec codec = mock(OrderCreationCodec.class);
     private final TaskTemplate tasks = mock(TaskTemplate.class);
     private final RefundBusinessEvents events = mock(RefundBusinessEvents.class);
     private final OrderCreationTransactions tx = mock(OrderCreationTransactions.class);
+    private final OrderFeeGateway fees = mock(OrderFeeGateway.class);
+    private final AcquireOrderConverter policies = mock(AcquireOrderConverter.class);
+    private final MerchantNotificationEvents notifications = mock(MerchantNotificationEvents.class);
     private final AtomicInteger ids = new AtomicInteger();
     private final PaymentFinancialEvidence paid = new PaymentFinancialEvidence(
             1,
@@ -91,9 +109,9 @@ class RefundBusinessServiceTest {
             tx,
             tasks,
             events,
-            mock(OrderFeeGateway.class),
-            mock(AcquireOrderConverter.class),
-            mock(MerchantNotificationEvents.class),
+            fees,
+            policies,
+            notifications,
             () -> "generated-" + ids.incrementAndGet(),
             CheckoutFixtures.clock(CheckoutFixtures.NOW),
             "payment");
@@ -146,5 +164,234 @@ class RefundBusinessServiceTest {
                 assertThrows(CommonException.class, () -> service.create(FULL)).getResultCode());
         verify(refunds, never()).insert(any(), any());
         verify(tasks, never()).submit(any());
+    }
+
+    @Test
+    void unknownExecutionRecordsStateWithoutFeeOrLimitSideEffects() {
+        var allocation = allocation(RefundState.INIT, 0, -1, null, null, null);
+        givenCurrent(allocation, requestSnapshot());
+        var result = execution(RefundState.UNKNOWN, 2, null, null);
+
+        assertEquals(ALLOCATION_ID, service.accept(result));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Allocation>> published = ArgumentCaptor.forClass(List.class);
+        verify(events).publish(any(), published.capture(), isNull());
+        var updated = published.getValue().getFirst();
+        assertEquals(RefundState.UNKNOWN, updated.state());
+        assertEquals(1L, updated.version());
+        assertEquals(EXECUTION_ID, updated.executionId());
+        assertEquals(2L, updated.executionVersion());
+        assertNull(updated.evidenceId());
+        assertNull(updated.succeededAt());
+        verify(refunds).apply(eq(allocation), eq(result), any());
+        verify(events, never()).restoreLimit(any());
+        verifyNoInteractions(fees, notifications);
+    }
+
+    @Test
+    void unknownConvergesToSucceededOnceAndRestoresLimitWithFinancialEvidence() {
+        acceptUnknown();
+
+        when(refunds.summary(any())).thenReturn(new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 7000, 0, 3));
+        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(paid, 7000, 0, 6)));
+        var result = execution(RefundState.SUCCEEDED, 3, "evidence", SUCCEEDED_AT);
+
+        assertEquals(ALLOCATION_ID, service.accept(result));
+
+        var requestSnapshots = ArgumentCaptor.forClass(RefundRequestSnapshotDTO.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Allocation>> successPublished = ArgumentCaptor.forClass(List.class);
+        verify(events, times(2))
+                .publish(
+                        requestSnapshots.capture(),
+                        successPublished.capture(),
+                        nullable(OrderRefundSummaryEventDTO.class));
+        assertEquals(2L, requestSnapshots.getValue().sourceVersion());
+        var succeeded = successPublished.getValue().getFirst();
+        assertEquals(2L, succeeded.version());
+        assertEquals(3L, succeeded.executionVersion());
+
+        var evidence = ArgumentCaptor.forClass(RefundFinancialEvidence.class);
+        verify(events).restoreLimit(evidence.capture());
+        var restored = evidence.getValue();
+        assertEquals(1, restored.schemaVersion());
+        assertEquals(ALLOCATION_ID, restored.refundId());
+        assertEquals(REQUEST_ID, restored.refundRequestId());
+        assertEquals(2L, restored.refundVersion());
+        assertEquals("evidence", restored.refundEvidenceId());
+        assertEquals(3000L, restored.amountMinor());
+        assertEquals(7000L, restored.cumulativePaymentRefundedMinor());
+        assertEquals(6L, restored.paymentRefundVersion());
+        assertEquals(result.succeededAt(), restored.refundedAt());
+        assertEquals(paid, restored.payment());
+        verify(fees).applyRefundBasis(any(), any(), eq(3L), eq(7000L), eq("evidence"), eq(CheckoutFixtures.NOW));
+        verify(refunds, times(2)).apply(any(), any(), any());
+    }
+
+    @Test
+    void replayedSuccessAndLateUnknownReturnOriginalAckWithoutReapplyingSideEffects() {
+        acceptUnknown();
+
+        when(refunds.summary(any())).thenReturn(new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 7000, 0, 3));
+        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(paid, 7000, 0, 6)));
+        var success = execution(RefundState.SUCCEEDED, 3, "evidence", SUCCEEDED_AT);
+        assertEquals(ALLOCATION_ID, service.accept(success));
+
+        var snapshots = ArgumentCaptor.forClass(RefundRequestSnapshotDTO.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Allocation>> successPublished = ArgumentCaptor.forClass(List.class);
+        verify(events, times(2))
+                .publish(snapshots.capture(), successPublished.capture(), nullable(OrderRefundSummaryEventDTO.class));
+        var currentRequest = snapshots.getValue();
+        assertEquals(2L, currentRequest.sourceVersion());
+        var current = successPublished.getValue().getFirst();
+        assertEquals(2L, current.version());
+        assertEquals(3L, current.executionVersion());
+        givenCurrent(current, currentRequest);
+
+        assertEquals(ALLOCATION_ID, service.accept(success));
+        assertEquals(ALLOCATION_ID, service.accept(execution(RefundState.UNKNOWN, 2, null, null)));
+
+        verify(refunds, times(2)).apply(any(), any(), any());
+        verify(events, times(2)).publish(any(), any(), any());
+        verify(fees).applyRefundBasis(any(), any(), eq(3L), eq(7000L), eq("evidence"), eq(CheckoutFixtures.NOW));
+        verify(events).restoreLimit(any());
+        verify(notifications, times(2)).refund(any(), any());
+    }
+
+    @Test
+    void sameVersionWithDifferentEvidenceConflictsWithoutSideEffects() {
+        givenCurrent(
+                allocation(RefundState.SUCCEEDED, 2, 3, EXECUTION_ID, "evidence-1", SUCCEEDED_AT), requestSnapshot());
+        var result = execution(RefundState.SUCCEEDED, 3, "evidence-2", SUCCEEDED_AT);
+
+        assertSame(
+                IDEMPOTENCY_CONFLICT,
+                assertThrows(CommonException.class, () -> service.accept(result))
+                        .getResultCode());
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void lowerVersionStillValidatesIdentity() {
+        givenCurrent(allocation(RefundState.UNKNOWN, 1, 2, EXECUTION_ID, null, null), requestSnapshot());
+        var result = execution("other-payment", 3000, RefundState.UNKNOWN, 1, null, null);
+
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(result))
+                        .getResultCode());
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void higherVersionCannotOverwriteTerminalAllocation() {
+        givenCurrent(
+                allocation(RefundState.SUCCEEDED, 2, 3, EXECUTION_ID, "evidence-1", SUCCEEDED_AT), requestSnapshot());
+        var result = execution(RefundState.SUCCEEDED, 4, "evidence-2", SUCCEEDED_AT);
+
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(result))
+                        .getResultCode());
+        verifyNoWriteSideEffects();
+    }
+
+    private Allocation acceptUnknown() {
+        givenCurrent(allocation(RefundState.INIT, 0, -1, null, null, null), requestSnapshot());
+        assertEquals(ALLOCATION_ID, service.accept(execution(RefundState.UNKNOWN, 2, null, null)));
+
+        var snapshots = ArgumentCaptor.forClass(RefundRequestSnapshotDTO.class);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Allocation>> published = ArgumentCaptor.forClass(List.class);
+        verify(events).publish(snapshots.capture(), published.capture(), isNull());
+        var snapshot = snapshots.getValue();
+        assertEquals("PROCESSING", snapshot.state());
+        assertEquals(1, snapshot.unknownCount());
+        assertEquals(1L, snapshot.sourceVersion());
+        var unknown = published.getValue().getFirst();
+        assertEquals(RefundState.UNKNOWN, unknown.state());
+        assertEquals(1L, unknown.version());
+        assertEquals(2L, unknown.executionVersion());
+        givenCurrent(unknown, snapshot);
+        return unknown;
+    }
+
+    private void givenCurrent(Allocation allocation, RefundRequestSnapshotDTO snapshot) {
+        when(refunds.allocation(ALLOCATION_ID)).thenReturn(allocation);
+        when(refunds.allocations(REQUEST_ID)).thenReturn(List.of(allocation));
+        when(refunds.request(REQUEST_ID)).thenReturn(new Request(snapshot, "RETURN", "applicant", "digest"));
+    }
+
+    private void verifyNoWriteSideEffects() {
+        verify(refunds, never()).apply(any(), any(), any());
+        verify(events, never()).publish(any(), any(), any());
+        verify(events, never()).restoreLimit(any());
+        verifyNoInteractions(fees, notifications);
+    }
+
+    private static RefundRequestSnapshotDTO requestSnapshot() {
+        return new RefundRequestSnapshotDTO(
+                REQUEST_ID,
+                "order",
+                "merchant",
+                "refund-no",
+                3000,
+                "CNY",
+                "INIT",
+                0,
+                0,
+                0,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                0);
+    }
+
+    private static Allocation allocation(
+            RefundState state,
+            long version,
+            long executionVersion,
+            String executionId,
+            String evidenceId,
+            OffsetDateTime succeededAt) {
+        return new Allocation(
+                ALLOCATION_ID,
+                REQUEST_ID,
+                "payment",
+                3000,
+                state,
+                version,
+                executionId,
+                executionVersion,
+                evidenceId,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                succeededAt);
+    }
+
+    private static ChannelRefundExecutionDTO execution(
+            RefundState state, long version, String evidenceId, OffsetDateTime succeededAt) {
+        return execution("payment", 3000, state, version, evidenceId, succeededAt);
+    }
+
+    private static ChannelRefundExecutionDTO execution(
+            String paymentId,
+            long amountMinor,
+            RefundState state,
+            long version,
+            String evidenceId,
+            OffsetDateTime succeededAt) {
+        return new ChannelRefundExecutionDTO(
+                EXECUTION_ID,
+                ALLOCATION_ID,
+                REQUEST_ID,
+                "order",
+                paymentId,
+                "merchant",
+                amountMinor,
+                "CNY",
+                state,
+                version,
+                evidenceId,
+                succeededAt);
     }
 }

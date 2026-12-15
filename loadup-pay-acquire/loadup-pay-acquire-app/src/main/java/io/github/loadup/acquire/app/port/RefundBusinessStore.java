@@ -15,6 +15,10 @@
  */
 package io.github.loadup.acquire.app.port;
 
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
+
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
@@ -23,6 +27,7 @@ import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Acquire's refund aggregates and the balances reserved by their fixed payment allocations. */
@@ -66,6 +71,44 @@ public interface RefundBusinessStore {
                     createdAt,
                     succeededAt,
                     version);
+        }
+
+        public Optional<Allocation> advance(RefundRequestSnapshotDTO request, ChannelRefundExecutionDTO result) {
+            if (!request.orderId().equals(result.orderId())
+                    || !request.refundRequestId().equals(result.refundRequestId())
+                    || !request.payeeMerchantId().equals(result.payeeMerchantId())
+                    || !request.currency().equals(result.currency())
+                    || !paymentId.equals(result.paymentId())
+                    || amountMinor != result.amountMinor()
+                    || executionId != null && !executionId.equals(result.executionId())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            if (result.version() < executionVersion) {
+                return Optional.empty();
+            }
+            if (result.version() == executionVersion) {
+                if (result.state() != state
+                        || !Objects.equals(result.evidenceId(), evidenceId)
+                        || !Objects.equals(result.succeededAt(), succeededAt)) {
+                    throw new CommonException(IDEMPOTENCY_CONFLICT);
+                }
+                return Optional.empty();
+            }
+            if (terminal()) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            return Optional.of(new Allocation(
+                    id,
+                    refundRequestId,
+                    paymentId,
+                    amountMinor,
+                    result.state(),
+                    version + 1,
+                    result.executionId(),
+                    result.version(),
+                    result.evidenceId(),
+                    createdAt,
+                    result.succeededAt()));
         }
     }
 

@@ -53,7 +53,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -222,42 +221,11 @@ public class RefundBusinessService {
             var order = orders.lockOrder(result.orderId());
             var allocation = refunds.allocation(result.refundAllocationId());
             var request = refunds.request(allocation.refundRequestId()).snapshot();
-            if (!request.orderId().equals(result.orderId())
-                    || !request.refundRequestId().equals(result.refundRequestId())
-                    || !request.payeeMerchantId().equals(result.payeeMerchantId())
-                    || !request.currency().equals(result.currency())
-                    || !allocation.paymentId().equals(result.paymentId())
-                    || allocation.amountMinor() != result.amountMinor()
-                    || allocation.executionId() != null
-                            && !allocation.executionId().equals(result.executionId())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            if (result.version() < allocation.executionVersion()) {
+            var advanced = allocation.advance(request, result);
+            if (advanced.isEmpty()) {
                 return true;
             }
-            if (result.version() == allocation.executionVersion()) {
-                if (result.state() != allocation.state()
-                        || !Objects.equals(result.evidenceId(), allocation.evidenceId())
-                        || !Objects.equals(result.succeededAt(), allocation.succeededAt())) {
-                    throw new CommonException(IDEMPOTENCY_CONFLICT);
-                }
-                return true;
-            }
-            if (allocation.terminal()) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            var updated = new Allocation(
-                    allocation.id(),
-                    allocation.refundRequestId(),
-                    allocation.paymentId(),
-                    allocation.amountMinor(),
-                    result.state(),
-                    allocation.version() + 1,
-                    result.executionId(),
-                    result.version(),
-                    result.evidenceId(),
-                    allocation.createdAt(),
-                    result.succeededAt());
+            var updated = advanced.get();
             var next = summarize(request, refunds.allocations(request.refundRequestId()), updated);
             refunds.apply(allocation, result, next);
             OrderRefundSummaryEventDTO summary = updated.terminal() ? refunds.summary(next) : null;
