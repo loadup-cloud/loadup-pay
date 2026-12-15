@@ -35,7 +35,7 @@ import java.util.Set;
 public record ChannelCapabilityDTO(
         @Schema(description = "Channel") @NotNull PaymentBrand channel,
         @Schema(description = "Access mode") @NotNull AccessMode accessMode,
-        @Schema(description = "Methods") @Valid @NotEmpty Set<PaymentMethod> methods) {
+        @Schema(description = "Methods") @NotEmpty Set<@Valid PaymentMethod> methods) {
     public ChannelCapabilityDTO {
         methods = methods == null ? Set.of() : Set.copyOf(methods);
     }

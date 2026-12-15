@@ -53,7 +53,7 @@ public record AcquiringTermsDTO(
 
         @Schema(description = "Limits") @Valid @NotNull LimitPolicyRefDTO limits,
 
-        @Schema(description = "Capabilities") @Valid @NotEmpty List<ChannelCapabilityDTO> capabilities,
+        @Schema(description = "Capabilities") @NotEmpty List<@Valid ChannelCapabilityDTO> capabilities,
 
         @Schema(description = "Versioned routing profile reference") @NotBlank @Size(max = 128) String routingProfileRef,
 

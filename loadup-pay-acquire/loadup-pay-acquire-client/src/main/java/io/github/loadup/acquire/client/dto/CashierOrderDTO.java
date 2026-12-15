@@ -75,7 +75,7 @@ public record CashierOrderDTO(
 
         @Schema(description = "State") AcquireOrderState state,
         @Schema(description = "Progress") PaymentProgress progress,
-        @Schema(description = "Choices") @Valid Set<PaymentChoiceDTO> choices,
+        @Schema(description = "Choices") Set<@Valid PaymentChoiceDTO> choices,
         @Schema(description = "Session expires at") OffsetDateTime sessionExpiresAt) {
     public CashierOrderDTO {
         choices = choices == null ? Set.of() : Set.copyOf(choices);
