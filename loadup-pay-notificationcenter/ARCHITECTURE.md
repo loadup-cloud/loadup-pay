@@ -20,6 +20,8 @@ Gotone 冻结发布配置后拆分投递目标，受理和后台交付各自记�
 
 Flyway 从 framework/postgresql/task、framework/postgresql/sequence、modules/postgresql/gotone 和 modules/postgresql/inbox 加载组件原始迁移。宿主绑定 taskTablePrefix 与 sequenceTablePrefix，默认 loadup_。
 
+2026-12-15 本地 OrbStack PostgreSQL 19 空库验证：Flyway 12.11.0 执行 4 个迁移（Framework task/sequence、Inbox、Gotone），创建 3 张组件表与 12 张模块业务表各一次，应用健康检查为 UP。
+
 ## 身份与网络
 
 入口要求已验证的 JWT。提交和查询按 SERVICE 身份及 scope 授权，查询绑定原调用服务；平台管理员按角色操作，收件箱从已认证主体取得接收人。部署标识由框架入口校验。NetworkPolicy 允许 Pay 命名空间与指定采集器访问应用端口，入口仍执行应用授权。 [部署架构](../deploy/ARCHITECTURE.md#http-入站网络策略)
