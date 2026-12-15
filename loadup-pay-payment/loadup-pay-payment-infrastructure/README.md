@@ -15,3 +15,5 @@
 ## 持久化集成测试
 
 `FinancialPersistenceIT`、`PaymentResultPersistenceIT`、`RecoveryPersistenceIT` 和 `RefundRecoveryHandlerPersistenceIT` 使用 `@TestifyTest` 和 PostgreSQL Testcontainers。测试用 `FixtureSession.assertNow()` 按键校验业务产生的行。定向运行时在 Pay 仓库根目录通过 Failsafe 指定 `-Dit.test`。
+
+退款恢复测试仅覆盖 Payment 本地事务和租约接管，详见 [测试边界](src/test/README.md)。

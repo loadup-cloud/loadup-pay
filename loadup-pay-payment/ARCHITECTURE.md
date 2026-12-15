@@ -62,7 +62,7 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 
 两次本地写事务均按业务行 -> 游标 -> 当前代与任务快照复核 -> 队列行加锁的顺序执行：先锁业务行和游标，确认游标仍为当前代（过代直接返回 SKIPPED）且任务快照复核通过，再调用 Framework `TaskLeaseGuard.lock()` 锁队列行，核验原 claim token 与数据库时间下的租约。终态分支、游标更新与后继登记都在该持锁事务内完成，失败整体回滚；guard 加锁或复核失败不视为成功 ACK，不写游标、不提交后继，异常原样传出。
 
-队列锁只覆盖上述短本地写事务，不跨渠道调用持锁；两次事务之间的 `execution.progress` 在事务和队列锁外执行，框架也不会自动续租。原生 ACK 另行校验 claim token；应用层复核不替代该保护，金融幂等仍由领域保障。本地 `PaymentResultPersistenceIT` 使用 PostgreSQL 测试容器与渠道桩覆盖过期重领、旧令牌和迟到结果，多 Pod 交错演练尚待进行。
+队列锁只覆盖上述短本地写事务，不跨渠道调用持锁；两次事务之间的 `execution.progress` 在事务和队列锁外执行，框架也不会自动续租。原生 ACK 另行校验 claim token；应用层复核不替代该保护，金融幂等仍由领域保障。`PaymentResultPersistenceIT` 覆盖付款过期重领、旧令牌和迟到结果。`RefundRecoveryHandlerPersistenceIT` 使用 PostgreSQL 和渠道桩验证退款丢响应或结果事务回滚后，接管者沿原退款号查证且不重复提交。真实进程重启和多 Pod 演练待验证。
 
 ## 失败重试与资金事实
 
