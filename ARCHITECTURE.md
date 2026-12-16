@@ -122,6 +122,8 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 
 同步准入链 acquire → productcenter → merchantcenter 要求内层 `productcenter → merchantcenter` 的 acquire、connect、read 三项之静态和严格小于外层 `acquire → productcenter` 的读取超时。当前内层 250ms + 750ms + 3s = 4s，外层 6s；调用方总预算为外层 6s、内层 4s，均由 `HttpTemplate.withDeadline` 绑定。按外层最大连接池等待 250ms + 建连 750ms + 内层总预算 4s = 5s 计算，静态预留 1s 给响应处理与本地提交；ProductCenter 本地处理占用同一余量，超出时由外层总截止时间取消并映射依赖不可用，不跳过校验。超时只终止单次等待，客户端不自动重试；金融请求必须沿用原身份查证，恢复和重投以原 paymentId 或退款身份继续，不创建新付款或退款。
 
+Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用均以 8s 总预算绑定 `HttpTemplate.withDeadline`，覆盖连接池等待、建连和完整响应读取；超时或传输失败映射依赖不可用且不自动重试，结果未知保留原占用并由付款恢复任务按原 paymentId 查证，已白名单的幂等冲突、输入过期和参数错误映射保持不变。框架截止作用域等待连接时仍取剩余预算与 `acquire-timeout` 的较小值，连接池饱和按配置等待时间失败并记录 `loadup.http.pool.acquire` 的 timeout/interrupted 结果。
+
 除表中九条边外，Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 15 个显式客户端，同步链裕量比较仍仅针对表内 acquire → productcenter → merchantcenter。
 
 本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。运行时环境变量覆盖、端到端 P99 deadline 以及跨进程或真实网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递，ProductCenter → LimitCenter 策略激活 outbox，Payment 渠道退款结果投递任务，以及 Acquire 付款恢复与关单恢复任务、Acquire 退款分配派发/Realtime 退款投影/额度恢复任务、Payment 付款与退款恢复进度查证、Payment 对账采集渠道源读取及 Payment 风控结果查证/确认任务（同一任务内多次调用共享一个总截止时间），以及同步准入链 acquire → productcenter（6s）与 productcenter → merchantcenter（4s）：后台预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投；所有会发起出站调用的后台任务类别均已覆盖，Acquire 到期唤醒任务只执行本地写事务和快照发布，不发起 HTTP。
@@ -143,7 +145,7 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 
 `PaymentRecoveryServiceTest`、`RefundRecoveryServiceTest` 使用固定时钟和 mock 调用截止作用域验证付款与退款恢复的进度查证在两次本地事务之间以权威任务剩余租约扣除 250ms 提交预留为预算执行，剩余租约不足时跳过查证并保留可重试游标；`PaymentCaptureServiceTest` 验证对账采集源读取预算取剩余租约扣除提交预留与政策读取超时的较小值，剩余租约不足时不读取源；`PaymentRiskOutcomeDeliveryTest` 验证风控查证与结果确认共享一次剩余租约预算，缺失或不足租约时不调用风控网关。该验证不代表真实租约过期、多 Pod 接管、网络抖动或端到端 P99 deadline 已验证。
 
-`OrderAdmissionHttpClientTest` 与 `CustomerEligibilityHttpLookupTest` 使用 mock `HttpTemplate` 验证同步准入链调用方总预算：Acquire → ProductCenter 为 6s，ProductCenter → MerchantCenter 为 4s，截止时间异常或预算耗尽映射为依赖不可用且不继续调用下游；Payment 的 `HttpOutboundCallDeadlineTest` 验证应用端口将预算转发至 `HttpTemplate.withDeadline` 并保留其预算校验。该验证不代表跨进程 deadline 传播、真实网络抖动或端到端 P99 deadline 已验证。
+`OrderAdmissionHttpClientTest` 与 `CustomerEligibilityHttpLookupTest` 使用 mock `HttpTemplate` 验证同步准入链调用方总预算：Acquire → ProductCenter 为 6s，ProductCenter → MerchantCenter 为 4s，截止时间异常或预算耗尽映射为依赖不可用且不继续调用下游；`PaymentAcceptanceHttpClientTest` 验证 Acquire → Payment 每次调用绑定 8s 总预算、预算耗尽映射依赖不可用且保留白名单业务码，并通过本地回环验证单连接池饱和时在配置 `acquire-timeout` 内失败并记录框架池等待超时指标；Payment 的 `HttpOutboundCallDeadlineTest` 验证应用端口将预算转发至 `HttpTemplate.withDeadline` 并保留其预算校验。该验证不代表跨进程 deadline 传播、真实网络抖动或端到端 P99 deadline 已验证。
 
 ## PostgreSQL 与事务
 

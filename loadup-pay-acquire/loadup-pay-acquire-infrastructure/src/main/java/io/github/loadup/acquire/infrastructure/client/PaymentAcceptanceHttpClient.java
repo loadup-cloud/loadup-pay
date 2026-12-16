@@ -29,6 +29,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -45,6 +46,7 @@ import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.http.PaymentHttpService;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
+import java.time.Duration;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -53,10 +55,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class PaymentAcceptanceHttpClient
         implements PaymentAcceptanceClient, PaymentOutcomeClient, PaymentClosureClient {
+    private static final Duration PAYMENT_CALL_BUDGET = Duration.ofSeconds(8);
     private final PaymentHttpService paymentHttp;
+    private final HttpTemplate http;
 
-    public PaymentAcceptanceHttpClient(PaymentHttpService paymentHttp) {
+    public PaymentAcceptanceHttpClient(PaymentHttpService paymentHttp, HttpTemplate http) {
         this.paymentHttp = paymentHttp;
+        this.http = http;
     }
 
     @Override
@@ -131,7 +136,7 @@ public class PaymentAcceptanceHttpClient
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.get());
+            return HttpServiceResponses.requiredData(http.withDeadline(PAYMENT_CALL_BUDGET, call));
         } catch (RuntimeException failure) {
             if (guarded) {
                 var code = switch (HttpServiceResponses.resultCode(failure)) {

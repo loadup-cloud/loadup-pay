@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -83,6 +84,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -96,6 +98,7 @@ class PaymentAcceptanceHttpClientTest {
     final JsonMapper mapper = JsonUtil.customize(JsonMapper.builder()).build();
     final PaymentAcceptanceRequest request = acceptanceRequest("payment");
     final PaymentHttpService paymentHttp = mock(PaymentHttpService.class);
+    final HttpTemplate template = mock(HttpTemplate.class);
 
     PaymentAcceptanceHttpClient client;
 
@@ -172,7 +175,7 @@ class PaymentAcceptanceHttpClientTest {
                     serverExecutor,
                     http,
                     meterRegistry,
-                    new PaymentAcceptanceHttpClient(proxy),
+                    new PaymentAcceptanceHttpClient(proxy, http),
                     handlerFailure);
         } catch (RuntimeException failure) {
             try {
@@ -257,8 +260,22 @@ class PaymentAcceptanceHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new PaymentAcceptanceHttpClient(paymentHttp);
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(template)
+                .withDeadline(any(), any());
+        client = new PaymentAcceptanceHttpClient(paymentHttp, template);
         doReturn(SuccessResponse.of(acceptedPayment())).when(paymentHttp).accept(any());
+    }
+
+    @Test
+    void boundsEachPaymentCallByTheCallerDeadlineAndMapsExpiryToDependencyFailure() {
+        client.accept(request);
+        verify(template).withDeadline(eq(Duration.ofSeconds(8)), any());
+        doThrow(new IllegalStateException("deadline exhausted")).when(template).withDeadline(any(), any());
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> client.detail("payment"))
+                        .getResultCode());
     }
 
     private PaymentExecutionDTO acceptedPayment() {
