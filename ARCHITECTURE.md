@@ -126,6 +126,23 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 除表中九条边外，Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 15 个显式客户端，同步链裕量比较仍仅针对表内 acquire → productcenter → merchantcenter。
 
+### 调用预算登记
+
+下表按调用段登记负责应用、调用方总预算、连接池等待/建连/读取、下游处理与本地预留、并发上限和恢复责任方。后台预算以权威任务剩余租约扣除 250ms 本地提交预留为上限，嵌套 `withDeadline` 取最早截止时间；客户端不自动重试、不跟随重定向。
+
+| 调用段 | 负责应用 | 调用方总预算 | 池等待 / 建连 / 读取 | 下游处理与本地预留 | 并发上限 | 恢复责任方 |
+| --- | --- | --- | --- | --- | --- | --- |
+| acquire → productcenter → merchantcenter（同步准入） | Acquire / ProductCenter / MerchantCenter | 外层 6s、内层 4s | 250ms / 750ms / 6s；内层 250ms / 750ms / 3s | ProductCenter 本地校验与中继占用外层 1s 余量；超时取消并拒绝准入，不跳过校验 | 每客户端 20 / 20 | Acquire 沿原 orderId 与命令恢复 INIT；调用方同步重试，不自动重试 |
+| acquire → payment（同步受理/查询/关闭） | Acquire / Payment | 8s；后台恢复任务内同时受剩余租约总预算约束 | 250ms / 750ms / 8s | Payment 幂等处理位于总预算内；Acquire 调用后本地落库不在该预算内；超时保留占用 | 20 / 20 | Acquire 付款与关单恢复按原 paymentId 和退款任务查证，耗尽后 ops 重投 |
+| payment → limitcenter（许可/确认/释放） | Payment / LimitCenter | 剩余任务租约 - 250ms；读取超时 4s 为传输上限 | 250ms / 750ms / 4s | 无许可不得首次提交；事务外调用；本地提交预留 250ms | 20 / 20 | Payment 恢复与结算任务按原任务恢复，确认/释放 outbox 重试，耗尽后 pay-ops 重投 |
+| payment → channel（首提/恢复/退款/对账） | Payment / 渠道适配器 | 恢复任务剩余租约 - 250ms；首提位于 Y2 唯一提交权内；对账读取再取政策超时上限 | alipay/wechat/wechat-v2：3s / 3s / 20s；账单下载：3s / 3s / 30s | 渠道超时结果未知，不构成未收款证明；查询与关闭沿原请求 | 渠道客户端 50 / 20（账单 8 / 4）；恢复每渠道 Bulkhead 16、等待 0ms；首提不占恢复名额 | Payment 原恢复任务按原请求查询/关闭；渠道退款按原退款号查证；运营重试原任务 |
+| acquire → realtime（订单快照投递） | Acquire / Realtime | 剩余任务租约 - 250ms；任务内多次投影调用共享一个预算作用域 | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响查询投影 | 20 / 20 | Acquire 订单快照 outbox 任务重试；FAILED 后人工排查，无公开重投接口 |
+| acquire → limitcenter（退款额度恢复） | Acquire / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms；携带已提交累计退款证据 | 20 / 20 | Acquire 退款额度恢复任务重试；FAILED 后人工排查 |
+| productcenter → limitcenter（策略激活） | ProductCenter / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms | 20 / 20 | ProductCenter 策略激活 outbox 任务重试；FAILED 后操作员 replay |
+| payment → acquire（结果投递） | Payment / Acquire | 剩余任务租约 - 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅交付既有资金结果 | 20 / 20 | Payment 结果投递 outbox 任务重试，耗尽后 pay-ops 重投；Acquire 付款恢复按原 paymentId 查证 |
+| payment → realtime（快照投递） | Payment / Realtime | 剩余任务租约 - 250ms；任务内多次投影调用共享一个预算作用域 | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响投影 | 20 / 20 | Payment 快照投递 outbox 任务重试，耗尽后 pay-ops 重投 |
+| acquire payment-callback 中继 | Acquire / Payment | 入站中继受 5s 读取超时约束，不创建业务重试 | 250ms / 750ms / 5s | 原始回调字节透传；Payment 原生 ACK 与非 2xx 状态原样返回 | 20 / 20 | 渠道重试由 Payment 回调协议负责；中继超时返回 502，不自动重试 |
+
 本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。运行时环境变量覆盖、端到端 P99 deadline 以及跨进程或真实网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递，ProductCenter → LimitCenter 策略激活 outbox，Payment 渠道退款结果投递任务，以及 Acquire 付款恢复与关单恢复任务、Acquire 退款分配派发/Realtime 退款投影/额度恢复任务、Payment 付款与退款恢复进度查证、Payment 对账采集渠道源读取及 Payment 风控结果查证/确认任务（同一任务内多次调用共享一个总截止时间），以及同步准入链 acquire → productcenter（6s）与 productcenter → merchantcenter（4s）：后台预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投；所有会发起出站调用的后台任务类别均已覆盖，Acquire 到期唤醒任务只执行本地写事务和快照发布，不发起 HTTP。
 
 `PaymentAcceptanceHttpClientTest` 使用本地回环 `HttpServer`、真实 `HttpTemplate` 和具名 `payment` 客户端验证本地传输边界：服务端完整读取 accept POST 后无响应断开时仅发送一次并映射依赖不可用，单连接池饱和时第二个调用按 acquire-timeout 失败且连接归还后可查询 detail，HTTP 200 已知业务拒绝只恢复本地白名单错误且不泄露远端信息。该验证仅覆盖单进程本地回环、合成数据与静态配置边界，不代表跨进程故障恢复、真实网络抖动、JWT/JWKS/TLS 集成或端到端 P99 deadline 已验证。
