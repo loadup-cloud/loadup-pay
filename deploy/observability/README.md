@@ -124,6 +124,8 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy:/rules:ro" -w /rules \
 
 `LoadUpPaymentUnknownNeedsReview` 和 `LoadUpPaymentUnknownUrgent` 先按实例计算：`fresh` 与各自动态阈值只在 `cluster`、`namespace`、`job`、`instance` 完全一致时匹配，复核区间的上下限按实例并对齐 `kind` 求交，避免同实例 `payment` 与 `refund` 串级；再按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合该等级新鲜副本的最大年龄。两副本同时进入同一等级时只产生一条组告警，副本交替成为最大值时 `for: 2m` 不会因 `instance` 变化重置；任一新鲜副本进入 URGENT 会抑制同组 REVIEW。过期、未初始化、禁用或抓取失败的副本不参与业务分组，仍由保留 `instance` 的采样健康告警定位。用例覆盖双副本去重与最大值、副本交替、过期高值排除、跨副本升级互斥、同实例跨 `kind` 隔离、恢复和分组隔离。
 
+`LoadUpPaymentRecoveryTaskFailed` 在同样 `fresh` 前提下，按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合各实例 `loadup_payment_recovery_inventory_failed_count` 的最大值；任一固定类别（`collection`、`refund`、`delivery`）大于 0 持续 `for: 1m` 触发 warning。`failed_count` 与 `failed_oldest_age_seconds` 由后台库存采样按只读快照统计原生 `FAILED` 任务的 `COUNT` 与 `MIN(updated_at)`；`FAILED` 仅表示任务技术重试耗尽，不代表资金失败或未收款，不得据此改单、补成功或释放额度。告警查证使用 `POST /api/payment/operations/recovery/tasks/failed` 与 `/detail`，恢复下游后通过 `/retry` 审计重试原任务。无新鲜样本时不参与业务告警，仍由采样健康与输入缺失告警覆盖。
+
 分组假设同一 `cluster`、`namespace`、`job`、`application` 只对应一个部署组。规则中的 `job="loadup-pay"` 与 `application="payment"` 已硬编码，不能靠改名隔离；若同一命名空间并存两个使用相同 `job`、`application` 标签的独立部署，业务告警会合并，此时须改用不同命名空间，或为各部署维护独立的规则实例（独立规则文件与评估）来隔离。`cluster`、`namespace` 等参与聚合和匹配的标签必须实际写入样本：external labels 只在对外通信（remote write、federation、Alertmanager）时附加，不进入本地存储，也不参与本地查询和规则评估，因此需在 Alloy 抓取 relabel 中把 `cluster`、`namespace` 附加到 `up` 和全部恢复指标，否则会破坏组内匹配与跨组隔离。滚动期间新旧配置副本可短暂并存，阈值仍按各自实例判定。
 
 组告警不携带 `instance`，用以下查询定位副本：
@@ -143,13 +145,17 @@ max by (cluster, namespace, job, application, kind) (
   and on (cluster, namespace, job, instance)
   loadup_payment_recovery_inventory:fresh
 )
+
+# FAILED 恢复任务数量与最老年龄
+loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment"}
+loadup_payment_recovery_inventory_failed_oldest_age_seconds{job="loadup-pay",application="payment"}
 ```
 
 库存采样通过 `PAYMENT_RECOVERY_INVENTORY_ENABLED` 和可信部署范围显式启用。实际部署验收需核对 exporter 指标名、规则触发与恢复、多副本结果和通知流向。 [Payment 查证与指标](../../loadup-pay-payment/ARCHITECTURE.md#存量观测与升级查证)
 
 ### Payment 恢复告警查证
 
-`LoadUpPaymentRecoveryMetricsMissing` 以 `up{job="loadup-pay",application="payment"} == 1` 为入口，按 `cluster`、`namespace`、`job`、`instance` 逐实例核对完整输入：`enabled`、`initialized`、`sample_age_seconds`、`sample_interval_seconds` 四个基础指标，`unknown_review_after_seconds`、`unknown_urgent_after_seconds` 两个分级阈值，以及 `unknown_oldest_age_seconds` 的 `payment`、`refund`、`payment_closing` 三种 `kind`。每一种都必须存在；额外 `kind` 或重复标签不能替代缺失项，跨实例也不互补。缺失只影响依赖该输入的判定：缺少某个 `kind` 时仅该 `kind` 的等级判定静默，其余有效 `kind` 仍按各自阈值告警；因此该告警触发时先恢复采集，而不是把缺失当作零 UNKNOWN；`up{...} == 0` 由 TargetDown 处理，不重复报缺失。
+`LoadUpPaymentRecoveryMetricsMissing` 以 `up{job="loadup-pay",application="payment"} == 1` 为入口，按 `cluster`、`namespace`、`job`、`instance` 逐实例核对完整输入：`enabled`、`initialized`、`sample_age_seconds`、`sample_interval_seconds` 四个基础指标，`unknown_review_after_seconds`、`unknown_urgent_after_seconds` 两个分级阈值，`unknown_oldest_age_seconds` 的 `payment`、`refund`、`payment_closing` 三种 `kind`，以及 `failed_count` 的 `collection`、`refund`、`delivery` 三种 `kind`。每一种都必须存在；额外 `kind` 或重复标签不能替代缺失项，跨实例也不互补。缺失只影响依赖该输入的判定：缺少某个 `kind` 时仅该 `kind` 的等级判定静默，其余有效 `kind` 仍按各自阈值告警；因此该告警触发时先恢复采集，而不是把缺失当作零 UNKNOWN；`up{...} == 0` 由 TargetDown 处理，不重复报缺失。
 
 诊断步骤：
 
@@ -159,9 +165,11 @@ max by (cluster, namespace, job, application, kind) (
 
 授权查证：登录后通过 `POST /api/payment/operations/recovery/unknown/list` 分页读取当前部署范围内待查 UNKNOWN。该接口只接受已配置的运维 SERVICE（`loadup.modules.payment.recovery-operations-service-id`，默认 `pay-ops`）且须具备 `pay:payment:recovery:read` 权限；结果按租户限定并返回 `Cache-Control: no-store`。请求体按指标 `kind` 选择查询集合：`payment`、`payment_closing` 查 `COLLECTION`，`refund` 查 `REFUND_CHILD`（交付类 `kind` 不受理），并必填 `minimumLevel`（如 `REVIEW` 或 `URGENT`）与 `limit`（1 到 100，如 `50`），例如 `{"kind":"COLLECTION","minimumLevel":"REVIEW","limit":50}`；当 `hasMore` 为 true 时，将响应的 `nextFirstUnknownAt`、`nextRecordId` 分别填入下次请求的 `afterFirstUnknownAt`、`afterRecordId`。只通过既有审计流程对原始任务做受控重试。
 
+FAILED 任务查证使用 `POST /api/payment/operations/recovery/tasks/failed`（请求体含 `kind` 与 `limit`，`collection` 对应付款恢复任务、`refund` 对应退款恢复任务、`delivery` 对应结果/投影交付任务），逐项核对返回的 `nativeTaskId`、`nativeStatus`、`attempts`、`nextExecuteAt` 与 `retryable`；`POST /api/payment/operations/recovery/tasks/detail` 按 `kind`、`subjectId`、`generation` 读取原任务。下游恢复后，经 `POST /api/payment/operations/recovery/tasks/retry` 提交原 `expectedTaskId`、`expectedAttempts`、`expectedNextExecuteAt`、`requestKey`、`reason`，管理端还要提供 `X-Payment-Recovery-Operator`；重试与审计回执同事务写入，同一 `requestKey` 返回同一回执，过期前提返回冲突且不写回执。
+
 禁止按告警改金融状态：等级年龄、计数和名义金额都是观测值。不得依据告警自动改单、补成功、释放额度，或推断支付、退款失败；必须保留全部金融证据与已占用容量。
 
-上述规则仅在本地 Prometheus 规则与 promtool 用例层面验证，未在真实网络、真实 Alertmanager 或真实资金渠道上做过演练。
+上述规则仅在本地 Prometheus 规则与 promtool 用例层面验证，本地栈未加载规则与 Alertmanager；2026-12-16 F09 本地演练观察到 Payment actuator 及 Prometheus 抓取的 `failed_count`/`failed_oldest_age_seconds` 序列并经 promtool 校验，未在真实网络、真实 Alertmanager 或真实资金渠道上做过通知送达演练。
 
 ## 卸载
 

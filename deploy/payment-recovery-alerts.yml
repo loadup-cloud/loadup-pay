@@ -66,6 +66,24 @@ groups:
           runbook: "deploy/observability/README.md#payment-恢复告警查证"
           query: "POST /api/payment/operations/recovery/unknown/list"
 
+      - record: loadup_payment_recovery_failed:active
+        expr: |
+          (loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment"} > 0)
+          and on (cluster, namespace, job, instance)
+          loadup_payment_recovery_inventory:fresh
+
+      - alert: LoadUpPaymentRecoveryTaskFailed
+        expr: |
+          max by (cluster, namespace, job, application, kind)(loadup_payment_recovery_failed:active)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payment recovery tasks exhausted retries ({{ $labels.kind }})"
+          description: "Maximum fresh replica has {{ $value }} FAILED {{ $labels.kind }} recovery tasks. Inspect the authenticated failed-task list and audit log, restore the dependency, then retry the original task through the audited endpoint. FAILED is not a financial failure or unpaid fact."
+          runbook: "deploy/observability/README.md#payment-恢复告警查证"
+          query: "POST /api/payment/operations/recovery/tasks/failed"
+
       - alert: LoadUpPaymentRecoveryInventoryUnavailable
         expr: |
           (loadup_payment_recovery_inventory_enabled{job="loadup-pay",application="payment"} == 1)
@@ -134,6 +152,12 @@ groups:
             loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment",kind="refund"}
             and on (cluster, namespace, job, instance)
             loadup_payment_recovery_inventory_unknown_oldest_age_seconds{job="loadup-pay",application="payment",kind="payment_closing"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="collection"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="refund"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="delivery"}
           )
         for: 5m
         labels:

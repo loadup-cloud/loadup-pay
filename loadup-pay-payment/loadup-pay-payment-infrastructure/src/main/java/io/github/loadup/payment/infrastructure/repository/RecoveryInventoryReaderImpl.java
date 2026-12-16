@@ -19,10 +19,13 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.task.TaskProperties;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
+import io.github.loadup.payment.app.model.RecoveryTaskFailureCell;
 import io.github.loadup.payment.app.port.RecoveryInventoryReader;
 import io.github.loadup.payment.infrastructure.converter.RecoveryInventoryConverter;
 import io.github.loadup.payment.infrastructure.model.RecoveryInventoryAggregate;
+import io.github.loadup.payment.infrastructure.model.RecoveryTaskFailureAggregate;
 import java.util.List;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -36,23 +39,19 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
     private final NamedParameterJdbcTemplate jdbc;
     private final RecoveryInventoryConverter converter;
+    private final String taskTable;
 
-    public RecoveryInventoryReaderImpl(NamedParameterJdbcTemplate jdbc, RecoveryInventoryConverter converter) {
+    public RecoveryInventoryReaderImpl(
+            NamedParameterJdbcTemplate jdbc, RecoveryInventoryConverter converter, TaskProperties properties) {
+        properties.validate();
         this.jdbc = jdbc;
         this.converter = converter;
+        this.taskTable = properties.getTablePrefix() + "task";
     }
 
     @Override
     public List<RecoveryInventoryCell> read() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || !Integer.valueOf(TransactionDefinition.ISOLATION_REPEATABLE_READ)
-                        .equals(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        requireSnapshot();
         var args = new MapSqlParameterSource();
         var mapper = BeanPropertyRowMapper.newInstance(RecoveryInventoryAggregate.class);
         var collection = jdbc.query("""
@@ -71,6 +70,60 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
                 cell(RecoveryInventoryCell.Kind.PAYMENT, collection),
                 cell(RecoveryInventoryCell.Kind.REFUND, refund),
                 cell(RecoveryInventoryCell.Kind.PAYMENT_CLOSING, closing));
+    }
+
+    @Override
+    public List<RecoveryTaskFailureCell> readTaskFailures() {
+        requireSnapshot();
+        var args = new MapSqlParameterSource();
+        var mapper = BeanPropertyRowMapper.newInstance(RecoveryTaskFailureAggregate.class);
+        var collection = jdbc.query("""
+            SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
+            FROM %s WHERE status = 'FAILED' AND task_type = 'pay.payment.collection.progress'
+            """.formatted(taskTable), args, mapper);
+        var refund = jdbc.query("""
+            SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
+            FROM %s WHERE status = 'FAILED' AND task_type = 'pay.payment.refund.progress'
+            """.formatted(taskTable), args, mapper);
+        var delivery = jdbc.query("""
+            SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
+            FROM %s WHERE status = 'FAILED' AND task_type IN (
+                'pay.payment.outcome.acquire.v1',
+                'pay.payment.outcome.limit.v1',
+                'pay.payment.snapshot.realtime.v1',
+                'pay.payment.outcome.risk.v1')
+            """.formatted(taskTable), args, mapper);
+        return List.of(
+                failureCell(RecoveryTaskFailureCell.Kind.COLLECTION, collection),
+                failureCell(RecoveryTaskFailureCell.Kind.REFUND, refund),
+                failureCell(RecoveryTaskFailureCell.Kind.DELIVERY, delivery));
+    }
+
+    private void requireSnapshot() {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+                || !Integer.valueOf(TransactionDefinition.ISOLATION_REPEATABLE_READ)
+                        .equals(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
+                || jdbc.getJdbcTemplate().getDataSource() == null
+                || !TransactionSynchronizationManager.hasResource(
+                        jdbc.getJdbcTemplate().getDataSource())) {
+            throw new CommonException(INVALID_STATE);
+        }
+    }
+
+    private RecoveryTaskFailureCell failureCell(
+            RecoveryTaskFailureCell.Kind kind, List<RecoveryTaskFailureAggregate> rows) {
+        try {
+            if (rows == null || rows.size() != 1 || rows.getFirst().getFailedCount() == null) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            var row = rows.getFirst();
+            return new RecoveryTaskFailureCell(kind, row.getFailedCount(), row.getOldestAt());
+        } catch (CommonException failure) {
+            throw failure;
+        } catch (RuntimeException invalid) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
     }
 
     private RecoveryInventoryCell cell(RecoveryInventoryCell.Kind kind, List<RecoveryInventoryAggregate> rows) {

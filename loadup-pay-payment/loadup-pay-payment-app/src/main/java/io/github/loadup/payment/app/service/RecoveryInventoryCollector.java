@@ -23,6 +23,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
+import io.github.loadup.payment.app.model.RecoveryTaskFailureCell;
 import io.github.loadup.payment.app.port.RecoveryInventoryReader;
 import io.github.loadup.payment.domain.policy.RecoveryEscalationPolicy;
 import io.micrometer.core.instrument.Counter;
@@ -117,6 +118,16 @@ public class RecoveryInventoryCollector implements ScheduledTask {
                         .baseUnit("seconds")
                         .register(registry);
             }
+            for (var kind : RecoveryTaskFailureCell.Kind.values()) {
+                var label = kind.name().toLowerCase(Locale.ROOT);
+                Gauge.builder(PREFIX + ".failed.count", this, value -> value.failedCount(kind))
+                        .tag("kind", label)
+                        .register(registry);
+                Gauge.builder(PREFIX + ".failed.oldest.age", this, value -> value.failedOldestAge(kind))
+                        .tag("kind", label)
+                        .baseUnit("seconds")
+                        .register(registry);
+            }
         }
     }
 
@@ -125,6 +136,18 @@ public class RecoveryInventoryCollector implements ScheduledTask {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         var kinds = EnumSet.noneOf(RecoveryInventoryCell.Kind.class);
+        for (var cell : cells) {
+            if (cell == null || !kinds.add(cell.kind())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+        }
+    }
+
+    private static void requireCompleteFailures(List<RecoveryTaskFailureCell> cells) {
+        if (cells == null || cells.size() != RecoveryTaskFailureCell.Kind.values().length) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        var kinds = EnumSet.noneOf(RecoveryTaskFailureCell.Kind.class);
         for (var cell : cells) {
             if (cell == null || !kinds.add(cell.kind())) {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -155,16 +178,26 @@ public class RecoveryInventoryCollector implements ScheduledTask {
             for (var kind : RecoveryInventoryCell.Kind.values()) {
                 combined.put(kind, RecoveryInventoryCell.empty(kind));
             }
+            var failures = new EnumMap<RecoveryTaskFailureCell.Kind, RecoveryTaskFailureCell>(
+                    RecoveryTaskFailureCell.Kind.class);
+            for (var kind : RecoveryTaskFailureCell.Kind.values()) {
+                failures.put(kind, RecoveryTaskFailureCell.empty(kind));
+            }
             try {
                 var cells = transactions.readSnapshot(() -> reader.read());
                 requireComplete(cells);
                 for (var cell : cells) {
                     combined.put(cell.kind(), combined.get(cell.kind()).plus(cell));
                 }
+                var failedTasks = transactions.readSnapshot(() -> reader.readTaskFailures());
+                requireCompleteFailures(failedTasks);
+                for (var cell : failedTasks) {
+                    failures.put(cell.kind(), cell);
+                }
                 // Only a complete configured scope replaces the previous publication, never a successful
                 // partial
                 // prefix.
-                snapshot.set(new Snapshot(Map.copyOf(combined), clock.instant()));
+                snapshot.set(new Snapshot(Map.copyOf(combined), Map.copyOf(failures), clock.instant()));
                 increment(success);
             } catch (RuntimeException failed) {
                 increment(failure);
@@ -211,6 +244,23 @@ public class RecoveryInventoryCollector implements ScheduledTask {
                         0L, Duration.between(oldest, LocalDateTime.now(clock)).getSeconds());
     }
 
+    private double failedCount(RecoveryTaskFailureCell.Kind kind) {
+        var current = snapshot.get();
+        return current == null ? Double.NaN : current.failures.get(kind).failedCount();
+    }
+
+    private double failedOldestAge(RecoveryTaskFailureCell.Kind kind) {
+        var current = snapshot.get();
+        if (current == null) {
+            return Double.NaN;
+        }
+        var oldest = current.failures.get(kind).oldestFailedAt();
+        return oldest == null
+                ? 0.0
+                : Math.max(
+                        0L, Duration.between(oldest, LocalDateTime.now(clock)).getSeconds());
+    }
+
     private double sampleAge() {
         var current = snapshot.get();
         return current == null
@@ -219,7 +269,10 @@ public class RecoveryInventoryCollector implements ScheduledTask {
                         0L, Duration.between(current.sampledAt, clock.instant()).getSeconds());
     }
 
-    private record Snapshot(Map<RecoveryInventoryCell.Kind, RecoveryInventoryCell> cells, Instant sampledAt) {
+    private record Snapshot(
+            Map<RecoveryInventoryCell.Kind, RecoveryInventoryCell> cells,
+            Map<RecoveryTaskFailureCell.Kind, RecoveryTaskFailureCell> failures,
+            Instant sampledAt) {
         @Override
         public String toString() {
             return ToStringAsJson.reflectionToString(this);

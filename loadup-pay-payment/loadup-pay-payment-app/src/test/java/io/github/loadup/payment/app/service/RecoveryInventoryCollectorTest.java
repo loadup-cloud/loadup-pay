@@ -18,6 +18,8 @@ package io.github.loadup.payment.app.service;
 import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.PAYMENT;
 import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.PAYMENT_CLOSING;
 import static io.github.loadup.payment.app.model.RecoveryInventoryCell.Kind.REFUND;
+import static io.github.loadup.payment.app.model.RecoveryTaskFailureCell.Kind.COLLECTION;
+import static io.github.loadup.payment.app.model.RecoveryTaskFailureCell.Kind.DELIVERY;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -32,6 +34,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
+import io.github.loadup.payment.app.model.RecoveryTaskFailureCell;
 import io.github.loadup.payment.app.port.RecoveryInventoryReader;
 import io.github.loadup.payment.domain.policy.RecoveryEscalationPolicy;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -52,6 +55,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class RecoveryInventoryCollectorTest {
     private static final LocalDateTime AT = LocalDateTime.of(2026, 10, 27, 12, 0);
+
+    private static List<RecoveryTaskFailureCell> emptyFailures() {
+        return List.of(
+                RecoveryTaskFailureCell.empty(COLLECTION),
+                RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                RecoveryTaskFailureCell.empty(DELIVERY));
+    }
 
     private static RecoveryInventoryCollector collector(
             RecoveryInventoryReader reader, MeterRegistry registry, Clock clock, boolean enabled) {
@@ -78,6 +88,11 @@ class RecoveryInventoryCollectorTest {
     void completeScopePublishesOneSnapshotAndScrapesDoNotQueryTheDatabase() {
         var reader = mock(RecoveryInventoryReader.class);
         var clock = new MutableClock();
+        when(reader.readTaskFailures())
+                .thenReturn(List.of(
+                        new RecoveryTaskFailureCell(COLLECTION, 2L, AT.minusMinutes(45)),
+                        RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                        new RecoveryTaskFailureCell(DELIVERY, 1L, AT.minusMinutes(5))));
         when(reader.read()).thenAnswer(call -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
@@ -101,8 +116,15 @@ class RecoveryInventoryCollectorTest {
             assertEquals(1.0, gauge(registry, ".unknown.count", "refund"));
             assertEquals(10800.0, gauge(registry, ".unknown.oldest.age", "payment_closing"));
             assertEquals(700.0, gauge(registry, ".unknown.nominal.amount", "refund"));
+            assertEquals(2.0, gauge(registry, ".failed.count", "collection"));
+            assertEquals(2700.0, gauge(registry, ".failed.oldest.age", "collection"));
+            assertEquals(1.0, gauge(registry, ".failed.count", "delivery"));
+            assertEquals(300.0, gauge(registry, ".failed.oldest.age", "delivery"));
+            assertEquals(0.0, gauge(registry, ".failed.count", "refund"));
+            assertEquals(0.0, gauge(registry, ".failed.oldest.age", "refund"));
             assertEquals(1.0, gauge(registry, ".initialized", null));
             verify(reader, times(1)).read();
+            verify(reader, times(1)).readTaskFailures();
             collector.execute();
             for (int i = 0; i < 5; i++) {
                 gauge(registry, ".unknown.count", "payment");
@@ -120,6 +142,7 @@ class RecoveryInventoryCollectorTest {
         var fail = new AtomicBoolean();
         var reads = new AtomicInteger();
         var original = new CommonException(DEPENDENCY_UNAVAILABLE);
+        when(reader.readTaskFailures()).thenReturn(emptyFailures());
         when(reader.read()).thenAnswer(call -> {
             if (fail.get() && reads.incrementAndGet() >= 1) {
                 throw original;
@@ -136,10 +159,16 @@ class RecoveryInventoryCollectorTest {
             collector.execute();
             assertEquals(1.0, gauge(registry, ".unknown.count", "payment"));
             clock.advance(Duration.ofSeconds(301));
+            when(reader.readTaskFailures())
+                    .thenReturn(List.of(
+                            new RecoveryTaskFailureCell(COLLECTION, 1L, AT),
+                            RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                            RecoveryTaskFailureCell.empty(DELIVERY)));
             fail.set(true);
             assertSame(original, assertThrows(CommonException.class, collector::execute));
             assertEquals(1.0, gauge(registry, ".unknown.count", "payment"));
             assertEquals(100.0, gauge(registry, ".unknown.nominal.amount", "payment"));
+            assertEquals(0.0, gauge(registry, ".failed.count", "collection"));
             assertEquals(301.0, gauge(registry, ".sample.age", null));
             assertEquals(
                     1.0,
@@ -161,6 +190,7 @@ class RecoveryInventoryCollectorTest {
     @Test
     void incompleteReaderOutputCannotMasqueradeAsAZeroInventory() {
         var reader = mock(RecoveryInventoryReader.class);
+        when(reader.readTaskFailures()).thenReturn(emptyFailures());
         when(reader.read()).thenReturn(List.of(RecoveryInventoryCell.empty(PAYMENT)));
         try {
             var registry = new SimpleMeterRegistry();
@@ -176,6 +206,7 @@ class RecoveryInventoryCollectorTest {
     @Test
     void anObservedEmptyScopePublishesZerosAndClockRegressionDoesNotFreezeSampling() {
         var reader = mock(RecoveryInventoryReader.class);
+        when(reader.readTaskFailures()).thenReturn(emptyFailures());
         when(reader.read())
                 .thenReturn(List.of(
                         RecoveryInventoryCell.empty(PAYMENT),
