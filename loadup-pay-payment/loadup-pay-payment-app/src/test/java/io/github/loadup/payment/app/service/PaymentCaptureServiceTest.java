@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.ACTION_FORBIDDEN;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
@@ -43,6 +44,7 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.PaymentCaptureConverter;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.app.port.PaymentCaptureReader;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentCaptureCreateCommand;
@@ -59,12 +61,15 @@ import io.github.loadup.payment.domain.model.PaymentLedgerLine;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,6 +87,7 @@ class PaymentCaptureServiceTest {
     final ValidatorFactory validation = Validation.buildDefaultValidatorFactory();
     final PaymentCaptureGateway captures = mock(PaymentCaptureGateway.class);
     final PaymentCaptureReader reader = mock(PaymentCaptureReader.class);
+    final OutboundCallDeadline deadline = mock(OutboundCallDeadline.class);
     final TaskTemplate tasks = mock(TaskTemplate.class);
     final Tx manager = new Tx();
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
@@ -112,10 +118,13 @@ class PaymentCaptureServiceTest {
             clock,
             "reconciliation");
     final PaymentCaptureExecutionService execution = new PaymentCaptureExecutionService(
-            captures, reader, transactions, converter, tasks, clock, 7, "reconciliation");
+            captures, reader, transactions, converter, tasks, deadline, clock, 7, "reconciliation");
 
     @BeforeEach
     void setup() {
+        doAnswer(call -> ((Supplier<?>) call.getArgument(1)).get())
+                .when(deadline)
+                .within(any(), any());
         when(captures.findRequest(anyString(), anyString())).thenAnswer(call -> Optional.ofNullable(stored.get()));
         when(captures.find("capture")).thenAnswer(call -> Optional.ofNullable(stored.get()));
         when(captures.lock("capture")).thenAnswer(call -> {
@@ -187,7 +196,19 @@ class PaymentCaptureServiceTest {
         service.create(command);
         nativeTask.set(task(TaskStatus.RUNNING, 1));
         var scope = stored.get().scope();
+        var inDeadline = new AtomicBoolean();
+        doAnswer(call -> {
+                    inDeadline.set(true);
+                    try {
+                        return ((Supplier<?>) call.getArgument(1)).get();
+                    } finally {
+                        inDeadline.set(false);
+                    }
+                })
+                .when(deadline)
+                .within(any(), any());
         when(reader.read(scope)).thenAnswer(call -> {
+            assertTrue(inDeadline.get());
             assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
             assertEquals(TransactionDefinition.ISOLATION_REPEATABLE_READ, manager.isolation);
             assertEquals(7, manager.timeout);
@@ -211,11 +232,37 @@ class PaymentCaptureServiceTest {
                     null);
         });
         execution.handle(nativeTask.get());
+        verify(deadline).within(ArgumentMatchers.eq(Duration.ofSeconds(7)), any());
         assertEquals(PaymentCaptureState.SEALED, stored.get().state());
         assertNotNull(stored.get().contentHash());
         execution.handle(nativeTask.get());
         verify(reader, times(1)).read(scope);
         verify(captures, times(1)).complete(any(), any(), any());
+    }
+
+    @Test
+    void sourceReadBudgetIsCappedByRemainingLease() {
+        service.create(command);
+        var leaseLimited = task(TaskStatus.RUNNING, 1, at.plusNanos(4_750_000_000L));
+        nativeTask.set(leaseLimited);
+        var scope = stored.get().scope();
+        when(reader.read(scope))
+                .thenAnswer(call -> new PaymentCaptureRead(
+                        scope, at, at, List.of(), PaymentCaptureBlocker.REFUND_ACCEPTANCE_MISSING, "refund"));
+        execution.handle(leaseLimited);
+        verify(deadline).within(ArgumentMatchers.eq(Duration.ofMillis(4_500)), any());
+    }
+
+    @Test
+    void sourceReadIsSkippedWhenLeaseCannotCoverCommitReserve() {
+        service.create(command);
+        var insufficient = task(TaskStatus.RUNNING, 1, at.plusNanos(250_000_000L));
+        nativeTask.set(insufficient);
+        assertEquals(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> execution.handle(insufficient))
+                        .getResultCode());
+        verifyNoInteractions(reader);
     }
 
     @Test
@@ -303,16 +350,12 @@ class PaymentCaptureServiceTest {
     }
 
     TaskExecution task(TaskStatus status, int attempts) {
+        return task(status, attempts, status == TaskStatus.RUNNING ? at.plusMinutes(1) : null);
+    }
+
+    TaskExecution task(TaskStatus status, int attempts, LocalDateTime leaseUntil) {
         return new TaskExecution(
-                "native",
-                PaymentCaptureExecutionService.TYPE,
-                "capture",
-                at,
-                status,
-                attempts,
-                8,
-                status == TaskStatus.RUNNING ? at.plusMinutes(1) : null,
-                null);
+                "native", PaymentCaptureExecutionService.TYPE, "capture", at, status, attempts, 8, leaseUntil, null);
     }
 
     static final class Tx extends AbstractPlatformTransactionManager {

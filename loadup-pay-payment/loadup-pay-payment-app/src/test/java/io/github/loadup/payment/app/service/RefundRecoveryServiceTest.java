@@ -43,6 +43,7 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
 import io.github.loadup.payment.domain.model.ChannelRefundExecution;
@@ -50,10 +51,13 @@ import io.github.loadup.payment.domain.model.RefundRecoveryCursor;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -67,6 +71,7 @@ class RefundRecoveryServiceTest {
     final TaskLeaseGuard guard = mock(TaskLeaseGuard.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
+    final OutboundCallDeadline deadline = mock(OutboundCallDeadline.class);
     final AtomicReference<ChannelRefundExecution> request = new AtomicReference<>(RefundResultFixtures.initial());
     final AtomicReference<RefundRecoveryCursor> cursor = new AtomicReference<>(
             RefundRecoveryCursor.init("refund", request.get().createdAt()));
@@ -85,6 +90,7 @@ class RefundRecoveryServiceTest {
 
     @BeforeEach
     void setup() {
+        doAnswer(c -> ((Supplier<?>) c.getArgument(1)).get()).when(deadline).within(any(), any());
         when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.of(task));
         when(locks.lock("refund")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
@@ -137,6 +143,7 @@ class RefundRecoveryServiceTest {
                 locks,
                 execution,
                 transactions,
+                deadline,
                 serviceClock,
                 new RecoveryPollingPolicy(30, 1800, 900, 0));
     }
@@ -205,6 +212,50 @@ class RefundRecoveryServiceTest {
         assertEquals(request.get().createdAt(), cursor.get().dueAt());
         assertEquals(1, manager.commits);
         verifyNoInteractions(execution);
+    }
+
+    @Test
+    void progressRunsInsideTheRemainingLeaseBudget() {
+        var inDeadline = new AtomicBoolean();
+        doAnswer(c -> {
+                    inDeadline.set(true);
+                    try {
+                        return ((Supplier<?>) c.getArgument(1)).get();
+                    } finally {
+                        inDeadline.set(false);
+                    }
+                })
+                .when(deadline)
+                .within(any(), any());
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    assertTrue(inDeadline.get());
+                    return null;
+                })
+                .when(execution)
+                .progress("refund");
+
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, handle());
+
+        verify(deadline).within(ArgumentMatchers.eq(Duration.ofMillis(299_750)), any());
+        verify(execution).progress("refund");
+    }
+
+    @Test
+    void insufficientLeaseSkipsProgressAndKeepsCursorRetryable() {
+        var insufficient = claim(task.attempts(), NOW.plusNanos(250_000_000L));
+        when(tasks.find(RefundRecoveryService.TYPE, "refund.0")).thenReturn(Optional.of(insufficient));
+        var before = cursor.get();
+
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertEquals(before, cursor.get());
+        verify(execution, never()).progress("refund");
+        verifyNoInteractions(deadline);
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
     }
 
     @Test

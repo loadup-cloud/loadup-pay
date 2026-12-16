@@ -16,9 +16,12 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.doAnswer;
@@ -32,21 +35,28 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskSubmission;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentOutcomeDeliveryConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.domain.gateway.RiskConsultGateway;
 import io.github.loadup.payment.domain.gateway.RiskOutcomeGateway;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.RiskDecisionType;
 import io.github.loadup.payment.domain.model.RiskOutcome;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -56,21 +66,45 @@ class PaymentRiskOutcomeDeliveryTest {
     final PaymentOutcomeDeliverySupport support = mock(PaymentOutcomeDeliverySupport.class);
     final RiskOutcomeGateway risk = mock(RiskOutcomeGateway.class);
     final RiskConsultGateway consult = mock(RiskConsultGateway.class);
+    final OutboundCallDeadline deadline = mock(OutboundCallDeadline.class);
+    final Clock clock =
+            Clock.fixed(AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
     final PaymentRiskOutcomeDelivery delivery = new PaymentRiskOutcomeDelivery(
             support,
             context.getBean(PaymentOutcomeDeliveryConverter.class),
             context.getBean(PaymentSubmissionConverter.class),
             risk,
-            consult);
-    final TaskExecution event = new TaskExecution(
-            "queue-event",
-            new TaskSubmission(PaymentDeliveryRoutes.RISK, "payment", "{}", LocalDateTime.now()),
-            AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(),
-            null);
+            consult,
+            deadline,
+            clock);
+    final TaskExecution event = event(AttemptFixtures.NOW.plusMinutes(5));
+
+    @BeforeEach
+    void setup() {
+        doAnswer(call -> ((Supplier<?>) call.getArgument(1)).get())
+                .when(deadline)
+                .within(any(), any());
+    }
 
     @AfterEach
     void close() {
         context.close();
+    }
+
+    TaskExecution event(LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                "queue-event",
+                PaymentDeliveryRoutes.RISK,
+                "payment",
+                null,
+                TaskStatus.RUNNING,
+                1,
+                1,
+                leaseUntil,
+                null,
+                "{}",
+                AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(),
+                null);
     }
 
     void source(boolean succeeded, boolean consulted) {
@@ -143,6 +177,54 @@ class PaymentRiskOutcomeDeliveryTest {
                 .thenReturn(new PaymentDeliverySnapshot(original.envelope(), original.payment(), null, null));
         delivery.deliver(event);
         verifyNoInteractions(risk);
+    }
+
+    @Test
+    void consultationAndConfirmationShareOneLeaseDeadline() {
+        var original = OutcomeDeliveryFixtures.snapshot(false, false, PaymentDeliveryRoutes.RISK);
+        var closed = AttemptFixtures.prepared().startRiskConsultation().closeBeforeSubmission("evidence");
+        when(support.load(event, PaymentDeliveryRoutes.RISK))
+                .thenReturn(new PaymentDeliverySnapshot(original.envelope(), original.payment(), closed, null));
+        var decision = new RiskDecision(RiskDecisionType.ALLOW, "RULE_ACCEPTED", "original-consultation");
+        var inDeadline = new AtomicBoolean();
+        doAnswer(call -> {
+                    inDeadline.set(true);
+                    try {
+                        return ((Supplier<?>) call.getArgument(1)).get();
+                    } finally {
+                        inDeadline.set(false);
+                    }
+                })
+                .when(deadline)
+                .within(any(), any());
+        when(consult.consult(any())).thenAnswer(call -> {
+            assertTrue(inDeadline.get());
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            return decision;
+        });
+        doAnswer(call -> {
+                    assertTrue(inDeadline.get());
+                    assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+                    return null;
+                })
+                .when(risk)
+                .confirm(any());
+
+        delivery.deliver(event);
+
+        verify(deadline).within(ArgumentMatchers.eq(Duration.ofMillis(299_750)), any());
+        verify(consult).consult(any());
+        verify(risk).confirm(any());
+    }
+
+    @Test
+    void missingOrInsufficientLeaseDoesNotCallRiskGateways() {
+        var missing = assertThrows(CommonException.class, () -> delivery.deliver(event(null)));
+        assertSame(INVALID_STATE, missing.getResultCode());
+        var insufficient = assertThrows(
+                CommonException.class, () -> delivery.deliver(event(AttemptFixtures.NOW.plusNanos(250_000_000L))));
+        assertSame(DEPENDENCY_UNAVAILABLE, insufficient.getResultCode());
+        verifyNoInteractions(risk, consult, deadline);
     }
 
     @Test

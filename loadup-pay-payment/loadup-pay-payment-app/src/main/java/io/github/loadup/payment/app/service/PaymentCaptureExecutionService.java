@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.ACTION_FORBIDDEN;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
@@ -26,12 +27,15 @@ import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.converter.PaymentCaptureConverter;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.app.port.PaymentCaptureReader;
 import io.github.loadup.payment.client.enums.PaymentCaptureState;
 import io.github.loadup.payment.client.support.PaymentCaptureContentHash;
 import io.github.loadup.payment.domain.gateway.PaymentCaptureGateway;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -41,11 +45,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class PaymentCaptureExecutionService {
     public static final String TYPE = "payment.reconciliation.capture";
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final PaymentCaptureGateway captures;
     private final PaymentCaptureReader reader;
     private final PaymentAcceptanceTransactions transactions;
     private final PaymentCaptureConverter converter;
     private final TaskTemplate tasks;
+    private final OutboundCallDeadline deadline;
     private final Clock clock;
     private final int timeoutSeconds;
     private final String evidenceConsumer;
@@ -56,6 +62,7 @@ public class PaymentCaptureExecutionService {
             PaymentAcceptanceTransactions transactions,
             PaymentCaptureConverter converter,
             TaskTemplate tasks,
+            OutboundCallDeadline deadline,
             Clock clock,
             @Value("${loadup.modules.payment.evidence.source-read-timeout-seconds:10}") int timeoutSeconds,
             @Value("${loadup.modules.payment.evidence.consumer-service-id:}") String evidenceConsumer) {
@@ -67,6 +74,7 @@ public class PaymentCaptureExecutionService {
         this.transactions = transactions;
         this.converter = converter;
         this.tasks = tasks;
+        this.deadline = deadline;
         this.clock = clock;
         this.timeoutSeconds = timeoutSeconds;
         this.evidenceConsumer = evidenceConsumer.isBlank() ? null : DomainChecks.id(evidenceConsumer);
@@ -108,7 +116,9 @@ public class PaymentCaptureExecutionService {
         if (!original.scope().systemZone().equals(clock.getZone().getId())) {
             throw new CommonException(INVALID_STATE);
         }
-        var read = transactions.readSnapshot(timeoutSeconds, () -> reader.read(original.scope()));
+        var read = deadline.within(
+                callBudget(actual.leaseUntil()),
+                () -> transactions.readSnapshot(timeoutSeconds, () -> reader.read(original.scope())));
         String hash = read.blocker() == null
                 ? PaymentCaptureContentHash.compute(
                         original.id(),
@@ -135,5 +145,19 @@ public class PaymentCaptureExecutionService {
             captures.complete(original, original.complete(read, hash), read);
             return true;
         });
+    }
+
+    private Duration callBudget(LocalDateTime leaseUntil) {
+        var remainingLease = Duration.between(now(), leaseUntil);
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        var leaseBudget = remainingLease.minus(LEASE_COMMIT_RESERVE);
+        var policyBudget = Duration.ofSeconds(timeoutSeconds);
+        return leaseBudget.compareTo(policyBudget) < 0 ? leaseBudget : policyBudget;
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 }

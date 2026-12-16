@@ -45,6 +45,7 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
 import io.github.loadup.payment.domain.model.NoCollectionEvidence;
@@ -52,10 +53,13 @@ import io.github.loadup.payment.domain.model.PaymentRecoveryCursor;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -70,6 +74,7 @@ class PaymentRecoveryServiceTest {
     final TaskLeaseGuard guard = mock(TaskLeaseGuard.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
     final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
+    final OutboundCallDeadline deadline = mock(OutboundCallDeadline.class);
     final AtomicReference<StoredPaymentAcceptance> accepted = new AtomicReference<>(AttemptFixtures.accepted(false));
     final AtomicReference<PaymentRecoveryCursor> cursor =
             new AtomicReference<>(PaymentRecoveryCursor.init("payment", AttemptFixtures.NOW));
@@ -89,6 +94,7 @@ class PaymentRecoveryServiceTest {
 
     @BeforeEach
     void setup() {
+        doAnswer(c -> ((Supplier<?>) c.getArgument(1)).get()).when(deadline).within(any(), any());
         when(tasks.find(PaymentRecoveryService.TYPE, "payment.0")).thenReturn(Optional.of(task));
         when(payments.find("payment")).thenAnswer(c -> Optional.of(accepted.get()));
         when(locks.lock("payment", "acquire")).thenAnswer(c -> {
@@ -145,6 +151,7 @@ class PaymentRecoveryServiceTest {
                 execution,
                 payments,
                 transactions,
+                deadline,
                 serviceClock,
                 new RecoveryPollingPolicy(30, 1800, 900, 0));
     }
@@ -220,6 +227,50 @@ class PaymentRecoveryServiceTest {
                         TaskSubmission.scheduled(PaymentRecoveryService.TYPE, "payment.0", AttemptFixtures.NOW)));
         assertEquals(1, manager.commits);
         verifyNoInteractions(execution);
+    }
+
+    @Test
+    void progressRunsInsideTheRemainingLeaseBudget() {
+        var inDeadline = new AtomicBoolean();
+        doAnswer(c -> {
+                    inDeadline.set(true);
+                    try {
+                        return ((Supplier<?>) c.getArgument(1)).get();
+                    } finally {
+                        inDeadline.set(false);
+                    }
+                })
+                .when(deadline)
+                .within(any(), any());
+        doAnswer(c -> {
+                    assertProgressRunsAfterFirstCommit();
+                    assertTrue(inDeadline.get());
+                    return null;
+                })
+                .when(execution)
+                .progress("payment");
+
+        assertEquals(RecoveryHandlingOutcome.CONTINUED, handle());
+
+        verify(deadline).within(ArgumentMatchers.eq(Duration.ofMillis(299_750)), any());
+        verify(execution).progress("payment");
+    }
+
+    @Test
+    void insufficientLeaseSkipsProgressAndKeepsCursorRetryable() {
+        var insufficient = claim(task.attempts(), AttemptFixtures.NOW.plusNanos(250_000_000L));
+        when(tasks.find(PaymentRecoveryService.TYPE, "payment.0")).thenReturn(Optional.of(insufficient));
+        var before = cursor.get();
+
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, this::handle).getResultCode());
+
+        assertEquals(before, cursor.get());
+        verify(execution, never()).progress("payment");
+        verifyNoInteractions(deadline);
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
     }
 
     @Test

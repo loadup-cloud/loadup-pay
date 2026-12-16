@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.app.service;
 
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
@@ -25,6 +26,7 @@ import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.model.RecoveryHandlingOutcome;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentRecoveryGateway;
 import io.github.loadup.payment.domain.model.PaymentRecoveryCursor;
@@ -32,7 +34,9 @@ import io.github.loadup.payment.domain.model.PaymentRecoveryKey;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.policy.RecoveryPollingPolicy;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -41,12 +45,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class PaymentRecoveryService {
     public static final String TYPE = "pay.payment.collection.progress";
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final PaymentRecoveryGateway cursors;
     private final TaskTemplate tasks;
     private final PaymentExecutionLocks locks;
     private final PaymentAcceptanceGateway payments;
     private final PaymentExecutionService execution;
     private final PaymentAcceptanceTransactions transactions;
+    private final OutboundCallDeadline deadline;
     private final Clock clock;
     private final RecoveryPollingPolicy polling;
 
@@ -57,6 +63,7 @@ public class PaymentRecoveryService {
             PaymentExecutionService execution,
             PaymentAcceptanceGateway payments,
             PaymentAcceptanceTransactions transactions,
+            OutboundCallDeadline deadline,
             Clock clock,
             RecoveryPollingPolicy polling) {
         this.cursors = cursors;
@@ -65,6 +72,7 @@ public class PaymentRecoveryService {
         this.execution = execution;
         this.payments = payments;
         this.transactions = transactions;
+        this.deadline = deadline;
         this.clock = clock;
         this.polling = Objects.requireNonNull(polling);
     }
@@ -90,7 +98,7 @@ public class PaymentRecoveryService {
         }
         var identity = RecoveryTaskProtocol.receive(TYPE, task);
         var key = new PaymentRecoveryKey(identity.subjectId(), identity.generation());
-        requireCurrentClaim(task);
+        var leaseUntil = requireCurrentClaim(task);
         boolean active = transactions.writeLocal(() -> {
             var request = lockPayment(key.paymentId());
             var cursor = cursor(key);
@@ -111,7 +119,10 @@ public class PaymentRecoveryService {
         // The durable Y2 winner owns first submit; recovery of a started attempt only queries or closes
         // its original
         // request.
-        execution.progress(key.paymentId());
+        deadline.within(leaseBudget(leaseUntil), () -> {
+            execution.progress(key.paymentId());
+            return null;
+        });
         return transactions.writeLocal(() -> {
             var request = lockPayment(key.paymentId());
             var before = cursor(key);
@@ -142,9 +153,22 @@ public class PaymentRecoveryService {
         });
     }
 
-    private void requireCurrentClaim(TaskExecution task) {
+    private LocalDateTime requireCurrentClaim(TaskExecution task) {
         var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
+        return registered.leaseUntil();
+    }
+
+    private Duration leaseBudget(LocalDateTime leaseUntil) {
+        var remainingLease = Duration.between(now(), leaseUntil);
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 
     private PaymentRecoveryCursor cursor(PaymentRecoveryKey key) {
