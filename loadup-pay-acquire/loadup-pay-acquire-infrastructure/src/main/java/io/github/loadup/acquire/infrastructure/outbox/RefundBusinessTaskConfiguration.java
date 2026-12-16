@@ -16,6 +16,7 @@
 package io.github.loadup.acquire.infrastructure.outbox;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.acquire.app.service.RefundBusinessEvents;
@@ -24,6 +25,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
@@ -33,6 +35,10 @@ import io.github.loadup.payment.client.command.RefundExecutionCommand;
 import io.github.loadup.payment.client.http.RefundExecutionHttpService;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.context.annotation.Bean;
@@ -40,9 +46,12 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 class RefundBusinessTaskConfiguration {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
+
     @Bean
-    TaskHandler dispatchRefundAllocation(RefundExecutionHttpService payment, RefundBusinessService refunds) {
-        return new Handler(RefundBusinessService.DISPATCH_TASK, task -> {
+    TaskHandler dispatchRefundAllocation(
+            RefundExecutionHttpService payment, RefundBusinessService refunds, HttpTemplate http, Clock clock) {
+        return new Handler(RefundBusinessService.DISPATCH_TASK, http, clock, task -> {
             var command = JsonUtil.fromJson(task.payload(), RefundExecutionCommand.class);
             if (!task.bizId().equals(command.refundAllocationId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -56,8 +65,8 @@ class RefundBusinessTaskConfiguration {
     }
 
     @Bean
-    TaskHandler projectRefundBusiness(RealtimeHttpService realtime) {
-        return new Handler(RefundBusinessEvents.PROJECTION_TASK, task -> {
+    TaskHandler projectRefundBusiness(RealtimeHttpService realtime, HttpTemplate http, Clock clock) {
+        return new Handler(RefundBusinessEvents.PROJECTION_TASK, http, clock, task -> {
             var projection = JsonUtil.fromJson(task.payload(), RefundBusinessEvents.Projection.class);
             var request = projection.request();
             if (!task.bizId().equals(request.deliveryId())) {
@@ -76,8 +85,8 @@ class RefundBusinessTaskConfiguration {
     }
 
     @Bean
-    TaskHandler restoreRefundLimit(LimitCenterHttpService limitcenter) {
-        return new Handler(RefundBusinessEvents.LIMIT_TASK, task -> {
+    TaskHandler restoreRefundLimit(LimitCenterHttpService limitcenter, HttpTemplate http, Clock clock) {
+        return new Handler(RefundBusinessEvents.LIMIT_TASK, http, clock, task -> {
             var evidence = JsonUtil.fromJson(task.payload(), RefundFinancialEvidence.class);
             if (!task.bizId().equals(evidence.refundId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -122,10 +131,22 @@ class RefundBusinessTaskConfiguration {
         }
     }
 
-    private record Handler(String taskType, Consumer<TaskExecution> action) implements TaskHandler {
+    private record Handler(String taskType, HttpTemplate http, Clock clock, Consumer<TaskExecution> action)
+            implements TaskHandler {
         @Override
         public void handle(TaskExecution event) {
-            action.accept(event);
+            if (event == null || event.leaseUntil() == null) {
+                throw new CommonException(INVALID_STATE);
+            }
+            var now = LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
+            var remainingLease = Duration.between(now, event.leaseUntil());
+            if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+                throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            }
+            http.withDeadline(remainingLease.minus(LEASE_COMMIT_RESERVE), () -> {
+                action.accept(event);
+                return null;
+            });
         }
     }
 }

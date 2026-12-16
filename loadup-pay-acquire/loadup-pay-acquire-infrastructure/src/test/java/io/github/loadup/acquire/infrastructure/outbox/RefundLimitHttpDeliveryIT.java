@@ -622,8 +622,9 @@ class RefundLimitHttpDeliveryIT {
         }
 
         @Bean
-        TaskHandler restoreRefundLimit(LimitCenterHttpService limitCenter) {
-            return new RefundBusinessTaskConfiguration().restoreRefundLimit(limitCenter);
+        TaskHandler restoreRefundLimit(LimitCenterHttpService limitCenter, HttpTemplate httpTemplate) {
+            return new RefundBusinessTaskConfiguration()
+                    .restoreRefundLimit(limitCenter, httpTemplate, Clock.systemUTC());
         }
 
         @Bean(destroyMethod = "close")

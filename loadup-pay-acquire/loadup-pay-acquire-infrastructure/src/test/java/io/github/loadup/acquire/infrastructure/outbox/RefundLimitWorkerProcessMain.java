@@ -173,8 +173,10 @@ public final class RefundLimitWorkerProcessMain {
         }
 
         @Bean
-        TaskHandler restoreRefundLimit(LimitCenterHttpService limitCenterHttpService) {
-            return new RefundBusinessTaskConfiguration().restoreRefundLimit(limitCenterHttpService);
+        TaskHandler restoreRefundLimit(
+                LimitCenterHttpService limitCenterHttpService, HttpTemplate httpTemplate, Clock clock) {
+            return new RefundBusinessTaskConfiguration()
+                    .restoreRefundLimit(limitCenterHttpService, httpTemplate, clock);
         }
 
         @Bean
