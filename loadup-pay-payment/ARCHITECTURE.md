@@ -74,6 +74,12 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 
 未覆盖：同一集群多节点/节点故障与排空、自动渠道恢复（不依赖运营重试）、LimitCenter `RESTORE` 策略的实际额度归还、OS 级暂停/冻结旧 JVM 进程后恢复（本轮以表锁阻塞 HTTP 调用让旧 handler 跨过租约到期，确认旧领取完成被拒，未验证进程冻结）、完整 F01–F09 与告警送达。本地 NotificationCenter 因既有 schema 漂移处于 CrashLoopBackOff，本次未清库，商户通知链路未验证。
 
+### 本地部署演练记录（2026-12-16）
+
+环境为 OrbStack `orbstack` / `loadup-pay`，部署镜像 `a02-drill-20261215-1`，使用预置 `MERCHANT_APP` 客户端 `alipay-sandbox` 经服务端口转发调用 Acquire `/api/acquire/checkout/create`，未创建真实支付。
+
+- **F01 同键并发与改金额冲突**：商户订单号 `f01-1797394042528122000`，5 个并发同内容请求均返回 `SUCCESS`，订单 `20261216010000000000000000000037`、会话 `20261216010000000000000000000040`、金额 100、状态 `INIT` 完全一致；随后同键将金额改为 101 返回 `ACQUIRE_IDEMPOTENCY_CONFLICT`。只读 SQL 核对 `order_create_intent`、`acquire_order`、`checkout_session` 均仅 1 行。该轮未发起付款，未验证付款许可或额度占用；其余 F02–F06、F09 待演练。
+
 ## 失败重试与资金事实
 
 - 传输/依赖失败继续由原 native 任务 attempts/lease/retry-delay/max-attempts 管理；不是一次新的业务付款/退款。
