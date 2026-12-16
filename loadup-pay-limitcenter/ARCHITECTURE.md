@@ -124,4 +124,4 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 
 不支持父商户共享桶、规则身份/历法迁移或跨 attempt 安全替换；显式 expire 不释放 EXECUTING。confirm 的 succeededAt 只保留来源元数据，归桶取原 initiatedAt。
 
-待验收：激活/预占竞争、全桶原子回滚、许可签名及旧键重放、Release-before-Reserve 围栏、权威事实查询与退款高水位幂等；不能用内存事务夹具替代真实数据库证明。
+数据库行为由 PostgreSQL Testcontainers 集成测试验收：`LimitPersistenceIT` 覆盖激活幂等与历史版本重放、并发预占串行化和限额拒绝、桶/明细/门禁原子回滚、许可签名及轮换后旧键重放、确认与 Release-before-Reserve 围栏；`LimitRefundPersistenceIT` 覆盖退款高水位幂等和回执重放，`LimitExpiryClaimIT` 覆盖多副本过期领取租约。外部 payment 权威事实 HTTP 端点的真实联调仍未验收。
