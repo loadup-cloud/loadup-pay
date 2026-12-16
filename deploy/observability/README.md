@@ -110,6 +110,16 @@ MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0
 
 ```bash
 promtool test rules deploy/payment-recovery-alerts-test.yml
+promtool check rules deploy/payment-recovery-alerts.yml
+```
+
+本机未安装 `promtool` 时可使用已缓存的 Prometheus 镜像执行：
+
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/deploy:/rules:ro" -w /rules \
+  prom/prometheus:v3.5.0 test rules payment-recovery-alerts-test.yml
+docker run --rm --entrypoint promtool -v "$PWD/deploy:/rules:ro" -w /rules \
+  prom/prometheus:v3.5.0 check rules payment-recovery-alerts.yml
 ```
 
 `LoadUpPaymentUnknownNeedsReview` 和 `LoadUpPaymentUnknownUrgent` 先按实例计算：`fresh` 与各自动态阈值只在 `cluster`、`namespace`、`job`、`instance` 完全一致时匹配，复核区间的上下限按实例并对齐 `kind` 求交，避免同实例 `payment` 与 `refund` 串级；再按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合该等级新鲜副本的最大年龄。两副本同时进入同一等级时只产生一条组告警，副本交替成为最大值时 `for: 2m` 不会因 `instance` 变化重置；任一新鲜副本进入 URGENT 会抑制同组 REVIEW。过期、未初始化、禁用或抓取失败的副本不参与业务分组，仍由保留 `instance` 的采样健康告警定位。用例覆盖双副本去重与最大值、副本交替、过期高值排除、跨副本升级互斥、同实例跨 `kind` 隔离、恢复和分组隔离。
