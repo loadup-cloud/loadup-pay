@@ -34,7 +34,7 @@ flowchart LR
   JSON；读取时再次校验身份、版本、hash与Bean Validation。
 - `order_admission` 保存完整意图和商户/授权事实版本。`contract_limit_publication` 由可靠发布工作流写入并供准入读取。Flyway 加载应用业务迁移以及 Framework 的 Task 和 Sequence 迁移。
 - READ_COMMITTED 本地短事务；同一合约等待锁后重读原 admission；orderId 唯一键兜底跨范围竞争。显式禁止本地外层事务包裹
-  merchantcenter 网络调用。商户经营状态是读取到的可信事实，不承诺与 merchantcenter 状态变更的跨库全局零窗口。
+  merchantcenter 网络调用；准入资格查询通过 `HttpTemplate.withDeadline` 绑定 4s 总预算，早于 Acquire → ProductCenter 的 6s 外层预算，超时映射依赖不可用且保留 INIT 由调用方沿原身份恢复。商户经营状态是读取到的可信事实，不承诺与 merchantcenter 状态变更的跨库全局零窗口。
 
 materialize-seconds 默认300，允许1..86400；它是平台创建意图恢复窗口，不是商户订单寿命或存量续付期限。订单等待、延期、费率等仍取合约，不使用该配置代替商业条款。
 

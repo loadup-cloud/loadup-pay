@@ -21,6 +21,7 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.merchantcenter.client.command.MerchantActionAuthorizeCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.enums.MerchantAction;
@@ -30,6 +31,7 @@ import io.github.loadup.productcenter.app.model.AdmissionEligibility;
 import io.github.loadup.productcenter.app.port.CustomerEligibilityLookup;
 import io.github.loadup.productcenter.app.security.ProductActorProvider;
 import io.github.loadup.productcenter.infrastructure.converter.AdmissionEligibilityConverter;
+import java.time.Duration;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -37,15 +39,21 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Looks up merchant eligibility from the merchant center over HTTP. */
 @Component
 public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup {
+    private static final Duration ELIGIBILITY_CALL_BUDGET = Duration.ofSeconds(4);
     private final AdmissionEligibilityConverter contracts;
     private final ProductActorProvider actors;
     private final CustomerHttpService customerHttp;
+    private final HttpTemplate http;
 
     public CustomerEligibilityHttpLookup(
-            CustomerHttpService customerHttp, ProductActorProvider actors, AdmissionEligibilityConverter contracts) {
+            CustomerHttpService customerHttp,
+            ProductActorProvider actors,
+            AdmissionEligibilityConverter contracts,
+            HttpTemplate http) {
         this.contracts = contracts;
         this.customerHttp = customerHttp;
         this.actors = actors;
+        this.http = http;
     }
 
     @Override
@@ -59,8 +67,9 @@ public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup 
         }
         try {
             var command = new MerchantActionAuthorizeCommand(payee, MerchantAction.CREATE_ORDER);
-            MerchantEligibilityDTO data = HttpServiceResponses.requiredData(
-                    customerHttp.authorize("Bearer " + actor.customerAccessToken(), command));
+            MerchantEligibilityDTO data = HttpServiceResponses.requiredData(http.withDeadline(
+                    ELIGIBILITY_CALL_BUDGET,
+                    () -> customerHttp.authorize("Bearer " + actor.customerAccessToken(), command)));
             if (data.merchantFactVersion() < 0) {
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
             }

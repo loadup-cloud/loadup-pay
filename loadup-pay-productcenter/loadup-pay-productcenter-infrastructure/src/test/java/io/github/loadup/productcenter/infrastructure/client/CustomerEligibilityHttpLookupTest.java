@@ -25,6 +25,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,6 +35,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.merchantcenter.client.error.CustomerResultCodeEnum;
@@ -40,10 +43,13 @@ import io.github.loadup.merchantcenter.client.http.CustomerHttpService;
 import io.github.loadup.productcenter.app.security.ProductActor;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 import io.github.loadup.productcenter.infrastructure.converter.AdmissionEligibilityConverter;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
@@ -53,9 +59,17 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class CustomerEligibilityHttpLookupTest {
     private static final String TOKEN = "synthetic-customer-token";
     private final CustomerHttpService http = mock(CustomerHttpService.class);
+    private final HttpTemplate template = mock(HttpTemplate.class);
     private final ProductActor actor = new ProductActor("MERCHANT_APP", "app", "merchant", TOKEN, Set.of());
     private final CustomerEligibilityHttpLookup lookup =
-            new CustomerEligibilityHttpLookup(http, () -> actor, remoteContracts());
+            new CustomerEligibilityHttpLookup(http, () -> actor, remoteContracts(), template);
+
+    @BeforeEach
+    void setup() {
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(template)
+                .withDeadline(any(), any());
+    }
 
     @AfterEach
     void clearTransaction() {
@@ -128,16 +142,28 @@ class CustomerEligibilityHttpLookupTest {
                         eq("Bearer " + TOKEN),
                         argThat(command -> command.payeeMerchantId().equals("merchant")
                                 && command.action().name().equals("CREATE_ORDER")));
+        verify(template).withDeadline(eq(Duration.ofSeconds(4)), any());
         assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("another-merchant"));
     }
 
     @Test
     void missingAudienceAndActiveTransactionsPreventNetworkAccess() {
         var missingAudience = new CustomerEligibilityHttpLookup(
-                http, () -> new ProductActor("MERCHANT_APP", "app", "merchant", null, Set.of()), remoteContracts());
+                http,
+                () -> new ProductActor("MERCHANT_APP", "app", "merchant", null, Set.of()),
+                remoteContracts(),
+                template);
         assertThrows(CommonException.class, () -> missingAudience.authorizeNewOrder("merchant"));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
+        verifyNoInteractions(http, template);
+    }
+
+    @Test
+    void deadlineFailureIsADependencyFailureRatherThanAnUnboundedCall() {
+        doThrow(new IllegalStateException("deadline exhausted")).when(template).withDeadline(any(), any());
+        var error = assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
+        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, error.getResultCode());
         verifyNoInteractions(http);
     }
 

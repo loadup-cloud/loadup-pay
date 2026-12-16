@@ -44,7 +44,7 @@ sequenceDiagram
 ## 创单 A0/A1
 
 1. A0 以部署租户、收款商户、merchantOrderNo 固定原调用主体、入口模式及 orderId。ORDER/CHECKOUT/DIRECT_PAY 不可互换；同键改参冲突，逻辑删除不释放业务键。
-2. 提交 A0 后请求 productcenter；网络失败保留 INIT，以原 orderId/命令恢复。首次准入检查当前商户、合约及额度，完成后的重放不重新准入。
+2. 提交 A0 后请求 productcenter；网络失败保留 INIT，以原 orderId/命令恢复。同步准入调用通过 `HttpTemplate.withDeadline` 绑定 6s 调用方总预算，覆盖连接池等待、建连与响应读取，超时映射依赖不可用且不自动重试。首次准入检查当前商户、合约及额度，完成后的重放不重新准入。
 3. A1 锁原意图，复核准入身份、条款、摘要和 materializeBefore。到达精确截止即拒绝首次落单；拒绝/过期结果先持久化，不能因合约恢复而重开同号意图。
 4. 订单、冻结快照、INIT 整单费用、首次会话（如有）、到期任务及 COMPLETED 同事务提交；任一失败回滚。唯一键竞争/瞬态冲突整事务最多重试 3 次，不能通过另号掩盖失败。
 

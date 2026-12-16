@@ -22,21 +22,27 @@ import io.github.loadup.acquire.app.port.OrderAdmissionClient;
 import io.github.loadup.acquire.infrastructure.security.DelegatedCredentialResolver;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
+import java.time.Duration;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** HTTP implementation of the order admission client facade. */
 @Component
 public class OrderAdmissionHttpClient implements OrderAdmissionClient {
+    private static final Duration ADMISSION_CALL_BUDGET = Duration.ofSeconds(6);
     private final DelegatedCredentialResolver credentials;
     private final ProductHttpService productHttp;
+    private final HttpTemplate http;
 
-    public OrderAdmissionHttpClient(ProductHttpService productHttp, DelegatedCredentialResolver credentials) {
+    public OrderAdmissionHttpClient(
+            ProductHttpService productHttp, DelegatedCredentialResolver credentials, HttpTemplate http) {
         this.productHttp = productHttp;
         this.credentials = credentials;
+        this.http = http;
     }
 
     @Override
@@ -46,7 +52,8 @@ public class OrderAdmissionHttpClient implements OrderAdmissionClient {
         }
         String token = credentials.resolve();
         try {
-            return HttpServiceResponses.requiredData(productHttp.authorize("Bearer " + token, command));
+            return HttpServiceResponses.requiredData(
+                    http.withDeadline(ADMISSION_CALL_BUDGET, () -> productHttp.authorize("Bearer " + token, command)));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

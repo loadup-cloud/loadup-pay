@@ -27,7 +27,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.loadup.acquire.app.security.AcquireActor;
@@ -36,13 +38,16 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +61,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class OrderAdmissionHttpClientTest {
     static final String TOKEN = "aGVhZGVy.eyJzdWIiOiJhY3F1aXJlIn0.c2lnbmF0dXJl";
     final ProductHttpService productHttp = mock(ProductHttpService.class);
+    final HttpTemplate http = mock(HttpTemplate.class);
     final AcquireActor actor = new AcquireActor("a".repeat(64), Set.of());
     final OrderAdmissionAuthorizeCommand command =
             new OrderAdmissionAuthorizeCommand("order", "merchant", "scope", "b".repeat(64), 100, "CNY", null);
@@ -65,7 +71,10 @@ class OrderAdmissionHttpClientTest {
     @BeforeEach
     void setup() {
         authenticate(TOKEN);
-        client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor));
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(http)
+                .withDeadline(any(), any());
+        client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor), http);
     }
 
     @AfterEach
@@ -121,6 +130,17 @@ class OrderAdmissionHttpClientTest {
         authenticate(expectedToken.get());
         client.authorize(command);
         Mockito.verify(productHttp).authorize(eq("Bearer " + expectedToken.get()), any());
+        verify(http, Mockito.times(2)).withDeadline(eq(Duration.ofSeconds(6)), any());
+    }
+
+    @Test
+    void deadlineFailureIsADependencyFailureRatherThanAnUnboundedCall() {
+        doThrow(new IllegalStateException("deadline exhausted")).when(http).withDeadline(any(), any());
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> client.authorize(command))
+                        .getResultCode());
+        verifyNoInteractions(productHttp);
     }
 
     @Test
