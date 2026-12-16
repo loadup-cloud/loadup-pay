@@ -124,4 +124,4 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 
 不支持父商户共享桶、规则身份/历法迁移或跨 attempt 安全替换；显式 expire 不释放 EXECUTING。confirm 的 succeededAt 只保留来源元数据，归桶取原 initiatedAt。
 
-数据库行为由 PostgreSQL Testcontainers 集成测试验收：`LimitPersistenceIT` 覆盖激活幂等与历史版本重放、并发预占串行化和限额拒绝、桶/明细/门禁原子回滚、许可签名及轮换后旧键重放、确认与 Release-before-Reserve 围栏；`LimitRefundPersistenceIT` 覆盖退款高水位幂等和回执重放，`LimitExpiryClaimIT` 覆盖多副本过期领取租约；`PaymentEvidenceHttpClientTest` 经本地回环验证带 SERVICE 令牌的权威事实调用、DTO 编解码、事务内拒绝与依赖失败映射，`PaymentControllerFactsTest` 验证真实 Controller 路由、请求体绑定与成功响应信封序列化。真实 payment 部署联调仍未验收。
+数据库行为由 PostgreSQL Testcontainers 集成测试验收：`LimitPersistenceIT` 覆盖激活幂等与历史版本重放、并发预占串行化和限额拒绝、桶/明细/门禁原子回滚、许可签名及轮换后旧键重放、确认与 Release-before-Reserve 围栏；`LimitRefundPersistenceIT` 覆盖退款高水位幂等和回执重放，`LimitExpiryClaimIT` 覆盖多副本过期领取租约；`PaymentEvidenceHttpClientTest` 经本地回环验证带 SERVICE 令牌和部署代码头的权威事实调用、DTO 编解码、事务内拒绝与依赖失败映射，`PaymentControllerFactsTest` 验证真实 Controller 路由、请求体绑定与成功响应信封序列化。真实 payment 部署联调仍未验收。
