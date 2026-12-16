@@ -78,7 +78,8 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 
 环境为 OrbStack `orbstack` / `loadup-pay`，部署镜像 `a02-drill-20261215-1`，使用预置 `MERCHANT_APP` 客户端 `alipay-sandbox` 经服务端口转发调用 Acquire `/api/acquire/checkout/create`，未创建真实支付。
 
-- **F01 同键并发与改金额冲突**：商户订单号 `f01-1797394042528122000`，5 个并发同内容请求均返回 `SUCCESS`，订单 `20261216010000000000000000000037`、会话 `20261216010000000000000000000040`、金额 100、状态 `INIT` 完全一致；随后同键将金额改为 101 返回 `ACQUIRE_IDEMPOTENCY_CONFLICT`。只读 SQL 核对 `order_create_intent`、`acquire_order`、`checkout_session` 均仅 1 行。该轮未发起付款，未验证付款许可或额度占用；其余 F02–F06、F09 待演练。
+- **F01 同键并发与改金额冲突**：商户订单号 `f01-1797394042528122000`，5 个并发同内容请求均返回 `SUCCESS`，订单 `20261216010000000000000000000037`、会话 `20261216010000000000000000000040`、金额 100、状态 `INIT` 完全一致；随后同键将金额改为 101 返回 `ACQUIRE_IDEMPOTENCY_CONFLICT`。只读 SQL 核对 `order_create_intent`、`acquire_order`、`checkout_session` 均仅 1 行。该轮未发起付款，未验证付款许可或额度占用。
+- **F02 渠道受理后丢弃响应**：商户订单号 `F02-20261216121214-e2db`，订单 `20261216010000000000000000000070`、付款 `20261216010000000000000000000079`、渠道请求号 `0328272878ca47d79a82da46434136a6`；通过收银台启动 ALIPAY H5，模拟器标记收款后对该请求号的 `alipay.trade.query` 持续丢弃响应。只读 SQL 核对 `payment_order=PROCESSING`、`payment_attempt=SUBMITTING`、Acquire 分配 `HELD/100`、LimitCenter 预留 `EXECUTING/100` 且各窗口 `held=100`；模拟器 `paid` 仅 1 条、查询计数 1 且响应已丢弃。放行后沿同一渠道请求号查证成功，`payment_order` 与 attempt 均为 `SUCCEEDED`、分配 `CONSUMED/100`、预留 `CONFIRMED/100`、窗口 `held=0` 且 `used` 增加 100；`payment_action` 与 `payment_attempt` 各 1 条，模拟器 `paid` 仍为 1 条、查询计数 2。该轮为本地 H5 模拟，未做真实扣款、多节点或进程故障；其余 F03–F06、F09 待演练。
 
 ## 失败重试与资金事实
 
