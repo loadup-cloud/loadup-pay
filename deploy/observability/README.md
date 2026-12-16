@@ -178,6 +178,37 @@ FAILED 任务查证使用 `POST /api/payment/operations/recovery/tasks/failed`�
 
 2026-12-16 本地 OrbStack 多副本指标验证：临时将 Payment 扩为 2 副本并启用 5 秒恢复库存采样，更新 Alloy 抓取 relabel 后 Prometheus 实际存有 2 条带 `cluster="local"` 的 `up`、`initialized` 与新鲜样本序列；按规则表达式查询 `fresh` 返回 2 个实例，`LoadUpPaymentRecoveryTaskFailed` 的聚合表达式按 `kind` 只返回 `collection=4` 与 `delivery=4` 各一条，`LoadUpPaymentRecoveryPodMissing` 为 0 条。此前发现 `alloy.alloy` 未给恢复指标写入 `cluster`，会让跨集群分组和 PodMissing 在真实多集群部署中失去隔离；已为应用 Pod 和 kube-state-metrics 抓取补充固定 `cluster="local"` 并重启 Alloy 复验。随后通过隔离 Alertmanager 与集群内 webhook 接收器完成 2 副本聚合 firing 通知送达验证（collection/delivery 各 1 条，未按副本重复）；未覆盖生产外部通知网络，演练后已恢复默认 Prometheus、删除接收器并恢复 Payment 单副本及默认关闭采样配置。
 
+## 业务积压监控清单
+
+Framework 任务队列按已注册 `TaskHandler.taskType()` 暴露 `loadup_task_type_pending`、`loadup_task_type_failed` 与
+`loadup_task_type_oldest_age`（`task_type` 标签，年龄单位为秒）；LimitCenter 后台采样暴露
+`loadup_limitcenter_reservation_active_count` 与 `loadup_limitcenter_reservation_active_oldest_age`（`state` 标签取
+`reserved`、`executing`）。查询示例：
+
+```promql
+# Acquire 未确认投递与 Payment 结果投递任务
+max by (cluster, namespace, application, task_type) (
+  loadup_task_type_oldest_age{job="loadup-pay",task_type=~"pay\\.payment\\.outcome\\.acquire\\.v1|pay\\.payment\\.outcome\\.limit\\.v1|pay\\.payment\\.outcome\\.risk\\.v1"}
+)
+loadup_task_type_failed{job="loadup-pay",task_type=~"pay\\.payment\\.outcome\\.acquire\\.v1|pay\\.payment\\.outcome\\.limit\\.v1|pay\\.payment\\.outcome\\.risk\\.v1"}
+
+# Realtime 投影积压（Payment 快照与 Acquire/退款投影）
+max by (cluster, namespace, application, task_type) (
+  loadup_task_type_oldest_age{job="loadup-pay",task_type=~"pay\\.payment\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.refund\\.project\\.v1"}
+)
+
+# Acquire 商户通知积压
+loadup_task_type_pending{job="loadup-pay",application="acquire",task_type="pay.acquire.merchant-notification"}
+loadup_task_type_failed{job="loadup-pay",application="acquire",task_type="pay.acquire.merchant-notification"}
+loadup_task_type_oldest_age{job="loadup-pay",application="acquire",task_type="pay.acquire.merchant-notification"}
+
+# LimitCenter 额度占用（RESERVED/EXECUTING）
+loadup_limitcenter_reservation_active_count{job="loadup-pay",application="limitcenter"}
+loadup_limitcenter_reservation_active_oldest_age{job="loadup-pay",application="limitcenter"}
+```
+
+积压告警的触发阈值、持续时长、值班人、复核流程与升级时限须由运维结合业务窗口在验收环境确认后写入独立规则；未确认前只作为诊断指标。不得依据积压指标自动改单、补成功或释放额度。
+
 ## 卸载
 
 ```bash

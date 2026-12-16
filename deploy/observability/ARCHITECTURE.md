@@ -32,7 +32,7 @@ flowchart LR
 
 Grafana 启动时载入 Prometheus、Loki、Tempo 数据源与 `LoadUp Pay Metrics` 看板。看板覆盖实例在线、HTTP QPS、5xx 比例、P95、JVM 堆、CPU、线程和 GC。付款终态及恢复结果应查业务证据和专用指标。
 
-Loki 数据源从应用日志的 `[traceId,spanId]` 正文提取 trace ID 并链接 Tempo。Tempo 使用 `namespace="loadup-pay"` 和正文 trace ID 反查 Loki，trace ID 保留在日志正文。 [Grafana provisioning](values-grafana.yaml) · [Payment 恢复执行指标](../../loadup-pay-payment/ARCHITECTURE.md#恢复执行指标)
+Loki 数据源从应用日志的 `[traceId,spanId]` 正文提取 trace ID 并链接 Tempo。Tempo 使用 `namespace="loadup-pay"` 和正文 trace ID 反查 Loki，trace ID 保留在日志正文。业务积压可通过任务队列按 `task_type` 的 pending/failed/oldest age 指标和 LimitCenter 预占采样指标查询，清单见 [积压监控清单](README.md#业务积压监控清单)。 [Grafana provisioning](values-grafana.yaml) · [Payment 恢复执行指标](../../loadup-pay-payment/ARCHITECTURE.md#恢复执行指标)
 
 ## 保留与部署边界
 
