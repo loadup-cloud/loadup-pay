@@ -182,7 +182,7 @@ FAILED 任务查证使用 `POST /api/payment/operations/recovery/tasks/failed`�
 
 Framework 任务队列按已注册 `TaskHandler.taskType()` 暴露 `loadup_task_type_pending`、`loadup_task_type_failed` 与
 `loadup_task_type_oldest_age`（`task_type` 标签，年龄单位为秒）；LimitCenter 后台采样暴露
-`loadup_limitcenter_reservation_active_count` 与 `loadup_limitcenter_reservation_active_oldest_age`（`state` 标签取
+`loadup_limitcenter_reservation_active_count` 与 `loadup_limitcenter_reservation_active_oldest_age_seconds`（`state` 标签取
 `reserved`、`executing`）。查询示例：
 
 ```promql
@@ -204,7 +204,7 @@ loadup_task_type_oldest_age{job="loadup-pay",application="acquire",task_type="pa
 
 # LimitCenter 额度占用（RESERVED/EXECUTING）
 loadup_limitcenter_reservation_active_count{job="loadup-pay",application="limitcenter"}
-loadup_limitcenter_reservation_active_oldest_age{job="loadup-pay",application="limitcenter"}
+loadup_limitcenter_reservation_active_oldest_age_seconds{job="loadup-pay",application="limitcenter"}
 ```
 
 积压告警的触发阈值、持续时长、值班人、复核流程与升级时限须由运维结合业务窗口在验收环境确认后写入独立规则；未确认前只作为诊断指标。不得依据积压指标自动改单、补成功或释放额度。

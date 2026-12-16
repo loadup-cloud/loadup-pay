@@ -117,7 +117,7 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 ## 观测
 
 `pay.limitcenter.reservation.inventory` 调度任务默认每 30 秒采样一次 `limit_reservation` 中未终态的 `RESERVED` 与 `EXECUTING`
-预占，按 `state` 标签暴露 `loadup.limitcenter.reservation.active.count` 与 `loadup.limitcenter.reservation.active.oldest.age`
+预占，按 `state` 标签暴露 `loadup.limitcenter.reservation.active.count` 与 `loadup.limitcenter.reservation.active.oldest.age`（Prometheus 导出名分别为 `loadup_limitcenter_reservation_active_count` 与 `loadup_limitcenter_reservation_active_oldest_age_seconds`）
 （发起至今秒数）。指标读取内存快照，不在抓取时访问数据库。调度周期可用 `LIMITCENTER_INVENTORY_CRON` 调整。
 
 ## 能力限制与待验收
