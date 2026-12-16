@@ -75,6 +75,8 @@ loadup:
     tasks:
       - name: pay.limitcenter.reservation.expiry
         cron: "${LIMITCENTER_EXPIRY_CRON:0/15 * * * * *}"
+      - name: pay.limitcenter.reservation.inventory
+        cron: "${LIMITCENTER_INVENTORY_CRON:0/30 * * * * *}"
   security:
     service-auth:
       token-uri: ${SERVICE_AUTH_TOKEN_URI:http://oauth2-server:8080/oauth2/token}

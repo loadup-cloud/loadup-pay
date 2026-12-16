@@ -114,6 +114,12 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 
 按原付款受理时间和冻结规则读取原桶。累计退款高水位决定金额恢复差额。策略为 `FULL_PAYMENT_REFUNDED_ONCE` 时，累计达到原付款全额才恢复笔数。旧版本和重复投递不会再次恢复。桶变更、恢复高水位和 `limit_refund_receipt` 同事务提交，依据实际差额返回 `RESTORED` 或 `NO_ACTION`。
 
+## 观测
+
+`pay.limitcenter.reservation.inventory` 调度任务默认每 30 秒采样一次 `limit_reservation` 中未终态的 `RESERVED` 与 `EXECUTING`
+预占，按 `state` 标签暴露 `loadup.limitcenter.reservation.active.count` 与 `loadup.limitcenter.reservation.active.oldest.age`
+（发起至今秒数）。指标读取内存快照，不在抓取时访问数据库。调度周期可用 `LIMITCENTER_INVENTORY_CRON` 调整。
+
 ## 能力限制与待验收
 
 不支持父商户共享桶、规则身份/历法迁移或跨 attempt 安全替换；显式 expire 不释放 EXECUTING。confirm 的 succeededAt 只保留来源元数据，归桶取原 initiatedAt。
