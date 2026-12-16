@@ -64,4 +64,6 @@ sequenceDiagram
 
 创建和轮换 OAuth 凭证使用无缓存响应。结果不确定时先查询详情，再由具备权限的用户发起轮换。部署凭证配置见 [README](README.md)。
 
+2026-12-16 在本地 OrbStack `loadup-pay` 经 Gateway `https://admin.k8s.orb.local`（解析到 Gateway 地址并校验本地 CA）实测：页面与 `/api` 可达；未携带令牌调用 `POST /api/trades/orders` 返回业务码 `UNAUTHENTICATED`；以沙箱管理员登录 `/api/auth/login` 获取 UPMS 令牌后同一请求返回 `SUCCESS` 及 Realtime 交易投影分页数据，验证 Admin 登录令牌、动作权限、Service Auth 与经 Gateway 调用 Realtime 的 BFF 链路。该验证为单节点本地 dev 环境，不代表多节点、连接峰值或生产证书与通知配置已验证。
+
 总体服务所有权、HTTP 客户端约束和验收定义见 [Pay 总体架构](../ARCHITECTURE.md)。
