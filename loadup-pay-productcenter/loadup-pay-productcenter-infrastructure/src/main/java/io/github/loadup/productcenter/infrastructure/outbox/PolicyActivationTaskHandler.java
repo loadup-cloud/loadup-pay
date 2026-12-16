@@ -55,6 +55,6 @@ public class PolicyActivationTaskHandler implements TaskHandler {
         if (dispatch == null || !event.bizId().equals(dispatch.publicationId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        service.deliver(event.id(), dispatch.publicationId());
+        service.deliver(event, dispatch.publicationId());
     }
 }

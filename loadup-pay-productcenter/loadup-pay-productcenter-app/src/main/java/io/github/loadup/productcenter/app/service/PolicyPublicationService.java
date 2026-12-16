@@ -55,8 +55,10 @@ import io.github.loadup.productcenter.domain.model.PolicyPublication;
 import io.github.loadup.productcenter.domain.policy.CommercialPolicyParser;
 import jakarta.validation.Validator;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -64,6 +66,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Implements limit policy publication and activation. */
 @Service
 public class PolicyPublicationService implements LimitPolicyPublicationFacade {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final CommercialPolicyParser policies = new CommercialPolicyParser();
     private final PublicationActorProvider actors;
     private final Validator validator;
@@ -237,31 +240,51 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
     /**
      * Trusted Outbox handler entry point; no user authentication is reconstructed from queued data.
      */
-    public void deliver(String eventId, String publicationId) {
+    public void deliver(TaskExecution event, String publicationId) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
+        if (event == null || !PolicyActivationDispatch.TYPE.equals(event.taskType())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
         var stored = transactions.guarded(
                 () -> publications.findById(publicationId).orElseThrow(() -> new CommonException(NOT_FOUND)));
-        if (!publicationId.equals(stored.id()) || !eventId.equals(stored.outboxEventId())) {
+        if (!publicationId.equals(stored.id())
+                || !Objects.equals(event.id(), stored.outboxEventId())
+                || !Objects.equals(event.bizId(), publicationId)) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         var command = codec.decode(stored);
         if ("ACTIVE".equals(stored.state())) {
             return;
         }
-        var ack = client.activate(command); // Network I/O is outside every local transaction.
+        var ack = client.activate(command, leaseBudget(event)); // Network I/O is outside every local transaction.
         validateAck(stored, ack);
         LocalDateTime activatedAt = BusinessTime.local(ack.activatedAt());
         transactions.writeLocal(() -> {
             var current = publications.lockById(publicationId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             current.requireSameIntent(stored);
-            var active = current.acknowledge(eventId, activatedAt);
+            var active = current.acknowledge(stored.outboxEventId(), activatedAt);
             if (active != current) {
                 publications.update(active, current.rowVersion());
             }
             return active;
         });
+    }
+
+    private Duration leaseBudget(TaskExecution event) {
+        if (event.leaseUntil() == null) {
+            throw new CommonException(INVALID_STATE);
+        }
+        var remainingLease = Duration.between(now(), event.leaseUntil());
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 
     private void validateAck(PolicyPublication stored, LimitPolicyActivationDTO ack) {

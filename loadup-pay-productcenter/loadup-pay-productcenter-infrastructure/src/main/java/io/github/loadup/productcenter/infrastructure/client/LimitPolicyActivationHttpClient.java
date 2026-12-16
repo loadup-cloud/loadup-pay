@@ -20,10 +20,12 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.productcenter.app.port.PolicyActivationClient;
+import java.time.Duration;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -31,18 +33,21 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class LimitPolicyActivationHttpClient implements PolicyActivationClient {
     private final LimitCenterHttpService limitCenterHttp;
+    private final HttpTemplate http;
 
-    public LimitPolicyActivationHttpClient(LimitCenterHttpService limitCenterHttp) {
+    public LimitPolicyActivationHttpClient(LimitCenterHttpService limitCenterHttp, HttpTemplate http) {
         this.limitCenterHttp = limitCenterHttp;
+        this.http = http;
     }
 
     @Override
-    public LimitPolicyActivationDTO activate(LimitPolicyActivateCommand command) {
+    public LimitPolicyActivationDTO activate(LimitPolicyActivateCommand command, Duration budget) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(limitCenterHttp.activate(command));
+            return HttpServiceResponses.requiredData(
+                    http.withDeadline(budget, () -> limitCenterHttp.activate(command)));
         } catch (RuntimeException invalid) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

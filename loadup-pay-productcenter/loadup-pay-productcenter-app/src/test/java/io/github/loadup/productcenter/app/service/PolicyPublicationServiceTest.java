@@ -37,6 +37,7 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
@@ -64,6 +65,7 @@ import io.github.loadup.productcenter.domain.model.ValueOrigin;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -183,8 +185,33 @@ class PolicyPublicationServiceTest {
 
     void queue(String status) {
         when(outbox.find("event"))
-                .thenReturn(Optional.of(
-                        new TaskExecution("event", PolicyActivationDispatch.TYPE, "publication", status, 1, null)));
+                .thenReturn(Optional.of(new TaskExecution(
+                        "event",
+                        PolicyActivationDispatch.TYPE,
+                        "publication",
+                        null,
+                        TaskStatus.valueOf(status),
+                        1,
+                        0,
+                        now.plusSeconds(30),
+                        null)));
+    }
+
+    TaskExecution deliveryEvent(String eventId) {
+        return deliveryEvent(eventId, now.plusSeconds(10));
+    }
+
+    TaskExecution deliveryEvent(String eventId, LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                eventId,
+                PolicyActivationDispatch.TYPE,
+                "publication",
+                null,
+                TaskStatus.RUNNING,
+                1,
+                5,
+                leaseUntil,
+                null);
     }
 
     LimitPolicyActivationDTO ack() {
@@ -208,7 +235,7 @@ class PolicyPublicationServiceTest {
             return "event";
         });
         assertEquals("PUBLISHING", service.publish(command()).state());
-        verify(client, never()).activate(any());
+        verify(client, never()).activate(any(), any());
         assertEquals(1, manager.commits);
     }
 
@@ -232,11 +259,11 @@ class PolicyPublicationServiceTest {
     void theRemoteActivationCallRunsOutsideTheAckTransaction() {
         when(publications.findById("publication")).thenReturn(Optional.of(pending()));
         when(publications.lockById("publication")).thenReturn(Optional.of(pending()));
-        when(client.activate(any())).thenAnswer(call -> {
+        when(client.activate(any(), any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return ack();
         });
-        service.deliver("event", "publication");
+        service.deliver(deliveryEvent("event"), "publication");
         verify(publications)
                 .update(
                         argThat(value -> "ACTIVE".equals(value.state())
@@ -245,11 +272,41 @@ class PolicyPublicationServiceTest {
     }
 
     @Test
+    void activationUsesRemainingTaskLeaseLessLocalCommitReserve() {
+        when(publications.findById("publication")).thenReturn(Optional.of(pending()));
+        when(publications.lockById("publication")).thenReturn(Optional.of(pending()));
+        when(client.activate(any(), any())).thenReturn(ack());
+        service.deliver(deliveryEvent("event"), "publication");
+        verify(client).activate(eq(activation), eq(Duration.ofMillis(9_750)));
+    }
+
+    @Test
+    void insufficientLeaseSkipsActivationAndLetsTaskRetry() {
+        when(publications.findById("publication")).thenReturn(Optional.of(pending()));
+        var failure = assertThrows(
+                CommonException.class,
+                () -> service.deliver(deliveryEvent("event", now.plusNanos(250_000_000L)), "publication"));
+        assertEquals(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        verify(client, never()).activate(any(), any());
+        verify(publications, never()).lockById(anyString());
+    }
+
+    @Test
+    void missingLeaseCannotAuthorizeActivation() {
+        when(publications.findById("publication")).thenReturn(Optional.of(pending()));
+        var failure =
+                assertThrows(CommonException.class, () -> service.deliver(deliveryEvent("event", null), "publication"));
+        assertEquals(ProductResultCodeEnum.INVALID_STATE, failure.getResultCode());
+        verify(client, never()).activate(any(), any());
+        verify(publications, never()).lockById(anyString());
+    }
+
+    @Test
     void wrongHashAckDoesNotActivateTheLocalContractReceipt() {
         when(publications.findById("publication")).thenReturn(Optional.of(pending()));
-        when(client.activate(any()))
+        when(client.activate(any(), any()))
                 .thenReturn(new LimitPolicyActivationDTO("policy", 1, "f".repeat(64), ack().activatedAt()));
-        assertThrows(CommonException.class, () -> service.deliver("event", "publication"));
+        assertThrows(CommonException.class, () -> service.deliver(deliveryEvent("event"), "publication"));
         verify(publications, never()).lockById(anyString());
     }
 
@@ -257,29 +314,29 @@ class PolicyPublicationServiceTest {
     void remoteSuccessBeforeALocalFailureIsSafeToRetryWithTheSamePolicy() {
         when(publications.findById("publication")).thenReturn(Optional.of(pending()));
         when(publications.lockById("publication")).thenReturn(Optional.of(pending()));
-        when(client.activate(any())).thenReturn(ack());
+        when(client.activate(any(), any())).thenReturn(ack());
         doThrow(new CommonException(ProductResultCodeEnum.POLICY_PUBLICATION_CONFLICT))
                 .doNothing()
                 .when(publications)
                 .update(any(), eq(1L));
-        assertThrows(CommonException.class, () -> service.deliver("event", "publication"));
-        service.deliver("event", "publication");
-        verify(client, times(2)).activate(activation);
+        assertThrows(CommonException.class, () -> service.deliver(deliveryEvent("event"), "publication"));
+        service.deliver(deliveryEvent("event"), "publication");
+        verify(client, times(2)).activate(eq(activation), eq(Duration.ofMillis(9_750)));
     }
 
     @Test
     void anAlreadyActiveReceiptCompletesDuplicateDeliveryWithoutAnotherNetworkCall() {
         when(publications.findById("publication"))
                 .thenReturn(Optional.of(pending().acknowledge("event", now)));
-        service.deliver("event", "publication");
-        verify(client, never()).activate(any());
+        service.deliver(deliveryEvent("event"), "publication");
+        verify(client, never()).activate(any(), any());
     }
 
     @Test
     void aCrossWiredTaskExecutionCannotActivateThePublication() {
         when(publications.findById("publication")).thenReturn(Optional.of(pending()));
-        assertThrows(CommonException.class, () -> service.deliver("other-event", "publication"));
-        verify(client, never()).activate(any());
+        assertThrows(CommonException.class, () -> service.deliver(deliveryEvent("other-event"), "publication"));
+        verify(client, never()).activate(any(), any());
     }
 
     @Test

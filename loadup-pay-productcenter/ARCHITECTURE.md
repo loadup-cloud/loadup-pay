@@ -56,7 +56,7 @@ ruleScope只绑定协议v1和payee（UTF-8长度分帧SHA-256），不含policyI
 
 本地READ_COMMITTED事务中一起保存INIT意图、框架Task事件并更新为PUBLISHING；Task只带publicationId，不带令牌或完整商业载荷。原命令重试校验源contract/revision/hash/merchant/scope，返回原发布和event，不重发新意图；合约锁等待后重查，数据库唯一键作为最终约束。唯一键/瞬时冲突整事务回滚后最多重试3次。初始占位INIT不会单独提交。
 
-框架Task提交后领取，处理器验证type/schemaVersion/businessId及本地event绑定，读取并重新校验冻结的激活命令/规范化hash。限额HTTP调用在本地事务之外，使用独立服务身份；不是转发发布请求的操作者JWT。只接受成功响应信封，且ACK的policyId/version/hash与原意图完全相同、激活时间有效，随后短事务CAS写ACTIVE。远端成功后、本地ACK提交前崩溃，可重投相同版本/hash获得原激活时刻；并发重复ACK幂等。ACK不更改本地合约经营状态，暂停/到期仍禁止新单。
+框架Task提交后领取，处理器验证type/schemaVersion/businessId及本地event绑定，读取并重新校验冻结的激活命令/规范化hash。限额HTTP调用在本地事务之外，使用独立服务身份；不是转发发布请求的操作者JWT。激活调用预算取当前任务剩余租约扣除 250ms 本地提交预留，缺失租约拒绝，剩余租约不足时不发起 HTTP 并以依赖不可用失败供任务退避重投；预算经 `HttpTemplate.withDeadline` 传递到具名 `limitcenter` 客户端，超时取消在途请求且不自动重试。只接受成功响应信封，且ACK的policyId/version/hash与原意图完全相同、激活时间有效，随后短事务CAS写ACTIVE。远端成功后、本地ACK提交前崩溃，可重投相同版本/hash获得原激活时刻；并发重复ACK幂等。ACK不更改本地合约经营状态，暂停/到期仍禁止新单。
 
 本地state与deliveryStatus独立：state=PUBLISHING表示尚无可信ACK，即使Task已FAILED也不放行。detail返回队列状态及本轮次数，不暴露载荷/令牌。Task默认最多8次、5秒起指数退避、2分钟租约；失败后只有replay权限可带审核理由重放FAILED事件，沿用原ID/载荷并由框架记录操作者和原因。不会在详情查询中自动重试或伪造ACK。ACTIVE且投递完成前崩溃的重放跳过HTTP，直接让框架完成事件。
 

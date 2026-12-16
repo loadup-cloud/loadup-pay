@@ -124,7 +124,7 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 
 除表中九条边外，Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 15 个显式客户端，同步链裕量比较仍仅针对表内 acquire → productcenter → merchantcenter。
 
-本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。运行时环境变量覆盖、端到端 P99 deadline 以及跨进程或真实网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，以及 Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递：预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投，其他后台任务类别尚未覆盖。
+本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。运行时环境变量覆盖、端到端 P99 deadline 以及跨进程或真实网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递，以及 ProductCenter → LimitCenter 策略激活 outbox：预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投，其他后台任务类别尚未覆盖。
 
 `PaymentAcceptanceHttpClientTest` 使用本地回环 `HttpServer`、真实 `HttpTemplate` 和具名 `payment` 客户端验证本地传输边界：服务端完整读取 accept POST 后无响应断开时仅发送一次并映射依赖不可用，单连接池饱和时第二个调用按 acquire-timeout 失败且连接归还后可查询 detail，HTTP 200 已知业务拒绝只恢复本地白名单错误且不泄露远端信息。该验证仅覆盖单进程本地回环、合成数据与静态配置边界，不代表跨进程故障恢复、真实网络抖动、JWT/JWKS/TLS 集成或端到端 P99 deadline 已验证。
 

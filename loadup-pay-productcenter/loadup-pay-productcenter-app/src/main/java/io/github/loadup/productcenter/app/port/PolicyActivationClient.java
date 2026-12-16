@@ -17,8 +17,9 @@ package io.github.loadup.productcenter.app.port;
 
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
+import java.time.Duration;
 
 /** Outbound client that activates published limit policies. */
 public interface PolicyActivationClient {
-    LimitPolicyActivationDTO activate(LimitPolicyActivateCommand command);
+    LimitPolicyActivationDTO activate(LimitPolicyActivateCommand command, Duration budget);
 }

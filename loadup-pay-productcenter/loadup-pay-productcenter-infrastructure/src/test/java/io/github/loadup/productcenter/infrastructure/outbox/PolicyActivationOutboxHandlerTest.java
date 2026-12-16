@@ -48,8 +48,9 @@ class PolicyActivationOutboxHandlerTest {
 
     @Test
     void aMatchingFrameworkTenantAndEnvelopeDispatchTheStoredIntent() {
-        handler.handle(event("publication"));
-        verify(service).deliver("event", "publication");
+        var event = event("publication");
+        handler.handle(event);
+        verify(service).deliver(event, "publication");
     }
 
     @Test
