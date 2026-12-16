@@ -65,6 +65,13 @@ discovery.relabel "app_pods" {
     source_labels = ["__meta_kubernetes_pod_label_app"]
     target_label  = "application"
   }
+  // Local stack has a single cluster. Recovery alert rules match on cluster as
+  // well as namespace, so it must exist on stored samples, not only as an
+  // external label. Multi-cluster deployments must override this value.
+  rule {
+    target_label  = "cluster"
+    replacement   = "local"
+  }
 }
 
 prometheus.scrape "app_pods" {
@@ -145,8 +152,17 @@ prometheus.relabel "cadvisor_scope" {
 
 // kube-state-metrics is already limited to loadup-pay and kube-system through
 // its --namespaces flag; scrape its service directly.
+discovery.relabel "kube_state_metrics" {
+  targets = [{"__address__" = "kube-state-metrics.observability.svc.cluster.local:8080"}]
+
+  rule {
+    target_label = "cluster"
+    replacement  = "local"
+  }
+}
+
 prometheus.scrape "kube_state_metrics" {
-  targets         = [{"__address__" = "kube-state-metrics.observability.svc.cluster.local:8080"}]
+  targets         = discovery.relabel.kube_state_metrics.output
   forward_to      = [prometheus.remote_write.prometheus.receiver]
   job_name        = "kube-state-metrics"
   metrics_path    = "/metrics"

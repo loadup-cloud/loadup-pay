@@ -126,7 +126,7 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy:/rules:ro" -w /rules \
 
 `LoadUpPaymentRecoveryTaskFailed` 在同样 `fresh` 前提下，按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合各实例 `loadup_payment_recovery_inventory_failed_count` 的最大值；任一固定类别（`collection`、`refund`、`delivery`）大于 0 持续 `for: 1m` 触发 warning。`failed_count` 与 `failed_oldest_age_seconds` 由后台库存采样按只读快照统计原生 `FAILED` 任务的 `COUNT` 与 `MIN(updated_at)`；`FAILED` 仅表示任务技术重试耗尽，不代表资金失败或未收款，不得据此改单、补成功或释放额度。告警查证使用 `POST /api/payment/operations/recovery/tasks/failed` 与 `/detail`，恢复下游后通过 `/retry` 审计重试原任务。无新鲜样本时不参与业务告警，仍由采样健康与输入缺失告警覆盖。
 
-分组假设同一 `cluster`、`namespace`、`job`、`application` 只对应一个部署组。规则中的 `job="loadup-pay"` 与 `application="payment"` 已硬编码，不能靠改名隔离；若同一命名空间并存两个使用相同 `job`、`application` 标签的独立部署，业务告警会合并，此时须改用不同命名空间，或为各部署维护独立的规则实例（独立规则文件与评估）来隔离。`cluster`、`namespace` 等参与聚合和匹配的标签必须实际写入样本：external labels 只在对外通信（remote write、federation、Alertmanager）时附加，不进入本地存储，也不参与本地查询和规则评估，因此需在 Alloy 抓取 relabel 中把 `cluster`、`namespace` 附加到 `up` 和全部恢复指标，否则会破坏组内匹配与跨组隔离。滚动期间新旧配置副本可短暂并存，阈值仍按各自实例判定。
+分组假设同一 `cluster`、`namespace`、`job`、`application` 只对应一个部署组。规则中的 `job="loadup-pay"` 与 `application="payment"` 已硬编码，不能靠改名隔离；若同一命名空间并存两个使用相同 `job`、`application` 标签的独立部署，业务告警会合并，此时须改用不同命名空间，或为各部署维护独立的规则实例（独立规则文件与评估）来隔离。`cluster`、`namespace` 等参与聚合和匹配的标签必须实际写入样本：external labels 只在对外通信（remote write、federation、Alertmanager）时附加，不进入本地存储，也不参与本地查询和规则评估，因此需在 Alloy 抓取 relabel 中把 `cluster`、`namespace` 附加到 `up` 和全部恢复指标，否则会破坏组内匹配与跨组隔离。本地 `alloy.alloy` 已在应用 Pod 与 kube-state-metrics 抓取 relabel 固定写入 `cluster="local"`；多集群部署须替换为实际集群标识。滚动期间新旧配置副本可短暂并存，阈值仍按各自实例判定。
 
 组告警不携带 `instance`，用以下查询定位副本：
 
@@ -174,6 +174,8 @@ FAILED 任务查证使用 `POST /api/payment/operations/recovery/tasks/failed`�
 - UNKNOWN 超时：用支付模拟器关闭未付款交易使付款进入 `UNKNOWN`，Payment 临时阈值设为 30s/45s/600s；`LoadUpPaymentUnknownNeedsReview` pending 后 firing，接收器于 `2026-12-16T05:27:18Z` 收到通知（`startsAt` `05:27:08.072Z`）。随后模拟渠道标记已付并经恢复查询完成付款（`SUCCEEDED`），`endsAt` `05:28:38.072Z`，接收器于 `05:32:18Z` 收到 resolved；resolved 延迟来自 Alertmanager 默认 `group_interval`。
 - 采样中断：保留 `PAYMENT_RECOVERY_INVENTORY_ENABLED=true` 并将扫描调度暂停，使 `initialized=0`；`LoadUpPaymentRecoveryInventoryUnavailable` 于 `05:38:18Z` 送达 firing（`startsAt` `05:38:08.072Z`）。恢复调度后采样新鲜并初始化完成，`endsAt` `05:39:38.072Z`，接收器于 `05:43:18Z` 收到 resolved。中断前后业务快照一致（订单状态、版本、尝试、动作与回执计数均未变化）。
 - 同一演练中既有 `FAILED` 恢复任务也实际送达了 `LoadUpPaymentRecoveryTaskFailed` 通知；未在真实资金渠道、外部通知网络或生产 Alertmanager 上验证，多副本聚合与真实验收环境仍待复核。
+
+2026-12-16 本地 OrbStack 多副本指标验证：临时将 Payment 扩为 2 副本并启用 5 秒恢复库存采样，更新 Alloy 抓取 relabel 后 Prometheus 实际存有 2 条带 `cluster="local"` 的 `up`、`initialized` 与新鲜样本序列；按规则表达式查询 `fresh` 返回 2 个实例，`LoadUpPaymentRecoveryTaskFailed` 的聚合表达式按 `kind` 只返回 `collection=4` 与 `delivery=4` 各一条，`LoadUpPaymentRecoveryPodMissing` 为 0 条。此前发现 `alloy.alloy` 未给恢复指标写入 `cluster`，会让跨集群分组和 PodMissing 在真实多集群部署中失去隔离；已为应用 Pod 和 kube-state-metrics 抓取补充固定 `cluster="local"` 并重启 Alloy 复验。该验证未加载 Alertmanager 发送多副本通知，未覆盖生产外部通知网络；演练后已恢复 Payment 单副本及默认关闭采样配置。
 
 ## 卸载
 

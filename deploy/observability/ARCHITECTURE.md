@@ -20,9 +20,9 @@ flowchart LR
 
 | 信号 | 配置与路径 |
 | --- | --- |
-| 应用指标 | Alloy 在 `loadup-pay` 发现处于 Running 且带 `prometheus.io/scrape=true` 的 Pod，筛选 `http` 容器端口，读取抓取端口和路径注解。当前模板使用 `8080/actuator/prometheus`，抓取任务名为 `loadup-pay`。 |
+| 应用指标 | Alloy 在 `loadup-pay` 发现处于 Running 且带 `prometheus.io/scrape=true` 的 Pod，筛选 `http` 容器端口，读取抓取端口和路径注解。当前模板使用 `8080/actuator/prometheus`，抓取任务名为 `loadup-pay`。抓取 relabel 写入 `namespace`、`cluster="local"` 与 `application`，满足恢复告警按组匹配和去重；多集群部署须替换为实际集群标识。 |
 | 节点指标 | Alloy 从 Kubernetes 节点发现地址并抓取 kubelet `/metrics` 和 `/metrics/cadvisor`。cAdvisor 只保留 `loadup-pay`、`kube-system` 及无 namespace 的序列。节点级 `up` 与容器指标分别检查。 |
-| 对象状态与服务自身指标 | kube-state-metrics 只监听这两个业务及系统命名空间。Alloy 抓取 kube-state-metrics 和 Prometheus 自身的 Service，统一远端写入 Prometheus。Prometheus 的 chart 默认抓取任务均关闭。 |
+| 对象状态与服务自身指标 | kube-state-metrics 只监听这两个业务及系统命名空间。Alloy 抓取 kube-state-metrics 和 Prometheus 自身的 Service，统一远端写入 Prometheus，其中 kube-state-metrics 写入 `cluster="local"` 供单 Pod 失联告警与抓取目标同组匹配。Prometheus 的 chart 默认抓取任务均关闭。 |
 | 日志 | Alloy 读取 `/var/log/pods` 下的 CRI 日志，保留 `loadup-pay` 和 `kube-system`，从路径提取 namespace、Pod、容器标签，推送至 Loki。 |
 | 链路 | Alloy 在 4317（gRPC）、4318（HTTP）接收 OTLP traces，经过批处理后通过 gRPC 写入 Tempo。Pay 应用的 OTLP 指标导出关闭。 |
 
