@@ -31,6 +31,7 @@ EXTRA_CLIENTS = (
     ("payment", "wechat-bill-download-backup"),
 )
 CLIENTS = EDGES + EXTRA_CLIENTS
+HTTP_METRICS = ("loadup.http.calls", "loadup.http.pool.acquire")
 DURATION_FIELDS = ("acquire-timeout", "connect-timeout", "read-timeout")
 DURATION = re.compile(r"([1-9][0-9]*)(ms|s)")
 MAX_TIMEOUT_MS = 86_400_000
@@ -78,6 +79,67 @@ def load(root):
                 raise BudgetError(f"{app}.loadup.http.clients.{provider}: duplicate client configuration")
             loaded[app][provider] = settings
     return loaded
+
+
+def read_metrics(path, app):
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        raise BudgetError(f"{app}.management.metrics.distribution: cannot be read") from None
+    return distribution(document, app)
+
+
+def distribution(document, app):
+    node = document
+    for key in ("management", "metrics", "distribution"):
+        if not isinstance(node, dict) or key not in node:
+            raise BudgetError(f"{app}.management.metrics.distribution: not configured")
+        node = node[key]
+    if not isinstance(node, dict):
+        raise BudgetError(f"{app}.management.metrics.distribution: not configured")
+    return node
+
+
+def load_metrics(root):
+    return {app: read_metrics(config_path(root, app), app) for app in APPS}
+
+
+def buckets(value, app, metric):
+    where = f"{app}.management.metrics.distribution.slo.{metric}"
+    tokens = [token.strip() for token in value.split(",")] if isinstance(value, str) else []
+    if not tokens or any(not token for token in tokens):
+        raise BudgetError(f"{where}: expected comma-separated positive durations")
+    previous = 0
+    for token in tokens:
+        match = DURATION.fullmatch(token)
+        if match is None:
+            raise BudgetError(f"{where}: expected positive durations ending in ms or s")
+        number, unit = match.groups()
+        milliseconds = int(number) * (1000 if unit == "s" else 1)
+        if milliseconds > MAX_TIMEOUT_MS:
+            raise BudgetError(f"{where}: expected durations at most {MAX_TIMEOUT_MS}ms")
+        if milliseconds <= previous:
+            raise BudgetError(f"{where}: durations must be strictly increasing")
+        previous = milliseconds
+
+
+def validate_metrics(loaded):
+    for app in APPS:
+        settings = loaded.get(app)
+        if not isinstance(settings, dict):
+            raise BudgetError(f"{app}.management.metrics.distribution: not configured")
+        histogram = settings.get("percentiles-histogram")
+        if not isinstance(histogram, dict):
+            raise BudgetError(f"{app}.management.metrics.distribution.percentiles-histogram: not configured")
+        slo = settings.get("slo")
+        if not isinstance(slo, dict):
+            raise BudgetError(f"{app}.management.metrics.distribution.slo: not configured")
+        for metric in HTTP_METRICS:
+            if histogram.get(metric) is not True:
+                raise BudgetError(
+                    f"{app}.management.metrics.distribution.percentiles-histogram.{metric}: must be true"
+                )
+            buckets(slo.get(metric), app, metric)
 
 
 def client(loaded, consumer, provider):
@@ -137,6 +199,7 @@ def main(root=None):
     root = Path(root or Path(__file__).resolve().parent.parent).resolve()
     try:
         margin = validate(load(root))
+        validate_metrics(load_metrics(root))
     except BudgetError as error:
         print(f"HTTP budget check failed: {error}", file=sys.stderr)
         return 1

@@ -13,10 +13,19 @@ ROOT = Path(__file__).resolve().parent.parent
 class HttpBudgetTest(unittest.TestCase):
     def setUp(self):
         self.loaded = http_budget.load(ROOT)
+        self.metrics = http_budget.load_metrics(ROOT)
 
     def reject(self, *fragments):
         with self.assertRaises(http_budget.BudgetError) as caught:
             http_budget.validate(self.loaded)
+        message = str(caught.exception)
+        for fragment in fragments:
+            self.assertIn(fragment, message)
+        return message
+
+    def reject_metrics(self, *fragments):
+        with self.assertRaises(http_budget.BudgetError) as caught:
+            http_budget.validate_metrics(self.metrics)
         message = str(caught.exception)
         for fragment in fragments:
             self.assertIn(fragment, message)
@@ -31,6 +40,31 @@ class HttpBudgetTest(unittest.TestCase):
 
     def test_repository_configuration_leaves_positive_margin(self):
         self.assertGreater(http_budget.validate(self.loaded), 0)
+        http_budget.validate_metrics(self.metrics)
+
+    def test_http_histograms_require_both_metrics(self):
+        del self.metrics["payment"]["percentiles-histogram"]["loadup.http.pool.acquire"]
+        self.reject_metrics(
+            "payment.management.metrics.distribution.percentiles-histogram.loadup.http.pool.acquire"
+        )
+
+    def test_http_histogram_flag_must_be_boolean_true(self):
+        self.metrics["acquire"]["percentiles-histogram"]["loadup.http.calls"] = "true"
+        self.reject_metrics("acquire.management.metrics.distribution.percentiles-histogram.loadup.http.calls")
+
+    def test_http_buckets_must_increase_and_not_leak_value(self):
+        self.metrics["productcenter"]["slo"]["loadup.http.calls"] = "100ms,50ms"
+        message = self.reject_metrics(
+            "productcenter.management.metrics.distribution.slo.loadup.http.calls"
+        )
+        self.assertNotIn("100ms,50ms", message)
+
+    def test_http_bucket_tokens_must_parse_without_leaking_value(self):
+        self.metrics["acquire"]["slo"]["loadup.http.pool.acquire"] = "1ms,bad-secret"
+        message = self.reject_metrics(
+            "acquire.management.metrics.distribution.slo.loadup.http.pool.acquire"
+        )
+        self.assertNotIn("bad-secret", message)
 
     def test_missing_client_is_rejected(self):
         del self.loaded["acquire"]["realtime"]
