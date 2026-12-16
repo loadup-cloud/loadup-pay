@@ -34,6 +34,7 @@ import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
@@ -86,6 +87,7 @@ class PaymentEvidenceHttpClientTest {
     void readsAuthoritativeFactsOverLoopbackHttpWithServiceTokenAndTypedQuery() throws Exception {
         var expected = facts("payment-1", "operation-1");
         var authorization = new AtomicReference<String>();
+        var deployment = new AtomicReference<String>();
         var method = new AtomicReference<String>();
         var body = new AtomicReference<JsonNode>();
         var requests = new AtomicInteger();
@@ -94,6 +96,7 @@ class PaymentEvidenceHttpClientTest {
             try (exchange) {
                 requests.incrementAndGet();
                 authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                deployment.set(exchange.getRequestHeaders().getFirst("X-Tenant-Code"));
                 method.set(exchange.getRequestMethod());
                 body.set(mapper.readTree(exchange.getRequestBody()));
                 respondJson(exchange, response);
@@ -104,6 +107,7 @@ class PaymentEvidenceHttpClientTest {
             assertEquals(expected, actual);
             assertEquals(1, requests.get());
             assertEquals("Bearer synthetic-service-token", authorization.get());
+            assertEquals("local", deployment.get());
             assertEquals("POST", method.get());
             assertEquals(mapper.readTree(mapper.writeValueAsBytes(new IdQuery("payment-1"))), body.get());
         }
@@ -204,7 +208,9 @@ class PaymentEvidenceHttpClientTest {
                     mapper,
                     null,
                     null,
-                    meterRegistry);
+                    meterRegistry,
+                    "limitcenter",
+                    new DeploymentIdentity("local"));
             ServiceAccessTokens tokens = (service, audience) -> {
                 assertEquals("limitcenter", service);
                 assertEquals("payment", audience);
