@@ -169,7 +169,11 @@ FAILED 任务查证使用 `POST /api/payment/operations/recovery/tasks/failed`�
 
 禁止按告警改金融状态：等级年龄、计数和名义金额都是观测值。不得依据告警自动改单、补成功、释放额度，或推断支付、退款失败；必须保留全部金融证据与已占用容量。
 
-上述规则仅在本地 Prometheus 规则与 promtool 用例层面验证，本地栈未加载规则与 Alertmanager；2026-12-16 F09 本地演练观察到 Payment actuator 及 Prometheus 抓取的 `failed_count`/`failed_oldest_age_seconds` 序列并经 promtool 校验，未在真实网络、真实 Alertmanager 或真实资金渠道上做过通知送达演练。
+默认本地栈不加载上述规则与 Alertmanager；2026-12-16 A01 在本地 OrbStack 通过隔离 Helm overlay 临时加载规则、Alertmanager 与集群内测试接收器完成通知送达演练，演练后已恢复默认栈并删除接收器和临时环境变量：
+
+- UNKNOWN 超时：用支付模拟器关闭未付款交易使付款进入 `UNKNOWN`，Payment 临时阈值设为 30s/45s/600s；`LoadUpPaymentUnknownNeedsReview` pending 后 firing，接收器于 `2026-12-16T05:27:18Z` 收到通知（`startsAt` `05:27:08.072Z`）。随后模拟渠道标记已付并经恢复查询完成付款（`SUCCEEDED`），`endsAt` `05:28:38.072Z`，接收器于 `05:32:18Z` 收到 resolved；resolved 延迟来自 Alertmanager 默认 `group_interval`。
+- 采样中断：保留 `PAYMENT_RECOVERY_INVENTORY_ENABLED=true` 并将扫描调度暂停，使 `initialized=0`；`LoadUpPaymentRecoveryInventoryUnavailable` 于 `05:38:18Z` 送达 firing（`startsAt` `05:38:08.072Z`）。恢复调度后采样新鲜并初始化完成，`endsAt` `05:39:38.072Z`，接收器于 `05:43:18Z` 收到 resolved。中断前后业务快照一致（订单状态、版本、尝试、动作与回执计数均未变化）。
+- 同一演练中既有 `FAILED` 恢复任务也实际送达了 `LoadUpPaymentRecoveryTaskFailed` 通知；未在真实资金渠道、外部通知网络或生产 Alertmanager 上验证，多副本聚合与真实验收环境仍待复核。
 
 ## 卸载
 
