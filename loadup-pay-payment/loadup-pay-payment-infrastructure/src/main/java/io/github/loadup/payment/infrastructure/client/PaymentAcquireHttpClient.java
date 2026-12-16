@@ -23,9 +23,11 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
+import java.time.Duration;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -34,22 +36,24 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class PaymentAcquireHttpClient implements PaymentAcquireClient {
     private final AcquireHttpService acquireHttp;
+    private final HttpTemplate http;
 
-    public PaymentAcquireHttpClient(AcquireHttpService acquireHttp) {
+    public PaymentAcquireHttpClient(AcquireHttpService acquireHttp, HttpTemplate http) {
         this.acquireHttp = acquireHttp;
+        this.http = http;
     }
 
     @Override
-    public PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event) {
-        return exchange(() -> acquireHttp.paymentOutcome(event));
+    public PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event, Duration budget) {
+        return exchange(budget, () -> acquireHttp.paymentOutcome(event));
     }
 
-    private <R> R exchange(Supplier<SuccessResponse<R>> call) {
+    private <R> R exchange(Duration budget, Supplier<SuccessResponse<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.get());
+            return HttpServiceResponses.requiredData(http.withDeadline(budget, call));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

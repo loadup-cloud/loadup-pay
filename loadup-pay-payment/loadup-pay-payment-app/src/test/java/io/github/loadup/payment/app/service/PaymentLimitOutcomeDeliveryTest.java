@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -33,7 +34,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskSubmission;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
@@ -44,6 +45,9 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,14 +61,28 @@ class PaymentLimitOutcomeDeliveryTest {
     final PaymentOutcomeDeliverySupport support = mock(PaymentOutcomeDeliverySupport.class);
     final PaymentLimitSettlement limits = mock(PaymentLimitSettlement.class);
     final PaymentAcceptanceCodec intents = mock(PaymentAcceptanceCodec.class);
+    final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), BusinessTime.zone());
+    final LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
     final PaymentLimitOutcomeDelivery delivery = new PaymentLimitOutcomeDelivery(
-            support, limits, intents, context.getBean(PaymentOutcomeDeliveryConverter.class));
-    final TaskExecution event = new TaskExecution(
-            "queue-event",
-            new TaskSubmission(PaymentDeliveryRoutes.LIMIT, "payment", "{}", LocalDateTime.now()),
-            AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(),
-            null);
+            support, limits, intents, context.getBean(PaymentOutcomeDeliveryConverter.class), clock);
+    final TaskExecution event = eventWithLease(now.plusSeconds(10));
     PaymentDeliverySnapshot snapshot;
+
+    TaskExecution eventWithLease(LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                "queue-event",
+                PaymentDeliveryRoutes.LIMIT,
+                "payment",
+                now,
+                TaskStatus.RUNNING,
+                1,
+                1,
+                leaseUntil,
+                null,
+                "{}",
+                AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(),
+                null);
+    }
 
     LimitReservationDTO reservation(LimitReservationState state) {
         var policy = AttemptFixtures.command().admittedTerms().terms().limits();
@@ -81,14 +99,14 @@ class PaymentLimitOutcomeDeliveryTest {
 
     void source(boolean succeeded) {
         snapshot = OutcomeDeliveryFixtures.snapshot(succeeded, true, PaymentDeliveryRoutes.LIMIT);
-        when(support.load(event, PaymentDeliveryRoutes.LIMIT)).thenReturn(snapshot);
+        when(support.load(any(TaskExecution.class), any())).thenReturn(snapshot);
     }
 
     @BeforeEach
     void setup() {
         source(true);
         when(intents.decode(any())).thenReturn(AttemptFixtures.command());
-        when(limits.confirm(any())).thenAnswer(call -> {
+        when(limits.confirm(any(), any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return reservation(LimitReservationState.CONFIRMED);
         });
@@ -103,15 +121,18 @@ class PaymentLimitOutcomeDeliveryTest {
     void confirmedQuotaUsesOriginalSuccessTimeEvidenceVersionAndAmount() {
         delivery.deliver(event);
         verify(limits)
-                .confirm(argThat(c -> c.operationId().equals("operation")
-                        && c.paymentId().equals("payment")
-                        && c.businessEventId().equals("evidence")
-                        && c.successEvidenceId().equals("evidence")
-                        && c.paymentVersion() == snapshot.payment().payment().version()
-                        && c.amountMinor() == 4000
-                        && c.currency().equals("CNY")
-                        && c.succeededAt().equals(BusinessTime.external(AttemptFixtures.NOW))));
-        verify(limits, never()).release(any());
+                .confirm(
+                        argThat(c -> c.operationId().equals("operation")
+                                && c.paymentId().equals("payment")
+                                && c.businessEventId().equals("evidence")
+                                && c.successEvidenceId().equals("evidence")
+                                && c.paymentVersion()
+                                        == snapshot.payment().payment().version()
+                                && c.amountMinor() == 4000
+                                && c.currency().equals("CNY")
+                                && c.succeededAt().equals(BusinessTime.external(AttemptFixtures.NOW))),
+                        any(Duration.class));
+        verify(limits, never()).release(any(), any());
     }
 
     @Test
@@ -120,13 +141,13 @@ class PaymentLimitOutcomeDeliveryTest {
         delivery.deliver(event);
         var expected = context.getBean(PaymentOutcomeDeliveryConverter.class)
                 .toConfirm(snapshot.payment(), "evidence", AttemptFixtures.NOW, null);
-        verify(limits, times(2)).confirm(expected);
+        verify(limits, times(2)).confirm(expected, Duration.ofMillis(9_750));
     }
 
     @Test
     void releaseBeforeReserveAcceptsNullableReservationAndRequiresFencedEvidence() {
         source(false);
-        when(limits.release(any())).thenAnswer(call -> {
+        when(limits.release(any(), any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return new LimitReleaseDTO(
                     "operation",
@@ -138,16 +159,18 @@ class PaymentLimitOutcomeDeliveryTest {
         });
         delivery.deliver(event);
         verify(limits)
-                .release(argThat(c -> c.reasonCode().equals("PAYMENT_FAILED")
-                        && c.businessEventId().equals("evidence")
-                        && c.noCollectionEvidenceId().equals("evidence")));
-        verify(limits, never()).confirm(any());
+                .release(
+                        argThat(c -> c.reasonCode().equals("PAYMENT_FAILED")
+                                && c.businessEventId().equals("evidence")
+                                && c.noCollectionEvidenceId().equals("evidence")),
+                        any(Duration.class));
+        verify(limits, never()).confirm(any(), any());
     }
 
     @Test
     void previouslyExpiredReservationIsAValidNoCollectionReleaseReceipt() {
         source(false);
-        when(limits.release(any()))
+        when(limits.release(any(), any()))
                 .thenReturn(new LimitReleaseDTO(
                         "operation",
                         "payment",
@@ -160,12 +183,12 @@ class PaymentLimitOutcomeDeliveryTest {
 
     @Test
     void confirmAckCannotClaimAnotherOperationOrWrongState() {
-        when(limits.confirm(any())).thenReturn(reservation(LimitReservationState.RELEASED));
+        when(limits.confirm(any(), any())).thenReturn(reservation(LimitReservationState.RELEASED));
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> delivery.deliver(event))
                         .getResultCode());
-        when(limits.confirm(any()))
+        when(limits.confirm(any(), any()))
                 .thenReturn(new LimitReservationDTO(
                         "reservation",
                         "other-operation",
@@ -181,7 +204,7 @@ class PaymentLimitOutcomeDeliveryTest {
     @Test
     void releaseAckMustBindTheExactPositivePaymentVersionAndProof() {
         source(false);
-        when(limits.release(any()))
+        when(limits.release(any(), any()))
                 .thenReturn(new LimitReleaseDTO(
                         "operation",
                         "payment",
@@ -196,8 +219,23 @@ class PaymentLimitOutcomeDeliveryTest {
     }
 
     @Test
+    void capsBudgetToRemainingLeaseMinusCommitReserve() {
+        delivery.deliver(eventWithLease(now.plus(Duration.ofMillis(600))));
+        verify(limits).confirm(any(), eq(Duration.ofMillis(350)));
+    }
+
+    @Test
+    void doesNotSendWhenLeaseCannotCoverCommitReserve() {
+        var failed = assertThrows(
+                CommonException.class, () -> delivery.deliver(eventWithLease(now.plus(Duration.ofMillis(250)))));
+        assertSame(DEPENDENCY_UNAVAILABLE, failed.getResultCode());
+        verify(limits, never()).confirm(any(), any());
+        verify(limits, never()).release(any(), any());
+    }
+
+    @Test
     void receiverFailurePropagatesSoDispatcherCanRetryWithoutPretendingDeliverySucceeded() {
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(limits).confirm(any());
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(limits).confirm(any(), any());
         assertThrows(CommonException.class, () -> delivery.deliver(event));
     }
 
@@ -221,7 +259,7 @@ class PaymentLimitOutcomeDeliveryTest {
                 legacy.data().withFinancialEvidence(proof));
         snapshot =
                 new PaymentDeliverySnapshot(complete, snapshot.payment(), snapshot.attempt(), snapshot.succeededAt());
-        when(support.load(event, PaymentDeliveryRoutes.LIMIT)).thenReturn(snapshot);
+        when(support.load(any(TaskExecution.class), any())).thenReturn(snapshot);
     }
 
     @Test
@@ -229,10 +267,10 @@ class PaymentLimitOutcomeDeliveryTest {
         completeSource(true);
         var positive = snapshot.envelope().data().financialEvidence();
         delivery.deliver(event);
-        verify(limits).confirm(argThat(c -> positive.equals(c.financialEvidence())));
+        verify(limits).confirm(argThat(c -> positive.equals(c.financialEvidence())), any(Duration.class));
         completeSource(false);
         var negative = snapshot.envelope().data().financialEvidence();
-        when(limits.release(any()))
+        when(limits.release(any(), any()))
                 .thenReturn(new LimitReleaseDTO(
                         "operation",
                         "payment",
@@ -241,6 +279,6 @@ class PaymentLimitOutcomeDeliveryTest {
                         snapshot.payment().payment().version(),
                         "evidence"));
         delivery.deliver(event);
-        verify(limits).release(argThat(c -> negative.equals(c.financialEvidence())));
+        verify(limits).release(argThat(c -> negative.equals(c.financialEvidence())), any(Duration.class));
     }
 }

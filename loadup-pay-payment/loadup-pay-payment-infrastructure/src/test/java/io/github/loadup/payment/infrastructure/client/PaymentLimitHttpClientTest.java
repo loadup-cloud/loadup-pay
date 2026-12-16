@@ -32,6 +32,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
@@ -41,10 +42,12 @@ import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -52,6 +55,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class PaymentLimitHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), ZoneId.systemDefault());
     final LimitCenterHttpService limitCenterHttp = mock(LimitCenterHttpService.class);
+    final HttpTemplate http = mock(HttpTemplate.class);
     final LimitConfirmCommand confirm = new LimitConfirmCommand(
             "operation", "payment", 2, "evidence", "evidence", 1000, "CNY", OffsetDateTime.now(clock), null);
     final LimitReleaseCommand release =
@@ -73,7 +77,10 @@ class PaymentLimitHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new PaymentLimitHttpClient(limitCenterHttp);
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(http)
+                .withDeadline(any(), any());
+        client = new PaymentLimitHttpClient(limitCenterHttp, http);
         doAnswer(invocation -> {
                     return SuccessResponse.of(confirmed());
                 })
@@ -88,7 +95,9 @@ class PaymentLimitHttpClientTest {
 
     @Test
     void confirmUsesTheConfiguredOperationAndOriginalTypedCommand() {
-        assertEquals(LimitReservationState.CONFIRMED, client.confirm(confirm).state());
+        assertEquals(
+                LimitReservationState.CONFIRMED,
+                client.confirm(confirm, Duration.ofSeconds(2)).state());
         verify(limitCenterHttp)
                 .confirm(eq(new LimitConfirmCommand(
                         "operation",
@@ -104,7 +113,7 @@ class PaymentLimitHttpClientTest {
 
     @Test
     void releaseDecodesAFencedReceiptWithoutFabricatingAReservation() {
-        var ack = client.release(release);
+        var ack = client.release(release, Duration.ofSeconds(2));
         assertTrue(ack.fenced());
         assertNull(ack.reservation());
         assertEquals(2, ack.paymentVersion());
@@ -114,13 +123,21 @@ class PaymentLimitHttpClientTest {
     }
 
     @Test
+    void forwardsCallerBudgetToTheNamedClientDeadline() {
+        client.confirm(confirm, Duration.ofMillis(750));
+        verify(http).withDeadline(eq(Duration.ofMillis(750)), any());
+        client.release(release, Duration.ofMillis(500));
+        verify(http).withDeadline(eq(Duration.ofMillis(500)), any());
+    }
+
+    @Test
     void limitRejectionCannotBeInterpretedAsSuccessfulSettlement() {
         doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(LimitCenterResultCodeEnum.EXCEEDED), null))
                 .when(limitCenterHttp)
                 .confirm(any());
         assertSame(
                 PaymentResultCodeEnum.LIMIT_EXCEEDED,
-                assertThrows(CommonException.class, () -> client.confirm(confirm))
+                assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)))
                         .getResultCode());
     }
 
@@ -138,7 +155,7 @@ class PaymentLimitHttpClientTest {
                     .confirm(any());
             assertSame(
                     local,
-                    assertThrows(CommonException.class, () -> client.confirm(confirm))
+                    assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)))
                             .getResultCode());
         });
         doAnswer(invocation -> {
@@ -148,7 +165,7 @@ class PaymentLimitHttpClientTest {
                 .confirm(any());
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.confirm(confirm))
+                assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)))
                         .getResultCode());
     }
 
@@ -158,11 +175,11 @@ class PaymentLimitHttpClientTest {
         try {
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> client.release(release))
+                    assertThrows(CommonException.class, () -> client.release(release, Duration.ofSeconds(2)))
                             .getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
-        verifyNoInteractions(limitCenterHttp);
+        verifyNoInteractions(http, limitCenterHttp);
     }
 }

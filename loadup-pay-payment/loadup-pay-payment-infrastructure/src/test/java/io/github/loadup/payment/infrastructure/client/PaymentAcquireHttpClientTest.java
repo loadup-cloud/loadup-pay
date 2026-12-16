@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -32,13 +33,16 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.contracts.payment.PaymentState;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -46,6 +50,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class PaymentAcquireHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), ZoneId.systemDefault());
     final AcquireHttpService acquireHttp = mock(AcquireHttpService.class);
+    final HttpTemplate http = mock(HttpTemplate.class);
     final EventEnvelope<PaymentOutcomeEventDTO> event = new EventEnvelope<>(
             "delivery",
             "proof",
@@ -73,7 +78,10 @@ class PaymentAcquireHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new PaymentAcquireHttpClient(acquireHttp);
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(http)
+                .withDeadline(any(), any());
+        client = new PaymentAcquireHttpClient(acquireHttp, http);
         doAnswer(invocation -> {
                     return SuccessResponse.of(
                             new PaymentOutcomeAckDTO("delivery", "proof", "payment", 2, "proof", 3, true));
@@ -84,8 +92,14 @@ class PaymentAcquireHttpClientTest {
 
     @Test
     void sendsTheOriginalEnvelope() {
-        assertTrue(client.accept(event).accepted());
+        assertTrue(client.accept(event, Duration.ofSeconds(2)).accepted());
         verify(acquireHttp).paymentOutcome(any());
+    }
+
+    @Test
+    void forwardsCallerBudgetToTheNamedClientDeadline() {
+        client.accept(event, Duration.ofMillis(750));
+        verify(http).withDeadline(eq(Duration.ofMillis(750)), any());
     }
 
     @Test
@@ -95,7 +109,8 @@ class PaymentAcquireHttpClientTest {
                 .paymentOutcome(any());
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.accept(event)).getResultCode());
+                assertThrows(CommonException.class, () -> client.accept(event, Duration.ofSeconds(2)))
+                        .getResultCode());
     }
 
     @Test
@@ -104,11 +119,11 @@ class PaymentAcquireHttpClientTest {
         try {
             assertSame(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> client.accept(event))
+                    assertThrows(CommonException.class, () -> client.accept(event, Duration.ofSeconds(2)))
                             .getResultCode());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
-        verifyNoInteractions(acquireHttp);
+        verifyNoInteractions(http, acquireHttp);
     }
 }

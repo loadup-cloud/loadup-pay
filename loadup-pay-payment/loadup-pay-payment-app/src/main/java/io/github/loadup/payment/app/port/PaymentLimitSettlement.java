@@ -19,10 +19,11 @@ import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
+import java.time.Duration;
 
 /** Port for confirming settled payments and releasing unused limit reservations. */
 public interface PaymentLimitSettlement {
-    LimitReservationDTO confirm(LimitConfirmCommand command);
+    LimitReservationDTO confirm(LimitConfirmCommand command, Duration budget);
 
-    LimitReleaseDTO release(LimitReleaseCommand command);
+    LimitReleaseDTO release(LimitReleaseCommand command, Duration budget);
 }

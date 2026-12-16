@@ -25,6 +25,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
@@ -37,6 +38,7 @@ import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
+import java.time.Duration;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -45,9 +47,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement {
     private final LimitCenterHttpService limitCenterHttp;
+    private final HttpTemplate http;
 
-    public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp) {
+    public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp, HttpTemplate http) {
         this.limitCenterHttp = limitCenterHttp;
+        this.http = http;
     }
 
     @Override
@@ -66,16 +70,24 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
     }
 
     @Override
-    public LimitReservationDTO confirm(LimitConfirmCommand command) {
-        return exchange(() -> limitCenterHttp.confirm(command));
+    public LimitReservationDTO confirm(LimitConfirmCommand command, Duration budget) {
+        return exchange(budget, () -> limitCenterHttp.confirm(command));
     }
 
     @Override
-    public LimitReleaseDTO release(LimitReleaseCommand command) {
-        return exchange(() -> limitCenterHttp.release(command));
+    public LimitReleaseDTO release(LimitReleaseCommand command, Duration budget) {
+        return exchange(budget, () -> limitCenterHttp.release(command));
     }
 
     private <R> R exchange(Supplier<SuccessResponse<R>> call) {
+        return invoke(call);
+    }
+
+    private <R> R exchange(Duration budget, Supplier<SuccessResponse<R>> call) {
+        return invoke(() -> http.withDeadline(budget, call));
+    }
+
+    private <R> R invoke(Supplier<SuccessResponse<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }

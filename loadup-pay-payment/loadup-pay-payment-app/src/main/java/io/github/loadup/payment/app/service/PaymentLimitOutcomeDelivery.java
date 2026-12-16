@@ -16,6 +16,7 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
@@ -28,44 +29,57 @@ import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentDeliverySnapshot;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Component;
 
 /** Delivers payment limit outcomes to the limit center. */
 @Component
 public class PaymentLimitOutcomeDelivery {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final PaymentOutcomeDeliverySupport support;
     private final PaymentLimitSettlement limits;
     private final PaymentAcceptanceCodec intents;
     private final PaymentOutcomeDeliveryConverter converter;
+    private final Clock clock;
 
     public PaymentLimitOutcomeDelivery(
             PaymentOutcomeDeliverySupport support,
             PaymentLimitSettlement limits,
             PaymentAcceptanceCodec intents,
-            PaymentOutcomeDeliveryConverter converter) {
+            PaymentOutcomeDeliveryConverter converter,
+            Clock clock) {
         this.support = support;
         this.limits = limits;
         this.intents = intents;
         this.converter = converter;
+        this.clock = clock;
     }
 
     public void deliver(TaskExecution event) {
         var snapshot = support.load(event, PaymentDeliveryRoutes.LIMIT); // All local locks are released on return.
+        var budget = leaseBudget(event);
         var payment = snapshot.payment();
         var envelope = snapshot.envelope();
         if (payment.payment().state() == PaymentState.SUCCEEDED) {
-            var ack = limits.confirm(converter.toConfirm(
-                    payment,
-                    envelope.businessEventId(),
-                    snapshot.succeededAt(),
-                    envelope.data().financialEvidence()));
+            var ack = limits.confirm(
+                    converter.toConfirm(
+                            payment,
+                            envelope.businessEventId(),
+                            snapshot.succeededAt(),
+                            envelope.data().financialEvidence()),
+                    budget);
             reservation(snapshot, ack);
             if (ack.state() != LimitReservationState.CONFIRMED) {
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
             }
         } else {
-            var ack = limits.release(converter.toRelease(
-                    payment, envelope.businessEventId(), envelope.data().financialEvidence()));
+            var ack = limits.release(
+                    converter.toRelease(
+                            payment, envelope.businessEventId(), envelope.data().financialEvidence()),
+                    budget);
             if (ack == null
                     || !ack.fenced()
                     || !payment.payment().id().equals(ack.paymentId())
@@ -82,6 +96,21 @@ public class PaymentLimitOutcomeDelivery {
                 }
             }
         }
+    }
+
+    private Duration leaseBudget(TaskExecution event) {
+        if (event.leaseUntil() == null) {
+            throw new CommonException(INVALID_STATE);
+        }
+        var remainingLease = Duration.between(now(), event.leaseUntil());
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 
     private void reservation(PaymentDeliverySnapshot snapshot, LimitReservationDTO ack) {

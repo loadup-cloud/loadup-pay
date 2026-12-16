@@ -18,8 +18,9 @@ package io.github.loadup.payment.app.port;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
+import java.time.Duration;
 
 /** Port for delivering payment outcomes and refund events to the acquire service. */
 public interface PaymentAcquireClient {
-    PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event);
+    PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event, Duration budget);
 }
