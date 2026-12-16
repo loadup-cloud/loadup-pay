@@ -15,9 +15,11 @@
  */
 package io.github.loadup.acquire.app.service;
 
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
+import io.github.loadup.acquire.app.port.OutboundCallDeadline;
 import io.github.loadup.acquire.domain.gateway.OrderClosureGateway;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.model.OrderCloseIntent;
@@ -29,7 +31,9 @@ import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -40,11 +44,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @Service
 public class OrderClosureRecoveryService implements TaskHandler {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final TaskTemplate tasks;
     private final OrderCreationGateway orders;
     private final OrderClosureGateway closes;
     private final OrderClosureOperations operations;
     private final OrderCreationTransactions transactions;
+    private final OutboundCallDeadline deadline;
     private final Clock clock;
 
     public OrderClosureRecoveryService(
@@ -53,12 +59,14 @@ public class OrderClosureRecoveryService implements TaskHandler {
             OrderClosureGateway closes,
             OrderClosureOperations operations,
             OrderCreationTransactions transactions,
+            OutboundCallDeadline deadline,
             Clock clock) {
         this.tasks = tasks;
         this.orders = orders;
         this.closes = closes;
         this.operations = operations;
         this.transactions = transactions;
+        this.deadline = deadline;
         this.clock = clock;
     }
 
@@ -69,7 +77,8 @@ public class OrderClosureRecoveryService implements TaskHandler {
 
     @Override
     public void handle(TaskExecution task) {
-        var key = validate(task);
+        var claim = validate(task);
+        var key = claim.key();
         var pending = transactions.writeLocal(() -> {
             var order = orders.lockOrder(key.orderId());
             var intent = closes.findIntent(key.orderId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
@@ -85,11 +94,26 @@ public class OrderClosureRecoveryService implements TaskHandler {
         });
         if (pending.isPresent()) {
             var intent = pending.get();
-            operations.resume(new OrderPaymentScope(intent.callerScopeHash()), intent);
+            deadline.within(leaseBudget(claim.leaseUntil()), () -> {
+                operations.resume(new OrderPaymentScope(intent.callerScopeHash()), intent);
+                return null;
+            });
         }
     }
 
-    private OrderTaskKey validate(TaskExecution task) {
+    private Duration leaseBudget(LocalDateTime leaseUntil) {
+        var remainingLease = Duration.between(now(), leaseUntil);
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
+    }
+
+    private OrderClosureClaim validate(TaskExecution task) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -116,6 +140,8 @@ public class OrderClosureRecoveryService implements TaskHandler {
                 || at.isBefore(nativeTask.nextExecuteAt())) {
             throw new CommonException(INVALID_STATE);
         }
-        return key;
+        return new OrderClosureClaim(key, nativeTask.leaseUntil());
     }
+
+    private record OrderClosureClaim(OrderTaskKey key, LocalDateTime leaseUntil) {}
 }

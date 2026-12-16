@@ -16,9 +16,12 @@
 package io.github.loadup.acquire.app.service;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ACTION_FORBIDDEN;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
+import io.github.loadup.acquire.app.port.OutboundCallDeadline;
+import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.domain.gateway.AllocationRecoveryGateway;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -36,7 +39,9 @@ import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -47,6 +52,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @Service
 public class AllocationRecoveryService implements TaskHandler {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final AllocationRecoveryGateway cursors;
     private final AllocationRecoveryQueue queue;
     private final TaskTemplate tasks;
@@ -55,6 +61,7 @@ public class AllocationRecoveryService implements TaskHandler {
     private final PaymentInitiationOperations initiation;
     private final PaymentOutcomeOperations outcomes;
     private final OrderCreationTransactions transactions;
+    private final OutboundCallDeadline deadline;
     private final Clock clock;
 
     public AllocationRecoveryService(
@@ -66,6 +73,7 @@ public class AllocationRecoveryService implements TaskHandler {
             PaymentInitiationOperations initiation,
             PaymentOutcomeOperations outcomes,
             OrderCreationTransactions transactions,
+            OutboundCallDeadline deadline,
             Clock clock) {
         this.cursors = cursors;
         this.queue = queue;
@@ -75,6 +83,7 @@ public class AllocationRecoveryService implements TaskHandler {
         this.initiation = initiation;
         this.outcomes = outcomes;
         this.transactions = transactions;
+        this.deadline = deadline;
         this.clock = clock;
     }
 
@@ -88,7 +97,8 @@ public class AllocationRecoveryService implements TaskHandler {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
-        var key = validateTask(task);
+        var claim = validateTask(task);
+        var key = claim.key();
         var located = cursors.find(key.paymentId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         var pending = transactions.writeLocal(() -> {
             var locked = lock(key, located.orderId());
@@ -122,6 +132,30 @@ public class AllocationRecoveryService implements TaskHandler {
                 owner,
                 orders.findOrder(original.orderId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID)),
                 stored);
+        deadline.within(leaseBudget(claim.leaseUntil()), () -> {
+            recover(owner, principal, stored, command);
+            return null;
+        });
+        transactions.writeLocal(() -> {
+            var locked = lock(key, located.orderId());
+            if (!current(locked.cursor(), key, task)) {
+                return true;
+            }
+            if (settled(locked)) {
+                queue.finish(locked.cursor());
+            } else {
+                queue.schedule(locked.cursor(), LocalDateTime.now(clock));
+            }
+            return true;
+        });
+    }
+
+    private void recover(
+            OrderPaymentScope owner,
+            PaymentInitiationPrincipal principal,
+            StoredPaymentAllocation stored,
+            PaymentAcceptanceRequest command) {
+        var original = stored.allocation();
         var recovered = initiation.recover(
                 principal,
                 original.orderId(),
@@ -141,21 +175,21 @@ public class AllocationRecoveryService implements TaskHandler {
                 outcomes.applyInputExpiry(owner, original.orderId(), original.paymentId(), recovered.closed());
             }
         }
-        transactions.writeLocal(() -> {
-            var locked = lock(key, located.orderId());
-            if (!current(locked.cursor(), key, task)) {
-                return true;
-            }
-            if (settled(locked)) {
-                queue.finish(locked.cursor());
-            } else {
-                queue.schedule(locked.cursor(), LocalDateTime.now(clock));
-            }
-            return true;
-        });
     }
 
-    private AllocationRecoveryKey validateTask(TaskExecution task) {
+    private Duration leaseBudget(LocalDateTime leaseUntil) {
+        var remainingLease = Duration.between(now(), leaseUntil);
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
+    }
+
+    private AllocationRecoveryClaim validateTask(TaskExecution task) {
         if (task == null || !taskType().equals(task.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
@@ -179,7 +213,7 @@ public class AllocationRecoveryService implements TaskHandler {
                 || now.isBefore(registered.nextExecuteAt())) {
             throw new CommonException(INVALID_STATE);
         }
-        return key;
+        return new AllocationRecoveryClaim(key, registered.leaseUntil());
     }
 
     private AllocationView lock(AllocationRecoveryKey key, String orderId) {
@@ -267,6 +301,8 @@ public class AllocationRecoveryService implements TaskHandler {
         }
         return true;
     }
+
+    private record AllocationRecoveryClaim(AllocationRecoveryKey key, LocalDateTime leaseUntil) {}
 
     private record AllocationView(
             StoredAcquireOrder order, StoredPaymentAllocation allocation, AllocationRecoveryCursor cursor) {

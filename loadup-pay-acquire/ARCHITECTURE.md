@@ -62,6 +62,8 @@ Checkout 固定首次 sessionId 和原始 returnTargetCode，完成重放返回�
 
 InputLookup 仅查询原输入元数据，不解密、续期或重新生成场景。InputExpire 只在从未受理且已过期时保存原单笔关闭证明；不封禁父订单，不调用渠道。原合法 NONE 输入只按原固定摘要恢复，不把缺引用猜成 NONE。DirectPay 整体恢复只续办已有 A0/首笔，不因查无记录分配新 ID。
 
+后台付款恢复与关单恢复任务使用持久化权威 RUNNING 任务的剩余租约：调用预算为剩余租约扣除 250ms 本地提交预留，并通过单个总截止作用域覆盖该次恢复的全部 Payment HTTP 调用（包括付款恢复、结果刷新、父门禁与每批最多 16 笔的关闭循环）。剩余租约不足时不发起 HTTP 并以依赖不可用失败重投；缺失或过期租约在业务锁前拒绝。
+
 ## 关闭与延期
 
 C0 在订单锁下固定首个关闭请求、原因和 closeEpoch，将可关闭订单改为 CLOSING，阻止新付款/会话并登记后台任务。事务外先 fenceParent，再按 paymentId 分批关闭 HELD（每轮最多 16 笔），游标按 intent.rowVersion 推进，旧响应不能回退游标。

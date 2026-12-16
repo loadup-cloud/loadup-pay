@@ -42,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.acquire.app.port.OutboundCallDeadline;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.domain.gateway.AllocationRecoveryGateway;
@@ -69,9 +70,12 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -86,9 +90,10 @@ class AllocationRecoveryServiceTest {
     final PaymentOutcomeOperations outcomes = mock(PaymentOutcomeOperations.class);
     final UnitTransactions manager = new UnitTransactions();
     final OrderCreationTransactions transactions = new OrderCreationTransactions(manager);
+    final OutboundCallDeadline deadline = mock(OutboundCallDeadline.class);
     final AllocationRecoveryQueue queue = new AllocationRecoveryQueue(cursors, tasks, 30);
     final AllocationRecoveryService service = new AllocationRecoveryService(
-            cursors, queue, tasks, orders, allocations, initiation, outcomes, transactions, clock(NOW));
+            cursors, queue, tasks, orders, allocations, initiation, outcomes, transactions, deadline, clock(NOW));
     final AtomicReference<AllocationRecoveryCursor> cursor =
             new AtomicReference<>(AllocationRecoveryCursor.init("payment", "order", NOW));
     final AtomicReference<StoredAcquireOrder> order = new AtomicReference<>();
@@ -142,6 +147,7 @@ class AllocationRecoveryServiceTest {
 
     @BeforeEach
     void setup() {
+        doAnswer(c -> ((Supplier<?>) c.getArgument(1)).get()).when(deadline).within(any(), any());
         var original = CheckoutFixtures.order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.minusSeconds(1));
         var change = original.order()
                 .reservePayment(
@@ -260,9 +266,58 @@ class AllocationRecoveryServiceTest {
         settle(VerifiedPaymentOutcome.Kind.SUCCEEDED);
         handle();
         assertTrue(cursor.get().completed());
-        verifyNoInteractions(initiation);
+        verifyNoInteractions(deadline, initiation);
         verify(outcomes, never()).refresh(any(), any());
         verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+    }
+
+    @Test
+    void recoveryCallsShareOneLeaseBudgetAcrossInitiationAndOutcomeRefresh() {
+        var inside = new AtomicBoolean();
+        doAnswer(c -> {
+                    assertFalse(inside.getAndSet(true));
+                    try {
+                        return ((Supplier<?>) c.getArgument(1)).get();
+                    } finally {
+                        inside.set(false);
+                    }
+                })
+                .when(deadline)
+                .within(any(), any());
+        when(initiation.recover(any(), eq("order"), eq("action"), eq(1000L), eq(choice)))
+                .thenAnswer(c -> {
+                    assertTrue(inside.get());
+                    return new PaymentIntentRecovery(PaymentIntentRecovery.State.RESOLVED, "payment", null);
+                });
+        when(outcomes.refresh(any(), any())).thenAnswer(c -> {
+            assertTrue(inside.get());
+            return null;
+        });
+        handle();
+        verify(deadline).within(eq(Duration.ofMillis(299_750)), any());
+        verify(outcomes).refresh(new OrderPaymentScope(OWNER), new PaymentProgressRefreshCommand("order", "payment"));
+    }
+
+    @Test
+    void insufficientLeaseSkipsRecoveryCallsAndLeavesTheCursorRetryable() {
+        when(tasks.find(AllocationRecoveryQueue.TYPE, "payment.0"))
+                .thenReturn(Optional.of(nativeTask(NOW.plusNanos(250_000_000L))));
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, this::handle).getResultCode());
+        verifyNoInteractions(deadline, initiation);
+        verify(outcomes, never()).refresh(any(), any());
+        verify(outcomes, never()).applyInputExpiry(any(), anyString(), anyString(), any());
+        verify(cursors, never()).update(any(), any());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+    }
+
+    @Test
+    void missingNativeLeaseCannotAuthorizeRecovery() {
+        when(tasks.find(AllocationRecoveryQueue.TYPE, "payment.0")).thenReturn(Optional.of(nativeTask(null)));
+        assertSame(
+                INVALID_STATE, assertThrows(CommonException.class, this::handle).getResultCode());
+        verifyNoInteractions(deadline, orders, allocations, cursors, initiation, outcomes);
     }
 
     @Test
