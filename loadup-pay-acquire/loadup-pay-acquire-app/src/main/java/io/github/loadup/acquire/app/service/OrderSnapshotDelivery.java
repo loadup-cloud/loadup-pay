@@ -25,6 +25,10 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -35,14 +39,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  */
 @Component
 public class OrderSnapshotDelivery {
+    private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final TaskTemplate outbox;
     private final OrderSnapshotEnvelopeCodec codec;
     private final AcquireRealtimeClient client;
+    private final Clock clock;
 
-    public OrderSnapshotDelivery(TaskTemplate outbox, OrderSnapshotEnvelopeCodec codec, AcquireRealtimeClient client) {
+    public OrderSnapshotDelivery(
+            TaskTemplate outbox, OrderSnapshotEnvelopeCodec codec, AcquireRealtimeClient client, Clock clock) {
         this.outbox = outbox;
         this.codec = codec;
         this.client = client;
+        this.clock = clock;
     }
 
     public void deliver(TaskExecution event) {
@@ -63,7 +71,7 @@ public class OrderSnapshotDelivery {
         if (!envelope.deliveryId().equals(row.bizId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        var ack = client.apply(envelope);
+        var ack = client.apply(envelope, leaseBudget(event));
         if (ack == null
                 || !ack.accepted()
                 || !envelope.deliveryId().equals(ack.deliveryId())
@@ -76,5 +84,20 @@ public class OrderSnapshotDelivery {
                 || !Set.of("APPLIED", "DUPLICATE", "STALE").contains(ack.disposition())) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
+    }
+
+    private Duration leaseBudget(TaskExecution event) {
+        if (event.leaseUntil() == null) {
+            throw new CommonException(INVALID_STATE);
+        }
+        var remainingLease = Duration.between(now(), event.leaseUntil());
+        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 }

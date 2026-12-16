@@ -18,6 +18,7 @@ package io.github.loadup.acquire.infrastructure.client;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -29,13 +30,16 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -43,6 +47,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class AcquireRealtimeHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), BusinessTime.zone());
     final RealtimeHttpService realtimeHttp = mock(RealtimeHttpService.class);
+    final HttpTemplate http = mock(HttpTemplate.class);
 
     final EventEnvelope<OrderSnapshotEventDTO> event = new EventEnvelope<>(
             "delivery",
@@ -70,7 +75,10 @@ class AcquireRealtimeHttpClientTest {
 
     @BeforeEach
     void setup() {
-        client = new AcquireRealtimeHttpClient(realtimeHttp);
+        doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
+                .when(http)
+                .withDeadline(any(), any());
+        client = new AcquireRealtimeHttpClient(realtimeHttp, http);
         doAnswer(invocation -> {
                     return SuccessResponse.of(
                             new ProjectionAckDTO("delivery", "change", "acquire", "order", 2, 2, "APPLIED", true));
@@ -81,19 +89,25 @@ class AcquireRealtimeHttpClientTest {
 
     @Test
     void usesTheTypedOrderProjectionOperation() {
-        assertTrue(client.apply(event).accepted());
+        assertTrue(client.apply(event, Duration.ofSeconds(2)).accepted());
         verify(realtimeHttp).order(event);
+    }
+
+    @Test
+    void forwardsCallerBudgetToTheNamedClientDeadline() {
+        client.apply(event, Duration.ofMillis(750));
+        verify(http).withDeadline(eq(Duration.ofMillis(750)), any());
     }
 
     @Test
     void localTransactionCannotContainTheProjectionNetworkCall() {
         TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
-            assertThrows(CommonException.class, () -> client.apply(event));
+            assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
-        verifyNoInteractions(realtimeHttp);
+        verifyNoInteractions(http, realtimeHttp);
     }
 
     @Test
@@ -103,8 +117,8 @@ class AcquireRealtimeHttpClientTest {
                 })
                 .when(realtimeHttp)
                 .order(any());
-        assertThrows(CommonException.class, () -> client.apply(event));
+        assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
         doAnswer(invocation -> null).when(realtimeHttp).order(any());
-        assertThrows(CommonException.class, () -> client.apply(event));
+        assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
     }
 }

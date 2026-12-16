@@ -117,7 +117,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 Acquire 接到 Payment 的有效退款终态后，按订单和费用记录加锁。从本域累计退款计算并保存费用基数版本和正差额 `fee_adjustment`。确认前可保存依据，确认时补算。
 
-订单版本变更在原事务写完整快照 Task；会话、输入引用和扫描游标不单独生成订单版本。发送原持久负载，不回查当前交易。realtime ACK 须绑定 delivery/businessEvent/producer/aggregate/sourceVersion，版本不小于原值，处置为 APPLIED/DUPLICATE/STALE。
+订单版本变更在原事务写完整快照 Task；会话、输入引用和扫描游标不单独生成订单版本。发送原持久负载，不回查当前交易。订单快照投递调用预算取剩余任务租约扣除 250ms 本地提交预留；剩余租约不足时不发起 HTTP，任务按依赖不可用退避重投。realtime ACK 须绑定 delivery/businessEvent/producer/aggregate/sourceVersion，版本不小于原值，处置为 APPLIED/DUPLICATE/STALE。
 
 ## 商户通知
 

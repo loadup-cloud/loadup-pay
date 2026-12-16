@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -36,11 +36,14 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskSubmission;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +54,9 @@ class OrderSnapshotDeliveryTest {
     final TaskTemplate outbox = mock(TaskTemplate.class);
     final OrderSnapshotEnvelopeCodec codec = mock(OrderSnapshotEnvelopeCodec.class);
     final AcquireRealtimeClient client = mock(AcquireRealtimeClient.class);
-    final OrderSnapshotDelivery delivery = new OrderSnapshotDelivery(outbox, codec, client);
+    final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), BusinessTime.zone());
+    final LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), clock.getZone());
+    final OrderSnapshotDelivery delivery = new OrderSnapshotDelivery(outbox, codec, client, clock);
     final EventEnvelope<OrderSnapshotEventDTO> snapshot = new EventEnvelope<>(
             "delivery",
             "change",
@@ -73,11 +78,23 @@ class OrderSnapshotDeliveryTest {
                     BusinessTime.external(CheckoutFixtures.NOW.minusDays(1)),
                     BusinessTime.external(CheckoutFixtures.NOW),
                     2));
-    final TaskExecution event = new TaskExecution(
-            "queue",
-            new TaskSubmission(OrderSnapshotEvents.DELIVERY_TYPE, "delivery", "payload", LocalDateTime.now()),
-            snapshot.occurredAt().toInstant(),
-            null);
+    final TaskExecution event = eventWithLease(now.plusSeconds(10));
+
+    private TaskExecution eventWithLease(LocalDateTime leaseUntil) {
+        return new TaskExecution(
+                "queue",
+                OrderSnapshotEvents.DELIVERY_TYPE,
+                "delivery",
+                now,
+                TaskStatus.RUNNING,
+                1,
+                1,
+                leaseUntil,
+                null,
+                "payload",
+                snapshot.occurredAt().toInstant(),
+                null);
+    }
 
     @BeforeEach
     void setup() {
@@ -85,7 +102,7 @@ class OrderSnapshotDeliveryTest {
                 .thenReturn(Optional.of(
                         new TaskExecution("queue", OrderSnapshotEvents.DELIVERY_TYPE, "delivery", "RUNNING", 1, null)));
         when(codec.decode("payload")).thenReturn(snapshot);
-        when(client.apply(snapshot)).thenAnswer(c -> {
+        when(client.apply(eq(snapshot), any(Duration.class))).thenAnswer(c -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return new ProjectionAckDTO("delivery", "change", "acquire", "order", 2, 2, "APPLIED", true);
         });
@@ -99,24 +116,24 @@ class OrderSnapshotDeliveryTest {
     void retriesTheOriginalSnapshotAndIdentityWithoutReadingTheCurrentOrder() {
         send();
         send();
-        verify(client, times(2)).apply(snapshot);
+        verify(client, times(2)).apply(snapshot, Duration.ofMillis(9_750));
     }
 
     @Test
     void aLaterProjectionMayAcknowledgeAnOlderSnapshotAsStale() {
-        when(client.apply(snapshot))
+        when(client.apply(eq(snapshot), any(Duration.class)))
                 .thenReturn(new ProjectionAckDTO("delivery", "change", "acquire", "order", 2, 5, "STALE", true));
         assertDoesNotThrow(this::send);
     }
 
     @Test
     void wrongDeliveryOrSourceVersionCannotAcknowledgeThisTarget() {
-        when(client.apply(snapshot))
+        when(client.apply(eq(snapshot), any(Duration.class)))
                 .thenReturn(new ProjectionAckDTO("other", "change", "acquire", "order", 2, 2, "APPLIED", true));
         assertSame(
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, this::send).getResultCode());
-        when(client.apply(snapshot))
+        when(client.apply(eq(snapshot), any(Duration.class)))
                 .thenReturn(new ProjectionAckDTO("delivery", "change", "acquire", "order", 3, 3, "APPLIED", true));
         assertThrows(CommonException.class, this::send);
     }
@@ -127,12 +144,12 @@ class OrderSnapshotDeliveryTest {
                 .thenReturn(Optional.of(new TaskExecution(
                         "queue", OrderSnapshotEvents.DELIVERY_TYPE, "delivery", "SUCCEEDED", 1, null)));
         assertThrows(CommonException.class, this::send);
-        verify(client, never()).apply(any());
+        verifyNoInteractions(client);
     }
 
     @Test
     void downstreamFailureLeavesTheTargetAvailableForDispatcherRetry() {
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(client).apply(any());
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(client).apply(eq(snapshot), any(Duration.class));
         assertThrows(CommonException.class, this::send);
     }
 
@@ -146,6 +163,20 @@ class OrderSnapshotDeliveryTest {
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void capsBudgetToRemainingLeaseMinusCommitReserve() {
+        delivery.deliver(eventWithLease(now.plus(Duration.ofMillis(600))));
+        verify(client).apply(snapshot, Duration.ofMillis(350));
+    }
+
+    @Test
+    void doesNotSendWhenLeaseCannotCoverCommitReserve() {
+        var failed = assertThrows(
+                CommonException.class, () -> delivery.deliver(eventWithLease(now.plus(Duration.ofMillis(250)))));
+        assertSame(DEPENDENCY_UNAVAILABLE, failed.getResultCode());
         verifyNoInteractions(client);
     }
 }

@@ -22,9 +22,11 @@ import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
+import java.time.Duration;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -32,18 +34,20 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Component
 public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
     private final RealtimeHttpService realtimeHttp;
+    private final HttpTemplate http;
 
-    public AcquireRealtimeHttpClient(RealtimeHttpService realtimeHttp) {
+    public AcquireRealtimeHttpClient(RealtimeHttpService realtimeHttp, HttpTemplate http) {
         this.realtimeHttp = realtimeHttp;
+        this.http = http;
     }
 
     @Override
-    public ProjectionAckDTO apply(EventEnvelope<OrderSnapshotEventDTO> event) {
+    public ProjectionAckDTO apply(EventEnvelope<OrderSnapshotEventDTO> event, Duration budget) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(realtimeHttp.order(event));
+            return HttpServiceResponses.requiredData(http.withDeadline(budget, () -> realtimeHttp.order(event)));
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
