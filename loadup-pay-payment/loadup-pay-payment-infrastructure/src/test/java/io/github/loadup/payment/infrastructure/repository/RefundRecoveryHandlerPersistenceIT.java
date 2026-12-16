@@ -47,6 +47,7 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.config.RecoveryPollingConfiguration;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.model.RefundResultApplication;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.app.service.PaymentAcceptanceTransactions;
 import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
 import io.github.loadup.payment.app.service.RefundExecutionEvents;
@@ -73,6 +74,7 @@ import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
 import io.github.loadup.testify.starter.TestifyTest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -80,6 +82,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -726,6 +729,16 @@ class RefundRecoveryHandlerPersistenceIT {
         RecoveryExecutionMetrics.class
     })
     static class Application {
+        @Bean
+        OutboundCallDeadline outboundCallDeadline() {
+            return new OutboundCallDeadline() {
+                @Override
+                public <T> T within(Duration budget, Supplier<T> call) {
+                    return call.get();
+                }
+            };
+        }
+
         @Bean({"paymentClock", "delayedTaskClock"})
         Clock paymentClock() {
             return Clock.fixed(Instant.now().truncatedTo(ChronoUnit.MICROS), ZoneId.systemDefault());

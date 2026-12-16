@@ -63,6 +63,7 @@ import io.github.loadup.payment.app.model.PaymentResultApplication;
 import io.github.loadup.payment.app.model.RecoveryInventoryCell;
 import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
+import io.github.loadup.payment.app.port.OutboundCallDeadline;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.RecoveryInventoryReader;
 import io.github.loadup.payment.app.port.UnknownRecoveryReader;
@@ -122,6 +123,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1335,6 +1337,16 @@ class PaymentResultPersistenceIT {
         UnknownRecoveryReaderImpl.class
     })
     static class Application {
+        @Bean
+        OutboundCallDeadline outboundCallDeadline() {
+            return new OutboundCallDeadline() {
+                @Override
+                public <T> T within(Duration budget, Supplier<T> call) {
+                    return call.get();
+                }
+            };
+        }
+
         @Bean({"paymentClock", "delayedTaskClock"})
         ControlledClock paymentClock() {
             return new ControlledClock();
