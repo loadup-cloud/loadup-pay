@@ -113,7 +113,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         if (id == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(queries.sql("SELECT * FROM merchant_relationship WHERE deleted = FALSE AND id = :id")
+        return Optional.ofNullable(queries.sql("SELECT * FROM merchant_relationship WHERE id = :id")
                         .param("id", id)
                         .query(MerchantRelationshipDO.class)
                         .optional()
@@ -128,7 +128,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         }
         return Optional.ofNullable(queries.sql("""
             SELECT * FROM merchant_relationship
-            WHERE deleted = FALSE AND parent_merchant_id = :parent_merchant_id
+            WHERE parent_merchant_id = :parent_merchant_id
             AND child_merchant_id = :child_merchant_id AND relation_type = :relation_type
             AND state IN (:state)
             """)
@@ -145,7 +145,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
     @Override
     public MerchantRelationship lockRelationship(String id) {
         writable();
-        return relationship("SELECT * FROM merchant_relationship WHERE id = ? AND deleted = FALSE FOR UPDATE", id)
+        return relationship("SELECT * FROM merchant_relationship WHERE id = ? FOR UPDATE", id)
                 .orElseThrow(() -> new CommonException(CustomerResultCodeEnum.NOT_FOUND));
     }
 
@@ -154,7 +154,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         if (id == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(queries.sql("SELECT * FROM merchant_action_grant WHERE deleted = FALSE AND id = :id")
+        return Optional.ofNullable(queries.sql("SELECT * FROM merchant_action_grant WHERE id = :id")
                         .param("id", id)
                         .query(MerchantActionGrantDO.class)
                         .optional()
@@ -165,7 +165,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
     @Override
     public MerchantActionGrant lockGrant(String id) {
         writable();
-        return grant("SELECT * FROM merchant_action_grant WHERE id = ? AND deleted = FALSE FOR UPDATE", id)
+        return grant("SELECT * FROM merchant_action_grant WHERE id = ? FOR UPDATE", id)
                 .orElseThrow(() -> new CommonException(CustomerResultCodeEnum.NOT_FOUND));
     }
 
@@ -177,7 +177,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         }
         return Optional.ofNullable(queries.sql("""
             SELECT * FROM merchant_action_grant
-            WHERE deleted = FALSE AND principal_type = :principal_type AND principal_id = :principal_id
+            WHERE principal_type = :principal_type AND principal_id = :principal_id
             AND payee_merchant_id = :payee_merchant_id AND action = :action AND state IN (:state)
             """)
                         .param("principal_type", type.name())
@@ -207,9 +207,9 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
                     jdbc,
                     "uk_merchant_relationship",
                     """
-                    INSERT INTO merchant_relationship (id, created_at, updated_at, deleted,
+                    INSERT INTO merchant_relationship (id, created_at, updated_at,
                         parent_merchant_id, child_merchant_id, relation_type, state, valid_from, valid_to, row_version)
-                    VALUES (?, ?, ?, FALSE, ?, ?, 'MANAGEMENT', ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, 'MANAGEMENT', ?, ?, ?, ?)
                     """,
                     model.id(),
                     now,
@@ -227,8 +227,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
             changed = jdbc.update(
                     """
                     UPDATE merchant_relationship SET state = ?, row_version = ?, updated_at = ?
-                    WHERE id = ? AND row_version = ? AND deleted = FALSE
-                        AND parent_merchant_id = ? AND child_merchant_id = ?
+                    WHERE id = ? AND row_version = ? AND parent_merchant_id = ? AND child_merchant_id = ?
                         AND valid_from = ? AND (CASE WHEN ? THEN valid_to IS NULL ELSE valid_to = ? END)
                         AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))
                             OR (state = 'ACTIVE' AND ? = 'REVOKED'))
@@ -270,9 +269,9 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
                     jdbc,
                     "uk_merchant_action",
                     """
-                    INSERT INTO merchant_action_grant (id, created_at, updated_at, deleted, principal_type,
+                    INSERT INTO merchant_action_grant (id, created_at, updated_at, principal_type,
                         principal_id, payee_merchant_id, relationship_id, action, state, valid_from, valid_to, row_version)
-                    VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     model.id(),
                     now,
@@ -293,8 +292,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
             changed = jdbc.update(
                     """
                     UPDATE merchant_action_grant SET state = ?, row_version = ?, updated_at = ?
-                    WHERE id = ? AND row_version = ? AND deleted = FALSE
-                        AND principal_type = ? AND principal_id = ? AND payee_merchant_id = ?
+                    WHERE id = ? AND row_version = ? AND principal_type = ? AND principal_id = ? AND payee_merchant_id = ?
                         AND (CASE WHEN ? THEN relationship_id IS NULL ELSE relationship_id = ? END) AND action = ?
                         AND valid_from = ? AND (CASE WHEN ? THEN valid_to IS NULL ELSE valid_to = ? END)
                         AND ((state = 'INIT' AND ? IN ('ACTIVE', 'REVOKED'))

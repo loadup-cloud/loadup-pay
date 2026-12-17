@@ -53,19 +53,23 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
 
     @Override
     public Optional<ChannelRefundExecution> find(String id) {
-        return jdbc.query("SELECT * FROM refund_order WHERE id = :id", Map.of("id", id), this::row).stream()
+        return jdbc.query("SELECT * FROM payment_refund_order WHERE id = :id", Map.of("id", id), this::row).stream()
                 .findFirst();
     }
 
     @Override
     public Optional<ChannelRefundExecution> byAllocation(String id) {
-        return jdbc.query("SELECT * FROM refund_order WHERE allocation_id = :id", Map.of("id", id), this::row).stream()
+        return jdbc
+                .query("SELECT * FROM payment_refund_order WHERE allocation_id = :id", Map.of("id", id), this::row)
+                .stream()
                 .findFirst();
     }
 
     @Override
     public ChannelRefundExecution lock(String id) {
-        return jdbc.query("SELECT * FROM refund_order WHERE id = :id FOR UPDATE", Map.of("id", id), this::row).stream()
+        return jdbc
+                .query("SELECT * FROM payment_refund_order WHERE id = :id FOR UPDATE", Map.of("id", id), this::row)
+                .stream()
                 .findFirst()
                 .orElseThrow(() -> new CommonException(NOT_FOUND));
     }
@@ -74,7 +78,7 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
     public Optional<PreparedChannelRefund> find(String revision, String orderNo, String refundNo) {
         return jdbc
                 .query("""
-                SELECT * FROM refund_order WHERE binding_revision_id = :revision
+                SELECT * FROM payment_refund_order WHERE binding_revision_id = :revision
                     AND original_channel_request_no = :orderNumber AND channel_refund_no = :refundNumber
                     AND submission_started_at IS NOT NULL
                 """, Map.of("revision", revision, "orderNumber", orderNo, "refundNumber", refundNo), this::row)
@@ -108,7 +112,7 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
                 .addValue("currency", refund.amount().getCurrencyValue())
                 .addValue("created", execution.createdAt());
         if (JdbcInsert.ifAbsent(jdbc, "uk_channel_refund_allocation", """
-                INSERT INTO refund_order (id, created_at, updated_at, allocation_id, refund_request_id,
+                INSERT INTO payment_refund_order (id, created_at, updated_at, allocation_id, refund_request_id,
                     order_id, payee_merchant_id, payment_id, original_attempt_id, binding_revision_id, channel,
                     account_scope_hash, original_channel_request_no, original_channel_transaction_no,
                     original_succeeded_at, original_amount_minor, channel_refund_no, amount_minor, currency, state)
@@ -140,7 +144,7 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
                 .addValue("updated", now)
                 .addValue("unknown", next.state() == RefundState.UNKNOWN ? now : null);
         if (jdbc.update("""
-                UPDATE refund_order SET state = :state, row_version = :version, updated_at = :updated,
+                UPDATE payment_refund_order SET state = :state, row_version = :version, updated_at = :updated,
                     terminal_evidence_id = :evidence, channel_refund_transaction_no = :transaction,
                     succeeded_at = :succeededAt, submission_started_at = :startedAt,
                     first_unknown_at = COALESCE(first_unknown_at, :unknown)

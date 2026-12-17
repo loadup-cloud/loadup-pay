@@ -101,8 +101,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 .addValue("channel", scope.channel().name())
                 .addValue("scope", scope.accountScopeHash());
         if (jdbc.query("""
-            SELECT id FROM channel_binding_revision WHERE deleted = FALSE
-                AND channel = :channel AND account_scope_hash = :scope LIMIT 1
+            SELECT id FROM payment_channel_binding_revision WHERE channel = :channel AND account_scope_hash = :scope LIMIT 1
             """, scopeArgs, (rs, index) -> rs.getString("id")).isEmpty()) {
             return blocked(scope, started, PaymentCaptureBlocker.ACCOUNT_SCOPE_UNKNOWN, scope.accountScopeHash());
         }
@@ -127,7 +126,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
         var collectionRows = jdbc.query(
                 "SELECT "
                         + CLAIM_COLUMNS
-                        + " FROM channel_transaction_claim WHERE deleted = FALSE AND channel ="
+                        + " FROM payment_channel_transaction_claim WHERE channel ="
                         + " :channel AND account_scope_hash = :scope AND succeeded_at >= :start AND"
                         + " succeeded_at < :end ORDER BY succeeded_at ASC, id ASC LIMIT :limit",
                 collectionArgs,
@@ -148,8 +147,8 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
         var refundRows = jdbc.query("""
             SELECT id, created_at, updated_at, payment_id, attempt_id, channel, binding_revision_id,
                    account_scope_hash, channel_request_no, original_channel_transaction_no, channel_refund_no,
-                   amount_minor, currency, accepted_at, receipt_id FROM refund_acceptance_evidence
-            WHERE deleted = FALSE AND channel = :channel AND account_scope_hash = :scope
+                   amount_minor, currency, accepted_at, receipt_id FROM payment_refund_acceptance_evidence
+            WHERE channel = :channel AND account_scope_hash = :scope
                 AND accepted_at >= :start AND accepted_at < :end ORDER BY accepted_at ASC, id ASC LIMIT :limit
             """, refundArgs, BeanPropertyRowMapper.newInstance(RefundAcceptanceDO.class));
         if (collectionRows.size() + refundRows.size() > maxRecords) {
@@ -192,9 +191,9 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 .addValue("scope", scope.accountScopeHash())
                 .addValue("end", scope.windowEnd());
         return jdbc.query("""
-            SELECT p.id FROM payment_attempt p LEFT JOIN channel_transaction_claim c
-                ON c.attempt_id = p.id AND c.deleted = FALSE
-            WHERE p.deleted = FALSE AND p.channel = :channel
+            SELECT p.id FROM payment_attempt p LEFT JOIN payment_channel_transaction_claim c
+                ON c.attempt_id = p.id
+            WHERE p.channel = :channel
                 AND p.account_scope_hash = :scope AND p.submission_started_at IS NOT NULL
                 AND p.submission_started_at < :end AND p.no_collection_evidence_id IS NULL AND c.id IS NULL
             ORDER BY p.submission_started_at ASC, p.id ASC LIMIT 1
@@ -209,9 +208,9 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 .addValue("scope", scope.accountScopeHash())
                 .addValue("end", scope.windowEnd());
         return jdbc.query("""
-            SELECT r.id FROM refund_order r LEFT JOIN refund_acceptance_evidence a
-                ON a.id = r.id AND a.deleted = FALSE
-            WHERE r.deleted = FALSE AND r.channel = :channel AND r.account_scope_hash = :scope
+            SELECT r.id FROM payment_refund_order r LEFT JOIN payment_refund_acceptance_evidence a
+                ON a.id = r.id
+            WHERE r.channel = :channel AND r.account_scope_hash = :scope
                 AND r.submission_started_at IS NOT NULL AND r.submission_started_at < :end AND a.id IS NULL
             ORDER BY r.submission_started_at ASC, r.id ASC LIMIT 1
             """, args, BeanPropertyRowMapper.newInstance(RefundOrderDO.class)).stream()
@@ -225,9 +224,9 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 .addValue("scope", scope.accountScopeHash())
                 .addValue("end", scope.windowEnd());
         return jdbc.query("""
-            SELECT r.id FROM refund_order r JOIN refund_result_anomaly a
-                ON a.refund_id = r.id AND a.deleted = FALSE
-            WHERE r.deleted = FALSE AND r.channel = :channel AND r.account_scope_hash = :scope
+            SELECT r.id FROM payment_refund_order r JOIN payment_refund_result_anomaly a
+                ON a.refund_id = r.id
+            WHERE r.channel = :channel AND r.account_scope_hash = :scope
                 AND r.submission_started_at IS NOT NULL AND r.submission_started_at < :end
                 AND a.reason_code = 'REFUND_ACCEPTANCE_TIME_CONFLICT' LIMIT 1
             """, args, BeanPropertyRowMapper.newInstance(RefundOrderDO.class)).stream()
@@ -249,7 +248,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                                 .toList());
         var attemptRows = index(jdbc.query("""
             SELECT id, payment_id, state, binding_revision_id, channel, account_scope_hash, channel_request_no,
-                   amount_minor, currency FROM payment_attempt WHERE deleted = FALSE AND id IN (:ids)
+                   amount_minor, currency FROM payment_attempt WHERE id IN (:ids)
             """, args, BeanPropertyRowMapper.newInstance(PaymentAttemptDO.class)));
         var bindingArgs = new MapSqlParameterSource()
                 .addValue(
@@ -259,8 +258,8 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                                 .toList());
         var bindings =
                 index(jdbc.query("""
-                    SELECT id, channel, account_scope_hash, payee_merchant_id FROM channel_binding_revision
-                    WHERE deleted = FALSE AND id IN (:ids)
+                    SELECT id, channel, account_scope_hash, payee_merchant_id FROM payment_channel_binding_revision
+                    WHERE id IN (:ids)
                     """, bindingArgs, BeanPropertyRowMapper.newInstance(ChannelBindingRevisionDO.class)));
         var receiptArgs = new MapSqlParameterSource()
                 .addValue(
@@ -271,7 +270,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
         var proof =
                 index(jdbc.query("""
                     SELECT id, payment_id, attempt_id, channel, account_scope_hash, binding_revision_id, channel_request_no, disposition
-                    FROM payment_channel_receipt WHERE deleted = FALSE AND id IN (:ids)
+                    FROM payment_channel_receipt WHERE id IN (:ids)
                     """, receiptArgs, BeanPropertyRowMapper.newInstance(PaymentChannelReceiptDO.class)));
         for (var claim : group) {
             var root = required(roots, claim.getPaymentId());
@@ -320,7 +319,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
             SELECT id, payment_id, original_attempt_id, channel, binding_revision_id, account_scope_hash,
                    original_channel_request_no, original_channel_transaction_no, original_succeeded_at, channel_refund_no,
                    amount_minor, currency, state, row_version, terminal_evidence_id, channel_refund_transaction_no, succeeded_at
-            FROM refund_order WHERE deleted = FALSE AND id IN (:ids)
+            FROM payment_refund_order WHERE id IN (:ids)
             """, childArgs, BeanPropertyRowMapper.newInstance(RefundOrderDO.class)));
         var roots =
                 paymentMap(group.stream().map(RefundAcceptanceDO::getPaymentId).toList());
@@ -332,8 +331,8 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 jdbc.query(
                         "SELECT "
                                 + CLAIM_COLUMNS
-                                + " FROM channel_transaction_claim WHERE "
-                                + "deleted = FALSE AND payment_id IN (:ids)",
+                                + " FROM payment_channel_transaction_claim WHERE "
+                                + "payment_id IN (:ids)",
                         originalArgs,
                         BeanPropertyRowMapper.newInstance(ChannelTransactionClaimDO.class)),
                 ChannelTransactionClaimDO::getPaymentId);
@@ -347,8 +346,8 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
                 jdbc.query("""
                     SELECT id, refund_id, payment_id, attempt_id, channel, binding_revision_id, account_scope_hash,
                            channel_request_no, original_channel_transaction_no, channel_refund_no, amount_minor, currency,
-                           channel_refund_transaction_no, succeeded_at, receipt_id FROM refund_transaction_claim
-                    WHERE deleted = FALSE AND refund_id IN (:ids)
+                           channel_refund_transaction_no, succeeded_at, receipt_id FROM payment_refund_transaction_claim
+                    WHERE refund_id IN (:ids)
                     """, terminalArgs, BeanPropertyRowMapper.newInstance(RefundTransactionClaimDO.class)),
                 RefundTransactionClaimDO::getRefundId);
         var receiptIds = new HashSet<String>();
@@ -361,8 +360,8 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
         var receiptArgs = new MapSqlParameterSource().addValue("ids", receiptIds);
         var proof =
                 index(jdbc.query("""
-                    SELECT id, refund_id, disposition FROM refund_channel_receipt
-                    WHERE deleted = FALSE AND id IN (:ids)
+                    SELECT id, refund_id, disposition FROM payment_refund_channel_receipt
+                    WHERE id IN (:ids)
                     """, receiptArgs, BeanPropertyRowMapper.newInstance(RefundChannelReceiptDO.class)));
         for (var date : group) {
             var child = required(children, date.getId());
@@ -445,7 +444,7 @@ public class PaymentCaptureReaderImpl implements PaymentCaptureReader {
         return index(jdbc.query("""
             SELECT id, state, row_version, successful_attempt_id, terminal_evidence_id, succeeded_at,
                    amount_minor, currency, payee_merchant_id FROM payment_order
-            WHERE deleted = FALSE AND id IN (:ids)
+            WHERE id IN (:ids)
             """, args, BeanPropertyRowMapper.newInstance(PaymentOrderDO.class)));
     }
 

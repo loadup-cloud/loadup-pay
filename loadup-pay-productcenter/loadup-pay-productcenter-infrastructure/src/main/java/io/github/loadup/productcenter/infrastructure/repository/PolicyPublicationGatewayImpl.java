@@ -64,8 +64,8 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
                     .query(
                             "SELECT "
                                     + COLUMNS
-                                    + " FROM contract_limit_publication "
-                                    + "WHERE deleted = FALSE AND id = :id FOR UPDATE",
+                                    + " FROM product_contract_limit_publication "
+                                    + "WHERE id = :id FOR UPDATE",
                             args,
                             rowMapper)
                     .stream()
@@ -78,8 +78,8 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
 
     @Override
     public Optional<PolicyPublication> findById(String id) {
-        return read(() -> Optional.ofNullable(
-                queries.sql("SELECT * FROM contract_limit_publication WHERE deleted = FALSE AND id = :id")
+        return read(
+                () -> Optional.ofNullable(queries.sql("SELECT * FROM product_contract_limit_publication WHERE id = :id")
                         .param("id", id)
                         .query(ContractLimitPublicationDO.class)
                         .optional()
@@ -94,8 +94,8 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     @Override
     public Optional<PolicyPublication> findByContract(String contract, int revision) {
         return read(() -> Optional.ofNullable(queries.sql("""
-            SELECT * FROM contract_limit_publication
-            WHERE deleted = FALSE AND contract_id = :contract_id AND contract_revision = :contract_revision
+            SELECT * FROM product_contract_limit_publication
+            WHERE contract_id = :contract_id AND contract_revision = :contract_revision
             """)
                 .param("contract_id", contract)
                 .param("contract_revision", revision)
@@ -107,8 +107,8 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     @Override
     public Optional<PolicyPublication> findByMerchant(String merchant) {
         return read(() -> Optional.ofNullable(queries.sql("""
-            SELECT * FROM contract_limit_publication
-            WHERE deleted = FALSE AND payee_merchant_id = :payee_merchant_id
+            SELECT * FROM product_contract_limit_publication
+            WHERE payee_merchant_id = :payee_merchant_id
             """)
                 .param("payee_merchant_id", merchant)
                 .query(ContractLimitPublicationDO.class)
@@ -119,7 +119,7 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     @Override
     public Optional<PolicyPublication> findByPolicy(String policy) {
         return read(() -> Optional.ofNullable(
-                queries.sql("SELECT * FROM contract_limit_publication WHERE deleted = FALSE AND policy_id = :policy_id")
+                queries.sql("SELECT * FROM product_contract_limit_publication WHERE policy_id = :policy_id")
                         .param("policy_id", policy)
                         .query(ContractLimitPublicationDO.class)
                         .optional()
@@ -146,11 +146,11 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
         row.setUpdatedAt(now);
         try {
             int changed = jdbc.update("""
-                INSERT INTO contract_limit_publication (id, created_at, updated_at, deleted, contract_id,
+                INSERT INTO product_contract_limit_publication (id, created_at, updated_at, contract_id,
                     contract_revision, policy_id, policy_version, policy_hash, state, activated_at, row_version,
                     payee_merchant_id, product_scope_key, snapshot_hash, activation_payload, outbox_event_id,
                     requested_at, publication_schema_version)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :contractId, :contractRevision, :policyId,
+                VALUES (:id, :createdAt, :updatedAt, :contractId, :contractRevision, :policyId,
                     :policyVersion, :policyHash, :state, :activatedAt, :rowVersion, :payeeMerchantId, :productScopeKey,
                     :snapshotHash, :activationPayload, :outboxEventId, :requestedAt, :publicationSchemaVersion)
                 """, new BeanPropertySqlParameterSource(row));
@@ -178,13 +178,13 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
         }
         args.addValue("expected", expectedVersion);
         int changed = jdbc.update("""
-            UPDATE contract_limit_publication SET contract_id = :contractId, contract_revision = :contractRevision,
+            UPDATE product_contract_limit_publication SET contract_id = :contractId, contract_revision = :contractRevision,
                 policy_id = :policyId, policy_version = :policyVersion, policy_hash = :policyHash, state = :state,
                 activated_at = :activatedAt, row_version = :rowVersion, payee_merchant_id = :payeeMerchantId,
                 product_scope_key = :productScopeKey, snapshot_hash = :snapshotHash, activation_payload = :activationPayload,
                 outbox_event_id = :outboxEventId, requested_at = :requestedAt,
                 publication_schema_version = :publicationSchemaVersion, updated_at = :updatedAt
-            WHERE id = :id AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(ProductResultCodeEnum.POLICY_PUBLICATION_CONFLICT);

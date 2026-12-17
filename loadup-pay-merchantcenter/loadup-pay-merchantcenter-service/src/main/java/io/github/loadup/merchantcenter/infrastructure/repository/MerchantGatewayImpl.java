@@ -63,7 +63,7 @@ public class MerchantGatewayImpl implements MerchantGateway {
 
     @Override
     public Optional<Merchant> find(String id) {
-        return queries.sql("SELECT * FROM merchant_profile WHERE deleted = FALSE AND id = :id")
+        return queries.sql("SELECT * FROM merchant_profile WHERE id = :id")
                 .param("id", required(id))
                 .query(MerchantDO.class)
                 .optional()
@@ -86,11 +86,7 @@ public class MerchantGatewayImpl implements MerchantGateway {
         var params = new MapSqlParameterSource().addValue("id", required(id));
         return jdbc
                 .query(
-                        "SELECT "
-                                + COLUMNS
-                                + " FROM merchant_profile WHERE id = :id "
-                                + "AND deleted = FALSE"
-                                + (lock ? " FOR UPDATE" : ""),
+                        "SELECT " + COLUMNS + " FROM merchant_profile WHERE id = :id" + (lock ? " FOR UPDATE" : ""),
                         params,
                         rowMapper)
                 .stream()
@@ -110,10 +106,10 @@ public class MerchantGatewayImpl implements MerchantGateway {
         int count = JdbcInsert.ifAbsent(jdbc, "uk_merchant_profile_code", """
             INSERT INTO merchant_profile (id, merchant_code, name, short_name, type, industry, country,
                 province, city, address, registration_no, contact_name, contact_phone, contact_email, status,
-                row_version, created_by, updated_by, created_at, updated_at, deleted)
+                row_version, created_by, updated_by, created_at, updated_at)
             VALUES (:id, :merchantCode, :name, :shortName, :type, :industry, :country, :province,
                 :city, :address, :registrationNo, :contactName, :contactPhone, :contactEmail, :status,
-                :rowVersion, :createdBy, :updatedBy, :createdAt, :updatedAt, FALSE)
+                :rowVersion, :createdBy, :updatedBy, :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new CommonException(MerchantResultCodeEnum.CONFLICT);
@@ -144,7 +140,7 @@ public class MerchantGatewayImpl implements MerchantGateway {
                 contact_phone = :contactPhone, contact_email = :contactEmail, status = :status,
                 row_version = :rowVersion, updated_by = :updatedBy, updated_at = :updatedAt
             WHERE id = :id AND merchant_code = :merchantCode
-                AND row_version = :expected AND deleted = FALSE
+                AND row_version = :expected
             """, params);
         if (changed != 1) {
             throw new CommonException(MerchantResultCodeEnum.CONFLICT);
@@ -153,7 +149,7 @@ public class MerchantGatewayImpl implements MerchantGateway {
 
     @Override
     public PageResult<Merchant> page(String code, String name, MerchantStatus status, int page, int size) {
-        var sql = new StringBuilder(" FROM merchant_profile WHERE deleted = FALSE");
+        var sql = new StringBuilder(" FROM merchant_profile");
         var params = new MapSqlParameterSource();
         if (code != null && !code.isBlank()) {
             sql.append(" AND merchant_code = :code");

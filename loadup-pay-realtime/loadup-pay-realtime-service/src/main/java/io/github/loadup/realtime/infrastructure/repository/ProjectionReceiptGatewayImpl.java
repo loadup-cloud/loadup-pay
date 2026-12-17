@@ -55,8 +55,8 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
     public Optional<ProjectionReceipt> find(String producer, String delivery) {
         try {
             return Optional.ofNullable(queries.sql("""
-                SELECT * FROM trade_projection_receipt
-                WHERE deleted = FALSE AND producer = :producer AND delivery_id = :delivery_id
+                SELECT * FROM realtime_trade_projection_receipt
+                WHERE producer = :producer AND delivery_id = :delivery_id
                 """)
                             .param("producer", producer)
                             .param("delivery_id", delivery)
@@ -83,10 +83,10 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_projection_delivery", """
-            INSERT INTO trade_projection_receipt (id, created_at, updated_at, deleted, delivery_id,
+            INSERT INTO realtime_trade_projection_receipt (id, created_at, updated_at, delivery_id,
                 business_event_id, producer, aggregate_id, source_version, projected_version, disposition,
                 request_digest, caller_service_id, accepted_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :producer,
+            VALUES (:id, :createdAt, :updatedAt, :deliveryId, :businessEventId, :producer,
                 :aggregateId, :sourceVersion, :projectedVersion, :disposition, :requestDigest, :callerServiceId, :acceptedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {

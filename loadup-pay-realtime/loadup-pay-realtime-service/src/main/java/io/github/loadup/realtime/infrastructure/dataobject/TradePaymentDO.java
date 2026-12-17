@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted trade payment projection. */
-@Table("trade_payment_projection")
+@Table("realtime_trade_payment_projection")
 public class TradePaymentDO extends BaseDO {
     private String paymentId;
     private String orderId;

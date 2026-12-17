@@ -68,8 +68,8 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, order_id, payment_id, actor_scope, action_key, request_digest,
                    caller_scope_hash, amount_minor, currency, state, payment_source_version, intent_payload, payload_hash, row_version
-            FROM order_payment_allocation WHERE order_id = :order AND actor_scope = :actor
-                AND action_key = :key AND deleted = FALSE
+            FROM acquire_order_payment_allocation WHERE order_id = :order AND actor_scope = :actor
+                AND action_key = :key
             """, args, BeanPropertyRowMapper.newInstance(OrderPaymentAllocationDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -115,9 +115,9 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
                 .addValue("version", prepared.rowVersion())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE order_payment_allocation SET intent_payload = :payload, payload_hash = :hash, row_version = :version, updated_at = :updated
+            UPDATE acquire_order_payment_allocation SET intent_payload = :payload, payload_hash = :hash, row_version = :version, updated_at = :updated
             WHERE id = :id AND payment_id = :payment AND state = 'HELD' AND payment_source_version = 0
-                AND row_version = :expected AND payload_hash = :oldHash AND deleted = FALSE
+                AND row_version = :expected AND payload_hash = :oldHash
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -157,7 +157,7 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
         int changed = jdbc.update("""
             UPDATE acquire_order SET payment_reserved_minor = :reserved, reserved_payment_count = :count,
                 state = :state, row_version = :version, updated_at = :updated WHERE id = :id
-                AND row_version = :expected AND state IN ('INIT', 'PENDING') AND deleted = FALSE
+                AND row_version = :expected AND state IN ('INIT', 'PENDING')
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -167,10 +167,10 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_allocation_action", """
-            INSERT INTO order_payment_allocation (id, created_at, updated_at, deleted, order_id, payment_id,
+            INSERT INTO acquire_order_payment_allocation (id, created_at, updated_at, order_id, payment_id,
                 actor_scope, action_key, request_digest, caller_scope_hash, amount_minor, currency, state, payment_source_version,
                 intent_payload, payload_hash, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :paymentId, :actorScope, :actionKey, :requestDigest,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :paymentId, :actorScope, :actionKey, :requestDigest,
                 :callerScopeHash, :amountMinor, :currency, :state, :paymentSourceVersion, :intentPayload, :payloadHash, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {

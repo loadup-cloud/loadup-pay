@@ -95,7 +95,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
 
     @Override
     public Optional<CatalogEntry> find(String id) {
-        return queries.sql("SELECT * FROM contract_catalog_version WHERE deleted = FALSE AND id = :id")
+        return queries.sql("SELECT * FROM product_contract_catalog_version WHERE id = :id")
                 .param("id", required(id))
                 .query(CatalogVersionRow.class)
                 .optional()
@@ -107,7 +107,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
         var args = new MapSqlParameterSource().addValue("id", required(id));
         return jdbc
                 .query(
-                        "SELECT * FROM contract_catalog_version WHERE id = :id " + "AND deleted = FALSE FOR UPDATE",
+                        "SELECT * FROM product_contract_catalog_version WHERE id = :id " + " FOR UPDATE",
                         args,
                         CatalogGatewayImpl::map)
                 .stream()
@@ -121,10 +121,10 @@ public class CatalogGatewayImpl implements CatalogGateway {
                 .addValue("createdAt", entry.createdAt() == null ? now : entry.createdAt())
                 .addValue("updatedAt", now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_contract_catalog_version", """
-            INSERT INTO contract_catalog_version (id, kind, code, version, status, row_version,
-                content, updated_by, created_at, updated_at, deleted)
+            INSERT INTO product_contract_catalog_version (id, kind, code, version, status, row_version,
+                content, updated_by, created_at, updated_at)
             VALUES (:id, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,
-                :createdAt, :updatedAt, FALSE)
+                :createdAt, :updatedAt)
             """, args);
         if (count == 0) {
             throw new CommonException(ContractResultCodeEnum.CONFLICT);
@@ -138,9 +138,9 @@ public class CatalogGatewayImpl implements CatalogGateway {
     public void update(CatalogEntry entry, long expected) {
         var args = params(entry).addValue("expected", expected).addValue("updatedAt", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE contract_catalog_version SET kind = :kind, code = :code, version = :version, status = :status,
+            UPDATE product_contract_catalog_version SET kind = :kind, code = :code, version = :version, status = :status,
                 row_version = :rowVersion, content = :content, updated_by = :updatedBy, updated_at = :updatedAt
-            WHERE id = :id AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(ContractResultCodeEnum.CATALOG_VERSION_CHANGED);
@@ -149,7 +149,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
 
     @Override
     public PageResult<CatalogEntry> page(CatalogKind kind, CatalogStatus status, String code, int page, int size) {
-        var sql = new StringBuilder(" FROM contract_catalog_version WHERE kind = :kind AND deleted = FALSE");
+        var sql = new StringBuilder(" FROM product_contract_catalog_version WHERE kind = :kind");
         var args = new MapSqlParameterSource().addValue("kind", kind.name());
         if (status != null) {
             sql.append(" AND status = :status");

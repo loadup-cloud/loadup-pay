@@ -36,29 +36,27 @@ CREATE INDEX idx_loadup_task_operation_task_id ON loadup_task_operation(task_id)
 -- END loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
--- SHA-256: 60f87ae61688d15c7ecd5504088ddadb497ddf7a19fc862fc89e533b1371cd6f
+-- SHA-256: fc12c700e543876b93b90581118fca7569a9e92cf54e471321955c70ee1513d9
 -- PostgreSQL initial schema.
 
-CREATE TABLE contract_catalog_version
+CREATE TABLE product_contract_catalog_version
 (
     id          VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
 
@@ -70,15 +68,14 @@ CREATE TABLE contract_catalog_version
     content     TEXT                     NOT NULL,
     updated_by  VARCHAR(256) COLLATE "C" NOT NULL,
     created_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted     BOOLEAN                  NOT NULL DEFAULT FALSE
+    updated_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
-CREATE UNIQUE INDEX uk_contract_catalog_version ON contract_catalog_version (kind, code, version);
+CREATE UNIQUE INDEX uk_contract_catalog_version ON product_contract_catalog_version (kind, code, version);
 
-CREATE INDEX idx_contract_catalog_page ON contract_catalog_version (kind, status, updated_at);
+CREATE INDEX idx_contract_catalog_page ON product_contract_catalog_version (kind, status, updated_at);
 
-CREATE TABLE merchant_contract
+CREATE TABLE product_merchant_contract
 (
     id              VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
 
@@ -91,17 +88,16 @@ CREATE TABLE merchant_contract
     request_digest  VARCHAR(64) COLLATE "C"  NOT NULL,
     created_by      VARCHAR(256) COLLATE "C" NOT NULL,
     created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted         BOOLEAN                  NOT NULL DEFAULT FALSE
+    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
-CREATE UNIQUE INDEX uk_merchant_contract_scope ON merchant_contract (merchant_id, scope_key);
+CREATE UNIQUE INDEX uk_merchant_contract_scope ON product_merchant_contract (merchant_id, scope_key);
 
-CREATE UNIQUE INDEX uk_merchant_contract_request ON merchant_contract (request_key);
+CREATE UNIQUE INDEX uk_merchant_contract_request ON product_merchant_contract (request_key);
 
-CREATE INDEX idx_merchant_contract_page ON merchant_contract (merchant_id, created_at);
+CREATE INDEX idx_merchant_contract_page ON product_merchant_contract (merchant_id, created_at);
 
-CREATE TABLE merchant_contract_revision
+CREATE TABLE product_merchant_contract_revision
 (
     id            VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
 
@@ -110,23 +106,21 @@ CREATE TABLE merchant_contract_revision
     snapshot      TEXT                     NOT NULL,
     snapshot_hash VARCHAR(128) COLLATE "C" NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                  NOT NULL DEFAULT FALSE
+    updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
-CREATE UNIQUE INDEX uk_merchant_contract_revision ON merchant_contract_revision (contract_id, revision);
+CREATE UNIQUE INDEX uk_merchant_contract_revision ON product_merchant_contract_revision (contract_id, revision);
 -- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
 
 -- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261021170000__create_product_admission.sql
--- SHA-256: 1ea94db0901122af49f11261d786af9df9e810f9771b2526907b7cff7343dcc7
+-- SHA-256: cb81132caca9b7bd59a46e2c099d1a441b8a379677d4d46b8945a9ecd57a5487
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
-CREATE TABLE order_admission
+CREATE TABLE product_order_admission
 (
     id                    VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted               BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
     product_scope_key     VARCHAR(128) COLLATE "C" NOT NULL,
@@ -161,16 +155,15 @@ CREATE TABLE order_admission
             AND compiled_terms IS NULL AND admitted_at IS NULL AND materialize_before IS NULL))
 );
 
-CREATE UNIQUE INDEX uk_admission_order ON order_admission (order_id);
+CREATE UNIQUE INDEX uk_admission_order ON product_order_admission (order_id);
 
-CREATE INDEX ix_admission_contract ON order_admission (contract_id, created_at, id);
+CREATE INDEX ix_admission_contract ON product_order_admission (contract_id, created_at, id);
 
-CREATE TABLE contract_limit_publication
+CREATE TABLE product_contract_limit_publication
 (
     id                         VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at                 TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                 TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                    BOOLEAN                  NOT NULL DEFAULT FALSE,
     contract_id                VARCHAR(64) COLLATE "C"  NOT NULL,
     contract_revision          INT                      NOT NULL,
     policy_id                  VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -200,11 +193,11 @@ CREATE TABLE contract_limit_publication
             OR (state = 'ACTIVE' AND outbox_event_id IS NOT NULL AND activated_at IS NOT NULL))))
 );
 
-CREATE UNIQUE INDEX uk_contract_policy_publication ON contract_limit_publication (contract_id, contract_revision);
+CREATE UNIQUE INDEX uk_contract_policy_publication ON product_contract_limit_publication (contract_id, contract_revision);
 
-CREATE UNIQUE INDEX uk_policy_publication_version ON contract_limit_publication (policy_id, policy_version);
+CREATE UNIQUE INDEX uk_policy_publication_version ON product_contract_limit_publication (policy_id, policy_version);
 
-CREATE UNIQUE INDEX uk_initial_policy_merchant ON contract_limit_publication (payee_merchant_id);
+CREATE UNIQUE INDEX uk_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id);
 
-CREATE UNIQUE INDEX uk_publication_outbox ON contract_limit_publication (outbox_event_id);
+CREATE UNIQUE INDEX uk_publication_outbox ON product_contract_limit_publication (outbox_event_id);
 -- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261021170000__create_product_admission.sql

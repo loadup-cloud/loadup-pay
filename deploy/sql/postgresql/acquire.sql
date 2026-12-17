@@ -36,34 +36,31 @@ CREATE INDEX idx_loadup_task_operation_task_id ON loadup_task_operation(task_id)
 -- END loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
--- SHA-256: b4cee9511148eb0e3f68a1f2fe83c0052e42ecba1704bb9e6e4315587abccb02
+-- SHA-256: 23bde1add2ee97afa76b99e28a010fb06a3b7466126fe1600725d02b2b2b26b4
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
-CREATE TABLE order_create_intent
+CREATE TABLE acquire_order_create_intent
 (
     id                 VARCHAR(64) COLLATE "C" NOT NULL,
     created_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted            BOOLEAN                 NOT NULL DEFAULT FALSE,
     payee_merchant_id  VARCHAR(64) COLLATE "C" NOT NULL,
     merchant_order_no  VARCHAR(64) COLLATE "C" NOT NULL,
     order_id           VARCHAR(64) COLLATE "C" NOT NULL,
@@ -90,20 +87,19 @@ CREATE TABLE order_create_intent
             OR (entry_mode = 'CHECKOUT' AND initial_session_id IS NOT NULL))
 );
 
-CREATE UNIQUE INDEX uk_intent_merchant ON order_create_intent (payee_merchant_id, merchant_order_no);
+CREATE UNIQUE INDEX uk_intent_merchant ON acquire_order_create_intent (payee_merchant_id, merchant_order_no);
 
-CREATE UNIQUE INDEX uk_intent_order ON order_create_intent (order_id);
+CREATE UNIQUE INDEX uk_intent_order ON acquire_order_create_intent (order_id);
 
-CREATE INDEX ix_intent_recovery ON order_create_intent (state, updated_at);
+CREATE INDEX ix_intent_recovery ON acquire_order_create_intent (state, updated_at);
 
-CREATE UNIQUE INDEX uk_intent_initial_session ON order_create_intent (initial_session_id);
+CREATE UNIQUE INDEX uk_intent_initial_session ON acquire_order_create_intent (initial_session_id);
 
 CREATE TABLE acquire_order
 (
     id                       VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                  BOOLEAN                  NOT NULL DEFAULT FALSE,
     payee_merchant_id        VARCHAR(64) COLLATE "C"  NOT NULL,
     merchant_order_no        VARCHAR(64) COLLATE "C"  NOT NULL,
     admission_id             VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -141,12 +137,11 @@ CREATE INDEX ix_order_payee_page ON acquire_order (payee_merchant_id, created_at
 
 CREATE INDEX ix_order_due ON acquire_order (state, order_due_at, id);
 
-CREATE TABLE order_contract_snapshot
+CREATE TABLE acquire_order_contract_snapshot
 (
     id                  VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id            VARCHAR(64) COLLATE "C"  NOT NULL,
     contract_id         VARCHAR(64) COLLATE "C"  NOT NULL,
     contract_revision   INT                      NOT NULL,
@@ -161,14 +156,13 @@ CREATE TABLE order_contract_snapshot
     CHECK (contract_revision > 0 AND contract_generation > 0 AND schema_version = 1)
 );
 
-CREATE UNIQUE INDEX uk_snapshot_order ON order_contract_snapshot (order_id);
+CREATE UNIQUE INDEX uk_snapshot_order ON acquire_order_contract_snapshot (order_id);
 
-CREATE TABLE order_fee
+CREATE TABLE acquire_order_fee
 (
     id                    VARCHAR(64) COLLATE "C" NOT NULL,
     created_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted               BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id              VARCHAR(64) COLLATE "C" NOT NULL,
     fee_type              VARCHAR(24) COLLATE "C" NOT NULL,
     currency              CHAR(3) COLLATE "C"     NOT NULL,
@@ -189,14 +183,13 @@ CREATE TABLE order_fee
     CHECK (adjusted_amount_minor >= 0 AND adjusted_amount_minor <= fee_amount_minor)
 );
 
-CREATE UNIQUE INDEX uk_fee_order_type ON order_fee (order_id, fee_type);
+CREATE UNIQUE INDEX uk_fee_order_type ON acquire_order_fee (order_id, fee_type);
 
-CREATE TABLE checkout_session
+CREATE TABLE acquire_checkout_session
 (
     id                VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C"  NOT NULL,
     request_key       VARCHAR(128) COLLATE "C" NOT NULL,
@@ -218,18 +211,17 @@ CREATE TABLE checkout_session
     CONSTRAINT ck_checkout_revocation_version CHECK (revoked_at IS NULL OR row_version > 0)
 );
 
-CREATE UNIQUE INDEX uk_session_request ON checkout_session (order_id, request_key);
+CREATE UNIQUE INDEX uk_session_request ON acquire_checkout_session (order_id, request_key);
 
-CREATE UNIQUE INDEX uk_session_token ON checkout_session (token_hash);
+CREATE UNIQUE INDEX uk_session_token ON acquire_checkout_session (token_hash);
 
-CREATE INDEX ix_session_order ON checkout_session (order_id, state);
+CREATE INDEX ix_session_order ON acquire_checkout_session (order_id, state);
 
-CREATE TABLE order_payment_allocation
+CREATE TABLE acquire_order_payment_allocation
 (
     id                     VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id               VARCHAR(64) COLLATE "C"  NOT NULL,
     payment_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     actor_scope            VARCHAR(128) COLLATE "C" NOT NULL,
@@ -249,18 +241,17 @@ CREATE TABLE order_payment_allocation
     CHECK (payment_source_version >= 0 AND row_version >= 0)
 );
 
-CREATE UNIQUE INDEX uk_allocation_payment ON order_payment_allocation (payment_id);
+CREATE UNIQUE INDEX uk_allocation_payment ON acquire_order_payment_allocation (payment_id);
 
-CREATE UNIQUE INDEX uk_allocation_action ON order_payment_allocation (order_id, actor_scope, action_key);
+CREATE UNIQUE INDEX uk_allocation_action ON acquire_order_payment_allocation (order_id, actor_scope, action_key);
 
-CREATE INDEX ix_allocation_order ON order_payment_allocation (order_id, state, payment_id);
+CREATE INDEX ix_allocation_order ON acquire_order_payment_allocation (order_id, state, payment_id);
 
-CREATE TABLE order_payment_outcome
+CREATE TABLE acquire_order_payment_outcome
 (
     id                     VARCHAR(64) COLLATE "C" NOT NULL,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                 NOT NULL DEFAULT FALSE,
     allocation_id          VARCHAR(64) COLLATE "C" NOT NULL,
     order_id               VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id             VARCHAR(64) COLLATE "C" NOT NULL,
@@ -280,18 +271,17 @@ CREATE TABLE order_payment_outcome
         outcome_kind = 'SUCCEEDED' OR execution_fenced = TRUE)
 );
 
-CREATE UNIQUE INDEX uk_order_outcome_allocation ON order_payment_outcome (allocation_id);
+CREATE UNIQUE INDEX uk_order_outcome_allocation ON acquire_order_payment_outcome (allocation_id);
 
-CREATE UNIQUE INDEX uk_order_outcome_payment ON order_payment_outcome (payment_id);
+CREATE UNIQUE INDEX uk_order_outcome_payment ON acquire_order_payment_outcome (payment_id);
 
-CREATE INDEX ix_order_outcome_order ON order_payment_outcome (order_id, payment_id);
+CREATE INDEX ix_order_outcome_order ON acquire_order_payment_outcome (order_id, payment_id);
 
-CREATE TABLE order_close_intent
+CREATE TABLE acquire_order_close_intent
 (
     id                VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C"  NOT NULL,
     caller_scope_hash CHAR(64) COLLATE "C"     NOT NULL,
@@ -306,14 +296,13 @@ CREATE TABLE order_close_intent
     CHECK (close_epoch > 0 AND row_version >= 0)
 );
 
-CREATE UNIQUE INDEX uk_order_close_order ON order_close_intent (order_id);
+CREATE UNIQUE INDEX uk_order_close_order ON acquire_order_close_intent (order_id);
 
-CREATE TABLE order_extension_receipt
+CREATE TABLE acquire_order_extension_receipt
 (
     id                     VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id               VARCHAR(64) COLLATE "C"  NOT NULL,
     caller_scope_hash      CHAR(64) COLLATE "C"     NOT NULL,
     request_key            VARCHAR(128) COLLATE "C" NOT NULL,
@@ -330,16 +319,15 @@ CREATE TABLE order_extension_receipt
         AND requested_due_at > applied_at)
 );
 
-CREATE UNIQUE INDEX uk_order_extension_request ON order_extension_receipt (order_id, request_key);
+CREATE UNIQUE INDEX uk_order_extension_request ON acquire_order_extension_receipt (order_id, request_key);
 
-CREATE UNIQUE INDEX uk_order_extension_deadline ON order_extension_receipt (order_id, deadline_version);
+CREATE UNIQUE INDEX uk_order_extension_deadline ON acquire_order_extension_receipt (order_id, deadline_version);
 
 CREATE TABLE acquire_payment_event_receipt
 (
     id                VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     delivery_id       VARCHAR(64) COLLATE "C" NOT NULL,
     business_event_id VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id        VARCHAR(64) COLLATE "C" NOT NULL,
@@ -351,19 +339,18 @@ CREATE TABLE acquire_payment_event_receipt
     caller_service_id VARCHAR(64) COLLATE "C" NOT NULL,
     order_version     BIGINT                  NOT NULL,
     accepted_at       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (deleted = FALSE AND payment_version > 0 AND order_version >= 0)
+    CHECK (payment_version > 0 AND order_version >= 0)
 );
 
 CREATE UNIQUE INDEX uk_acquire_payment_delivery ON acquire_payment_event_receipt (delivery_id);
 
 CREATE INDEX ix_acquire_payment_event ON acquire_payment_event_receipt (payment_id, payment_version, business_event_id);
 
-CREATE TABLE fee_adjustment
+CREATE TABLE acquire_fee_adjustment
 (
     id                        VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                   BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id                  VARCHAR(64) COLLATE "C"  NOT NULL,
     fee_id                    VARCHAR(64) COLLATE "C"  NOT NULL,
     trigger_key               VARCHAR(128) COLLATE "C" NOT NULL,
@@ -374,22 +361,21 @@ CREATE TABLE fee_adjustment
     cumulative_refunded_minor BIGINT                   NOT NULL,
     rule_snapshot             TEXT                     NOT NULL,
     applied_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (deleted = FALSE AND adjustment_minor > 0 AND currency = 'CNY' AND source_version > 0 AND
+    CHECK (adjustment_minor > 0 AND currency = 'CNY' AND source_version > 0 AND
            cumulative_refunded_minor > 0),
     CHECK (rule_snapshot:: json IS NOT NULL AND OCTET_LENGTH(rule_snapshot) <= 32768
 )
     );
 
-CREATE UNIQUE INDEX uk_fee_adjust_trigger ON fee_adjustment (fee_id, trigger_key);
+CREATE UNIQUE INDEX uk_fee_adjust_trigger ON acquire_fee_adjustment (fee_id, trigger_key);
 
-CREATE INDEX ix_fee_adjust_order ON fee_adjustment (order_id, created_at, id);
+CREATE INDEX ix_fee_adjust_order ON acquire_fee_adjustment (order_id, created_at, id);
 
-CREATE TABLE merchant_notification_delivery
+CREATE TABLE acquire_merchant_notification_delivery
 (
     id                    VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted               BOOLEAN                  NOT NULL DEFAULT FALSE,
     event_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -424,20 +410,19 @@ CREATE TABLE merchant_notification_delivery
     CHECK ((state = 'ACKED' AND acknowledged_at IS NOT NULL) OR (state <> 'ACKED' AND acknowledged_at IS NULL))
 );
 
-CREATE UNIQUE INDEX uk_notification_event_target ON merchant_notification_delivery (event_id, target_ref);
+CREATE UNIQUE INDEX uk_notification_event_target ON acquire_merchant_notification_delivery (event_id, target_ref);
 
-CREATE INDEX ix_notification_order ON merchant_notification_delivery (order_id, occurred_at, id);
+CREATE INDEX ix_notification_order ON acquire_merchant_notification_delivery (order_id, occurred_at, id);
 
-CREATE INDEX ix_notification_pending ON merchant_notification_delivery (state, next_attempt_at, id);
+CREATE INDEX ix_notification_pending ON acquire_merchant_notification_delivery (state, next_attempt_at, id);
 
-CREATE INDEX ix_notification_merchant ON merchant_notification_delivery (payee_merchant_id, occurred_at, id);
+CREATE INDEX ix_notification_merchant ON acquire_merchant_notification_delivery (payee_merchant_id, occurred_at, id);
 
-CREATE TABLE merchant_notification_wake_receipt
+CREATE TABLE acquire_merchant_notification_wake_receipt
 (
     id                VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                  NOT NULL DEFAULT FALSE,
     delivery_id       VARCHAR(64) COLLATE "C"  NOT NULL,
     event_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     request_key       VARCHAR(128) COLLATE "C" NOT NULL,
@@ -458,16 +443,15 @@ CREATE TABLE merchant_notification_wake_receipt
            ('REGISTERED', 'RETRIED', 'RESCHEDULED', 'PENDING', 'RUNNING', 'WAITING', 'ACKED', 'EXHAUSTED', 'EXPIRED'))
 );
 
-CREATE UNIQUE INDEX uk_notification_wake_request ON merchant_notification_wake_receipt (caller_scope_hash, request_key);
+CREATE UNIQUE INDEX uk_notification_wake_request ON acquire_merchant_notification_wake_receipt (caller_scope_hash, request_key);
 
-CREATE INDEX ix_notification_wake_delivery ON merchant_notification_wake_receipt (delivery_id, accepted_at, id);
+CREATE INDEX ix_notification_wake_delivery ON acquire_merchant_notification_wake_receipt (delivery_id, accepted_at, id);
 
-CREATE TABLE checkout_session_revocation_receipt
+CREATE TABLE acquire_checkout_session_revocation_receipt
 (
     id                VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                  NOT NULL DEFAULT FALSE,
     session_id        VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     request_key       VARCHAR(128) COLLATE "C" NOT NULL,
@@ -485,31 +469,29 @@ CREATE TABLE checkout_session_revocation_receipt
         OR (newly_revoked = FALSE AND session_version = before_version))
 );
 
-CREATE UNIQUE INDEX uk_session_revocation_request ON checkout_session_revocation_receipt (caller_scope_hash, request_key);
+CREATE UNIQUE INDEX uk_session_revocation_request ON acquire_checkout_session_revocation_receipt (caller_scope_hash, request_key);
 
-CREATE INDEX ix_session_revocation_history ON checkout_session_revocation_receipt (session_id, accepted_at, id);
+CREATE INDEX ix_session_revocation_history ON acquire_checkout_session_revocation_receipt (session_id, accepted_at, id);
 
-CREATE TABLE allocation_recovery_cursor
+CREATE TABLE acquire_allocation_recovery_cursor
 (
     id         VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted    BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id   VARCHAR(64) COLLATE "C" NOT NULL,
     generation BIGINT                  NOT NULL,
     due_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     completed  BOOLEAN                 NOT NULL DEFAULT FALSE,
-    CHECK (deleted = FALSE AND generation >= 0)
+    CHECK (generation >= 0)
 );
 
-CREATE INDEX ix_allocation_recovery_order ON allocation_recovery_cursor (order_id);
+CREATE INDEX ix_allocation_recovery_order ON acquire_allocation_recovery_cursor (order_id);
 
 CREATE TABLE acquire_recovery_retry_receipt
 (
     id                       VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                  BOOLEAN                  NOT NULL DEFAULT FALSE,
     request_key              VARCHAR(128) COLLATE "C" NOT NULL,
     caller_scope_hash        CHAR(64) COLLATE "C"     NOT NULL,
     caller_service_id        VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -524,7 +506,7 @@ CREATE TABLE acquire_recovery_retry_receipt
     reason                   VARCHAR(500) COLLATE "C" NOT NULL,
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (deleted = FALSE AND generation >= 0 AND expected_attempts > 0),
+    CHECK (generation >= 0 AND expected_attempts > 0),
     CHECK (kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE')),
     CHECK (kind <> 'ORDER_DEADLINE' OR generation > 0),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
@@ -534,7 +516,7 @@ CREATE UNIQUE INDEX uk_acquire_recovery_retry ON acquire_recovery_retry_receipt 
 
 CREATE INDEX ix_acquire_recovery_retry_order ON acquire_recovery_retry_receipt (order_id, accepted_at);
 
-CREATE TABLE payment_refund_capacity
+CREATE TABLE acquire_payment_refund_capacity
 (
     payment_id           VARCHAR(64) COLLATE "C" PRIMARY KEY,
     order_id             VARCHAR(64) COLLATE "C" NOT NULL,
@@ -544,14 +526,13 @@ CREATE TABLE payment_refund_capacity
     refunded_minor       BIGINT NOT NULL DEFAULT 0,
     reserved_minor       BIGINT NOT NULL DEFAULT 0,
     row_version          BIGINT NOT NULL DEFAULT 0,
-    FOREIGN KEY (order_id) REFERENCES acquire_order (id),
     CHECK (refunded_minor >= 0 AND reserved_minor >= 0
         AND refunded_minor <= payment_amount_minor AND reserved_minor <= payment_amount_minor - refunded_minor)
 );
 CREATE INDEX ix_acquire_refund_capacity_order
-    ON payment_refund_capacity (order_id, paid_at, payment_id);
+    ON acquire_payment_refund_capacity (order_id, paid_at, payment_id);
 
-CREATE TABLE refund_request
+CREATE TABLE acquire_refund_request
 (
     id                 VARCHAR(64) COLLATE "C" PRIMARY KEY,
     order_id           VARCHAR(64) COLLATE "C" NOT NULL,
@@ -569,13 +550,12 @@ CREATE TABLE refund_request
     unknown_count      INT NOT NULL DEFAULT 0 CHECK (unknown_count >= 0),
     created_at         TIMESTAMP(6) NOT NULL,
     row_version        BIGINT NOT NULL DEFAULT 0,
-    FOREIGN KEY (order_id) REFERENCES acquire_order (id),
     CHECK (succeeded_minor >= 0 AND failed_minor >= 0
         AND succeeded_minor <= amount_minor AND failed_minor <= amount_minor - succeeded_minor)
 );
-CREATE UNIQUE INDEX uk_acquire_refund_merchant_no ON refund_request (payee_merchant_id, merchant_refund_no);
+CREATE UNIQUE INDEX uk_acquire_refund_merchant_no ON acquire_refund_request (payee_merchant_id, merchant_refund_no);
 
-CREATE TABLE refund_allocation_plan
+CREATE TABLE acquire_refund_allocation_plan
 (
     id                 VARCHAR(64) COLLATE "C" PRIMARY KEY,
     refund_request_id  VARCHAR(64) COLLATE "C" NOT NULL,
@@ -588,19 +568,16 @@ CREATE TABLE refund_allocation_plan
     execution_id       VARCHAR(64) COLLATE "C",
     execution_version  BIGINT NOT NULL DEFAULT -1,
     evidence_id        VARCHAR(64) COLLATE "C",
-    succeeded_at       TIMESTAMP(6),
-    FOREIGN KEY (refund_request_id) REFERENCES refund_request (id),
-    FOREIGN KEY (payment_id) REFERENCES payment_refund_capacity (payment_id)
+    succeeded_at       TIMESTAMP(6)
 );
-CREATE UNIQUE INDEX uk_acquire_refund_plan_sequence ON refund_allocation_plan (refund_request_id, sequence_no);
-CREATE UNIQUE INDEX uk_acquire_refund_plan_execution ON refund_allocation_plan (execution_id);
+CREATE UNIQUE INDEX uk_acquire_refund_plan_sequence ON acquire_refund_allocation_plan (refund_request_id, sequence_no);
+CREATE UNIQUE INDEX uk_acquire_refund_plan_execution ON acquire_refund_allocation_plan (execution_id);
 
-CREATE TABLE order_refund_summary
+CREATE TABLE acquire_order_refund_summary
 (
     order_id        VARCHAR(64) COLLATE "C" PRIMARY KEY,
     refunded_minor  BIGINT NOT NULL DEFAULT 0 CHECK (refunded_minor >= 0),
     reserved_minor  BIGINT NOT NULL DEFAULT 0 CHECK (reserved_minor >= 0),
-    row_version     BIGINT NOT NULL DEFAULT 0,
-    FOREIGN KEY (order_id) REFERENCES acquire_order (id)
+    row_version     BIGINT NOT NULL DEFAULT 0
 );
 -- END loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql

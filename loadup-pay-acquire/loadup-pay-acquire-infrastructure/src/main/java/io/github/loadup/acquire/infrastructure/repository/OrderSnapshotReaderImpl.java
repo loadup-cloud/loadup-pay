@@ -55,7 +55,7 @@ public class OrderSnapshotReaderImpl implements OrderSnapshotReader {
                    contract_snapshot_id, subject, currency, amount_minor, paid_amount_minor, payment_reserved_minor,
                    successful_payment_count, reserved_payment_count, state, admitted_at, order_due_at, deadline_version,
                    close_epoch, paid_at, closed_at, row_version
-            FROM acquire_order WHERE id = :id AND deleted = FALSE FOR UPDATE
+            FROM acquire_order WHERE id = :id FOR UPDATE
             """, args, BeanPropertyRowMapper.newInstance(AcquireOrderDO.class)).stream()
                 .findFirst()
                 .orElse(null);

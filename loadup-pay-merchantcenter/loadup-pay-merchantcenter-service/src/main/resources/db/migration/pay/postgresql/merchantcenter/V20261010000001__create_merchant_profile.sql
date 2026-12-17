@@ -22,8 +22,7 @@ CREATE TABLE merchant_profile
     created_by      VARCHAR(256) COLLATE "C" NOT NULL,
     updated_by      VARCHAR(256) COLLATE "C" NOT NULL,
     created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted         BOOLEAN                  NOT NULL DEFAULT FALSE
+    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 
 CREATE UNIQUE INDEX uk_merchant_profile_code ON merchant_profile (merchant_code);

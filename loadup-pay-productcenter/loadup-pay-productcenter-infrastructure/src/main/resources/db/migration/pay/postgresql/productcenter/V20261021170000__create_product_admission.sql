@@ -1,11 +1,10 @@
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
-CREATE TABLE order_admission
+CREATE TABLE product_order_admission
 (
     id                    VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted               BOOLEAN                  NOT NULL DEFAULT FALSE,
     order_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
     product_scope_key     VARCHAR(128) COLLATE "C" NOT NULL,
@@ -40,16 +39,15 @@ CREATE TABLE order_admission
             AND compiled_terms IS NULL AND admitted_at IS NULL AND materialize_before IS NULL))
 );
 
-CREATE UNIQUE INDEX uk_admission_order ON order_admission (order_id);
+CREATE UNIQUE INDEX uk_admission_order ON product_order_admission (order_id);
 
-CREATE INDEX ix_admission_contract ON order_admission (contract_id, created_at, id);
+CREATE INDEX ix_admission_contract ON product_order_admission (contract_id, created_at, id);
 
-CREATE TABLE contract_limit_publication
+CREATE TABLE product_contract_limit_publication
 (
     id                         VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at                 TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                 TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                    BOOLEAN                  NOT NULL DEFAULT FALSE,
     contract_id                VARCHAR(64) COLLATE "C"  NOT NULL,
     contract_revision          INT                      NOT NULL,
     policy_id                  VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -79,10 +77,10 @@ CREATE TABLE contract_limit_publication
             OR (state = 'ACTIVE' AND outbox_event_id IS NOT NULL AND activated_at IS NOT NULL))))
 );
 
-CREATE UNIQUE INDEX uk_contract_policy_publication ON contract_limit_publication (contract_id, contract_revision);
+CREATE UNIQUE INDEX uk_contract_policy_publication ON product_contract_limit_publication (contract_id, contract_revision);
 
-CREATE UNIQUE INDEX uk_policy_publication_version ON contract_limit_publication (policy_id, policy_version);
+CREATE UNIQUE INDEX uk_policy_publication_version ON product_contract_limit_publication (policy_id, policy_version);
 
-CREATE UNIQUE INDEX uk_initial_policy_merchant ON contract_limit_publication (payee_merchant_id);
+CREATE UNIQUE INDEX uk_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id);
 
-CREATE UNIQUE INDEX uk_publication_outbox ON contract_limit_publication (outbox_event_id);
+CREATE UNIQUE INDEX uk_publication_outbox ON product_contract_limit_publication (outbox_event_id);

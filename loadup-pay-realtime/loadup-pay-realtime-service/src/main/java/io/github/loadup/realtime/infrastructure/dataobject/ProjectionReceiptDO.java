@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted projection delivery receipt. */
-@Table("trade_projection_receipt")
+@Table("realtime_trade_projection_receipt")
 public class ProjectionReceiptDO extends BaseDO {
     private String deliveryId;
     private String businessEventId;

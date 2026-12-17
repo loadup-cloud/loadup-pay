@@ -56,7 +56,7 @@ public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGatewa
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, delivery_id, business_event_id, payment_id, order_id,
                    allocation_id, payment_version, evidence_id, request_digest, caller_service_id, order_version, accepted_at
-            FROM acquire_payment_event_receipt WHERE delivery_id = :delivery AND deleted = FALSE
+            FROM acquire_payment_event_receipt WHERE delivery_id = :delivery
             """, args, BeanPropertyRowMapper.newInstance(PaymentEventReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -82,10 +82,10 @@ public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGatewa
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_acquire_payment_delivery", """
-                    INSERT INTO acquire_payment_event_receipt (id, created_at, updated_at, deleted, delivery_id,
+                    INSERT INTO acquire_payment_event_receipt (id, created_at, updated_at, delivery_id,
                         business_event_id, payment_id, order_id, allocation_id, payment_version, evidence_id, request_digest,
                         caller_service_id, order_version, accepted_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :businessEventId, :paymentId, :orderId,
+                    VALUES (:id, :createdAt, :updatedAt, :deliveryId, :businessEventId, :paymentId, :orderId,
                         :allocationId, :paymentVersion, :evidenceId, :requestDigest, :callerServiceId, :orderVersion, :acceptedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {

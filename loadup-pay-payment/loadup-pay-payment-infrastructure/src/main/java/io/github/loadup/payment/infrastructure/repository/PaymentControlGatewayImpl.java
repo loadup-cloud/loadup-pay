@@ -84,10 +84,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
         var args = new MapSqlParameterSource().addValue("id", paymentId);
         var row = jdbc
                 .query(
-                        "SELECT "
-                                + PAYMENT_COLUMNS
-                                + " FROM payment_order WHERE "
-                                + "id = :id AND deleted = FALSE FOR UPDATE",
+                        "SELECT " + PAYMENT_COLUMNS + " FROM payment_order WHERE " + "id = :id FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentOrderDO.class))
                 .stream()
@@ -120,7 +117,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
             var row = jdbc
                     .query(
                             "SELECT id, first_unknown_at FROM payment_order WHERE "
-                                    + "id = :id AND row_version = :version AND deleted = FALSE",
+                                    + "id = :id AND row_version = :version",
                             query,
                             BeanPropertyRowMapper.newInstance(PaymentOrderDO.class))
                     .stream()
@@ -149,7 +146,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
                 successful_attempt_id = COALESCE(:success, successful_attempt_id),
                 first_unknown_at = COALESCE(:unknown, first_unknown_at), terminal_evidence_id = COALESCE(:evidence, terminal_evidence_id),
                 row_version = :version, updated_at = :updated
-            WHERE id = :id AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -169,7 +166,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
                 .addValue("updated", LocalDateTime.now(databaseClock));
         int changed = jdbc.update("""
             UPDATE payment_parent_gate SET state = 'FENCED', close_epoch = :epoch, row_version = :version, updated_at = :updated
-            WHERE id = :id AND order_id = :orderId AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND order_id = :orderId AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -189,7 +186,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
                 .addValue("updated", LocalDateTime.now(databaseClock));
         int changed = jdbc.update("""
             UPDATE payment_gate SET state = 'FENCED', fence_epoch = :epoch, row_version = :version, updated_at = :updated
-            WHERE id = :id AND payment_id = :payment AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND payment_id = :payment AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -207,7 +204,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
     public Optional<PaymentControlReceipt> findReceipt(String kind, String targetId, String requestKey) {
         return receipt(queries.sql("""
             SELECT * FROM payment_control_receipt
-            WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id AND request_key = :request_key
+            WHERE kind = :kind AND target_id = :target_id AND request_key = :request_key
             """)
                 .param("kind", kind)
                 .param("target_id", targetId)
@@ -221,7 +218,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
     public Optional<PaymentControlReceipt> findNoCollectionReceipt(String paymentId) {
         return receipt(queries.sql("""
             SELECT * FROM payment_control_receipt
-            WHERE deleted = FALSE AND kind = :kind AND target_id = :target_id
+            WHERE kind = :kind AND target_id = :target_id
             AND no_collection_evidence_id IS NOT NULL ORDER BY id LIMIT 1
             """)
                 .param("kind", "PAYMENT_CLOSE")
@@ -247,10 +244,10 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_control_request", """
-            INSERT INTO payment_control_receipt (id, created_at, updated_at, deleted, kind, target_id,
+            INSERT INTO payment_control_receipt (id, created_at, updated_at, kind, target_id,
                 order_id, payee_merchant_id, caller_service_id, request_key, request_digest, requested_epoch,
                 reason_code, no_collection_evidence_id)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :kind, :targetId, :orderId, :payeeMerchantId,
+            VALUES (:id, :createdAt, :updatedAt, :kind, :targetId, :orderId, :payeeMerchantId,
                 :callerServiceId, :requestKey, :requestDigest, :requestedEpoch, :reasonCode, :noCollectionEvidenceId)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -270,7 +267,7 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
                 SELECT COUNT(CASE WHEN state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'CLOSING') THEN 1 END) AS active,
                     COUNT(CASE WHEN state IN ('SUCCEEDED', 'FAILED', 'CLOSED') AND terminal_evidence_id IS NULL THEN 1 END) AS missing_proof,
                     COUNT(CASE WHEN state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND active_attempt_id IS NOT NULL THEN 1 END) AS uncertain
-                FROM payment_order WHERE order_id = :order AND deleted = FALSE
+                FROM payment_order WHERE order_id = :order
                 """,
                 args,
                 (rs, index) -> new PaymentChildrenStatus(

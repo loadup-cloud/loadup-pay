@@ -495,7 +495,7 @@ class LimitPersistenceIT {
             default -> throw new IllegalArgumentException(column);
         };
         Long value = jdbc.queryForObject(
-                "SELECT " + tableColumn + " FROM limit_bucket WHERE deleted = FALSE AND metric = ?",
+                "SELECT " + tableColumn + " FROM limit_bucket WHERE metric = ?",
                 Long.class,
                 "amount".equalsIgnoreCase(kind) ? "AMOUNT" : "PAYMENT_COUNT");
         return value == null ? 0 : value;
@@ -503,13 +503,11 @@ class LimitPersistenceIT {
 
     private static String gateState(JdbcTemplate jdbc, String operation) {
         return jdbc.queryForObject(
-                "SELECT state FROM limit_operation_gate WHERE deleted = FALSE AND operation_id = ?",
-                String.class,
-                operation);
+                "SELECT state FROM limit_operation_gate WHERE operation_id = ?", String.class, operation);
     }
 
     private static int count(JdbcTemplate jdbc, String table) {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE deleted = FALSE", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM " + table + "", Integer.class);
         return count == null ? 0 : count;
     }
 

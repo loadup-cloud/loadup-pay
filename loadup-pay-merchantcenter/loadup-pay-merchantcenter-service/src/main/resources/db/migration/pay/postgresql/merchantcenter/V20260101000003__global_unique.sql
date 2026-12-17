@@ -11,12 +11,11 @@ CREATE TABLE IF NOT EXISTS loadup_global_unique
     request_data TEXT                                    DEFAULT NULL,
     created_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted      BOOLEAN                        NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_global_unique_scope ON loadup_global_unique (biz_type, unique_key);
 
-CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_biz ON loadup_global_unique (deleted, biz_type, biz_id);
+CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_biz ON loadup_global_unique (biz_type, biz_id);
 
 CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_created_at ON loadup_global_unique (created_at);

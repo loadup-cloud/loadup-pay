@@ -44,7 +44,6 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
         FROM %s t
         %s
         WHERE t.task_type = :type AND t.status = 'FAILED' AND c.completed = FALSE
-          AND c.deleted = FALSE AND b.deleted = FALSE
         """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -70,8 +69,8 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                 JOIN payment_order b ON b.id = c.id
                 """;
             case REFUND_CHILD -> """
-                JOIN refund_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
-                JOIN refund_order b ON b.id = c.id AND b.deleted = FALSE
+                JOIN payment_refund_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
+                JOIN payment_refund_order b ON b.id = c.id
                 """;
             default -> throw new CommonException(INVALID_STATE);
         };

@@ -51,8 +51,8 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
 
     @Override
     public Optional<StoredOrderAdmission> findByOrder(String order) {
-        return read(() -> Optional.ofNullable(
-                queries.sql("SELECT * FROM order_admission WHERE deleted = FALSE AND order_id = :order_id")
+        return read(() ->
+                Optional.ofNullable(queries.sql("SELECT * FROM product_order_admission WHERE order_id = :order_id")
                         .param("order_id", order)
                         .query(OrderAdmissionDO.class)
                         .optional()
@@ -61,12 +61,11 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
 
     @Override
     public Optional<StoredOrderAdmission> findById(String id) {
-        return read(() ->
-                Optional.ofNullable(queries.sql("SELECT * FROM order_admission WHERE deleted = FALSE AND id = :id")
-                        .param("id", id)
-                        .query(OrderAdmissionDO.class)
-                        .optional()
-                        .orElse(null)));
+        return read(() -> Optional.ofNullable(queries.sql("SELECT * FROM product_order_admission WHERE id = :id")
+                .param("id", id)
+                .query(OrderAdmissionDO.class)
+                .optional()
+                .orElse(null)));
     }
 
     private Optional<StoredOrderAdmission> read(Supplier<Optional<OrderAdmissionDO>> lookup) {
@@ -84,11 +83,11 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_admission_order", """
-            INSERT INTO order_admission (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
+            INSERT INTO product_order_admission (id, created_at, updated_at, order_id, payee_merchant_id,
                 product_scope_key, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
                 contract_id, contract_revision, contract_generation, merchant_fact_version, authorization_version,
                 state, reason_code, admitted_at, materialize_before, snapshot_hash, compiled_terms_hash, compiled_terms)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :productScopeKey,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId, :productScopeKey,
                 :requestDigest, :amountMinor, :currency, :requestedDueAt, :callerScopeHash, :contractId,
                 :contractRevision, :contractGeneration, :merchantFactVersion, :authorizationVersion, :state,
                 :reasonCode, :admittedAt, :materializeBefore, :snapshotHash, :compiledTermsHash, :compiledTerms)

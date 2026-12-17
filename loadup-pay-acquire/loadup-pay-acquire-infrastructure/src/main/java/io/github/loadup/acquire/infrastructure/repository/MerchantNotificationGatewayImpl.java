@@ -70,7 +70,7 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                 .addValue("payee", filter.payeeMerchantId())
                 .addValue("limit", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder("deleted = FALSE AND payee_merchant_id = :payee");
+        var where = new StringBuilder("payee_merchant_id = :payee");
         if (filter.orderId() != null) {
             where.append(" AND order_id = :orderId");
             args.addValue("orderId", filter.orderId());
@@ -92,11 +92,11 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
             args.addValue("toTime", filter.occurredTo());
         }
         long total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM merchant_notification_delivery WHERE " + where, args, Long.class);
+                "SELECT COUNT(*) FROM acquire_merchant_notification_delivery WHERE " + where, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
                         + COLUMNS
-                        + " FROM merchant_notification_delivery WHERE "
+                        + " FROM acquire_merchant_notification_delivery WHERE "
                         + where
                         + " ORDER BY occurred_at DESC, id DESC LIMIT :limit OFFSET :offset",
                 args,
@@ -136,11 +136,11 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_notification_event_target", """
-                    INSERT INTO merchant_notification_delivery (id, created_at, updated_at, deleted, event_id, order_id,
+                    INSERT INTO acquire_merchant_notification_delivery (id, created_at, updated_at, event_id, order_id,
                         payee_merchant_id, event_type, aggregate_id, source_version, body, body_digest, target_ref, signing_identity_ref,
                         timeout_millis, retry_initial_seconds, retry_multiplier, retry_maximum_seconds, retry_max_attempts,
                         retry_window_seconds, occurred_at, expires_at, next_attempt_at, attempt_count, state, route_fingerprint, acknowledged_at, row_version)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :eventId, :orderId, :payeeMerchantId, :eventType, :aggregateId,
+                    VALUES (:id, :createdAt, :updatedAt, :eventId, :orderId, :payeeMerchantId, :eventType, :aggregateId,
                         :sourceVersion, :body, :bodyDigest, :targetRef, :signingIdentityRef, :timeoutMillis, :retryInitialSeconds,
                         :retryMultiplier, :retryMaximumSeconds, :retryMaxAttempts, :retryWindowSeconds, :occurredAt, :expiresAt,
                         :nextAttemptAt, :attemptCount, :state, :routeFingerprint, :acknowledgedAt, :rowVersion)
@@ -174,10 +174,10 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                 .addValue("version", patch.getRowVersion())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE merchant_notification_delivery SET next_attempt_at = :next, attempt_count = :attempts, state = :state,
+            UPDATE acquire_merchant_notification_delivery SET next_attempt_at = :next, attempt_count = :attempts, state = :state,
                 route_fingerprint = COALESCE(:fingerprint, route_fingerprint), acknowledged_at = COALESCE(:acknowledged, acknowledged_at),
                 row_version = :version, updated_at = :updated
-            WHERE id = :id AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -189,7 +189,7 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                 .query(
                         "SELECT "
                                 + COLUMNS
-                                + " FROM merchant_notification_delivery WHERE deleted = FALSE AND "
+                                + " FROM acquire_merchant_notification_delivery WHERE "
                                 + predicate
                                 + (lock ? " FOR UPDATE" : ""),
                         args,

@@ -266,7 +266,7 @@ class ProjectionPersistenceIT {
             assertEquals(
                     0L,
                     jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM trade_order_projection WHERE order_id = ?",
+                                    "SELECT COUNT(*) FROM realtime_trade_order_projection WHERE order_id = ?",
                                     Long.class,
                                     "order")
                             .longValue());
@@ -470,7 +470,7 @@ class ProjectionPersistenceIT {
             assertEquals(
                     accepted,
                     jdbc.queryForObject(
-                                    "SELECT COUNT(*) FROM trade_projection_receipt WHERE aggregate_id = ?",
+                                    "SELECT COUNT(*) FROM realtime_trade_projection_receipt WHERE aggregate_id = ?",
                                     Long.class,
                                     fixture.aggregate)
                             .longValue());
@@ -508,11 +508,11 @@ class ProjectionPersistenceIT {
     }
 
     enum Kind {
-        ORDER("acquire", "order", "trade_order_projection", "order_id"),
-        PAYMENT("payment", "payment", "trade_payment_projection", "payment_id"),
-        REFUND("acquire", "refund", "trade_refund_projection", "refund_id"),
-        SUMMARY("acquire", "refund-summary", "trade_refund_summary", "order_id"),
-        REFUND_REQUEST("acquire", "refund-request", "trade_refund_request_projection", "refund_request_id");
+        ORDER("acquire", "order", "realtime_trade_order_projection", "order_id"),
+        PAYMENT("payment", "payment", "realtime_trade_payment_projection", "payment_id"),
+        REFUND("acquire", "refund", "realtime_trade_refund_projection", "refund_id"),
+        SUMMARY("acquire", "refund-summary", "realtime_trade_refund_summary", "order_id"),
+        REFUND_REQUEST("acquire", "refund-request", "realtime_trade_refund_request_projection", "refund_request_id");
         final String producer;
         final String permission;
         final String table;

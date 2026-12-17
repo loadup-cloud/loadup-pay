@@ -405,17 +405,17 @@ class LimitRefundPersistenceIT {
     private static void seed(JdbcTemplate jdbc) {
         var seededAt = INITIATED_AT.minusMinutes(1);
         jdbc.update("""
-                INSERT INTO limit_operation_gate (id, created_at, updated_at, deleted, operation_id, payment_id,
+                INSERT INTO limit_operation_gate (id, created_at, updated_at, operation_id, payment_id,
                     state, payment_source_version, no_collection_evidence_id, row_version)
-                VALUES (?, ?, ?, FALSE, ?, ?, 'OPEN', 0, NULL, 1)
+                VALUES (?, ?, ?, ?, ?, 'OPEN', 0, NULL, 1)
                 """, "gate", seededAt, seededAt, OPERATION, PAYMENT);
         jdbc.update(
                 """
-                INSERT INTO limit_reservation (id, created_at, updated_at, deleted, operation_id, payment_id,
+                INSERT INTO limit_reservation (id, created_at, updated_at, operation_id, payment_id,
                     order_id, payee_merchant_id, amount_minor, currency, policy_id, policy_version, policy_hash,
                     request_digest, caller_service_id, initiated_at, state, reserve_expires_at, active_attempt_id,
                     execution_epoch, payment_source_version, row_version)
-                VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, ?, 'CNY', ?, 1, ?, ?, 'payment', ?, 'CONFIRMED', ?, ?, 1, ?, 3)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CNY', ?, 1, ?, ?, 'payment', ?, 'CONFIRMED', ?, ?, 1, ?, 3)
                 """,
                 RESERVATION,
                 seededAt,
@@ -434,9 +434,9 @@ class LimitRefundPersistenceIT {
                 PAYMENT_VERSION);
         jdbc.update(
                 """
-                INSERT INTO limit_settlement_receipt (id, created_at, updated_at, deleted, operation_id, payment_id,
+                INSERT INTO limit_settlement_receipt (id, created_at, updated_at, operation_id, payment_id,
                     kind, business_event_id, request_digest, payment_version, evidence_id)
-                VALUES (?, ?, ?, FALSE, ?, ?, 'CONFIRM', ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, 'CONFIRM', ?, ?, ?, ?)
                 """,
                 "confirmation",
                 seededAt,
@@ -453,9 +453,9 @@ class LimitRefundPersistenceIT {
             String bucketId = bucketId(rule);
             jdbc.update(
                     """
-                    INSERT INTO limit_bucket (id, created_at, updated_at, deleted, rule_scope_id, merchant_id, metric,
+                    INSERT INTO limit_bucket (id, created_at, updated_at, rule_scope_id, merchant_id, metric,
                         currency, window_type, window_start, window_end, used_value, held_value, row_version)
-                    VALUES (?, ?, ?, FALSE, ?, ?, ?, 'CNY', ?, ?, ?, ?, 0, 7)
+                    VALUES (?, ?, ?, ?, ?, ?, 'CNY', ?, ?, ?, ?, 0, 7)
                     """,
                     bucketId,
                     seededAt,
@@ -469,9 +469,9 @@ class LimitRefundPersistenceIT {
                     quantity);
             jdbc.update(
                     """
-                    INSERT INTO limit_reservation_item (id, created_at, updated_at, deleted, reservation_id, bucket_id,
+                    INSERT INTO limit_reservation_item (id, created_at, updated_at, reservation_id, bucket_id,
                         reserved_value, consumed_value, restored_value)
-                    VALUES (?, ?, ?, FALSE, ?, ?, ?, ?, 0)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 0)
                     """, "item-" + rule.ruleScopeId(), seededAt, seededAt, RESERVATION, bucketId, quantity, quantity);
         }
     }
@@ -562,7 +562,7 @@ class LimitRefundPersistenceIT {
                 """
                 SELECT used_value, held_value, row_version
                 FROM limit_bucket
-                WHERE deleted = FALSE AND rule_scope_id = ? AND merchant_id = ? AND metric = ? AND currency = ?
+                WHERE rule_scope_id = ? AND merchant_id = ? AND metric = ? AND currency = ?
                     AND window_type = ? AND window_start = ? AND window_end = ?
                 """,
                 (rs, rowNumber) ->
@@ -581,7 +581,7 @@ class LimitRefundPersistenceIT {
                 """
                 SELECT reserved_value, consumed_value, restored_value
                 FROM limit_reservation_item
-                WHERE deleted = FALSE AND reservation_id = ? AND bucket_id = ?
+                WHERE reservation_id = ? AND bucket_id = ?
                 """,
                 (rs, rowNumber) -> new ItemRow(
                         rs.getLong("reserved_value"), rs.getLong("consumed_value"), rs.getLong("restored_value")),
@@ -596,7 +596,7 @@ class LimitRefundPersistenceIT {
                     cumulative_payment_refunded_minor, verified_payment_refunded_minor,
                     verified_payment_refund_version, result, restored_amount_minor, restored_payment_count
                 FROM limit_refund_receipt
-                WHERE deleted = FALSE AND refund_id = ?
+                WHERE refund_id = ?
                 """,
                 (rs, rowNumber) -> new ReceiptRow(
                         rs.getString("caller_service_id"),
@@ -612,16 +612,13 @@ class LimitRefundPersistenceIT {
     }
 
     private static int receiptCount(JdbcTemplate jdbc) {
-        Integer count =
-                jdbc.queryForObject("SELECT COUNT(*) FROM limit_refund_receipt WHERE deleted = FALSE", Integer.class);
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM limit_refund_receipt", Integer.class);
         return count == null ? 0 : count;
     }
 
     private static int receiptCount(JdbcTemplate jdbc, String refundId) {
         Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM limit_refund_receipt WHERE deleted = FALSE AND refund_id = ?",
-                Integer.class,
-                refundId);
+                "SELECT COUNT(*) FROM limit_refund_receipt WHERE refund_id = ?", Integer.class, refundId);
         return count == null ? 0 : count;
     }
 

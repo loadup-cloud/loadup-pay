@@ -231,7 +231,7 @@ class RefundRecoveryHandlerPersistenceIT {
         assertEquals(
                 fixture.now(),
                 jdbc.queryForObject(
-                        "SELECT first_unknown_at FROM refund_order WHERE id = ?",
+                        "SELECT first_unknown_at FROM payment_refund_order WHERE id = ?",
                         LocalDateTime.class,
                         fixture.refundId()));
         assertPublishedEvents(fixture, List.of(RefundState.PROCESSING, RefundState.UNKNOWN), null, null);
@@ -566,7 +566,7 @@ class RefundRecoveryHandlerPersistenceIT {
 
     private void assertExecutionRow(FixtureSession db, Fixture fixture, String state, long version) {
         transactions.readSnapshot(() -> {
-            var row = RowKey.of("refund_order", "id", fixture.refundId());
+            var row = RowKey.of("payment_refund_order", "id", fixture.refundId());
             var rows = db.assertNow();
             rows.expect(row, "state", state);
             rows.expect(row, "row_version", version);
@@ -578,25 +578,25 @@ class RefundRecoveryHandlerPersistenceIT {
         assertEquals(
                 receipts,
                 transactions.readSnapshot(() -> jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_channel_receipt WHERE refund_id = ?",
+                        "SELECT COUNT(*) FROM payment_refund_channel_receipt WHERE refund_id = ?",
                         Long.class,
                         fixture.refundId())));
         assertEquals(
                 claims,
                 transactions.readSnapshot(() -> jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_transaction_claim WHERE refund_id = ?",
+                        "SELECT COUNT(*) FROM payment_refund_transaction_claim WHERE refund_id = ?",
                         Long.class,
                         fixture.refundId())));
         assertEquals(
                 anomalies,
                 transactions.readSnapshot(() -> jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_result_anomaly WHERE refund_id = ?",
+                        "SELECT COUNT(*) FROM payment_refund_result_anomaly WHERE refund_id = ?",
                         Long.class,
                         fixture.refundId())));
         assertEquals(
                 acceptances,
                 transactions.readSnapshot(() -> jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM refund_acceptance_evidence WHERE id = ?",
+                        "SELECT COUNT(*) FROM payment_refund_acceptance_evidence WHERE id = ?",
                         Long.class,
                         fixture.refundId())));
     }

@@ -94,21 +94,21 @@ class RefundAcceptanceGatewayImplTest {
         child.setOriginalSucceededAt(at.minusHours(1));
         child.setRowVersion(2L);
         when(receipts.query(
-                        contains("FROM refund_order"),
+                        contains("FROM payment_refund_order"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<RefundOrderDO>>any()))
                 .thenReturn(List.of(child));
         when(receipts.query(
-                        contains("FROM refund_channel_receipt"),
+                        contains("FROM payment_refund_channel_receipt"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<String>>any()))
                 .thenReturn(List.of("APPLIED"));
         when(receipts.query(
-                        contains("FROM refund_acceptance_evidence"),
+                        contains("FROM payment_refund_acceptance_evidence"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<RefundAcceptanceDO>>any()))
                 .thenReturn(List.of());
-        when(receipts.update(contains("INSERT INTO refund_acceptance_evidence"), any(SqlParameterSource.class)))
+        when(receipts.update(contains("INSERT INTO payment_refund_acceptance_evidence"), any(SqlParameterSource.class)))
                 .thenReturn(1);
     }
 
@@ -125,14 +125,14 @@ class RefundAcceptanceGatewayImplTest {
         var stored = converter.toDO(first);
         assertEquals(first, converter.toModel(stored));
         when(receipts.query(
-                        contains("FROM refund_acceptance_evidence"),
+                        contains("FROM payment_refund_acceptance_evidence"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<RefundAcceptanceDO>>any()))
                 .thenReturn(List.of(stored));
         assertTrue(gateway.remember(evidence(at, "later-receipt"), 2L));
         assertFalse(gateway.remember(evidence(at.plusMinutes(1), "later-receipt"), 2L));
         verify(receipts, times(1))
-                .update(contains("INSERT INTO refund_acceptance_evidence"), any(SqlParameterSource.class));
+                .update(contains("INSERT INTO payment_refund_acceptance_evidence"), any(SqlParameterSource.class));
         assertEquals("receipt", gateway.find("refund").orElseThrow().receiptId());
         assertEquals(at, stored.getAcceptedAt());
     }
@@ -145,13 +145,13 @@ class RefundAcceptanceGatewayImplTest {
                         .getResultCode());
         assertThrows(CommonException.class, () -> gateway.remember(evidence(at.minusDays(1), "receipt"), 2L));
         when(receipts.query(
-                        contains("FROM refund_channel_receipt"),
+                        contains("FROM payment_refund_channel_receipt"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<String>>any()))
                 .thenReturn(List.of());
         assertThrows(CommonException.class, () -> gateway.remember(first, 2L));
         verify(receipts, never())
-                .update(contains("INSERT INTO refund_acceptance_evidence"), any(SqlParameterSource.class));
+                .update(contains("INSERT INTO payment_refund_acceptance_evidence"), any(SqlParameterSource.class));
     }
 
     @Test

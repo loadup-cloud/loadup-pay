@@ -77,8 +77,8 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO refund_recovery_cursor (id, created_at, updated_at, deleted, generation, due_at, completed)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :generation, :dueAt, :completed)
+            INSERT INTO payment_refund_recovery_cursor (id, created_at, updated_at, generation, due_at, completed)
+            VALUES (:id, :createdAt, :updatedAt, :generation, :dueAt, :completed)
             """, new BeanPropertySqlParameterSource(row));
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -109,9 +109,9 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
                 .addValue("completed", after.completed())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE refund_recovery_cursor SET generation = :generation, due_at = :due, completed = :completed,
+            UPDATE payment_refund_recovery_cursor SET generation = :generation, due_at = :due, completed = :completed,
                 updated_at = :updated WHERE id = :id AND generation = :expected
-                AND completed = FALSE AND deleted = FALSE
+                AND completed = FALSE
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -123,7 +123,7 @@ public class RefundRecoveryGatewayImpl implements RefundRecoveryGateway {
         return jdbc
                 .query(
                         "SELECT id, created_at, updated_at, generation, due_at, completed "
-                                + "FROM refund_recovery_cursor WHERE id = :id AND deleted = FALSE"
+                                + "FROM payment_refund_recovery_cursor WHERE id = :id"
                                 + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(RefundRecoveryCursorDO.class))

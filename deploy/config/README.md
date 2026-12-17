@@ -63,7 +63,7 @@ LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，�
 
 各调用方的 `SERVICE_AUTH_CLIENT_SECRET` 须与数据库中对应的 RegisteredClient 匹配。发布之前完成客户端注册，应用启动只读取数据库配置。 [OAuth2 Server](../../loadup-pay-oauth2-server/README.md) · [开发沙箱初始化](../sql/sandbox/README.md)
 
-每套部署为各应用显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`，并使用匹配的数据库角色。快照生效、轮转与回退见 [部署架构](../ARCHITECTURE.md#配置快照与滚动发布)。
+每套部署为各应用显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`，并使用匹配的数据库角色。运行角色仅授予业务所需权限，核心事实表不授予 DELETE，归档另定保留策略。快照生效、轮转与回退见 [部署架构](../ARCHITECTURE.md#配置快照与滚动发布)。
 
 ## Payment 安全输入密钥库
 

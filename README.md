@@ -105,4 +105,4 @@ loadup:
 
 ## Database 编译期处理器
 
-持久化入口使用 Spring Data JDBC 或业务 SQL。MapStruct 处理器版本通过 Framework BOM 管理。
+持久化入口使用 Spring Data JDBC 或业务 SQL。普通 Spring Data JDBC 聚合 CRUD 复用 Framework 自动审计；交易手写 SQL、条件更新和业务时间字段显式维护。MapStruct 处理器版本通过 Framework BOM 管理。

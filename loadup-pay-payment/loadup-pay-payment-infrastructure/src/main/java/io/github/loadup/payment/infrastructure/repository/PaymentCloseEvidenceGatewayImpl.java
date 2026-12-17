@@ -55,7 +55,7 @@ public class PaymentCloseEvidenceGatewayImpl implements PaymentCloseEvidenceGate
     @Override
     public Optional<PaymentCloseEvidence> find(String attemptId) {
         DomainChecks.id(attemptId);
-        var row = queries.sql("SELECT * FROM payment_close_evidence WHERE deleted = FALSE AND id = :id")
+        var row = queries.sql("SELECT * FROM payment_close_evidence WHERE id = :id")
                 .param("id", attemptId)
                 .query(PaymentCloseEvidenceDO.class)
                 .optional()
@@ -92,10 +92,10 @@ public class PaymentCloseEvidenceGatewayImpl implements PaymentCloseEvidenceGate
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO payment_close_evidence (id, created_at, updated_at, deleted, payment_id, attempt_id,
+            INSERT INTO payment_close_evidence (id, created_at, updated_at, payment_id, attempt_id,
                 channel, binding_revision_id, account_scope_hash, channel_request_no, amount_minor, currency,
                 channel_transaction_no, receipt_key, source_digest, execution_epoch, recorded_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :channel, :bindingRevisionId,
                 :accountScopeHash, :channelRequestNo, :amountMinor, :currency, :channelTransactionNo, :receiptKey,
                 :sourceDigest, :executionEpoch, :recordedAt)
             """, new BeanPropertySqlParameterSource(row));

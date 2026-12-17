@@ -84,7 +84,7 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
                         """
                             SELECT id, created_at, updated_at, order_id, payment_id, actor_scope, action_key, request_digest,
                                    caller_scope_hash, amount_minor, currency, state, payment_source_version, intent_payload, payload_hash, row_version
-                            FROM order_payment_allocation WHERE order_id = :order AND payment_id = :payment AND deleted = FALSE
+                            FROM acquire_order_payment_allocation WHERE order_id = :order AND payment_id = :payment
                             """ + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(OrderPaymentAllocationDO.class))
@@ -109,7 +109,7 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, allocation_id, order_id, payment_id, amount_minor, currency,
                    outcome_kind, payment_source_version, evidence_id, execution_fenced, observed_at
-            FROM order_payment_outcome WHERE allocation_id = :allocation AND deleted = FALSE
+            FROM acquire_order_payment_outcome WHERE allocation_id = :allocation
             """, args, BeanPropertyRowMapper.newInstance(OrderPaymentOutcomeDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -167,7 +167,7 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
             UPDATE acquire_order SET paid_amount_minor = :paid, payment_reserved_minor = :reserved,
                 successful_payment_count = :successCount, reserved_payment_count = :reservedCount, state = :state,
                 row_version = :version, paid_at = COALESCE(:paidAt, paid_at), updated_at = :updated
-            WHERE id = :id AND row_version = :expected AND state IN ('PENDING', 'CLOSING') AND deleted = FALSE
+            WHERE id = :id AND row_version = :expected AND state IN ('PENDING', 'CLOSING')
             """, orderArgs);
         if (orderChanged != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -184,9 +184,9 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
                 .addValue("version", patch.getRowVersion())
                 .addValue("updated", LocalDateTime.now(clock));
         int allocationChanged = jdbc.update("""
-            UPDATE order_payment_allocation SET state = :state, payment_source_version = :newSource,
+            UPDATE acquire_order_payment_allocation SET state = :state, payment_source_version = :newSource,
                 row_version = :version, updated_at = :updated WHERE id = :id AND order_id = :order
-                AND payment_id = :payment AND state = 'HELD' AND row_version = :expected AND payment_source_version = :source AND deleted = FALSE
+                AND payment_id = :payment AND state = 'HELD' AND row_version = :expected AND payment_source_version = :source
             """, args);
         if (allocationChanged != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -197,9 +197,9 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_order_outcome_allocation", """
-                    INSERT INTO order_payment_outcome (id, created_at, updated_at, deleted, allocation_id, order_id,
+                    INSERT INTO acquire_order_payment_outcome (id, created_at, updated_at, allocation_id, order_id,
                         payment_id, amount_minor, currency, outcome_kind, payment_source_version, evidence_id, execution_fenced, observed_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :allocationId, :orderId, :paymentId, :amountMinor,
+                    VALUES (:id, :createdAt, :updatedAt, :allocationId, :orderId, :paymentId, :amountMinor,
                         :currency, :outcomeKind, :paymentSourceVersion, :evidenceId, :executionFenced, :observedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {

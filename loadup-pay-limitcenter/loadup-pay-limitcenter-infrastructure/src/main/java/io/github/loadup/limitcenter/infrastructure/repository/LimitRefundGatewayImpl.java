@@ -56,8 +56,7 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
     public Optional<LimitRefundReceipt> find(String refundId) {
         try {
             return Optional.ofNullable(
-                            queries.sql("SELECT * FROM limit_refund_receipt WHERE deleted = FALSE AND refund_id ="
-                                            + " :refund_id")
+                            queries.sql("SELECT * FROM limit_refund_receipt WHERE refund_id =" + " :refund_id")
                                     .param("refund_id", refundId)
                                     .query(LimitRefundReceiptDO.class)
                                     .optional()
@@ -86,11 +85,11 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
         row.setUpdatedAt(now);
         int inserted = JdbcInsert.ifAbsent(
                 jdbc, "uk_limit_refund_receipt_refund", """
-                INSERT INTO limit_refund_receipt (id, created_at, updated_at, deleted, caller_service_id,
+                INSERT INTO limit_refund_receipt (id, created_at, updated_at, caller_service_id,
                     operation_id, payment_id, refund_id, refund_version, business_event_id, refund_evidence_id,
                     request_digest, cumulative_payment_refunded_minor, verified_payment_refunded_minor,
                     verified_payment_refund_version, result, restored_amount_minor, restored_payment_count, accepted_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :callerServiceId, :operationId, :paymentId,
+                VALUES (:id, :createdAt, :updatedAt, :callerServiceId, :operationId, :paymentId,
                     :refundId, :refundVersion, :businessEventId, :refundEvidenceId, :requestDigest,
                     :cumulativePaymentRefundedMinor, :verifiedPaymentRefundedMinor, :verifiedPaymentRefundVersion,
                     :result, :restoredAmountMinor, :restoredPaymentCount, :acceptedAt)

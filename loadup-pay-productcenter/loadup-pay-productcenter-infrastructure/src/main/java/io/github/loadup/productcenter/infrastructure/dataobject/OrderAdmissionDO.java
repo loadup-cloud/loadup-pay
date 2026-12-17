@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted order admission row. */
-@Table("order_admission")
+@Table("product_order_admission")
 public class OrderAdmissionDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

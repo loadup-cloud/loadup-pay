@@ -61,8 +61,7 @@ public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevo
                 jdbc
                         .query("""
                             SELECT id, created_at, updated_at, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at
-                            FROM checkout_session_revocation_receipt WHERE deleted = FALSE
-                                AND caller_scope_hash = :caller AND request_key = :key
+                            FROM acquire_checkout_session_revocation_receipt WHERE caller_scope_hash = :caller AND request_key = :key
                             """, args, BeanPropertyRowMapper.newInstance(CheckoutSessionRevocationReceiptDO.class))
                         .stream()
                         .findFirst()
@@ -87,11 +86,12 @@ public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevo
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(
                 jdbc, "uk_session_revocation_request", """
-                INSERT INTO checkout_session_revocation_receipt (id, created_at, updated_at, deleted, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :sessionId, :orderId, :requestKey, :callerScopeHash, :requestDigest, :reason, :newlyRevoked, :beforeVersion, :sessionVersion, :revokedAt, :acceptedAt)
+                INSERT INTO acquire_checkout_session_revocation_receipt (id, created_at, updated_at, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at)
+                VALUES (:id, :createdAt, :updatedAt, :sessionId, :orderId, :requestKey, :callerScopeHash, :requestDigest, :reason, :newlyRevoked, :beforeVersion, :sessionVersion, :revokedAt, :acceptedAt)
                 """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
-            throw new AcquireWriteConflictException("checkout_session_revocation_receipt business key already exists");
+            throw new AcquireWriteConflictException(
+                    "acquire_checkout_session_revocation_receipt business key already exists");
         }
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -106,13 +106,13 @@ public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevo
                 .addValue("limit", size)
                 .addValue("offset", (long) (page - 1) * size);
         var total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM checkout_session_revocation_receipt WHERE 1=1 "
-                        + "AND deleted = FALSE AND session_id = :subject",
+                "SELECT COUNT(*) FROM acquire_checkout_session_revocation_receipt WHERE 1=1 "
+                        + "AND session_id = :subject",
                 args,
                 Long.class);
         var rows = jdbc.query("""
             SELECT id, created_at, updated_at, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at
-            FROM checkout_session_revocation_receipt WHERE deleted = FALSE AND session_id = :subject
+            FROM acquire_checkout_session_revocation_receipt WHERE session_id = :subject
             ORDER BY accepted_at DESC, id DESC LIMIT :limit OFFSET :offset
             """, args, BeanPropertyRowMapper.newInstance(CheckoutSessionRevocationReceiptDO.class));
         return PageResult.of(rows.stream().map(this::decode).toList(), total, page, size);

@@ -97,10 +97,10 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 | 表 | 数据归属 |
 | --- | --- |
-| `refund_request` | 商户退款号、请求参数、业务状态和累计成功/失败金额 |
-| `refund_allocation_plan` | 原付款分配、固定金额及对应的渠道执行 ID、来源版本和终态证据 |
-| `payment_refund_capacity` | 原付款实收、累计已退与在途退款预占 |
-| `order_refund_summary` | 订单级累计已退、退款预占和汇总版本 |
+| `acquire_refund_request` | 商户退款号、请求参数、业务状态和累计成功/失败金额 |
+| `acquire_refund_allocation_plan` | 原付款分配、固定金额及对应的渠道执行 ID、来源版本和终态证据 |
+| `acquire_payment_refund_capacity` | 原付款实收、累计已退与在途退款预占 |
+| `acquire_order_refund_summary` | 订单级累计已退、退款预占和汇总版本 |
 
 1. Acquire 在应用成功付款证据的事务内按付款 ID 建立退款额度。
 2. 受理时在原订单锁内检查商户、冻结退款窗口、部分退款规则和可退余额。可退余额为原付款实收减累计已退和在途预占。按原付款成功时间和付款 ID 顺序分配，业务单、分配、预占和投递任务同事务提交。
@@ -117,7 +117,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 整单费用只在 A3 恰好付清时由 INIT→CONFIRMED，使用原总额、冻结费率及舍入规则。部分付款不分次计费，退款不回改原费用快照。
 
-Acquire 接到 Payment 的有效退款终态后，按订单和费用记录加锁。从本域累计退款计算并保存费用基数版本和正差额 `fee_adjustment`。确认前可保存依据，确认时补算。
+Acquire 接到 Payment 的有效退款终态后，按订单和费用记录加锁。从本域累计退款计算并保存费用基数版本和正差额 `acquire_fee_adjustment`。确认前可保存依据，确认时补算。
 
 订单版本变更在原事务写完整快照 Task；会话、输入引用和扫描游标不单独生成订单版本。发送原持久负载，不回查当前交易。订单快照投递调用预算取剩余任务租约扣除 250ms 本地提交预留；剩余租约不足时不发起 HTTP，任务按依赖不可用退避重投。realtime ACK 须绑定 delivery/businessEvent/producer/aggregate/sourceVersion，版本不小于原值，处置为 APPLIED/DUPLICATE/STALE。
 

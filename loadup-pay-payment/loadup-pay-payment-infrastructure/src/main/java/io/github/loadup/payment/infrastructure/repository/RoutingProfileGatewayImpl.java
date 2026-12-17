@@ -63,7 +63,7 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
         var args = new MapSqlParameterSource().addValue("ref", ref);
         var row = jdbc
                 .query(
-                        "SELECT " + COLUMNS + " FROM routing_profile WHERE " + "profile_ref = :ref AND deleted = FALSE",
+                        "SELECT " + COLUMNS + " FROM payment_routing_profile WHERE " + "profile_ref = :ref",
                         args,
                         BeanPropertyRowMapper.newInstance(RoutingProfileDO.class))
                 .stream()
@@ -79,8 +79,8 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
                 .query(
                         "SELECT "
                                 + COLUMNS
-                                + " FROM routing_profile WHERE "
-                                + "caller_service_id = :caller AND request_key = :key AND deleted = FALSE",
+                                + " FROM payment_routing_profile WHERE "
+                                + "caller_service_id = :caller AND request_key = :key",
                         args,
                         BeanPropertyRowMapper.newInstance(RoutingProfileDO.class))
                 .stream()
@@ -128,9 +128,9 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
         row.setUpdatedAt(now);
         int inserted =
                 JdbcInsert.ifAbsent(jdbc, "uk_routing_profile_request", """
-                    INSERT INTO routing_profile (id, created_at, updated_at, deleted, profile_ref,
+                    INSERT INTO payment_routing_profile (id, created_at, updated_at, profile_ref,
                         payee_merchant_id, spec_payload, content_hash, caller_service_id, request_key, request_digest, published_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :profileRef, :payeeMerchantId, :specPayload,
+                    VALUES (:id, :createdAt, :updatedAt, :profileRef, :payeeMerchantId, :specPayload,
                         :contentHash, :callerServiceId, :requestKey, :requestDigest, :publishedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (inserted == 0) {

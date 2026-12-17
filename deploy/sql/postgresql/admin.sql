@@ -3,26 +3,24 @@
 -- Select a fresh empty schema before importing. This script does not register Flyway history.
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
--- SHA-256: d3b86adb792efc83d7d0b3bd209261ef7c8a7c3b0061e8b6c061c0f210aa989d
+-- SHA-256: 3598e046bf7b895122551499989e79789154aa1155ace58b1f2246adbba6fdee
 CREATE TABLE IF NOT EXISTS audit_event
 (
     id           VARCHAR(64) PRIMARY KEY,
@@ -34,15 +32,14 @@ CREATE TABLE IF NOT EXISTS audit_event
     trace_id     VARCHAR(64),
     occurred_at  TIMESTAMP(6) NOT NULL,
     created_at   TIMESTAMP(6) NOT NULL,
-    updated_at   TIMESTAMP(6) NOT NULL,
-    deleted      BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at   TIMESTAMP(6) NOT NULL
 );
 CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);
 -- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
 
 -- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
--- SHA-256: a410ccb12803c1ff30d4192f298227516ea15fb85391e3534609682d1afd4c63
+-- SHA-256: 097ce1405c16e5ebc0f9fd083597d90d060ac3655460372f565eb1e2be4e1bd2
 -- ============================================================================
 -- LoadUp UPMS (User Permission Management System) Database Schema
 -- RBAC3 Model: Role-Based Access Control with Role Hierarchy and Constraints
@@ -70,10 +67,9 @@ CREATE TABLE IF NOT EXISTS upms_department
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_department_dept_code_active ON upms_department (dept_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_department_dept_code ON upms_department (dept_code);
 CREATE INDEX IF NOT EXISTS idx_dept_parent_id ON upms_department (parent_id);
 
 CREATE INDEX IF NOT EXISTS idx_dept_status ON upms_department (status);
@@ -111,12 +107,11 @@ CREATE TABLE IF NOT EXISTS upms_user
     created_at              TIMESTAMP(6) NOT NULL,
     updated_by              VARCHAR(64),
     updated_at              TIMESTAMP(6) NOT NULL,
-    deleted                 BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_username_active ON upms_user (username) NULLS NOT DISTINCT WHERE deleted = FALSE;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_email_active ON upms_user (email) NULLS NOT DISTINCT WHERE deleted = FALSE AND email IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_mobile_active ON upms_user (mobile) NULLS NOT DISTINCT WHERE deleted = FALSE AND mobile IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_username ON upms_user (username);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_email ON upms_user (email) WHERE email IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_user_mobile ON upms_user (mobile) WHERE mobile IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_user_dept_id ON upms_user (dept_id);
 
 CREATE INDEX IF NOT EXISTS idx_user_status ON upms_user (status);
@@ -140,10 +135,9 @@ CREATE TABLE IF NOT EXISTS upms_role
     created_at     TIMESTAMP(6) NOT NULL,
     updated_by     VARCHAR(64),
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_role_role_code_active ON upms_role (role_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_role_role_code ON upms_role (role_code);
 CREATE INDEX IF NOT EXISTS idx_role_parent_id ON upms_role (parent_role_id);
 
 CREATE INDEX IF NOT EXISTS idx_role_status ON upms_role (status);
@@ -171,10 +165,9 @@ CREATE TABLE IF NOT EXISTS upms_permission
     created_at      TIMESTAMP(6) NOT NULL,
     updated_by      VARCHAR(64),
     updated_at      TIMESTAMP(6) NOT NULL,
-    deleted         BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_permission_permission_code_active ON upms_permission (permission_code) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_upms_permission_permission_code ON upms_permission (permission_code);
 CREATE INDEX IF NOT EXISTS idx_perm_parent_id ON upms_permission (parent_id);
 
 CREATE INDEX IF NOT EXISTS idx_perm_type ON upms_permission (permission_type);
@@ -192,7 +185,6 @@ CREATE TABLE IF NOT EXISTS upms_user_role
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_user_role_pair UNIQUE (user_id, role_id)
 );
@@ -211,7 +203,6 @@ CREATE TABLE IF NOT EXISTS upms_role_permission
     created_by    VARCHAR(64),
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_permission_pair UNIQUE (role_id, permission_id)
 );
@@ -230,7 +221,6 @@ CREATE TABLE IF NOT EXISTS upms_role_department
     created_by VARCHAR(64),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT upms_role_department_pair UNIQUE (role_id, dept_id)
 );
@@ -263,7 +253,6 @@ CREATE TABLE IF NOT EXISTS upms_login_log
     provider       VARCHAR(32),
     created_at     TIMESTAMP(6) NOT NULL,
     updated_at     TIMESTAMP(6) NOT NULL,
-    deleted        BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS idx_login_user_id ON upms_login_log (user_id);
@@ -290,58 +279,57 @@ CREATE TABLE IF NOT EXISTS upms_user_oauth_binding
     bound_at      TIMESTAMP(6) NOT NULL,
     created_at    TIMESTAMP(6) NOT NULL,
     updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS uk_oauth_active_provider_openid ON upms_user_oauth_binding (provider, open_id) NULLS NOT DISTINCT WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_oauth_provider_openid ON upms_user_oauth_binding (provider, open_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON upms_user_oauth_binding (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_oauth_provider ON upms_user_oauth_binding (provider);
 -- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
--- SHA-256: d1e79c158fde30219b83cadd4cca6154c7d4276c9d841b5ea69161b381922458
+-- SHA-256: fd333d29e149abb4fc36f48457afaf74bc29877cab47992a23d3739ceee21aba
 -- Defines independently grantable capabilities; no roles receive them automatically.
 INSERT INTO upms_permission (id, permission_name, permission_code, permission_type, resource_path, http_method,
-                             created_at, updated_at, deleted)
+                             created_at, updated_at)
 VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
-        '/api/oauth/clients/{registrationId}/create', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/create', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('oauth-client-read', 'Read OAuth client metadata', 'oauth:client:read', 3,
-        '/api/oauth/clients/{registrationId}/detail', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/detail', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('oauth-client-authorize', 'Modify OAuth client authorization', 'oauth:client:authorize', 3,
-        '/api/oauth/clients/{registrationId}/authorization', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/authorization', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('oauth-client-disable', 'Disable OAuth clients', 'oauth:client:disable', 3,
-        '/api/oauth/clients/{registrationId}/disable', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/disable', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('oauth-client-expire', 'Set OAuth client credential expiry', 'oauth:client:expire', 3,
-        '/api/oauth/clients/{registrationId}/expiry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/expiry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('oauth-client-rotate', 'Rotate OAuth client credentials', 'oauth:client:rotate', 3,
-        '/api/oauth/clients/{registrationId}/rotate', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('merchant-read', 'Read merchants', 'merchant:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('merchant-write', 'Edit merchants', 'merchant:write', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('merchant-manage', 'Manage merchant status', 'merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('customer-manage', 'Manage merchant relationships and grants', 'pay:customer:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-catalog-read', 'Read contract catalog', 'contract:catalog:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-catalog-write', 'Edit contract catalog', 'contract:catalog:write', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-catalog-publish', 'Publish contract catalog', 'contract:catalog:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-merchant-sign', 'Sign merchant contracts', 'contract:merchant:sign', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-merchant-read', 'Read merchant contracts', 'contract:merchant:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('contract-merchant-manage', 'Manage merchant contract status', 'contract:merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('limit-policy-publish', 'Publish limit policy', 'pay:product:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('limit-policy-read', 'Read limit publication', 'pay:product:publication:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
-       ('limit-policy-replay', 'Replay limit publication', 'pay:product:publication:replay', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        '/api/oauth/clients/{registrationId}/rotate', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('merchant-read', 'Read merchants', 'merchant:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('merchant-write', 'Edit merchants', 'merchant:write', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('merchant-manage', 'Manage merchant status', 'merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('customer-manage', 'Manage merchant relationships and grants', 'pay:customer:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-catalog-read', 'Read contract catalog', 'contract:catalog:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-catalog-write', 'Edit contract catalog', 'contract:catalog:write', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-catalog-publish', 'Publish contract catalog', 'contract:catalog:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-merchant-sign', 'Sign merchant contracts', 'contract:merchant:sign', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-merchant-read', 'Read merchant contracts', 'contract:merchant:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('contract-merchant-manage', 'Manage merchant contract status', 'contract:merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('limit-policy-publish', 'Publish limit policy', 'pay:product:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('limit-policy-read', 'Read limit publication', 'pay:product:publication:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('limit-policy-replay', 'Replay limit publication', 'pay:product:publication:replay', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('payment-recovery-read', 'Read payment recovery tasks', 'pay:payment:recovery:read', 3,
-        NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('payment-recovery-retry', 'Retry payment recovery task', 'pay:payment:recovery:retry', 3,
-        '/api/admin/payment/recovery/tasks/retry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE);
+        '/api/admin/payment/recovery/tasks/retry', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql
--- SHA-256: 87185f9a6bf5869dd8ee94fca7985858ed63cde7380c97450fe845a362061f72
+-- SHA-256: ef7a8f6713795171e5a23097b533c668e2fa2c7e70739c391542cf5bce909b1e
 -- Operator trade queries: one visible menu entry plus the API capability. No role receives them automatically.
 INSERT INTO upms_permission (id, permission_name, permission_code, permission_type, resource_path, http_method,
-                             visible, sort_order, created_at, updated_at, deleted)
+                             visible, sort_order, created_at, updated_at)
 VALUES ('trade-query-menu', '交易查询', 'menu:trade-query', 1, '/trades', NULL,
-        TRUE, 9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE),
+        TRUE, 9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('trade-query-read', 'Read trade projections', 'pay:realtime:trade:read', 3, NULL, 'POST',
-        TRUE, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE);
+        TRUE, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql

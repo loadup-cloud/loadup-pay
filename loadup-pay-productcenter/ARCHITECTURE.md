@@ -19,7 +19,7 @@ flowchart LR
 
 ## 合约编译与持久化
 
-- 读取productcenter 自有数据源中的 merchant_contract 和 merchant_contract_revision。当前签约只产生不可变 revision
+- 读取productcenter 自有数据源中的 product_merchant_contract 和 product_merchant_contract_revision。当前签约只产生不可变 revision
   1，本适配明确支持该形态，不臆造在线改版接口。
 - 从 revision 中要求恰好一个包含 trade.amountModel 参数的收单条目，并复用 ContractRuntimeResolver
   判断签约使用条件；不任意挑选多条收单能力中的第一条。
@@ -32,7 +32,7 @@ flowchart LR
 - 对 capability 组和 methods 集合排序后，使用本地 ContractCodec 的递归 map 规范化计算 SHA-256。私有 mapper 的 untyped
   数值转换使用 BigDecimal/BigInteger，不经过 double。compiled_terms 以 TEXT 保存应用产生的原始
   JSON；读取时再次校验身份、版本、hash与Bean Validation。
-- `order_admission` 保存完整意图和商户/授权事实版本。`contract_limit_publication` 由可靠发布工作流写入并供准入读取。Flyway 加载应用业务迁移以及 Framework 的 Task 和 Sequence 迁移。
+- `product_order_admission` 保存完整意图和商户/授权事实版本。`product_contract_limit_publication` 由可靠发布工作流写入并供准入读取。Flyway 加载应用业务迁移以及 Framework 的 Task 和 Sequence 迁移。
 - READ_COMMITTED 本地短事务；同一合约等待锁后重读原 admission；orderId 唯一键兜底跨范围竞争。显式禁止本地外层事务包裹
   merchantcenter 网络调用；准入资格查询通过 `HttpTemplate.withDeadline` 绑定 4s 总预算，早于 Acquire → ProductCenter 的 6s 外层预算，超时映射依赖不可用且保留 INIT 由调用方沿原身份恢复。商户经营状态是读取到的可信事实，不承诺与 merchantcenter 状态变更的跨库全局零窗口。
 
@@ -60,7 +60,7 @@ ruleScope只绑定协议v1和payee（UTF-8长度分帧SHA-256），不含policyI
 
 本地state与deliveryStatus独立：state=PUBLISHING表示尚无可信ACK，即使Task已FAILED也不放行。detail返回队列状态及本轮次数，不暴露载荷/令牌。Task默认最多8次、5秒起指数退避、2分钟租约；失败后只有replay权限可带审核理由重放FAILED事件，沿用原ID/载荷并由框架记录操作者和原因。不会在详情查询中自动重试或伪造ACK。ACTIVE且投递完成前崩溃的重放跳过HTTP，直接让框架完成事件。
 
-contract_limit_publication 保存来源字段、冻结载荷、Task 绑定、请求时刻和 publication_schema_version，并有每商户初始绑定及 Task 唯一约束。结构以本应用的 PostgreSQL 初始迁移为准。激活状态由对应的发布回执推进。
+product_contract_limit_publication 保存来源字段、冻结载荷、Task 绑定、请求时刻和 publication_schema_version，并有每商户初始绑定及 Task 唯一约束。结构以本应用的 PostgreSQL 初始迁移为准。激活状态由对应的发布回执推进。
 
 ## 商业策略编译
 

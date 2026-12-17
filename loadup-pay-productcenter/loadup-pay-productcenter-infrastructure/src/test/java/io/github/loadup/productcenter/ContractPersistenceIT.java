@@ -85,9 +85,9 @@ class ContractPersistenceIT {
 
     @BeforeEach
     void cleanUp() {
-        jdbc.update("DELETE FROM merchant_contract_revision");
-        jdbc.update("DELETE FROM merchant_contract");
-        jdbc.update("DELETE FROM contract_catalog_version");
+        jdbc.update("DELETE FROM product_merchant_contract_revision");
+        jdbc.update("DELETE FROM product_merchant_contract");
+        jdbc.update("DELETE FROM product_contract_catalog_version");
     }
 
     @Test

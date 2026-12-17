@@ -23,7 +23,7 @@ Gateway、Codec、MapStruct、事务管理器与
 测试中的 SQL 只读取固定枚举限定的投影表及 receipt 表。
 ACK 丢失用调用方丢弃返回值建模，不声称已验证实际 HTTP 网络故障。
 
-退款主单的 refund_request_id 全局唯一。写入按 refund_request_id + deleted=false 加行锁后复用读取完整性校验和
+退款主单的 refund_request_id 全局唯一。写入按 refund_request_id 加行锁后复用读取完整性校验和
 `ProjectionFacts.compatible`；同一 ID 换商户的新 delivery 返回 SOURCE_CONFLICT，不进入首次插入重试。
 并发首次插入仍由业务键唯一约束触发既有本地重试。商户查询路径继续强制 payee_merchant_id 过滤，不提供可选商户绕过。
 

@@ -95,14 +95,14 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     private Optional<TradeOrderDO> order(String orderId, String payee, boolean lock) {
         if (!lock) {
             var row = payee == null
-                    ? queries.sql("SELECT * FROM trade_order_projection WHERE deleted = FALSE AND order_id = :order_id")
+                    ? queries.sql("SELECT * FROM realtime_trade_order_projection WHERE order_id = :order_id")
                             .param("order_id", orderId)
                             .query(TradeOrderDO.class)
                             .optional()
                             .orElse(null)
                     : queries.sql("""
-                        SELECT * FROM trade_order_projection
-                        WHERE deleted = FALSE AND order_id = :order_id AND payee_merchant_id = :payee_merchant_id
+                        SELECT * FROM realtime_trade_order_projection
+                        WHERE order_id = :order_id AND payee_merchant_id = :payee_merchant_id
                         """)
                             .param("order_id", orderId)
                             .param("payee_merchant_id", payee)
@@ -116,8 +116,8 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .query(
                         "SELECT "
                                 + ORDER_COLUMNS
-                                + " FROM trade_order_projection WHERE "
-                                + "order_id = :orderId AND deleted = FALSE"
+                                + " FROM realtime_trade_order_projection WHERE "
+                                + "order_id = :orderId"
                                 + (payee == null ? "" : " AND payee_merchant_id = :payee")
                                 + " FOR UPDATE",
                         args,
@@ -157,10 +157,10 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
             int count = JdbcInsert.ifAbsent(jdbc, "uk_order", """
-                INSERT INTO trade_order_projection (id, created_at, updated_at, deleted, order_id,
+                INSERT INTO realtime_trade_order_projection (id, created_at, updated_at, order_id,
                     payee_merchant_id, merchant_order_no, state, business_created_at, source_version,
                     content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId,
+                VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
                     :merchantOrderNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
                 """, new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -194,9 +194,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE trade_order_projection SET state = :state, source_version = :version, content_hash = :hash,
+            UPDATE realtime_trade_order_projection SET state = :state, source_version = :version, content_hash = :hash,
                 payload = :payload, snapshot_at = :snapshot, updated_at = :updated
-            WHERE order_id = :orderId AND source_version = :expected AND deleted = FALSE
+            WHERE order_id = :orderId AND source_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -206,20 +206,20 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     private Optional<TradePaymentDO> payment(String paymentId, boolean lock) {
         if (!lock) {
-            return Optional.ofNullable(queries.sql(
-                            "SELECT * FROM trade_payment_projection WHERE deleted = FALSE AND payment_id = :payment_id")
-                    .param("payment_id", paymentId)
-                    .query(TradePaymentDO.class)
-                    .optional()
-                    .orElse(null));
+            return Optional.ofNullable(
+                    queries.sql("SELECT * FROM realtime_trade_payment_projection WHERE payment_id = :payment_id")
+                            .param("payment_id", paymentId)
+                            .query(TradePaymentDO.class)
+                            .optional()
+                            .orElse(null));
         }
         var args = new MapSqlParameterSource().addValue("paymentId", paymentId);
         return jdbc
                 .query(
                         "SELECT "
                                 + PAYMENT_COLUMNS
-                                + " FROM trade_payment_projection WHERE "
-                                + "payment_id = :paymentId AND deleted = FALSE FOR UPDATE",
+                                + " FROM realtime_trade_payment_projection WHERE "
+                                + "payment_id = :paymentId FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(TradePaymentDO.class))
                 .stream()
@@ -257,9 +257,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
             int count = JdbcInsert.ifAbsent(jdbc, "uk_payment", """
-                INSERT INTO trade_payment_projection (id, created_at, updated_at, deleted, payment_id,
+                INSERT INTO realtime_trade_payment_projection (id, created_at, updated_at, payment_id,
                     order_id, payee_merchant_id, state, business_created_at, source_version, content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :orderId, :payeeMerchantId,
+                VALUES (:id, :createdAt, :updatedAt, :paymentId, :orderId, :payeeMerchantId,
                     :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
                 """, new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -293,9 +293,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE trade_payment_projection SET state = :state, source_version = :version, content_hash = :hash,
+            UPDATE realtime_trade_payment_projection SET state = :state, source_version = :version, content_hash = :hash,
                 payload = :payload, snapshot_at = :snapshot, updated_at = :updated
-            WHERE payment_id = :paymentId AND source_version = :expected AND deleted = FALSE
+            WHERE payment_id = :paymentId AND source_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -305,20 +305,20 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     private Optional<TradeRefundDO> refund(String refundId, boolean lock) {
         if (!lock) {
-            return Optional.ofNullable(queries.sql(
-                            "SELECT * FROM trade_refund_projection WHERE deleted = FALSE AND refund_id = :refund_id")
-                    .param("refund_id", refundId)
-                    .query(TradeRefundDO.class)
-                    .optional()
-                    .orElse(null));
+            return Optional.ofNullable(
+                    queries.sql("SELECT * FROM realtime_trade_refund_projection WHERE refund_id = :refund_id")
+                            .param("refund_id", refundId)
+                            .query(TradeRefundDO.class)
+                            .optional()
+                            .orElse(null));
         }
         var args = new MapSqlParameterSource().addValue("refundId", refundId);
         return jdbc
                 .query(
                         "SELECT "
                                 + REFUND_COLUMNS
-                                + " FROM trade_refund_projection WHERE "
-                                + "refund_id = :refundId AND deleted = FALSE FOR UPDATE",
+                                + " FROM realtime_trade_refund_projection WHERE "
+                                + "refund_id = :refundId FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(TradeRefundDO.class))
                 .stream()
@@ -358,10 +358,10 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
             int count = JdbcInsert.ifAbsent(jdbc, "uk_refund", """
-                INSERT INTO trade_refund_projection (id, created_at, updated_at, deleted, refund_id,
+                INSERT INTO realtime_trade_refund_projection (id, created_at, updated_at, refund_id,
                     refund_request_id, payment_id, order_id, payee_merchant_id, state, business_created_at,
                     source_version, content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :refundRequestId, :paymentId,
+                VALUES (:id, :createdAt, :updatedAt, :refundId, :refundRequestId, :paymentId,
                     :orderId, :payeeMerchantId, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
                 """, new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -395,9 +395,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE trade_refund_projection SET state = :state, source_version = :version, content_hash = :hash,
+            UPDATE realtime_trade_refund_projection SET state = :state, source_version = :version, content_hash = :hash,
                 payload = :payload, snapshot_at = :snapshot, updated_at = :updated
-            WHERE refund_id = :refundId AND source_version = :expected AND deleted = FALSE
+            WHERE refund_id = :refundId AND source_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -409,15 +409,14 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         if (!lock) {
             return Optional.ofNullable(
                     payee == null
-                            ? queries.sql("SELECT * FROM trade_refund_summary WHERE deleted = FALSE AND order_id ="
-                                            + " :order_id")
+                            ? queries.sql("SELECT * FROM realtime_trade_refund_summary WHERE order_id =" + " :order_id")
                                     .param("order_id", order)
                                     .query(TradeSummaryDO.class)
                                     .optional()
                                     .orElse(null)
                             : queries.sql("""
-                                SELECT * FROM trade_refund_summary
-                                WHERE deleted = FALSE AND order_id = :order_id AND payee_merchant_id = :payee_merchant_id
+                                SELECT * FROM realtime_trade_refund_summary
+                                WHERE order_id = :order_id AND payee_merchant_id = :payee_merchant_id
                                 """)
                                     .param("order_id", order)
                                     .param("payee_merchant_id", payee)
@@ -429,8 +428,8 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         return jdbc
                 .query(
                         "SELECT id, created_at, updated_at, order_id, payee_merchant_id, source_version, "
-                                + "content_hash, payload, snapshot_at FROM trade_refund_summary WHERE "
-                                + "order_id = :orderId AND deleted = FALSE"
+                                + "content_hash, payload, snapshot_at FROM realtime_trade_refund_summary WHERE "
+                                + "order_id = :orderId"
                                 + (payee == null ? "" : " AND payee_merchant_id = :payee")
                                 + " FOR UPDATE",
                         args,
@@ -454,8 +453,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private Optional<TradeRefundRequestDO> refundRequest(String payee, String requestId, String merchantRefundNo) {
-        var sql = "SELECT * FROM trade_refund_request_projection WHERE deleted = FALSE "
-                + "AND payee_merchant_id = :payee AND ";
+        var sql = "SELECT * FROM realtime_trade_refund_request_projection " + "AND payee_merchant_id = :payee AND ";
         var args = new MapSqlParameterSource().addValue("payee", payee);
         if (requestId != null) {
             sql += "refund_request_id = :requestId";
@@ -474,8 +472,8 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         var args = new MapSqlParameterSource().addValue("requestId", requestId);
         return jdbc
                 .query(
-                        "SELECT * FROM trade_refund_request_projection WHERE "
-                                + "refund_request_id = :requestId AND deleted = FALSE FOR UPDATE",
+                        "SELECT * FROM realtime_trade_refund_request_projection WHERE "
+                                + "refund_request_id = :requestId FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(TradeRefundRequestDO.class))
                 .stream()
@@ -545,9 +543,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE trade_refund_request_projection SET state = :state, source_version = :version,
+            UPDATE realtime_trade_refund_request_projection SET state = :state, source_version = :version,
                 content_hash = :hash, payload = :payload, snapshot_at = :snapshot, updated_at = :updated
-            WHERE refund_request_id = :requestId AND source_version = :expected AND deleted = FALSE
+            WHERE refund_request_id = :requestId AND source_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -558,10 +556,10 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     private int insertRefundRequestIfAbsent(TradeRefundRequestDO created) {
         try {
             return JdbcInsert.ifAbsent(jdbc, "uk_refund_request", """
-                INSERT INTO trade_refund_request_projection (id, created_at, updated_at, deleted,
+                INSERT INTO realtime_trade_refund_request_projection (id, created_at, updated_at,
                     refund_request_id, order_id, payee_merchant_id, merchant_refund_no, state,
                     business_created_at, source_version, content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :refundRequestId, :orderId, :payeeMerchantId,
+                VALUES (:id, :createdAt, :updatedAt, :refundRequestId, :orderId, :payeeMerchantId,
                     :merchantRefundNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
                 """, new BeanPropertySqlParameterSource(created));
         } catch (DuplicateKeyException collision) {
@@ -597,9 +595,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
             int count = JdbcInsert.ifAbsent(jdbc, "uk_summary", """
-                INSERT INTO trade_refund_summary (id, created_at, updated_at, deleted, order_id,
+                INSERT INTO realtime_trade_refund_summary (id, created_at, updated_at, order_id,
                     payee_merchant_id, source_version, content_hash, payload, snapshot_at)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId,
+                VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
                     :sourceVersion, :contentHash, :payload, :snapshotAt)
                 """, new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -632,9 +630,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE trade_refund_summary SET source_version = :version, content_hash = :hash, payload = :payload,
+            UPDATE realtime_trade_refund_summary SET source_version = :version, content_hash = :hash, payload = :payload,
                 snapshot_at = :snapshot, updated_at = :updated
-            WHERE order_id = :orderId AND source_version = :expected AND deleted = FALSE
+            WHERE order_id = :orderId AND source_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -673,8 +671,8 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         var args = new MapSqlParameterSource().addValue("payee", payee).addValue("orders", orderIds);
         var values = jdbc.query("""
             SELECT id, created_at, updated_at, order_id, payee_merchant_id, source_version,
-                   content_hash, payload, snapshot_at FROM trade_refund_summary
-            WHERE payee_merchant_id = :payee AND order_id IN (:orders) AND deleted = FALSE
+                   content_hash, payload, snapshot_at FROM realtime_trade_refund_summary
+            WHERE payee_merchant_id = :payee AND order_id IN (:orders)
             """, args, BeanPropertyRowMapper.newInstance(TradeSummaryDO.class));
         var result = new HashMap<String, TradeRefundSummary>();
         for (var row : values) {
@@ -690,7 +688,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee AND deleted = FALSE");
+        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());
@@ -707,7 +705,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             where.append(" AND merchant_order_no = :merchantOrder");
             args.addValue("merchantOrder", filter.merchantOrderNo());
         }
-        String from = " FROM trade_order_projection" + where;
+        String from = " FROM realtime_trade_order_projection" + where;
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
@@ -726,7 +724,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee AND deleted = FALSE");
+        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());
@@ -743,7 +741,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             where.append(" AND order_id = :orderId");
             args.addValue("orderId", filter.orderId());
         }
-        String from = " FROM trade_payment_projection" + where;
+        String from = " FROM realtime_trade_payment_projection" + where;
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
@@ -762,7 +760,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee AND deleted = FALSE");
+        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());
@@ -783,7 +781,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             where.append(" AND refund_request_id = :requestId");
             args.addValue("requestId", filter.refundRequestId());
         }
-        String from = " FROM trade_refund_projection" + where;
+        String from = " FROM realtime_trade_refund_projection" + where;
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "

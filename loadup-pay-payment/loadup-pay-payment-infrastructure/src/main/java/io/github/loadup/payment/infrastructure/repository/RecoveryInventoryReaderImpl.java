@@ -56,15 +56,15 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
         var mapper = BeanPropertyRowMapper.newInstance(RecoveryInventoryAggregate.class);
         var collection = jdbc.query("""
             SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
-            FROM payment_order WHERE deleted = FALSE AND state = 'UNKNOWN'
+            FROM payment_order WHERE state = 'UNKNOWN'
             """, args, mapper);
         var closing = jdbc.query("""
             SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
-            FROM payment_order WHERE deleted = FALSE AND state = 'CLOSING'
+            FROM payment_order WHERE state = 'CLOSING'
             """, args, mapper);
         var refund = jdbc.query("""
             SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
-            FROM refund_order WHERE deleted = FALSE AND state = 'UNKNOWN'
+            FROM payment_refund_order WHERE state = 'UNKNOWN'
             """, args, mapper);
         return List.of(
                 cell(RecoveryInventoryCell.Kind.PAYMENT, collection),

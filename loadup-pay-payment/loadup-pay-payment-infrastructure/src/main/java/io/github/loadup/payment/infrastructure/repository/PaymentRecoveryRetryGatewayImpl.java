@@ -59,7 +59,7 @@ public class PaymentRecoveryRetryGatewayImpl implements PaymentRecoveryRetryGate
                    request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts,
                    expected_next_execute_at, reason, result, accepted_at
             FROM payment_recovery_retry_receipt WHERE caller_scope_hash = :caller
-                AND request_key = :key AND deleted = FALSE
+                AND request_key = :key
             """, args, BeanPropertyRowMapper.newInstance(PaymentRecoveryRetryReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -85,10 +85,10 @@ public class PaymentRecoveryRetryGatewayImpl implements PaymentRecoveryRetryGate
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_payment_recovery_retry", """
-                    INSERT INTO payment_recovery_retry_receipt (id, created_at, updated_at, deleted, request_key,
+                    INSERT INTO payment_recovery_retry_receipt (id, created_at, updated_at, request_key,
                         caller_scope_hash, caller_service_id, operator_id, request_digest, kind, subject_id, generation, order_id,
                         native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :requestKey, :callerScopeHash, :callerServiceId, :operatorId,
+                    VALUES (:id, :createdAt, :updatedAt, :requestKey, :callerScopeHash, :callerServiceId, :operatorId,
                         :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts,
                         :expectedNextExecuteAt, :reason, :result, :acceptedAt)
                     """, new BeanPropertySqlParameterSource(row));

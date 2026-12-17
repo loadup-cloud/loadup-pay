@@ -17,15 +17,15 @@ ON CONFLICT DO NOTHING;
 INSERT INTO upms_user_role (id, user_id, role_id, created_at, updated_at)
 SELECT 'pay-sandbox-admin-user-role', u.id, r.id, now(), now()
 FROM upms_user u CROSS JOIN upms_role r
-WHERE u.id = 'pay-sandbox-admin' AND u.deleted = FALSE
-  AND r.role_code = 'ROLE_SUPER_ADMIN' AND r.deleted = FALSE
+WHERE u.id = 'pay-sandbox-admin'
+  AND r.role_code = 'ROLE_SUPER_ADMIN'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO upms_role_permission (id, role_id, permission_id, created_at, updated_at)
 SELECT 'pay-sandbox-' || md5(r.id || ':' || p.id), r.id, p.id, now(), now()
 FROM upms_role r CROSS JOIN upms_permission p
-WHERE r.role_code = 'ROLE_SUPER_ADMIN' AND r.deleted = FALSE
-  AND p.id IN ('trade-query-menu', 'trade-query-read') AND p.deleted = FALSE
+WHERE r.role_code = 'ROLE_SUPER_ADMIN'
+  AND p.id IN ('trade-query-menu', 'trade-query-read')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted catalog version entry. */
-@Table("contract_catalog_version")
+@Table("product_contract_catalog_version")
 public class CatalogVersionRow extends BaseDO {
     private String kind;
     private String code;

@@ -61,8 +61,7 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
     @Override
     public Optional<LimitSettlementReceipt> findReceipt(String operation) {
         var row = Optional.ofNullable(
-                        queries.sql("SELECT * FROM limit_settlement_receipt WHERE deleted = FALSE AND operation_id ="
-                                        + " :operation_id")
+                        queries.sql("SELECT * FROM limit_settlement_receipt WHERE operation_id =" + " :operation_id")
                                 .param("operation_id", operation)
                                 .query(LimitSettlementReceiptDO.class)
                                 .optional()
@@ -87,9 +86,9 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(
                 jdbc, "uk_limit_settlement_operation", """
-                INSERT INTO limit_settlement_receipt (id, created_at, updated_at, deleted, operation_id,
+                INSERT INTO limit_settlement_receipt (id, created_at, updated_at, operation_id,
                     payment_id, kind, business_event_id, request_digest, payment_version, evidence_id)
-                VALUES (:id, :createdAt, :updatedAt, FALSE, :operationId, :paymentId, :kind,
+                VALUES (:id, :createdAt, :updatedAt, :operationId, :paymentId, :kind,
                     :businessEventId, :requestDigest, :paymentVersion, :evidenceId)
                 """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -110,7 +109,7 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
         var row = jdbc
                 .query(
                         "SELECT id, payment_id, row_version FROM limit_operation_gate "
-                                + "WHERE operation_id = :operation AND deleted = FALSE",
+                                + "WHERE operation_id = :operation",
                         args,
                         (rs, index) ->
                                 new GateRow(rs.getString("id"), rs.getString("payment_id"), rs.getLong("row_version")))
@@ -129,8 +128,7 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
         int changed = jdbc.update("""
             UPDATE limit_operation_gate SET state = 'FENCED', payment_source_version = :source,
                 no_collection_evidence_id = :evidence, row_version = :next, updated_at = :updated
-            WHERE id = :id AND row_version = :version AND deleted = FALSE
-                AND state IN ('INIT', 'OPEN')
+            WHERE id = :id AND row_version = :version AND state IN ('INIT', 'OPEN')
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -171,7 +169,7 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
             int count = jdbc.update("""
                 UPDATE limit_reservation_item SET consumed_value = :nextConsumed, restored_value = :nextRestored,
                     updated_at = :updated WHERE id = :id AND reservation_id = :reservation
-                    AND reserved_value = :reserved AND consumed_value = :consumed AND restored_value = :restored AND deleted = FALSE
+                    AND reserved_value = :reserved AND consumed_value = :consumed AND restored_value = :restored
                 """, args);
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);

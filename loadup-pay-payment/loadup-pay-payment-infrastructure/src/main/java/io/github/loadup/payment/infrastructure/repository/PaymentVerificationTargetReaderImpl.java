@@ -86,7 +86,7 @@ public class PaymentVerificationTargetReaderImpl implements PaymentVerificationT
                 .addValue("paymentNo", query.merchantPaymentNo());
         if (query.kind() == PaymentLedgerKind.PAYMENT) {
             var rows = jdbc.query("""
-                SELECT id FROM payment_attempt WHERE deleted = FALSE AND channel = :channel
+                SELECT id FROM payment_attempt WHERE channel = :channel
                     AND account_scope_hash = :scope AND channel_request_no = :paymentNo LIMIT 2
                 """, args, (rs, index) -> rs.getString("id"));
             if (rows.isEmpty()) {
@@ -114,7 +114,7 @@ public class PaymentVerificationTargetReaderImpl implements PaymentVerificationT
             SELECT id, payment_id, original_attempt_id, binding_revision_id, channel, account_scope_hash,
                    original_channel_request_no, original_channel_transaction_no, original_succeeded_at,
                    submission_started_at, channel_refund_no, amount_minor, currency, state, row_version
-            FROM refund_order WHERE deleted = FALSE AND channel = :channel
+            FROM payment_refund_order WHERE channel = :channel
                 AND account_scope_hash = :scope AND original_channel_request_no = :paymentNo
                 AND channel_refund_no = :refundNo LIMIT 2
             """, args, BeanPropertyRowMapper.newInstance(RefundOrderDO.class));

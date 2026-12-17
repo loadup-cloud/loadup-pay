@@ -72,7 +72,7 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
                    account_scope_hash, channel_request_no, source, receipt_key, facts_digest, source_digest,
                    observation_payload, disposition, reason_code, received_at
             FROM payment_channel_receipt WHERE attempt_id = :attempt AND source = :source
-                AND receipt_key = :key AND deleted = FALSE
+                AND receipt_key = :key
             """, args, BeanPropertyRowMapper.newInstance(PaymentChannelReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -91,10 +91,10 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_payment_channel_receipt", """
-                    INSERT INTO payment_channel_receipt (id, created_at, updated_at, deleted, payment_id, attempt_id,
+                    INSERT INTO payment_channel_receipt (id, created_at, updated_at, payment_id, attempt_id,
                         channel, binding_revision_id, account_scope_hash, channel_request_no, source, receipt_key, facts_digest,
                         source_digest, observation_payload, disposition, reason_code, received_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
+                    VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :channel, :bindingRevisionId,
                         :accountScopeHash, :channelRequestNo, :source, :receiptKey, :factsDigest, :sourceDigest, :observationPayload,
                         :disposition, :reasonCode, :receivedAt)
                     """, new BeanPropertySqlParameterSource(row));
@@ -115,9 +115,9 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_result_anomaly", """
-            INSERT INTO payment_result_anomaly (id, created_at, updated_at, deleted, payment_id,
+            INSERT INTO payment_result_anomaly (id, created_at, updated_at, payment_id,
                 attempt_id, receipt_id, reason_code, facts_digest, observation_payload, received_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :receiptId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :receiptId,
                 :reasonCode, :factsDigest, :observationPayload, :receivedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count != 0 && count != 1) {
@@ -136,9 +136,9 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
                 .query(
                         "SELECT "
                                 + CLAIM_COLUMNS
-                                + " FROM channel_transaction_claim WHERE channel = :channel AND"
+                                + " FROM payment_channel_transaction_claim WHERE channel = :channel AND"
                                 + " account_scope_hash = :scope AND channel_transaction_no = :number"
-                                + " AND deleted = FALSE",
+                                + "",
                         args,
                         BeanPropertyRowMapper.newInstance(ChannelTransactionClaimDO.class))
                 .stream()
@@ -154,8 +154,8 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
                 .query(
                         "SELECT "
                                 + CLAIM_COLUMNS
-                                + " FROM channel_transaction_claim WHERE "
-                                + "attempt_id = :attempt AND deleted = FALSE",
+                                + " FROM payment_channel_transaction_claim WHERE "
+                                + "attempt_id = :attempt",
                         args,
                         BeanPropertyRowMapper.newInstance(ChannelTransactionClaimDO.class))
                 .stream()
@@ -179,10 +179,10 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO channel_transaction_claim (id, created_at, updated_at, deleted, payment_id,
+            INSERT INTO payment_channel_transaction_claim (id, created_at, updated_at, payment_id,
                 attempt_id, channel, binding_revision_id, account_scope_hash, channel_request_no, amount_minor,
                 currency, channel_transaction_no, succeeded_at, receipt_id)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :channel, :bindingRevisionId,
                 :accountScopeHash, :channelRequestNo, :amountMinor, :currency, :channelTransactionNo, :succeededAt, :receiptId)
             """, new BeanPropertySqlParameterSource(row));
         if (count != 1) {
@@ -212,7 +212,7 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
             UPDATE payment_order SET state = 'SUCCEEDED', successful_attempt_id = :attempt,
                 terminal_evidence_id = :evidence, succeeded_at = :succeeded, row_version = :version, updated_at = :updated
             WHERE id = :id AND active_attempt_id = :attempt
-                AND state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND row_version = :expected AND deleted = FALSE
+                AND state IN ('PROCESSING', 'UNKNOWN', 'CLOSING') AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);

@@ -69,7 +69,7 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var args = new MapSqlParameterSource().addValue("id", id);
         return stored(jdbc
                 .query(
-                        "SELECT " + PAYMENT_COLUMNS + " FROM payment_order WHERE " + "id = :id AND deleted = FALSE",
+                        "SELECT " + PAYMENT_COLUMNS + " FROM payment_order WHERE " + "id = :id",
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentOrderDO.class))
                 .stream()
@@ -82,10 +82,7 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var args = new MapSqlParameterSource().addValue("allocation", id);
         return stored(jdbc
                 .query(
-                        "SELECT "
-                                + PAYMENT_COLUMNS
-                                + " FROM payment_order WHERE "
-                                + "allocation_id = :allocation AND deleted = FALSE",
+                        "SELECT " + PAYMENT_COLUMNS + " FROM payment_order WHERE " + "allocation_id = :allocation",
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentOrderDO.class))
                 .stream()
@@ -113,7 +110,7 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, order_id, payee_merchant_id, caller_service_id,
                    state, close_epoch, row_version FROM payment_parent_gate
-            WHERE order_id = :orderId AND deleted = FALSE FOR UPDATE
+            WHERE order_id = :orderId FOR UPDATE
             """, args, BeanPropertyRowMapper.newInstance(PaymentParentGateDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -132,7 +129,7 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, order_id, payment_id, payee_merchant_id, caller_service_id,
                    state, fence_epoch, reason_code, row_version FROM payment_gate
-            WHERE payment_id = :payment AND deleted = FALSE FOR UPDATE
+            WHERE payment_id = :payment FOR UPDATE
             """, args, BeanPropertyRowMapper.newInstance(PaymentGateDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -154,9 +151,9 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_parent_gate", """
-            INSERT INTO payment_parent_gate (id, created_at, updated_at, deleted, order_id,
+            INSERT INTO payment_parent_gate (id, created_at, updated_at, order_id,
                 payee_merchant_id, caller_service_id, state, close_epoch, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
                 :callerServiceId, :state, :closeEpoch, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -178,9 +175,9 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_gate", """
-            INSERT INTO payment_gate (id, created_at, updated_at, deleted, order_id, payment_id,
+            INSERT INTO payment_gate (id, created_at, updated_at, order_id, payment_id,
                 payee_merchant_id, caller_service_id, state, fence_epoch, reason_code, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :paymentId, :payeeMerchantId,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :paymentId, :payeeMerchantId,
                 :callerServiceId, :state, :fenceEpoch, :reasonCode, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -199,11 +196,11 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_allocation", """
-            INSERT INTO payment_order (id, created_at, updated_at, deleted, order_id, allocation_id,
+            INSERT INTO payment_order (id, created_at, updated_at, order_id, allocation_id,
                 admission_id, payee_merchant_id, amount_minor, currency, request_digest, caller_service_id, state,
                 active_attempt_id, successful_attempt_id, limit_operation_id, initiated_at, first_unknown_at, succeeded_at,
                 terminal_evidence_id, intent_payload, payload_hash, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :allocationId, :admissionId,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :allocationId, :admissionId,
                 :payeeMerchantId, :amountMinor, :currency, :requestDigest, :callerServiceId, :state, :activeAttemptId,
                 :successfulAttemptId, :limitOperationId, :initiatedAt, :firstUnknownAt, :succeededAt,
                 :terminalEvidenceId, :intentPayload, :payloadHash, :rowVersion)

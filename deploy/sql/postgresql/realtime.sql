@@ -3,34 +3,31 @@
 -- Select a fresh empty schema before importing. This script does not register Flyway history.
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-realtime/loadup-pay-realtime-service/src/main/resources/db/migration/pay/postgresql/realtime/V20261023020000__trade_projections.sql
--- SHA-256: 554e48a8f0cbde3338edebd0cf9d4280a33391a18805b02babc25f2811472b86
+-- SHA-256: c6f4c4fbae635c7626f79138c3b81703a5903647d8ef517ef082b16d02ba04af
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
-CREATE TABLE trade_order_projection
+CREATE TABLE realtime_trade_order_projection
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
     merchant_order_no   VARCHAR(64) COLLATE "C" NOT NULL,
@@ -40,23 +37,22 @@ CREATE TABLE trade_order_projection
     content_hash        CHAR(64) COLLATE "C"    NOT NULL,
     payload             TEXT                    NOT NULL,
     snapshot_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0),
+    CHECK (source_version >= 0),
     CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576
 )
     );
 
-CREATE UNIQUE INDEX uk_order ON trade_order_projection (order_id);
+CREATE UNIQUE INDEX uk_order ON realtime_trade_order_projection (order_id);
 
-CREATE INDEX ix_order_page ON trade_order_projection (payee_merchant_id, business_created_at, order_id);
+CREATE INDEX ix_order_page ON realtime_trade_order_projection (payee_merchant_id, business_created_at, order_id);
 
-CREATE UNIQUE INDEX uk_merchant_order ON trade_order_projection (payee_merchant_id, merchant_order_no);
+CREATE UNIQUE INDEX uk_merchant_order ON realtime_trade_order_projection (payee_merchant_id, merchant_order_no);
 
-CREATE TABLE trade_payment_projection
+CREATE TABLE realtime_trade_payment_projection
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
@@ -66,23 +62,22 @@ CREATE TABLE trade_payment_projection
     content_hash        CHAR(64) COLLATE "C"    NOT NULL,
     payload             TEXT                    NOT NULL,
     snapshot_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0),
+    CHECK (source_version >= 0),
     CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576
 )
     );
 
-CREATE UNIQUE INDEX uk_payment ON trade_payment_projection (payment_id);
+CREATE UNIQUE INDEX uk_payment ON realtime_trade_payment_projection (payment_id);
 
-CREATE INDEX ix_payment_page ON trade_payment_projection (payee_merchant_id, business_created_at, payment_id);
+CREATE INDEX ix_payment_page ON realtime_trade_payment_projection (payee_merchant_id, business_created_at, payment_id);
 
-CREATE INDEX ix_payment_order ON trade_payment_projection (payee_merchant_id, order_id, payment_id);
+CREATE INDEX ix_payment_order ON realtime_trade_payment_projection (payee_merchant_id, order_id, payment_id);
 
-CREATE TABLE trade_refund_projection
+CREATE TABLE realtime_trade_refund_projection
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     refund_id           VARCHAR(64) COLLATE "C" NOT NULL,
     refund_request_id   VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
@@ -94,25 +89,24 @@ CREATE TABLE trade_refund_projection
     content_hash        CHAR(64) COLLATE "C"    NOT NULL,
     payload             TEXT                    NOT NULL,
     snapshot_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0),
+    CHECK (source_version >= 0),
     CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576
 )
     );
 
-CREATE UNIQUE INDEX uk_refund ON trade_refund_projection (refund_id);
+CREATE UNIQUE INDEX uk_refund ON realtime_trade_refund_projection (refund_id);
 
-CREATE INDEX ix_refund_page ON trade_refund_projection (payee_merchant_id, business_created_at, refund_id);
+CREATE INDEX ix_refund_page ON realtime_trade_refund_projection (payee_merchant_id, business_created_at, refund_id);
 
-CREATE INDEX ix_refund_order ON trade_refund_projection (payee_merchant_id, order_id, refund_id);
+CREATE INDEX ix_refund_order ON realtime_trade_refund_projection (payee_merchant_id, order_id, refund_id);
 
-CREATE INDEX ix_refund_request ON trade_refund_projection (payee_merchant_id, refund_request_id, refund_id);
+CREATE INDEX ix_refund_request ON realtime_trade_refund_projection (payee_merchant_id, refund_request_id, refund_id);
 
-CREATE TABLE trade_refund_request_projection
+CREATE TABLE realtime_trade_refund_request_projection
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     refund_request_id   VARCHAR(64) COLLATE "C" NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
@@ -123,39 +117,37 @@ CREATE TABLE trade_refund_request_projection
     content_hash        CHAR(64) COLLATE "C"    NOT NULL,
     payload             TEXT                    NOT NULL,
     snapshot_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0),
+    CHECK (source_version >= 0),
     CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576)
 );
 
-CREATE UNIQUE INDEX uk_refund_request ON trade_refund_request_projection (refund_request_id);
+CREATE UNIQUE INDEX uk_refund_request ON realtime_trade_refund_request_projection (refund_request_id);
 
-CREATE UNIQUE INDEX uk_merchant_refund_no ON trade_refund_request_projection (payee_merchant_id, merchant_refund_no);
+CREATE UNIQUE INDEX uk_merchant_refund_no ON realtime_trade_refund_request_projection (payee_merchant_id, merchant_refund_no);
 
-CREATE TABLE trade_refund_summary
+CREATE TABLE realtime_trade_refund_summary
 (
     id                VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
     source_version    BIGINT                  NOT NULL,
     content_hash      CHAR(64) COLLATE "C"    NOT NULL,
     payload           TEXT                    NOT NULL,
     snapshot_at       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0),
+    CHECK (source_version >= 0),
     CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576
 )
     );
 
-CREATE UNIQUE INDEX uk_summary ON trade_refund_summary (order_id);
+CREATE UNIQUE INDEX uk_summary ON realtime_trade_refund_summary (order_id);
 
-CREATE TABLE trade_projection_receipt
+CREATE TABLE realtime_trade_projection_receipt
 (
     id                VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     delivery_id       VARCHAR(64) COLLATE "C" NOT NULL,
     business_event_id VARCHAR(64) COLLATE "C" NOT NULL,
     producer          VARCHAR(32) COLLATE "C" NOT NULL,
@@ -166,11 +158,11 @@ CREATE TABLE trade_projection_receipt
     request_digest    CHAR(64) COLLATE "C"    NOT NULL,
     caller_service_id VARCHAR(64) COLLATE "C" NOT NULL,
     accepted_at       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source_version >= 0 AND projected_version >= source_version),
+    CHECK (source_version >= 0 AND projected_version >= source_version),
     CHECK (disposition IN ('APPLIED', 'DUPLICATE', 'STALE'))
 );
 
-CREATE UNIQUE INDEX uk_projection_delivery ON trade_projection_receipt (producer, delivery_id);
+CREATE UNIQUE INDEX uk_projection_delivery ON realtime_trade_projection_receipt (producer, delivery_id);
 
-CREATE INDEX ix_projection_source ON trade_projection_receipt (producer, aggregate_id, source_version);
+CREATE INDEX ix_projection_source ON realtime_trade_projection_receipt (producer, aggregate_id, source_version);
 -- END loadup-pay/loadup-pay-realtime/loadup-pay-realtime-service/src/main/resources/db/migration/pay/postgresql/realtime/V20261023020000__trade_projections.sql

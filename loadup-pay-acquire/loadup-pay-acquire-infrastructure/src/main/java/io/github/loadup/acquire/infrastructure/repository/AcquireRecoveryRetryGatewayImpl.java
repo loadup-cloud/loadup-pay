@@ -56,7 +56,7 @@ public class AcquireRecoveryRetryGatewayImpl implements AcquireRecoveryRetryGate
                 new MapSqlParameterSource().addValue("caller", callerScopeHash).addValue("key", requestKey);
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, request_key, caller_scope_hash, caller_service_id, request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at
-            FROM acquire_recovery_retry_receipt WHERE deleted = FALSE AND caller_scope_hash = :caller AND request_key = :key
+            FROM acquire_recovery_retry_receipt WHERE caller_scope_hash = :caller AND request_key = :key
             """, args, BeanPropertyRowMapper.newInstance(AcquireRecoveryRetryReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -84,8 +84,8 @@ public class AcquireRecoveryRetryGatewayImpl implements AcquireRecoveryRetryGate
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_acquire_recovery_retry", """
-                    INSERT INTO acquire_recovery_retry_receipt (id, created_at, updated_at, deleted, request_key, caller_scope_hash, caller_service_id, request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :requestKey, :callerScopeHash, :callerServiceId, :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts, :expectedNextExecuteAt, :reason, :result, :acceptedAt)
+                    INSERT INTO acquire_recovery_retry_receipt (id, created_at, updated_at, request_key, caller_scope_hash, caller_service_id, request_digest, kind, subject_id, generation, order_id, native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
+                    VALUES (:id, :createdAt, :updatedAt, :requestKey, :callerScopeHash, :callerServiceId, :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts, :expectedNextExecuteAt, :reason, :result, :acceptedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("acquire_recovery_retry_receipt business key already exists");

@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted merchant contract header row. */
-@Table("merchant_contract")
+@Table("product_merchant_contract")
 public class MerchantContractRow extends BaseDO {
     private String merchantId;
     private String scopeKey;

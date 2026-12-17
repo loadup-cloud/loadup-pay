@@ -100,8 +100,8 @@ public class CurrentContractGatewayImpl implements CurrentContractGateway {
     @Override
     public Optional<ActivatedLimitPolicy> publication(String contract, int revision) {
         var row = Optional.ofNullable(queries.sql("""
-                                SELECT * FROM contract_limit_publication
-                                WHERE deleted = FALSE AND contract_id = :contract_id AND contract_revision = :contract_revision
+                                SELECT * FROM product_contract_limit_publication
+                                WHERE contract_id = :contract_id AND contract_revision = :contract_revision
                                 """)
                         .param("contract_id", contract)
                         .param("contract_revision", revision)

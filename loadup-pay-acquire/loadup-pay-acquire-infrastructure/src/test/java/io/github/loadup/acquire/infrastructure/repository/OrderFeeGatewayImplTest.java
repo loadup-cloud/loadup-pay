@@ -100,13 +100,14 @@ class OrderFeeGatewayImplTest {
         when(order.state()).thenReturn(AcquireOrderState.PAID);
         when(order.paidAmountMinor()).thenReturn(10000L);
         when(adjustments.query(
-                        ArgumentMatchers.contains("FROM order_fee"),
+                        ArgumentMatchers.contains("FROM acquire_order_fee"),
                         any(SqlParameterSource.class),
                         ArgumentMatchers.<RowMapper<OrderFeeDO>>any()))
                 .thenReturn(List.of(row));
-        when(adjustments.update(ArgumentMatchers.contains("INSERT INTO fee_adjustment"), any(SqlParameterSource.class)))
+        when(adjustments.update(
+                        ArgumentMatchers.contains("INSERT INTO acquire_fee_adjustment"), any(SqlParameterSource.class)))
                 .thenReturn(1);
-        when(adjustments.update(ArgumentMatchers.contains("UPDATE order_fee"), any(SqlParameterSource.class)))
+        when(adjustments.update(ArgumentMatchers.contains("UPDATE acquire_order_fee"), any(SqlParameterSource.class)))
                 .thenAnswer(c -> {
                     SqlParameterSource patch = c.getArgument(1);
                     row.setState((String) patch.getValue("state"));
@@ -145,7 +146,7 @@ class OrderFeeGatewayImplTest {
         assertEquals(3000, row.getRefundBasisMinor().longValue());
         assertEquals(0, row.getAdjustedAmountMinor().longValue());
         verify(adjustments, never())
-                .update(ArgumentMatchers.contains("INSERT INTO fee_adjustment"), any(SqlParameterSource.class));
+                .update(ArgumentMatchers.contains("INSERT INTO acquire_fee_adjustment"), any(SqlParameterSource.class));
         confirm();
         assertEquals(9, row.getAdjustedAmountMinor().longValue());
         assertEquals("CONFIRMED", row.getState());
@@ -163,9 +164,9 @@ class OrderFeeGatewayImplTest {
         basis(1, 3000);
         confirm();
         verify(adjustments, never())
-                .update(ArgumentMatchers.contains("INSERT INTO fee_adjustment"), any(SqlParameterSource.class));
+                .update(ArgumentMatchers.contains("INSERT INTO acquire_fee_adjustment"), any(SqlParameterSource.class));
         verify(adjustments, never())
-                .update(ArgumentMatchers.contains("UPDATE order_fee"), any(SqlParameterSource.class));
+                .update(ArgumentMatchers.contains("UPDATE acquire_order_fee"), any(SqlParameterSource.class));
         assertEquals(15, row.getAdjustedAmountMinor().longValue());
     }
 
@@ -173,11 +174,12 @@ class OrderFeeGatewayImplTest {
     void adjustmentInsertFailureStopsFeeAcknowledgementAndRollsBackTheBoundary() {
         basis(1, 3000);
         clearInvocations(adjustments);
-        when(adjustments.update(ArgumentMatchers.contains("INSERT INTO fee_adjustment"), any(SqlParameterSource.class)))
+        when(adjustments.update(
+                        ArgumentMatchers.contains("INSERT INTO acquire_fee_adjustment"), any(SqlParameterSource.class)))
                 .thenReturn(0);
         assertThrows(CommonException.class, this::confirm);
         verify(adjustments, never())
-                .update(ArgumentMatchers.contains("UPDATE order_fee"), any(SqlParameterSource.class));
+                .update(ArgumentMatchers.contains("UPDATE acquire_order_fee"), any(SqlParameterSource.class));
         assertEquals("INIT", row.getState());
         assertEquals(1, manager.rollbacks);
         // This manager checks propagation only. Real ledger/CAS rollback still needs PostgreSQL

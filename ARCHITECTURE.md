@@ -178,7 +178,7 @@ Flyway clean、repair 或数据搬迁。
 GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT DO NOTHING`，不将其他约束错误当作重复请求。Inbox 在事务保存点插入，遇到唯一键冲突后核对接收人和请求键。
 事务中必须使用绑定到相同数据源的 Spring 管理连接；真实数据库并发、回滚及事务装配仍需验收。
 
-时间字段使用 `timestamp(6) without time zone`，JVM、业务 Clock、JDBC 和数据库会话采用同一部署本地时区；显式偏移的协议时间仍表示绝对时间。字符串列使用
+时间字段使用 `timestamp(6) without time zone`，JVM、业务 Clock、JDBC 和数据库会话采用同一部署本地时区；显式偏移的协议时间仍表示绝对时间。持久化对象继承 `BaseDO`，普通 Spring Data JDBC 聚合 CRUD 由 Framework 自动审计维护 `created_at`/`updated_at`；交易写入、原子条件更新和手写 SQL 继续显式维护审计时间（更新保留 `created_at`），`paid_at`、`closed_at` 等业务时间仍由业务显式赋值，不因自动审计放弃条件更新或影响行数检查。字符串列使用
 `C` collation；金额、版本和序列保持整数，证据 JSON 保持 TEXT。身份和分页比较遵循当前 PostgreSQL collation、索引和查询定义，必须在目标数据库上验证业务身份及分页语义。
 
 ## 平台入口与观测
@@ -205,4 +205,4 @@ Pay parent 只导入本仓库同版本的 Pay BOM 和内部测试所需的 Testi
 
 ## Database 编译期处理器
 
-持久化入口使用 Spring Data JDBC 或业务 SQL。MapStruct 处理器版本通过 Framework BOM 管理。
+持久化入口使用 Spring Data JDBC 或业务 SQL。普通 Spring Data JDBC 聚合 CRUD 复用 Framework 自动审计；交易手写 SQL、条件更新和业务时间字段显式维护。MapStruct 处理器版本通过 Framework BOM 管理。

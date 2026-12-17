@@ -64,7 +64,7 @@ public class PaymentActionGatewayImpl implements PaymentActionGateway {
 
     @Override
     public Optional<StoredPaymentAction> find(String attemptId) {
-        var row = queries.sql("SELECT * FROM payment_action WHERE deleted = FALSE AND id = :id")
+        var row = queries.sql("SELECT * FROM payment_action WHERE id = :id")
                 .param("id", attemptId)
                 .query(PaymentActionDO.class)
                 .optional()
@@ -131,10 +131,10 @@ public class PaymentActionGatewayImpl implements PaymentActionGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO payment_action (id, created_at, updated_at, deleted, payment_id, channel,
+            INSERT INTO payment_action (id, created_at, updated_at, payment_id, channel,
                 binding_revision_id, account_scope_hash, channel_request_no, amount_minor, currency, execution_epoch,
                 source, receipt_id, source_digest, issued_at, expires_at, action_kind, action_payload, payload_hash)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :channel, :bindingRevisionId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :channel, :bindingRevisionId,
                 :accountScopeHash, :channelRequestNo, :amountMinor, :currency, :executionEpoch, :source, :receiptId,
                 :sourceDigest, :issuedAt, :expiresAt, :actionKind, :actionPayload, :payloadHash)
             """, new BeanPropertySqlParameterSource(row));

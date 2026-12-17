@@ -104,7 +104,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     private Optional<ContractRecord> find(String condition, MapSqlParameterSource args) {
         return jdbc
                 .query(
-                        "SELECT * FROM merchant_contract WHERE deleted = FALSE AND " + condition,
+                        "SELECT * FROM product_merchant_contract WHERE " + condition,
                         args,
                         MerchantContractGatewayImpl::contract)
                 .stream()
@@ -113,7 +113,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
 
     @Override
     public Optional<ContractRecord> find(String id) {
-        return queries.sql("SELECT * FROM merchant_contract WHERE deleted = FALSE AND id = :id")
+        return queries.sql("SELECT * FROM product_merchant_contract WHERE id = :id")
                 .param("id", required(id))
                 .query(MerchantContractRow.class)
                 .optional()
@@ -123,8 +123,8 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     @Override
     public Optional<ContractRecord> findByScope(String merchant, String key) {
         return queries.sql("""
-            SELECT * FROM merchant_contract
-            WHERE deleted = FALSE AND merchant_id = :merchant_id AND scope_key = :scope_key
+            SELECT * FROM product_merchant_contract
+            WHERE merchant_id = :merchant_id AND scope_key = :scope_key
             """)
                 .param("merchant_id", required(merchant))
                 .param("scope_key", required(key))
@@ -144,7 +144,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
 
     @Override
     public Optional<ContractRecord> findByRequest(String key) {
-        return queries.sql("SELECT * FROM merchant_contract WHERE deleted = FALSE AND request_key = :request_key")
+        return queries.sql("SELECT * FROM product_merchant_contract WHERE request_key = :request_key")
                 .param("request_key", required(key))
                 .query(MerchantContractRow.class)
                 .optional()
@@ -154,8 +154,8 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     @Override
     public Optional<ContractRevisionRecord> revision(String id, int version) {
         return Optional.ofNullable(queries.sql("""
-            SELECT * FROM merchant_contract_revision
-            WHERE deleted = FALSE AND contract_id = :contract_id AND revision = :revision
+            SELECT * FROM product_merchant_contract_revision
+            WHERE contract_id = :contract_id AND revision = :revision
             """)
                         .param("contract_id", required(id))
                         .param("revision", version)
@@ -186,9 +186,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         int inserted;
         try {
             inserted = JdbcInsert.ifAbsent(jdbc, "uk_merchant_contract_request", """
-                INSERT INTO merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
-                    request_key, request_digest, created_by, created_at, updated_at, deleted)
-                VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated, FALSE)
+                INSERT INTO product_merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
+                    request_key, request_digest, created_by, created_at, updated_at)
+                VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated)
                 """, args);
         } catch (DuplicateKeyException failure) {
             if (JdbcInsert.violates(failure, "uk_merchant_contract_scope")) {
@@ -210,8 +210,8 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("created", revision.createdAt() == null ? now : revision.createdAt())
                 .addValue("updated", now);
         if (jdbc.update("""
-            INSERT INTO merchant_contract_revision (id, contract_id, revision, snapshot, snapshot_hash,
-                created_at, updated_at, deleted) VALUES (:id, :contract, :revision, :snapshot, :hash, :created, :updated, FALSE)
+            INSERT INTO product_merchant_contract_revision (id, contract_id, revision, snapshot, snapshot_hash,
+                created_at, updated_at) VALUES (:id, :contract, :revision, :snapshot, :hash, :created, :updated)
             """, rev) != 1) {
             throw new IllegalStateException("Unexpected contract revision insert count");
         }
@@ -225,8 +225,8 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("status", status.name())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE merchant_contract SET status = :status, generation = :next, updated_at = :updated
-            WHERE id = :id AND generation = :generation AND status <> 'TERMINATED' AND deleted = FALSE
+            UPDATE product_merchant_contract SET status = :status, generation = :next, updated_at = :updated
+            WHERE id = :id AND generation = :generation AND status <> 'TERMINATED'
             """, args);
         if (changed != 1) {
             throw new CommonException(ContractResultCodeEnum.CONTRACT_STATE_CHANGED_OR_TERMINATED);
@@ -235,7 +235,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
 
     @Override
     public PageResult<ContractRecord> page(String merchant, int page, int size) {
-        var sql = new StringBuilder(" FROM merchant_contract WHERE deleted = FALSE");
+        var sql = new StringBuilder(" FROM product_merchant_contract");
         var args = new MapSqlParameterSource();
         if (merchant != null && !merchant.isBlank()) {
             sql.append(" AND merchant_id = :merchant");

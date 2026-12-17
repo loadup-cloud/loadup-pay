@@ -5,7 +5,6 @@ CREATE TABLE limit_policy_head
     id                VARCHAR(64) COLLATE "C" NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     policy_id         VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
     latest_version    INT                     NOT NULL DEFAULT 0,
@@ -21,7 +20,6 @@ CREATE TABLE limit_policy_revision
     id                VARCHAR(64) COLLATE "C" NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     policy_id         VARCHAR(64) COLLATE "C" NOT NULL,
     policy_version    INT                     NOT NULL,
     policy_hash       CHAR(64) COLLATE "C"    NOT NULL,
@@ -38,7 +36,6 @@ CREATE TABLE limit_rule_runtime
     id                  VARCHAR(64) COLLATE "C" NOT NULL,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     owner_policy_id     VARCHAR(64) COLLATE "C" NOT NULL,
     policy_version      INT                     NOT NULL,
     rule_scope_id       VARCHAR(64) COLLATE "C" NOT NULL,
@@ -64,7 +61,6 @@ CREATE TABLE limit_bucket
     id            VARCHAR(64) COLLATE "C" NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                 NOT NULL DEFAULT FALSE,
     rule_scope_id VARCHAR(64) COLLATE "C" NOT NULL,
     merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
     metric        VARCHAR(24) COLLATE "C" NOT NULL,
@@ -91,7 +87,6 @@ CREATE TABLE limit_operation_gate
     id                        VARCHAR(64) COLLATE "C" NOT NULL,
     created_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                   BOOLEAN                 NOT NULL DEFAULT FALSE,
     operation_id              VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id                VARCHAR(64) COLLATE "C" NOT NULL,
     state                     VARCHAR(24) COLLATE "C" NOT NULL,
@@ -110,7 +105,6 @@ CREATE TABLE limit_reservation
     id                     VARCHAR(64) COLLATE "C" NOT NULL,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                 NOT NULL DEFAULT FALSE,
     operation_id           VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id             VARCHAR(64) COLLATE "C" NOT NULL,
     order_id               VARCHAR(64) COLLATE "C" NOT NULL,
@@ -146,7 +140,6 @@ CREATE TABLE limit_reservation_item
     id             VARCHAR(64) COLLATE "C" NOT NULL,
     created_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted        BOOLEAN                 NOT NULL DEFAULT FALSE,
     reservation_id VARCHAR(64) COLLATE "C" NOT NULL,
     bucket_id      VARCHAR(64) COLLATE "C" NOT NULL,
     reserved_value BIGINT                  NOT NULL,
@@ -164,7 +157,6 @@ CREATE TABLE limit_execution_grant
     id              VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted         BOOLEAN                  NOT NULL DEFAULT FALSE,
     operation_id    VARCHAR(64) COLLATE "C"  NOT NULL,
     payment_id      VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id      VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -185,7 +177,6 @@ CREATE TABLE limit_settlement_receipt
     id                VARCHAR(64) COLLATE "C" NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     operation_id      VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id        VARCHAR(64) COLLATE "C" NOT NULL,
     kind              VARCHAR(24) COLLATE "C" NOT NULL,
@@ -206,7 +197,6 @@ CREATE TABLE limit_refund_receipt
     id                                VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at                        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                           BOOLEAN                 NOT NULL DEFAULT FALSE,
     caller_service_id                 VARCHAR(64) COLLATE "C" NOT NULL,
     operation_id                      VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id                        VARCHAR(64) COLLATE "C" NOT NULL,
@@ -223,8 +213,7 @@ CREATE TABLE limit_refund_receipt
     restored_payment_count            BOOLEAN                 NOT NULL,
     accepted_at                       TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     CHECK (
-        NOT deleted
-            AND refund_version > 0
+        refund_version > 0
             AND cumulative_payment_refunded_minor > 0
             AND verified_payment_refunded_minor >= cumulative_payment_refunded_minor
             AND verified_payment_refund_version > 0

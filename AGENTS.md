@@ -7,6 +7,7 @@
 - Acquire 受理交易、管理占用与退款分配，Payment 持有渠道执行证据，LimitCenter 管额度，Realtime 只投影。验证 `0 <= paid + reserved <= amount`。超时或 UNKNOWN 保留占用，PAID/CLOSED 不重开，退款不冲减原订单累计付款或改写成功事实。
 - 首次联网前提交本地资格和 attempt，结果独立落库。恢复沿用原付款或退款身份。核对并发回调、重复投递、乱序版本和过期执行者，确保资金、额度不重复变更，旧快照不覆盖新事实。退款额度、通知、费用、投影分别保留目标 ACK。
 - guarded 仅映射错误，readSnapshot 读快照，writeLocal 管本地写事务。业务变更、任务和接收回执按所属边界同事务提交。
+- 普通 Spring Data JDBC 聚合 CRUD 复用 Framework 自动审计维护创建和更新时间；交易手写 SQL、原子条件更新和业务时间字段显式维护审计与业务时间，不因自动审计放弃条件更新或影响行数检查。
 
 ## 服务与发布
 

@@ -72,8 +72,8 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
                 .addValue("key", key);
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, refund_id, source, receipt_key, facts_digest,
-                   source_digest, observation_payload, disposition, reason_code, received_at FROM refund_channel_receipt
-            WHERE refund_id = :refund AND source = :source AND receipt_key = :key AND deleted = FALSE
+                   source_digest, observation_payload, disposition, reason_code, received_at FROM payment_refund_channel_receipt
+            WHERE refund_id = :refund AND source = :source AND receipt_key = :key
             """, args, BeanPropertyRowMapper.newInstance(RefundChannelReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -94,9 +94,9 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_refund_channel_receipt", """
-                    INSERT INTO refund_channel_receipt (id, created_at, updated_at, deleted, refund_id, source,
+                    INSERT INTO payment_refund_channel_receipt (id, created_at, updated_at, refund_id, source,
                         receipt_key, facts_digest, source_digest, observation_payload, disposition, reason_code, received_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :source, :receiptKey, :factsDigest,
+                    VALUES (:id, :createdAt, :updatedAt, :refundId, :source, :receiptKey, :factsDigest,
                         :sourceDigest, :observationPayload, :disposition, :reasonCode, :receivedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -120,9 +120,9 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_refund_result_anomaly", """
-            INSERT INTO refund_result_anomaly (id, created_at, updated_at, deleted, refund_id,
+            INSERT INTO payment_refund_result_anomaly (id, created_at, updated_at, refund_id,
                 receipt_id, reason_code, facts_digest, observation_payload, received_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :receiptId, :reasonCode,
+            VALUES (:id, :createdAt, :updatedAt, :refundId, :receiptId, :reasonCode,
                 :factsDigest, :observationPayload, :receivedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count != 0 && count != 1) {
@@ -136,8 +136,8 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         // One exact immutable financial key must see aliases across tenants. Never expose this lookup
         // as an API.
         var row = queries.sql("""
-            SELECT * FROM refund_transaction_claim
-            WHERE deleted = FALSE AND channel = :channel AND account_scope_hash = :account_scope_hash
+            SELECT * FROM payment_refund_transaction_claim
+            WHERE channel = :channel AND account_scope_hash = :account_scope_hash
             AND channel_refund_transaction_no = :channel_refund_transaction_no
             """)
                 .param("channel", channel.name())
@@ -151,7 +151,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public Optional<RefundTransactionClaim> claim(String refundId) {
-        var row = queries.sql("SELECT * FROM refund_transaction_claim WHERE deleted = FALSE AND refund_id = :refund_id")
+        var row = queries.sql("SELECT * FROM payment_refund_transaction_claim WHERE refund_id = :refund_id")
                 .param("refund_id", refundId)
                 .query(RefundTransactionClaimDO.class)
                 .optional()
@@ -178,10 +178,10 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO refund_transaction_claim (id, created_at, updated_at, deleted, refund_id, payment_id,
+            INSERT INTO payment_refund_transaction_claim (id, created_at, updated_at, refund_id, payment_id,
                 attempt_id, channel, binding_revision_id, account_scope_hash, channel_request_no, original_channel_transaction_no,
                 channel_refund_no, amount_minor, currency, channel_refund_transaction_no, succeeded_at, receipt_id)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :refundId, :paymentId, :attemptId, :channel,
+            VALUES (:id, :createdAt, :updatedAt, :refundId, :paymentId, :attemptId, :channel,
                 :bindingRevisionId, :accountScopeHash, :channelRequestNo, :originalChannelTransactionNo, :channelRefundNo,
                 :amountMinor, :currency, :channelRefundTransactionNo, :succeededAt, :receiptId)
             """, new BeanPropertySqlParameterSource(row));

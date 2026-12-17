@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted acquire-owned refund request projection. */
-@Table("trade_refund_request_projection")
+@Table("realtime_trade_refund_request_projection")
 public class TradeRefundRequestDO extends BaseDO {
     private String refundRequestId;
     private String orderId;

@@ -3,26 +3,24 @@
 -- Select a fresh empty schema before importing. This script does not register Flyway history.
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
--- SHA-256: d3b86adb792efc83d7d0b3bd209261ef7c8a7c3b0061e8b6c061c0f210aa989d
+-- SHA-256: 3598e046bf7b895122551499989e79789154aa1155ace58b1f2246adbba6fdee
 CREATE TABLE IF NOT EXISTS audit_event
 (
     id           VARCHAR(64) PRIMARY KEY,
@@ -34,8 +32,7 @@ CREATE TABLE IF NOT EXISTS audit_event
     trace_id     VARCHAR(64),
     occurred_at  TIMESTAMP(6) NOT NULL,
     created_at   TIMESTAMP(6) NOT NULL,
-    updated_at   TIMESTAMP(6) NOT NULL,
-    deleted      BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at   TIMESTAMP(6) NOT NULL
 );
 CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);

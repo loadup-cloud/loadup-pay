@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted child refund issued against one original payment attempt. */
-@Table("refund_order")
+@Table("payment_refund_order")
 public class RefundOrderDO extends BaseDO {
     private LocalDateTime submissionStartedAt;
     private String refundRequestId;

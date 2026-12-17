@@ -66,8 +66,7 @@ public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
                     SELECT id, created_at, updated_at, order_id, payee_merchant_id, request_key, request_digest,
                            token_hash, token_nonce, token_key_ref, token_key_version, state, expires_at, allowed_origin,
                            scope_snapshot, row_version, revoked_at
-                    FROM checkout_session WHERE deleted = FALSE AND
-                    """ + predicate + (lock ? " FOR UPDATE" : ""),
+                    FROM acquire_checkout_session WHERE """ + predicate + (lock ? " FOR UPDATE" : ""),
                 args,
                 BeanPropertyRowMapper.newInstance(CheckoutSessionDO.class));
         return stored(rows.stream().findFirst().orElse(null));
@@ -119,10 +118,10 @@ public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_session_request", """
-            INSERT INTO checkout_session (id, created_at, updated_at, deleted, order_id, payee_merchant_id,
+            INSERT INTO acquire_checkout_session (id, created_at, updated_at, order_id, payee_merchant_id,
                 request_key, request_digest, token_hash, token_nonce, token_key_ref, token_key_version, state, expires_at,
                 allowed_origin, scope_snapshot, row_version, revoked_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :orderId, :payeeMerchantId, :requestKey,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId, :requestKey,
                 :requestDigest, :tokenHash, :tokenNonce, :tokenKeyRef, :tokenKeyVersion, :state, :expiresAt,
                 :allowedOrigin, :scopeSnapshot, :rowVersion, :revokedAt)
             """, new BeanPropertySqlParameterSource(row));
@@ -151,8 +150,8 @@ public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
                 .addValue("revokedAt", after.revokedAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE checkout_session SET revoked_at = :revokedAt, row_version = :version, updated_at = :updated
-            WHERE id = :id AND row_version = :expected AND revoked_at IS NULL AND deleted = FALSE
+            UPDATE acquire_checkout_session SET revoked_at = :revokedAt, row_version = :version, updated_at = :updated
+            WHERE id = :id AND row_version = :expected AND revoked_at IS NULL
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);

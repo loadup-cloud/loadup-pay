@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted claim that one channel refund transaction was matched to a refund. */
-@Table("refund_transaction_claim")
+@Table("payment_refund_transaction_claim")
 public class RefundTransactionClaimDO extends BaseDO {
     private String refundId;
     private String paymentId;

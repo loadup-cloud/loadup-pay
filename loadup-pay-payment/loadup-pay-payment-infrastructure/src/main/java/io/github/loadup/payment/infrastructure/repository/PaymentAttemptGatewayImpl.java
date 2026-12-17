@@ -83,7 +83,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
         var rows = jdbc.query(
                 "SELECT "
                         + COLUMNS
-                        + " FROM payment_attempt WHERE deleted = FALSE "
+                        + " FROM payment_attempt "
                         + "AND binding_revision_id = :binding AND channel_request_no = :request LIMIT 2",
                 args,
                 BeanPropertyRowMapper.newInstance(PaymentAttemptDO.class));
@@ -103,11 +103,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
     private PaymentAttemptDO one(String condition, MapSqlParameterSource args, boolean lock) {
         return jdbc
                 .query(
-                        "SELECT "
-                                + COLUMNS
-                                + " FROM payment_attempt WHERE deleted = FALSE AND "
-                                + condition
-                                + (lock ? " FOR UPDATE" : ""),
+                        "SELECT " + COLUMNS + " FROM payment_attempt WHERE " + condition + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentAttemptDO.class))
                 .stream()
@@ -148,12 +144,12 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_attempt_action", """
-            INSERT INTO payment_attempt (id, created_at, updated_at, deleted, payment_id, attempt_no,
+            INSERT INTO payment_attempt (id, created_at, updated_at, payment_id, attempt_no,
                 amount_minor, currency, binding_revision_id, channel, access_mode, account_scope_hash, method,
                 channel_request_no, state, execution_epoch, no_collection_evidence_id, limit_operation_id,
                 caller_service_id, request_key, request_digest, payment_request_digest, prepared_input_ref,
                 risk_consultation_started, risk_decision, risk_reason, risk_consultation_ref, execution_permit_hash, prepared_at, submission_started_at, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptNo, :amountMinor, :currency,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptNo, :amountMinor, :currency,
                 :bindingRevisionId, :channel, :accessMode, :accountScopeHash, :method, :channelRequestNo, :state,
                 :executionEpoch, :noCollectionEvidenceId, :limitOperationId, :callerServiceId, :requestKey, :requestDigest,
                 :paymentRequestDigest, :preparedInputRef, :riskConsultationStarted, :riskDecision, :riskReason, :riskConsultationRef,
@@ -193,7 +189,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
             UPDATE payment_attempt SET state = :state, execution_epoch = :epoch, no_collection_evidence_id = :evidence,
                 risk_consultation_started = :consultationStarted, risk_decision = :decision, risk_reason = :reason, risk_consultation_ref = :consultation,
                 execution_permit_hash = :permit, submission_started_at = :started, row_version = :version, updated_at = :updated
-            WHERE id = :id AND payment_id = :payment AND row_version = :expected AND deleted = FALSE
+            WHERE id = :id AND payment_id = :payment AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);

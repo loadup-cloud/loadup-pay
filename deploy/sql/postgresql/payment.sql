@@ -36,26 +36,24 @@ CREATE INDEX idx_loadup_task_operation_task_id ON loadup_task_operation(task_id)
 -- END loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
 
 -- BEGIN loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
--- SHA-256: 48d6b907f2bf6c70fba6caf2a2f610dff4209aa467c84cb4e358340c229b9c41
+-- SHA-256: 6059afd8bbbf92b23b89570191cbd5dec985a1527a5114ea5ac34b740116cd33
 -- PostgreSQL sequence allocation schema; table and constraint names follow loadup_.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/postgresql/payment/V20261022020000__payment_acceptance.sql
--- SHA-256: 6bf22c0838d7fbb47fd73b75005a1d0c81f9cee4afee02e36c4bdbea0831cd53
+-- SHA-256: c2a462f90b03b945e0c3f03679bac5d9a7cb8cfdd3d3704639401d93885b1220
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE payment_parent_gate
@@ -63,7 +61,6 @@ CREATE TABLE payment_parent_gate
     id                VARCHAR(64) COLLATE "C" NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
     caller_service_id VARCHAR(64) COLLATE "C" NOT NULL,
@@ -83,7 +80,6 @@ CREATE TABLE payment_gate
     id                VARCHAR(64) COLLATE "C" NOT NULL,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payment_id        VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
@@ -107,7 +103,6 @@ CREATE TABLE payment_order
     id                    VARCHAR(64) COLLATE "C" NOT NULL,
     created_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted               BOOLEAN                 NOT NULL DEFAULT FALSE,
     order_id              VARCHAR(64) COLLATE "C" NOT NULL,
     allocation_id         VARCHAR(64) COLLATE "C" NOT NULL,
     admission_id          VARCHAR(64) COLLATE "C" NOT NULL,
@@ -156,7 +151,6 @@ CREATE TABLE payment_control_receipt
     id                        VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                   BOOLEAN                  NOT NULL DEFAULT FALSE,
     kind                      VARCHAR(24) COLLATE "C"  NOT NULL,
     target_id                 VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id                  VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -183,7 +177,6 @@ CREATE TABLE payment_input
     id                 VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted            BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id         VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id           VARCHAR(64) COLLATE "C"  NOT NULL,
     allocation_id      VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -216,12 +209,11 @@ CREATE UNIQUE INDEX uk_input_payment ON payment_input (payment_id);
 
 CREATE INDEX ix_input_expiry ON payment_input (expires_at, id);
 
-CREATE TABLE channel_merchant_binding
+CREATE TABLE payment_channel_merchant_binding
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
     binding_code        VARCHAR(64) COLLATE "C" NOT NULL,
     channel             VARCHAR(24) COLLATE "C" NOT NULL,
@@ -237,16 +229,15 @@ CREATE TABLE channel_merchant_binding
     CHECK (current_revision > 0 AND row_version > 0 AND priority BETWEEN 0 AND 1000000)
 );
 
-CREATE UNIQUE INDEX uk_binding_code ON channel_merchant_binding (payee_merchant_id, binding_code);
+CREATE UNIQUE INDEX uk_binding_code ON payment_channel_merchant_binding (payee_merchant_id, binding_code);
 
-CREATE INDEX ix_binding_route ON channel_merchant_binding (payee_merchant_id, channel, access_mode, state, id);
+CREATE INDEX ix_binding_route ON payment_channel_merchant_binding (payee_merchant_id, channel, access_mode, state, id);
 
-CREATE TABLE channel_binding_revision
+CREATE TABLE payment_channel_binding_revision
 (
     id                   VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted              BOOLEAN                  NOT NULL DEFAULT FALSE,
     binding_id           VARCHAR(64) COLLATE "C"  NOT NULL,
     revision             INT                      NOT NULL,
     payee_merchant_id    VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -267,14 +258,13 @@ CREATE TABLE channel_binding_revision
     CHECK (payment_code_enabled OR jsapi_enabled OR h5_enabled)
 );
 
-CREATE UNIQUE INDEX uk_binding_revision ON channel_binding_revision (binding_id, revision);
+CREATE UNIQUE INDEX uk_binding_revision ON payment_channel_binding_revision (binding_id, revision);
 
-CREATE TABLE channel_binding_change_receipt
+CREATE TABLE payment_channel_binding_change_receipt
 (
     id                  VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                  NOT NULL DEFAULT FALSE,
     binding_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     kind                VARCHAR(24) COLLATE "C"  NOT NULL,
     request_key         VARCHAR(128) COLLATE "C" NOT NULL,
@@ -290,14 +280,13 @@ CREATE TABLE channel_binding_change_receipt
     CHECK (revision > 0 AND applied_version > 0)
 );
 
-CREATE UNIQUE INDEX uk_binding_change ON channel_binding_change_receipt (binding_id, request_key);
+CREATE UNIQUE INDEX uk_binding_change ON payment_channel_binding_change_receipt (binding_id, request_key);
 
 CREATE TABLE payment_attempt
 (
     id                        VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                   BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id                VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_no                INT                      NOT NULL,
     amount_minor              BIGINT                   NOT NULL,
@@ -351,12 +340,11 @@ CREATE UNIQUE INDEX uk_attempt_channel_request ON payment_attempt (channel, acco
 
 CREATE INDEX ix_attempt_recovery ON payment_attempt (state, updated_at, id);
 
-CREATE TABLE routing_profile
+CREATE TABLE payment_routing_profile
 (
     id                VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at        TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted           BOOLEAN                  NOT NULL DEFAULT FALSE,
     profile_ref       VARCHAR(128) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C"  NOT NULL,
     spec_payload      TEXT                     NOT NULL,
@@ -365,24 +353,22 @@ CREATE TABLE routing_profile
     request_key       VARCHAR(128) COLLATE "C" NOT NULL,
     request_digest    CHAR(64) COLLATE "C"     NOT NULL,
     published_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted),
     CHECK (spec_payload:: json IS NOT NULL
 ) ,
     CHECK (CHAR_LENGTH(spec_payload) <= 65536)
 );
 
-CREATE UNIQUE INDEX uk_routing_profile_ref ON routing_profile (profile_ref);
+CREATE UNIQUE INDEX uk_routing_profile_ref ON payment_routing_profile (profile_ref);
 
-CREATE UNIQUE INDEX uk_routing_profile_request ON routing_profile (caller_service_id, request_key);
+CREATE UNIQUE INDEX uk_routing_profile_request ON payment_routing_profile (caller_service_id, request_key);
 
-CREATE INDEX ix_routing_profile_payee ON routing_profile (payee_merchant_id, published_at, id);
+CREATE INDEX ix_routing_profile_payee ON payment_routing_profile (payee_merchant_id, published_at, id);
 
 CREATE TABLE payment_channel_receipt
 (
     id                  VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     channel             VARCHAR(24) COLLATE "C"  NOT NULL,
@@ -397,7 +383,6 @@ CREATE TABLE payment_channel_receipt
     disposition         VARCHAR(24) COLLATE "C"  NOT NULL,
     reason_code         VARCHAR(64) COLLATE "C"  NULL,
     received_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted),
     CHECK (source IN ('SUBMIT_RESPONSE', 'QUERY_RESPONSE', 'CLOSE_RESPONSE', 'CALLBACK')),
     CHECK (disposition IN ('APPLIED', 'IGNORED', 'CONFLICT')),
     CHECK (disposition <> 'CONFLICT' OR reason_code IS NOT NULL),
@@ -414,7 +399,6 @@ CREATE TABLE payment_result_anomaly
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
     attempt_id          VARCHAR(64) COLLATE "C" NOT NULL,
     receipt_id          VARCHAR(64) COLLATE "C" NOT NULL,
@@ -422,7 +406,6 @@ CREATE TABLE payment_result_anomaly
     facts_digest        CHAR(64) COLLATE "C"    NOT NULL,
     observation_payload TEXT                    NOT NULL,
     received_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted),
     CHECK (observation_payload:: json IS NOT NULL AND CHAR_LENGTH(observation_payload) <= 32768
 )
     );
@@ -431,12 +414,11 @@ CREATE UNIQUE INDEX uk_result_anomaly ON payment_result_anomaly (receipt_id, fac
 
 CREATE INDEX ix_result_anomaly_payment ON payment_result_anomaly (payment_id, received_at, id);
 
-CREATE TABLE channel_transaction_claim
+CREATE TABLE payment_channel_transaction_claim
 (
     id                     VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     channel                VARCHAR(24) COLLATE "C"  NOT NULL,
@@ -448,21 +430,20 @@ CREATE TABLE channel_transaction_claim
     channel_transaction_no VARCHAR(128) COLLATE "C" NOT NULL,
     succeeded_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     receipt_id             VARCHAR(64) COLLATE "C"  NOT NULL,
-    CHECK (NOT deleted AND amount_minor > 0 AND currency = 'CNY')
+    CHECK (amount_minor > 0 AND currency = 'CNY')
 );
 
-CREATE UNIQUE INDEX uk_channel_transaction ON channel_transaction_claim (channel, account_scope_hash, channel_transaction_no);
+CREATE UNIQUE INDEX uk_channel_transaction ON payment_channel_transaction_claim (channel, account_scope_hash, channel_transaction_no);
 
-CREATE UNIQUE INDEX uk_claim_attempt ON channel_transaction_claim (attempt_id);
+CREATE UNIQUE INDEX uk_claim_attempt ON payment_channel_transaction_claim (attempt_id);
 
-CREATE UNIQUE INDEX uk_claim_payment ON channel_transaction_claim (payment_id);
+CREATE UNIQUE INDEX uk_claim_payment ON payment_channel_transaction_claim (payment_id);
 
-CREATE TABLE refund_order
+CREATE TABLE payment_refund_order
 (
     id                              VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                         BOOLEAN                  NOT NULL DEFAULT FALSE,
     refund_request_id               VARCHAR(64) COLLATE "C"  NOT NULL,
     allocation_id                   VARCHAR(64) COLLATE "C" NOT NULL,
     order_id                        VARCHAR(64) COLLATE "C" NOT NULL,
@@ -488,7 +469,7 @@ CREATE TABLE refund_order
     query_sequence                  BIGINT                   NOT NULL DEFAULT 0,
     succeeded_at                    TIMESTAMP(6) WITHOUT TIME ZONE NULL,
     row_version                     BIGINT                   NOT NULL DEFAULT 0,
-    CHECK (deleted = FALSE AND amount_minor > 0 AND amount_minor <= original_amount_minor AND currency = 'CNY' AND row_version >= 0 AND query_sequence >= 0),
+    CHECK (amount_minor > 0 AND amount_minor <= original_amount_minor AND currency = 'CNY' AND row_version >= 0 AND query_sequence >= 0),
     CHECK (state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'SUCCEEDED', 'FAILED')),
     CHECK (state <> 'UNKNOWN' OR first_unknown_at IS NOT NULL),
     CHECK ((state = 'INIT' AND submission_started_at IS NULL) OR
@@ -498,22 +479,21 @@ CREATE TABLE refund_order
     CHECK (state <> 'SUCCEEDED' OR (succeeded_at IS NOT NULL AND channel_refund_transaction_no IS NOT NULL))
 );
 
-CREATE UNIQUE INDEX uk_channel_refund_allocation ON refund_order (allocation_id);
+CREATE UNIQUE INDEX uk_channel_refund_allocation ON payment_refund_order (allocation_id);
 
-CREATE UNIQUE INDEX uk_refund_channel_no ON refund_order (channel, account_scope_hash, channel_refund_no);
+CREATE UNIQUE INDEX uk_refund_channel_no ON payment_refund_order (channel, account_scope_hash, channel_refund_no);
 
-CREATE INDEX ix_refund_child_request ON refund_order (refund_request_id, id);
+CREATE INDEX ix_refund_child_request ON payment_refund_order (refund_request_id, id);
 
-CREATE INDEX ix_refund_query ON refund_order (state, next_query_at, id);
+CREATE INDEX ix_refund_query ON payment_refund_order (state, next_query_at, id);
 
-CREATE INDEX ix_refund_callback_lookup ON refund_order (binding_revision_id, channel_refund_no);
+CREATE INDEX ix_refund_callback_lookup ON payment_refund_order (binding_revision_id, channel_refund_no);
 
-CREATE TABLE refund_channel_receipt
+CREATE TABLE payment_refund_channel_receipt
 (
     id                  VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                  NOT NULL DEFAULT FALSE,
     refund_id           VARCHAR(64) COLLATE "C"  NOT NULL,
     source              VARCHAR(24) COLLATE "C"  NOT NULL,
     receipt_key         VARCHAR(128) COLLATE "C" NOT NULL,
@@ -523,41 +503,39 @@ CREATE TABLE refund_channel_receipt
     disposition         VARCHAR(24) COLLATE "C"  NOT NULL,
     reason_code         VARCHAR(64) COLLATE "C"  NULL,
     received_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND source IN ('SUBMIT_RESPONSE', 'QUERY_RESPONSE', 'CALLBACK')),
+    CHECK (source IN ('SUBMIT_RESPONSE', 'QUERY_RESPONSE', 'CALLBACK')),
     CHECK (observation_payload:: json IS NOT NULL AND OCTET_LENGTH(observation_payload) <= 32768
 ) ,
     CHECK (disposition IN ('APPLIED', 'IGNORED', 'CONFLICT')),
     CHECK (disposition <> 'CONFLICT' OR reason_code IS NOT NULL)
 );
 
-CREATE UNIQUE INDEX uk_refund_channel_receipt ON refund_channel_receipt (refund_id, source, receipt_key);
+CREATE UNIQUE INDEX uk_refund_channel_receipt ON payment_refund_channel_receipt (refund_id, source, receipt_key);
 
-CREATE TABLE refund_result_anomaly
+CREATE TABLE payment_refund_result_anomaly
 (
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     refund_id           VARCHAR(64) COLLATE "C" NOT NULL,
     receipt_id          VARCHAR(64) COLLATE "C" NOT NULL,
     reason_code         VARCHAR(64) COLLATE "C" NOT NULL,
     facts_digest        CHAR(64) COLLATE "C"    NOT NULL,
     observation_payload TEXT                    NOT NULL,
     received_at         TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND observation_payload:: json IS NOT NULL AND OCTET_LENGTH(observation_payload) <= 32768
+    CHECK (observation_payload:: json IS NOT NULL AND OCTET_LENGTH(observation_payload) <= 32768
 )
     );
 
-CREATE UNIQUE INDEX uk_refund_result_anomaly ON refund_result_anomaly (receipt_id, facts_digest, reason_code);
+CREATE UNIQUE INDEX uk_refund_result_anomaly ON payment_refund_result_anomaly (receipt_id, facts_digest, reason_code);
 
-CREATE INDEX ix_refund_anomaly ON refund_result_anomaly (refund_id, received_at, id);
+CREATE INDEX ix_refund_anomaly ON payment_refund_result_anomaly (refund_id, received_at, id);
 
-CREATE TABLE refund_transaction_claim
+CREATE TABLE payment_refund_transaction_claim
 (
     id                              VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                         BOOLEAN                  NOT NULL DEFAULT FALSE,
     refund_id                       VARCHAR(64) COLLATE "C"  NOT NULL,
     payment_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -572,23 +550,22 @@ CREATE TABLE refund_transaction_claim
     channel_refund_transaction_no   VARCHAR(128) COLLATE "C" NOT NULL,
     succeeded_at                    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     receipt_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
-    CHECK (NOT deleted AND amount_minor > 0 AND currency = 'CNY')
+    CHECK (amount_minor > 0 AND currency = 'CNY')
 );
 
-CREATE UNIQUE INDEX uk_refund_transaction ON refund_transaction_claim (channel, account_scope_hash, channel_refund_transaction_no);
+CREATE UNIQUE INDEX uk_refund_transaction ON payment_refund_transaction_claim (channel, account_scope_hash, channel_refund_transaction_no);
 
-CREATE UNIQUE INDEX uk_refund_claim_child ON refund_transaction_claim (refund_id);
+CREATE UNIQUE INDEX uk_refund_claim_child ON payment_refund_transaction_claim (refund_id);
 
-CREATE TABLE refund_recovery_cursor
+CREATE TABLE payment_refund_recovery_cursor
 (
     id         VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted    BOOLEAN                 NOT NULL DEFAULT FALSE,
     generation BIGINT                  NOT NULL,
     due_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     completed  BOOLEAN                 NOT NULL DEFAULT FALSE,
-    CHECK (NOT deleted AND generation >= 0)
+    CHECK (generation >= 0)
 );
 
 
@@ -597,7 +574,6 @@ CREATE TABLE payment_action
     id                  VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at          TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted             BOOLEAN                 NOT NULL DEFAULT FALSE,
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
     channel             VARCHAR(32) COLLATE "C" NOT NULL,
     binding_revision_id VARCHAR(64) COLLATE "C" NOT NULL,
@@ -617,7 +593,7 @@ CREATE TABLE payment_action
     CHECK ((source = 'CHANNEL_RECEIPT' AND receipt_id IS NOT NULL AND action_kind <> 'ALIPAY_H5')
         OR (source = 'LOCAL_SIGNED' AND receipt_id IS NULL AND action_kind = 'ALIPAY_H5' AND
             source_digest = payload_hash)),
-    CHECK (NOT deleted AND amount_minor > 0 AND execution_epoch > 0 AND currency = 'CNY')
+    CHECK (amount_minor > 0 AND execution_epoch > 0 AND currency = 'CNY')
 );
 
 CREATE INDEX ix_payment_action_owner ON payment_action (payment_id);
@@ -629,11 +605,10 @@ CREATE TABLE payment_recovery_cursor
     id         VARCHAR(64) COLLATE "C" NOT NULL PRIMARY KEY,
     created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted    BOOLEAN                 NOT NULL DEFAULT FALSE,
     generation BIGINT                  NOT NULL,
     due_at     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     completed  BOOLEAN                 NOT NULL DEFAULT FALSE,
-    CHECK (NOT deleted AND generation >= 0)
+    CHECK (generation >= 0)
 );
 
 
@@ -642,7 +617,6 @@ CREATE TABLE payment_recovery_retry_receipt
     id                       VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at               TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                  BOOLEAN                  NOT NULL DEFAULT FALSE,
     request_key              VARCHAR(128) COLLATE "C" NOT NULL,
     caller_scope_hash        CHAR(64) COLLATE "C"     NOT NULL,
     caller_service_id        VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -658,7 +632,7 @@ CREATE TABLE payment_recovery_retry_receipt
     reason                   VARCHAR(500) COLLATE "C" NOT NULL,
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (NOT deleted AND generation >= 0 AND expected_attempts > 0),
+    CHECK (generation >= 0 AND expected_attempts > 0),
     CHECK (kind IN ('COLLECTION', 'REFUND_CHILD', 'FINANCIAL_DELIVERY', 'PROJECTION_DELIVERY')),
     CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 );
@@ -667,12 +641,11 @@ CREATE UNIQUE INDEX uk_payment_recovery_retry ON payment_recovery_retry_receipt 
 
 CREATE INDEX ix_payment_recovery_retry_order ON payment_recovery_retry_receipt (order_id, accepted_at);
 
-CREATE TABLE refund_acceptance_evidence
+CREATE TABLE payment_refund_acceptance_evidence
 (
     id                              VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at                      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                         BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
     channel                         VARCHAR(32) COLLATE "C"  NOT NULL,
@@ -685,7 +658,7 @@ CREATE TABLE refund_acceptance_evidence
     currency                        VARCHAR(3) COLLATE "C"   NOT NULL,
     accepted_at                     TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     receipt_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
-    CHECK (NOT deleted AND amount_minor > 0 AND currency = 'CNY')
+    CHECK (amount_minor > 0 AND currency = 'CNY')
 );
 
 CREATE TABLE payment_reconciliation_capture
@@ -693,7 +666,6 @@ CREATE TABLE payment_reconciliation_capture
     id                   VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at           TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted              BOOLEAN                  NOT NULL DEFAULT FALSE,
     caller_service_id    VARCHAR(64) COLLATE "C"  NOT NULL,
     request_key          VARCHAR(128) COLLATE "C" NOT NULL,
     request_digest       VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -713,7 +685,7 @@ CREATE TABLE payment_reconciliation_capture
     blocker              VARCHAR(64) COLLATE "C"  NULL,
     blocker_subject_id   VARCHAR(64) COLLATE "C"  NULL,
     row_version          BIGINT                   NOT NULL,
-    CHECK (NOT deleted AND channel = 'WECHAT' AND statement_profile = 'wechat-trade-all-20260116' AND
+    CHECK (channel = 'WECHAT' AND statement_profile = 'wechat-trade-all-20260116' AND
            row_version = CASE WHEN state = 'INIT' THEN 0 ELSE 1 END),
     CHECK ((state = 'INIT' AND started_at IS NULL AND finished_at IS NULL)
         OR (state IN ('SEALED', 'BLOCKED') AND started_at IS NOT NULL AND finished_at IS NOT NULL AND
@@ -737,7 +709,6 @@ CREATE TABLE payment_reconciliation_line
     id                     VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                  NOT NULL DEFAULT FALSE,
     capture_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     ordinal                BIGINT                   NOT NULL,
     key_hash               VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -752,7 +723,7 @@ CREATE TABLE payment_reconciliation_line
     source_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     evidence_id            VARCHAR(64) COLLATE "C"  NOT NULL,
     source_version         BIGINT                   NOT NULL,
-    CHECK (NOT deleted AND ordinal > 0 AND amount_minor > 0 AND currency = 'CNY' AND source_version >= 0),
+    CHECK (ordinal > 0 AND amount_minor > 0 AND currency = 'CNY' AND source_version >= 0),
     CHECK ((kind = 'PAYMENT' AND channel_refund_no IS NULL AND status = 'SUCCEEDED')
         OR (kind = 'REFUND' AND channel_refund_no IS NOT NULL AND
             status IN ('PROCESSING', 'SUCCEEDED', 'FAILED', 'UNKNOWN')))
@@ -767,7 +738,6 @@ CREATE TABLE payment_close_evidence
     id                     VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
     created_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted                BOOLEAN                  NOT NULL DEFAULT FALSE,
     payment_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     attempt_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     channel                VARCHAR(32) COLLATE "C"  NOT NULL,
@@ -781,17 +751,17 @@ CREATE TABLE payment_close_evidence
     source_digest          VARCHAR(64) COLLATE "C"  NOT NULL,
     execution_epoch        BIGINT                   NOT NULL,
     recorded_at            TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    CHECK (id = attempt_id AND NOT deleted AND amount_minor > 0 AND currency = 'CNY' AND execution_epoch > 0)
+    CHECK (id = attempt_id AND amount_minor > 0 AND currency = 'CNY' AND execution_epoch > 0)
 );
 
 CREATE INDEX ix_attempt_callback_request
     ON payment_attempt (binding_revision_id, channel_request_no);
 
-CREATE INDEX ix_refund_acceptance_window ON refund_acceptance_evidence (channel, account_scope_hash, accepted_at, id);
+CREATE INDEX ix_refund_acceptance_window ON payment_refund_acceptance_evidence (channel, account_scope_hash, accepted_at, id);
 
 CREATE INDEX ix_payment_attempt_recon_lookup ON payment_attempt (channel, account_scope_hash, channel_request_no);
 
-CREATE INDEX ix_refund_order_recon_lookup ON refund_order (channel, account_scope_hash,
+CREATE INDEX ix_refund_order_recon_lookup ON payment_refund_order (channel, account_scope_hash,
                                                            original_channel_request_no, channel_refund_no);
 
 CREATE INDEX ix_payment_failed_recovery_task ON loadup_task (task_type, status, id);

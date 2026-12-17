@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import org.springframework.data.relational.core.mapping.Table;
 
 /** Persisted trade refund summary. */
-@Table("trade_refund_summary")
+@Table("realtime_trade_refund_summary")
 public class TradeSummaryDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;

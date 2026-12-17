@@ -1023,7 +1023,7 @@ class PaymentResultPersistenceIT {
     private void assertCounts(
             Fixture fixture, long claims, long capacities, long receipts, long anomalies, long outbox) {
         transactions.readSnapshot(() -> {
-            assertEquals(claims, count("channel_transaction_claim", fixture));
+            assertEquals(claims, count("payment_channel_transaction_claim", fixture));
             assertEquals(receipts, count("payment_channel_receipt", fixture));
             assertEquals(anomalies, count("payment_result_anomaly", fixture));
             assertEquals(

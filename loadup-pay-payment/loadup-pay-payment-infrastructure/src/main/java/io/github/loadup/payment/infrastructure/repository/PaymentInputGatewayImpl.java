@@ -61,7 +61,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
 
     @Override
     public Optional<PaymentInput> findByPayment(String paymentId) {
-        return read(queries.sql("SELECT * FROM payment_input WHERE deleted = FALSE AND payment_id = :payment_id")
+        return read(queries.sql("SELECT * FROM payment_input WHERE payment_id = :payment_id")
                 .param("payment_id", paymentId)
                 .query(PaymentInputDO.class)
                 .optional()
@@ -81,7 +81,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
 
     private Optional<PaymentInput> input(String inputRef, boolean lock) {
         if (!lock) {
-            return read(queries.sql("SELECT * FROM payment_input WHERE deleted = FALSE AND id = :id")
+            return read(queries.sql("SELECT * FROM payment_input WHERE id = :id")
                     .param("id", inputRef)
                     .query(PaymentInputDO.class)
                     .optional()
@@ -90,7 +90,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
         var args = new MapSqlParameterSource().addValue("id", inputRef);
         return read(jdbc
                 .query(
-                        "SELECT " + COLUMNS + " FROM payment_input WHERE id = :id AND deleted = FALSE" + " FOR UPDATE",
+                        "SELECT " + COLUMNS + " FROM payment_input WHERE id = :id" + " FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentInputDO.class))
                 .stream()
@@ -117,11 +117,11 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_input_payment", """
-            INSERT INTO payment_input (id, created_at, updated_at, deleted, payment_id, order_id,
+            INSERT INTO payment_input (id, created_at, updated_at, payment_id, order_id,
                 allocation_id, payee_merchant_id, amount_minor, currency, input_key, channel, method, caller_service_id,
                 fingerprint_key_id, input_digest, encryption_key, encryption_version, ciphertext, prepared_at, expires_at,
                 state, bound_attempt_id, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :orderId, :allocationId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :orderId, :allocationId,
                 :payeeMerchantId, :amountMinor, :currency, :inputKey, :channel, :method, :callerServiceId,
                 :fingerprintKeyId, :inputDigest, :encryptionKey, :encryptionVersion, :ciphertext, :preparedAt, :expiresAt,
                 :state, :boundAttemptId, :rowVersion)
@@ -149,7 +149,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
         int changed = jdbc.update("""
             UPDATE payment_input SET state = 'BOUND', bound_attempt_id = :attempt, row_version = 1, updated_at = :updated
             WHERE id = :id AND payment_id = :payment AND state = 'INIT'
-                AND row_version = :expected AND deleted = FALSE
+                AND row_version = :expected
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);

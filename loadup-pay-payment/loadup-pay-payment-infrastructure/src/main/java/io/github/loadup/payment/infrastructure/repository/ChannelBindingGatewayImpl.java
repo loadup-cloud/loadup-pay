@@ -79,8 +79,8 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
                         """
                             SELECT id, created_at, updated_at, payee_merchant_id, binding_code, channel, access_mode,
                                    state, current_revision_id, current_revision, priority, row_version
-                            FROM channel_merchant_binding WHERE payee_merchant_id = :payee
-                                AND binding_code = :code AND deleted = FALSE
+                            FROM payment_channel_merchant_binding WHERE payee_merchant_id = :payee
+                                AND binding_code = :code
                             """ + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(ChannelMerchantBindingDO.class))
@@ -118,7 +118,7 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
             SELECT id, created_at, updated_at, binding_id, revision, payee_merchant_id, channel, access_mode,
                    account_scope_hash, credential_reference, credential_version, identity_payload, identity_hash,
                    payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at
-            FROM channel_binding_revision WHERE id = :id AND deleted = FALSE
+            FROM payment_channel_binding_revision WHERE id = :id
             """, args, BeanPropertyRowMapper.newInstance(ChannelBindingRevisionDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -169,8 +169,8 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var rows = jdbc.query("""
             SELECT id, created_at, updated_at, payee_merchant_id, binding_code, channel, access_mode,
                    state, current_revision_id, current_revision, priority, row_version
-            FROM channel_merchant_binding WHERE payee_merchant_id = :payee
-                AND channel = :channel AND access_mode IN (:modes) AND state = 'ACTIVE' AND deleted = FALSE
+            FROM payment_channel_merchant_binding WHERE payee_merchant_id = :payee
+                AND channel = :channel AND access_mode IN (:modes) AND state = 'ACTIVE'
             ORDER BY id ASC FOR UPDATE
             """, args, BeanPropertyRowMapper.newInstance(ChannelMerchantBindingDO.class));
         var candidates = new ArrayList<RoutableChannelBinding>();
@@ -199,8 +199,8 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, binding_id, kind, request_key, request_digest, caller_service_id,
                    binding_revision_id, revision, state, applied_version, applied_at
-            FROM channel_binding_change_receipt WHERE binding_id = :binding
-                AND request_key = :key AND deleted = FALSE
+            FROM payment_channel_binding_change_receipt WHERE binding_id = :binding
+                AND request_key = :key
             """, args, BeanPropertyRowMapper.newInstance(ChannelBindingChangeReceiptDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -222,9 +222,9 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_code", """
-            INSERT INTO channel_merchant_binding (id, created_at, updated_at, deleted, payee_merchant_id,
+            INSERT INTO payment_channel_merchant_binding (id, created_at, updated_at, payee_merchant_id,
                 binding_code, channel, access_mode, state, current_revision_id, current_revision, priority, row_version)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :payeeMerchantId, :bindingCode, :channel,
+            VALUES (:id, :createdAt, :updatedAt, :payeeMerchantId, :bindingCode, :channel,
                 :accessMode, :state, :currentRevisionId, :currentRevision, :priority, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
@@ -256,10 +256,10 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
                 .addValue("version", patch.getRowVersion())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE channel_merchant_binding SET state = :state, current_revision_id = :revisionId,
+            UPDATE payment_channel_merchant_binding SET state = :state, current_revision_id = :revisionId,
                 current_revision = :revision, priority = :priority, row_version = :version, updated_at = :updated
             WHERE payee_merchant_id = :payee AND binding_code = :code AND id = :id
-                AND channel = :channel AND access_mode = :mode AND row_version = :expectedVersion AND deleted = FALSE
+                AND channel = :channel AND access_mode = :mode AND row_version = :expectedVersion
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -278,10 +278,10 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_revision", """
-            INSERT INTO channel_binding_revision (id, created_at, updated_at, deleted, binding_id, revision,
+            INSERT INTO payment_channel_binding_revision (id, created_at, updated_at, binding_id, revision,
                 payee_merchant_id, channel, access_mode, account_scope_hash, credential_reference, credential_version,
                 identity_payload, identity_hash, payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :bindingId, :revision, :payeeMerchantId, :channel,
+            VALUES (:id, :createdAt, :updatedAt, :bindingId, :revision, :payeeMerchantId, :channel,
                 :accessMode, :accountScopeHash, :credentialReference, :credentialVersion, :identityPayload, :identityHash,
                 :paymentCodeEnabled, :jsapiEnabled, :h5Enabled, :callerServiceId, :publishedAt)
             """, new BeanPropertySqlParameterSource(row));
@@ -301,9 +301,9 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_change", """
-            INSERT INTO channel_binding_change_receipt (id, created_at, updated_at, deleted, binding_id, kind,
+            INSERT INTO payment_channel_binding_change_receipt (id, created_at, updated_at, binding_id, kind,
                 request_key, request_digest, caller_service_id, binding_revision_id, revision, state, applied_version, applied_at)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :bindingId, :kind, :requestKey, :requestDigest,
+            VALUES (:id, :createdAt, :updatedAt, :bindingId, :kind, :requestKey, :requestDigest,
                 :callerServiceId, :bindingRevisionId, :revision, :state, :appliedVersion, :appliedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {

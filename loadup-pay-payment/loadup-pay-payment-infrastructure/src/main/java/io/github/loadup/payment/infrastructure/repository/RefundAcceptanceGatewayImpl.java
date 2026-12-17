@@ -69,8 +69,8 @@ public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
             SELECT id, created_at, updated_at, refund_request_id, payment_id, original_attempt_id,
                    binding_revision_id, channel, account_scope_hash, original_channel_request_no, original_channel_transaction_no,
                    original_succeeded_at, submission_started_at, channel_refund_no, channel_refund_transaction_no, amount_minor,
-                   currency, state, first_unknown_at, terminal_evidence_id, next_query_at, query_sequence, succeeded_at, row_version FROM refund_order
-            WHERE id = :id AND deleted = FALSE FOR UPDATE
+                   currency, state, first_unknown_at, terminal_evidence_id, next_query_at, query_sequence, succeeded_at, row_version FROM payment_refund_order
+            WHERE id = :id FOR UPDATE
             """, childArgs, BeanPropertyRowMapper.newInstance(RefundOrderDO.class)).stream()
                 .findFirst()
                 .orElse(null);
@@ -102,10 +102,10 @@ public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
         created.setCreatedAt(now);
         created.setUpdatedAt(now);
         int count = jdbc.update("""
-            INSERT INTO refund_acceptance_evidence (id, created_at, updated_at, deleted, payment_id, attempt_id,
+            INSERT INTO payment_refund_acceptance_evidence (id, created_at, updated_at, payment_id, attempt_id,
                 channel, binding_revision_id, account_scope_hash, channel_request_no, original_channel_transaction_no,
                 channel_refund_no, amount_minor, currency, accepted_at, receipt_id)
-            VALUES (:id, :createdAt, :updatedAt, FALSE, :paymentId, :attemptId, :channel, :bindingRevisionId,
+            VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :channel, :bindingRevisionId,
                 :accountScopeHash, :channelRequestNo, :originalChannelTransactionNo, :channelRefundNo, :amountMinor,
                 :currency, :acceptedAt, :receiptId)
             """, new BeanPropertySqlParameterSource(created));
@@ -146,8 +146,8 @@ public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
     private void proof(String refundId, String receiptId) {
         var args = new MapSqlParameterSource().addValue("id", receiptId).addValue("refund", refundId);
         var dispositions = jdbc.query("""
-            SELECT disposition FROM refund_channel_receipt WHERE id = :id
-                AND refund_id = :refund AND deleted = FALSE
+            SELECT disposition FROM payment_refund_channel_receipt WHERE id = :id
+                AND refund_id = :refund
             """, args, (rs, index) -> rs.getString("disposition"));
         if (dispositions.size() != 1
                 || !"APPLIED".equals(dispositions.getFirst()) && !"IGNORED".equals(dispositions.getFirst())) {
@@ -163,8 +163,8 @@ public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
                         """
                             SELECT id, created_at, updated_at, payment_id, attempt_id, channel, binding_revision_id,
                                    account_scope_hash, channel_request_no, original_channel_transaction_no, channel_refund_no,
-                                   amount_minor, currency, accepted_at, receipt_id FROM refund_acceptance_evidence
-                            WHERE id = :id AND deleted = FALSE
+                                   amount_minor, currency, accepted_at, receipt_id FROM payment_refund_acceptance_evidence
+                            WHERE id = :id
                             """ + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(RefundAcceptanceDO.class))

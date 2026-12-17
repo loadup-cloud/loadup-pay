@@ -83,7 +83,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         DomainChecks.text(key, 128);
         return model(queries.sql("""
             SELECT * FROM payment_reconciliation_capture
-            WHERE deleted = FALSE AND caller_service_id = :caller_service_id AND request_key = :request_key
+            WHERE caller_service_id = :caller_service_id AND request_key = :request_key
             """)
                 .param("caller_service_id", caller)
                 .param("request_key", key)
@@ -116,11 +116,11 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_payment_capture_request", """
-                    INSERT INTO payment_reconciliation_capture (id, created_at, updated_at, deleted, caller_service_id,
+                    INSERT INTO payment_reconciliation_capture (id, created_at, updated_at, caller_service_id,
                         request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, system_zone,
                         state, started_at, finished_at, payment_count, payment_amount_minor, refund_count, refund_amount_minor,
                         content_hash, blocker, blocker_subject_id, row_version)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :callerServiceId, :requestKey, :requestDigest,
+                    VALUES (:id, :createdAt, :updatedAt, :callerServiceId, :requestKey, :requestDigest,
                         :channel, :accountScopeHash, :billDate, :statementProfile, :systemZone, :state, :startedAt, :finishedAt,
                         :paymentCount, :paymentAmountMinor, :refundCount, :refundAmountMinor, :contentHash, :blocker, :blockerSubjectId, :rowVersion)
                     """, new BeanPropertySqlParameterSource(row));
@@ -173,10 +173,10 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
                         })
                         .toArray(SqlParameterSource[]::new);
                 int[] counts = jdbc.batchUpdate("""
-                    INSERT INTO payment_reconciliation_line (id, created_at, updated_at, deleted, capture_id,
+                    INSERT INTO payment_reconciliation_line (id, created_at, updated_at, capture_id,
                         ordinal, key_hash, kind, channel_transaction_no, channel_refund_no, merchant_payment_no,
                         amount_minor, currency, status, source_at, source_id, evidence_id, source_version)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :captureId, :ordinal, :keyHash, :kind,
+                    VALUES (:id, :createdAt, :updatedAt, :captureId, :ordinal, :keyHash, :kind,
                         :channelTransactionNo, :channelRefundNo, :merchantPaymentNo, :amountMinor, :currency, :status,
                         :sourceAt, :sourceId, :evidenceId, :sourceVersion)
                     """, parameters);
@@ -210,7 +210,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
                 payment_count = :paymentCount, payment_amount_minor = :paymentAmount, refund_count = :refundCount,
                 refund_amount_minor = :refundAmount, content_hash = :hash, blocker = :blocker, blocker_subject_id = :subject,
                 row_version = :version, updated_at = :updated
-            WHERE id = :id AND state = 'INIT' AND row_version = 0 AND deleted = FALSE
+            WHERE id = :id AND state = 'INIT' AND row_version = 0
             """, args) != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
@@ -240,7 +240,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         var rows = jdbc.query("""
             SELECT id, created_at, updated_at, capture_id, ordinal, key_hash, kind, channel_transaction_no,
                    channel_refund_no, merchant_payment_no, amount_minor, currency, status, source_at, source_id, evidence_id, source_version
-            FROM payment_reconciliation_line WHERE capture_id = :capture AND deleted = FALSE
+            FROM payment_reconciliation_line WHERE capture_id = :capture
             ORDER BY ordinal ASC LIMIT :size OFFSET :offset
             """, args, BeanPropertyRowMapper.newInstance(PaymentCaptureLineDO.class));
         var result = new ArrayList<PaymentLedgerLine>();
@@ -284,7 +284,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
     private PaymentCaptureDO capture(String id, boolean lock) {
         DomainChecks.id(id);
         if (!lock) {
-            return queries.sql("SELECT * FROM payment_reconciliation_capture WHERE deleted = FALSE AND id = :id")
+            return queries.sql("SELECT * FROM payment_reconciliation_capture WHERE id = :id")
                     .param("id", id)
                     .query(PaymentCaptureDO.class)
                     .optional()
@@ -296,7 +296,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
                         "SELECT "
                                 + CAPTURE_COLUMNS
                                 + " FROM payment_reconciliation_capture "
-                                + "WHERE id = :id AND deleted = FALSE FOR UPDATE",
+                                + "WHERE id = :id FOR UPDATE",
                         args,
                         BeanPropertyRowMapper.newInstance(PaymentCaptureDO.class))
                 .stream()
@@ -308,9 +308,7 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         DomainChecks.id(id);
         var args = new MapSqlParameterSource().addValue("capture", id);
         Long count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM payment_reconciliation_line " + "WHERE capture_id = :capture AND deleted = FALSE",
-                args,
-                Long.class);
+                "SELECT COUNT(*) FROM payment_reconciliation_line " + "WHERE capture_id = :capture", args, Long.class);
         if (count == null) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

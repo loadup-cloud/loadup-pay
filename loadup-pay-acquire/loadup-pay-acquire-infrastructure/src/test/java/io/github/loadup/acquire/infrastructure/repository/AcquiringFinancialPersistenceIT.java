@@ -562,7 +562,7 @@ class AcquiringFinancialPersistenceIT {
         return Objects.requireNonNull(jdbc.queryForObject(
                 """
                 SELECT payment_amount_minor, refunded_minor, reserved_minor, row_version
-                FROM payment_refund_capacity WHERE payment_id = ?
+                FROM acquire_payment_refund_capacity WHERE payment_id = ?
                 """,
                 (row, n) -> new RefundCapacityRow(
                         row.getLong("payment_amount_minor"),
@@ -576,7 +576,7 @@ class AcquiringFinancialPersistenceIT {
         return Objects.requireNonNull(jdbc.queryForObject(
                 """
                 SELECT refunded_minor, reserved_minor, row_version
-                FROM order_refund_summary WHERE order_id = ?
+                FROM acquire_order_refund_summary WHERE order_id = ?
                 """,
                 (row, n) -> new RefundSummaryRow(
                         row.getLong("refunded_minor"), row.getLong("reserved_minor"), row.getLong("row_version")),
@@ -587,7 +587,7 @@ class AcquiringFinancialPersistenceIT {
         return Objects.requireNonNull(jdbc.queryForObject(
                 """
                 SELECT state, row_version, execution_version, execution_id, evidence_id
-                FROM refund_allocation_plan WHERE id = ?
+                FROM acquire_refund_allocation_plan WHERE id = ?
                 """,
                 (row, n) -> new RefundAllocationRow(
                         row.getString("state"),
@@ -602,7 +602,7 @@ class AcquiringFinancialPersistenceIT {
         return Objects.requireNonNull(jdbc.queryForObject(
                 """
                 SELECT state, refund_basis_version, refund_basis_minor
-                FROM order_fee WHERE order_id = ? AND deleted = FALSE
+                FROM acquire_order_fee WHERE order_id = ?
                 """,
                 (row, n) -> new FeeRow(
                         row.getString("state"), row.getLong("refund_basis_version"), row.getLong("refund_basis_minor")),
@@ -688,21 +688,21 @@ class AcquiringFinancialPersistenceIT {
 
     private long allocationCount(AcquiringPersistenceFixtures.Fixture f) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM order_payment_allocation WHERE order_id = ? AND deleted = FALSE",
+                "SELECT COUNT(*) FROM acquire_order_payment_allocation WHERE order_id = ?",
                 Long.class,
                 f.stored().order().id());
     }
 
     private long receiptCount(AcquiringPersistenceFixtures.Fixture f) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM order_payment_outcome WHERE order_id = ? AND deleted = FALSE",
+                "SELECT COUNT(*) FROM acquire_order_payment_outcome WHERE order_id = ?",
                 Long.class,
                 f.stored().order().id());
     }
 
     private long cursorCount(AcquiringPersistenceFixtures.Fixture f) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM allocation_recovery_cursor WHERE order_id = ? AND deleted = FALSE",
+                "SELECT COUNT(*) FROM acquire_allocation_recovery_cursor WHERE order_id = ?",
                 Long.class,
                 f.stored().order().id());
     }
@@ -722,14 +722,14 @@ class AcquiringFinancialPersistenceIT {
 
     private String feeState(AcquiringPersistenceFixtures.Fixture f) {
         return jdbc.queryForObject(
-                "SELECT state FROM order_fee WHERE order_id = ? AND deleted = FALSE",
+                "SELECT state FROM acquire_order_fee WHERE order_id = ?",
                 String.class,
                 f.stored().order().id());
     }
 
     private long adjustmentCount(AcquiringPersistenceFixtures.Fixture f) {
         return jdbc.queryForObject(
-                "SELECT COUNT(*) FROM fee_adjustment WHERE order_id = ? AND deleted = FALSE",
+                "SELECT COUNT(*) FROM acquire_fee_adjustment WHERE order_id = ?",
                 Long.class,
                 f.stored().order().id());
     }

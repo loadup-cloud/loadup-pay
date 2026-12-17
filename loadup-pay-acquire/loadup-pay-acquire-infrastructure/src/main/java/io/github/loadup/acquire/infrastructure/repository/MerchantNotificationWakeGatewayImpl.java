@@ -60,8 +60,7 @@ public class MerchantNotificationWakeGatewayImpl implements MerchantNotification
                 jdbc
                         .query("""
                             SELECT id, created_at, updated_at, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at
-                            FROM merchant_notification_wake_receipt WHERE deleted = FALSE
-                                AND caller_scope_hash = :caller AND request_key = :key
+                            FROM acquire_merchant_notification_wake_receipt WHERE caller_scope_hash = :caller AND request_key = :key
                             """, args, BeanPropertyRowMapper.newInstance(MerchantNotificationWakeReceiptDO.class))
                         .stream()
                         .findFirst()
@@ -86,11 +85,12 @@ public class MerchantNotificationWakeGatewayImpl implements MerchantNotification
         row.setUpdatedAt(now);
         int count =
                 JdbcInsert.ifAbsent(jdbc, "uk_notification_wake_request", """
-                    INSERT INTO merchant_notification_wake_receipt (id, created_at, updated_at, deleted, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at)
-                    VALUES (:id, :createdAt, :updatedAt, FALSE, :deliveryId, :eventId, :requestKey, :callerScopeHash, :principalType, :principalId, :reason, :requestDigest, :result, :attemptCount, :deliveryVersion, :nativeTaskId, :acceptedAt)
+                    INSERT INTO acquire_merchant_notification_wake_receipt (id, created_at, updated_at, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at)
+                    VALUES (:id, :createdAt, :updatedAt, :deliveryId, :eventId, :requestKey, :callerScopeHash, :principalType, :principalId, :reason, :requestDigest, :result, :attemptCount, :deliveryVersion, :nativeTaskId, :acceptedAt)
                     """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
-            throw new AcquireWriteConflictException("merchant_notification_wake_receipt business key already exists");
+            throw new AcquireWriteConflictException(
+                    "acquire_merchant_notification_wake_receipt business key already exists");
         }
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
@@ -105,13 +105,13 @@ public class MerchantNotificationWakeGatewayImpl implements MerchantNotification
                 .addValue("limit", size)
                 .addValue("offset", (long) (page - 1) * size);
         var total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM merchant_notification_wake_receipt WHERE 1=1 "
-                        + "AND deleted = FALSE AND delivery_id = :subject",
+                "SELECT COUNT(*) FROM acquire_merchant_notification_wake_receipt WHERE 1=1 "
+                        + "AND delivery_id = :subject",
                 args,
                 Long.class);
         var rows = jdbc.query("""
             SELECT id, created_at, updated_at, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at
-            FROM merchant_notification_wake_receipt WHERE deleted = FALSE AND delivery_id = :subject
+            FROM acquire_merchant_notification_wake_receipt WHERE delivery_id = :subject
             ORDER BY accepted_at DESC, id DESC LIMIT :limit OFFSET :offset
             """, args, BeanPropertyRowMapper.newInstance(MerchantNotificationWakeReceiptDO.class));
         return PageResult.of(rows.stream().map(this::decode).toList(), total, page, size);

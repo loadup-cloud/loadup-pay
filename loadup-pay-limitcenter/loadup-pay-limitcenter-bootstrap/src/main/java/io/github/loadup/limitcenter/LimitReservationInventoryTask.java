@@ -77,7 +77,7 @@ public class LimitReservationInventoryTask implements ScheduledTask {
                     SELECT state, COUNT(*) AS active_count,
                         COALESCE(CAST(EXTRACT(EPOCH FROM (clock_timestamp()::timestamp - MIN(initiated_at))) AS BIGINT), 0) AS oldest_age
                     FROM limit_reservation
-                    WHERE deleted = FALSE AND state IN ('RESERVED', 'EXECUTING')
+                    WHERE state IN ('RESERVED', 'EXECUTING')
                     GROUP BY state
                     """, result -> {
                 var state = result.getString("state").toLowerCase(Locale.ROOT);
