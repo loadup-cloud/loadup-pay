@@ -190,7 +190,7 @@ public class PaymentExecutionService {
                 }
                 final PaymentResultApplication applied;
                 if (work.closing()) {
-                    applied = closing.close(work.attempt());
+                    applied = closing.close(work.attempt(), work.payableUntil());
                 } else {
                     var recovery = conversions.toRecovery(work.attempt(), work.payableUntil());
                     applied = results.recordRecovery(recovery, channels.recover(recovery));

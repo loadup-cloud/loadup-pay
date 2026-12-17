@@ -39,3 +39,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 - 导入后确认商户、合约、额度策略、渠道绑定、Admin 账号及 OAuth 客户端齐备。再次导入可核对重复执行是否保留原凭证和已有记录。
 - 发起新的沙箱订单，确认通知经 Acquire 转发，Payment 验签并返回渠道原生成功 ACK，订单更新为 `PAID`。在 Admin 交易查询中按订单号核对状态和付款金额。
 - 验证退款时使用独立商户退款号，检查退款主单、累计已退、预占以及可退余额。可用同一请求重放验证幂等，再分别核对金额冲突、超额退款和越商户查询。 [Acquire 退款接入](../../../loadup-pay-acquire/README.md#退款接入) · [Realtime 退款查询](../../../loadup-pay-realtime/README.md#退款查询)
+
+### 未付款到期验收
+
+新种子的 `order.unpaidAction` 为 `CLOSE`。已有种子因防重不会被覆盖，需同步更新沙箱产品、合约快照及额度发布引用的快照摘要，保留历史订单冻结条款。创建两笔短有效期 H5 订单，取得跳转链接后不付款，等待截止时间、60 秒沙箱宽限和后台轮询。核对订单与付款为 `CLOSED`、付款分配为 `RELEASED`、实付和占用均为零，每笔只有一条额度释放回执，日、周、月和累计金额及次数占用恢复到建单前水平。详见 [支付宝沙箱 H5 到期关单](../../../loadup-pay-payment/loadup-pay-payment-channel/ARCHITECTURE.md#支付宝沙箱-h5-到期关单)。

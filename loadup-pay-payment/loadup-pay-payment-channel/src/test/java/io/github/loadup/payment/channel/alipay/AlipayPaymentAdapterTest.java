@@ -40,6 +40,7 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayMethod;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
+import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedExchange;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
@@ -71,7 +72,7 @@ class AlipayPaymentAdapterTest {
 
     private final AlipayProtocolClient client = mock(AlipayProtocolClient.class);
     private final JsonMapper json = JsonMapper.builder().build();
-    private final AlipayPaymentAdapter adapter = new AlipayPaymentAdapter(client, json, CLOCK);
+    private final AlipayPaymentAdapter adapter = new AlipayPaymentAdapter(client, json, CLOCK, false);
     private final ChannelExecutionContext direct = context(
             "revision-1", HASH, AccessMode.DIRECT, new AlipayAccountIdentity("app", "seller", null, null, null));
     private final ChannelPaymentIdentity identity = identity("revision-1", HASH);
@@ -248,6 +249,48 @@ class AlipayPaymentAdapterTest {
                 ChannelPaymentOutcome.Kind.UNKNOWN,
                 adapter.close(direct, target).kind());
         verify(client, never()).call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of()));
+    }
+
+    @Test
+    void expiredSandboxH5RequiresTwoMatchingQueriesAndVerifiedClose() {
+        var account = new AlipayAccountIdentity("app", "seller", null, null, null);
+        var h5 = context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5));
+        var sandbox = new AlipayPaymentAdapter(client, json, CLOCK, true);
+        var expired = new ChannelPaymentTarget(
+                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(60));
+        var recent = new ChannelPaymentTarget(
+                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(59));
+        String absent = "{\"code\":\"40004\",\"sub_code\":\"ACQ.TRADE_NOT_EXIST\"}";
+        String matching = absent.substring(0, absent.length() - 1) + ",\"out_trade_no\":\"" + ORDER_NO + "\"}";
+        stubQuery(matching, h5);
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN, adapter.close(h5, expired).kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, recent).kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, target).kind());
+        stubQuery(absent, h5);
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, expired).kind());
+        verify(client, never()).exchangeVerified(any(), any(), anyString(), any());
+
+        var missing = verified(AlipayMethod.QUERY, matching);
+        var success = verified(AlipayMethod.QUERY, paid("TRADE_SUCCESS", "2026-10-23 18:11:12", null));
+        when(client.call(eq(h5.binding()), eq(AlipayMethod.QUERY), anyString(), eq(Map.of())))
+                .thenReturn(missing, success, missing, missing, missing, missing);
+        var failed = verified(AlipayMethod.CLOSE, "{\"code\":\"20000\"}");
+        var absentClose = verified(AlipayMethod.CLOSE, absent);
+        var close = new AlipayVerifiedExchange(absentClose, HASH, new byte[] {1});
+        when(client.exchangeVerified(eq(h5.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
+                .thenReturn(close, new AlipayVerifiedExchange(failed, HASH, new byte[] {2}), close);
+        assertEquals(
+                ChannelPaymentOutcome.Kind.SUCCEEDED, sandbox.close(h5, expired).kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, expired).kind());
+        var result = sandbox.close(h5, expired);
+        assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, result.kind());
+        assertEquals(PaymentObservation.Source.CLOSE_RESPONSE, result.source());
+        assertNull(result.channelTransactionNo());
     }
 
     @Test

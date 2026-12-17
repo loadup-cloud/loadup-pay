@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.channel.alipay.config;
 
+import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.kms.KmsTemplate;
 import io.github.loadup.payment.channel.alipay.AlipayChannelProvider;
@@ -33,6 +34,7 @@ import io.github.loadup.payment.channel.api.codec.ChannelActionTypeCodec;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -75,8 +77,18 @@ public class AlipayPaymentChannelAutoConfiguration {
     }
 
     @Bean
-    AlipayPaymentAdapter alipayPaymentAdapter(AlipayProtocolClient client, JsonMapper json, Clock clock) {
-        return new AlipayPaymentAdapter(client, json, clock);
+    AlipayPaymentAdapter alipayPaymentAdapter(
+            AlipayProtocolClient client,
+            JsonMapper json,
+            Clock clock,
+            AlipayH5Properties h5,
+            ObjectProvider<HttpProperties> http) {
+        var config = http.getIfAvailable();
+        var api = config == null ? null : config.clients().get("alipay");
+        boolean sandbox = api != null
+                && "https://openapi-sandbox.dl.alipaydev.com".equals(String.valueOf(api.baseUrl()))
+                && "https://openapi-sandbox.dl.alipaydev.com/gateway.do".equals(String.valueOf(h5.gateway()));
+        return new AlipayPaymentAdapter(client, json, clock, sandbox);
     }
 
     @Bean

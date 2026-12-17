@@ -27,6 +27,7 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayMethod;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolTime;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayResponseReader;
+import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
@@ -50,7 +51,10 @@ public final class AlipayPaymentAdapter {
     private final AlipayResponseReader responses;
     private final Clock clock;
 
-    public AlipayPaymentAdapter(AlipayProtocolClient client, JsonMapper json, Clock clock) {
+    private final boolean sandboxH5;
+
+    public AlipayPaymentAdapter(AlipayProtocolClient client, JsonMapper json, Clock clock, boolean sandboxH5) {
+        this.sandboxH5 = sandboxH5;
         this.client = client;
         this.json = json;
         this.responses = new AlipayResponseReader(json);
@@ -59,11 +63,19 @@ public final class AlipayPaymentAdapter {
 
     public PaymentObservation query(ChannelExecutionContext context, ChannelPaymentTarget target) {
         requireTarget(context, target);
-        var verified = client.call(
+        return interpret(context, target, lookup(context, target));
+    }
+
+    private AlipayVerifiedResponse lookup(ChannelExecutionContext context, ChannelPaymentTarget target) {
+        return client.call(
                 context.binding(),
                 AlipayMethod.QUERY,
                 json.writeValueAsString(Map.of("out_trade_no", target.identity().channelRequestNo())),
                 Map.of());
+    }
+
+    private PaymentObservation interpret(
+            ChannelExecutionContext context, ChannelPaymentTarget target, AlipayVerifiedResponse verified) {
         var response = responses.read(verified, AlipayMethod.QUERY);
         responses.matchIfPresent(response, "out_trade_no", target.identity().channelRequestNo());
         String transactionNo = null;
@@ -127,7 +139,17 @@ public final class AlipayPaymentAdapter {
 
     public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
         // Establish an unpaid original transaction before invoking the provider's unpaid-only close.
-        var before = query(context, target);
+        requireTarget(context, target);
+        var first = lookup(context, target);
+        var before = interpret(context, target, first);
+        if (sandboxH5
+                && target.payableUntil() != null
+                && !clock.instant().isBefore(target.payableUntil().toInstant().plusSeconds(60))
+                && context.binding().accessMode() == AccessMode.DIRECT
+                && context.binding().capabilities().equals(Set.of(PaymentMethod.H5))
+                && absent(first, target, AlipayMethod.QUERY)) {
+            return closeExpiredSandboxH5(context, target, first);
+        }
         if (before.kind() != ChannelPaymentOutcome.Kind.ACCEPTED) {
             return before;
         }
@@ -163,6 +185,46 @@ public final class AlipayPaymentAdapter {
                 PaymentObservation.Source.CLOSE_RESPONSE,
                 "trade-close:" + digest,
                 digest);
+    }
+
+    // Sandbox WAP may never create a trade. A missing query alone cannot release a reservation.
+    private PaymentObservation closeExpiredSandboxH5(
+            ChannelExecutionContext context, ChannelPaymentTarget target, AlipayVerifiedResponse first) {
+        var close = client.exchangeVerified(
+                context.binding(),
+                AlipayMethod.CLOSE,
+                json.writeValueAsString(Map.of("out_trade_no", target.identity().channelRequestNo())),
+                Map.of());
+        var last = lookup(context, target);
+        var observed = interpret(context, target, last);
+        if (!absent(close.response(), target, AlipayMethod.CLOSE) || !absent(last, target, AlipayMethod.QUERY)) {
+            return observed;
+        }
+        var digest = DigestUtils.sha256("sandbox-h5-expired-v1|" + target.payableUntil() + "|"
+                + target.identity().channelRequestNo() + "|" + first.sourceDigest() + "|"
+                + close.requestSha256() + "|" + close.response().sourceDigest() + "|" + last.sourceDigest());
+        return new PaymentObservation(
+                target.identity(),
+                ChannelPaymentOutcome.Kind.NO_COLLECTION,
+                target.amount(),
+                null,
+                null,
+                PaymentObservation.Source.CLOSE_RESPONSE,
+                "sandbox-h5-expired:" + digest,
+                digest);
+    }
+
+    private boolean absent(AlipayVerifiedResponse verified, ChannelPaymentTarget target, AlipayMethod method) {
+        var body = responses.read(verified, method);
+        // Sandbox close errors omit out_trade_no. Both bracketing queries must echo it.
+        boolean matches = method == AlipayMethod.CLOSE && !body.containsKey("out_trade_no")
+                || target.identity().channelRequestNo().equals(responses.text(body, "out_trade_no"));
+        return "40004".equals(responses.text(body, "code"))
+                && "ACQ.TRADE_NOT_EXIST".equals(responses.text(body, "sub_code"))
+                && matches
+                && body.get("trade_no") == null
+                && body.get("trade_status") == null
+                && body.get("send_pay_date") == null;
     }
 
     private void requireTarget(ChannelExecutionContext context, ChannelPaymentTarget target) {

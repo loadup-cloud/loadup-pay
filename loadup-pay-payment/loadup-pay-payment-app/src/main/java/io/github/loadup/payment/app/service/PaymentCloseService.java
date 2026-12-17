@@ -34,6 +34,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -76,17 +77,17 @@ public class PaymentCloseService {
         this.clock = clock;
     }
 
-    public PaymentResultApplication close(StoredPaymentAttempt original) {
+    public PaymentResultApplication close(StoredPaymentAttempt original, OffsetDateTime payableUntil) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         if (original == null || original.attempt().executionEpoch() <= 0) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        return transactions.guarded(() -> closeOriginal(original));
+        return transactions.guarded(() -> closeOriginal(original, payableUntil));
     }
 
-    private PaymentResultApplication closeOriginal(StoredPaymentAttempt original) {
+    private PaymentResultApplication closeOriginal(StoredPaymentAttempt original, OffsetDateTime payableUntil) {
         var saved = transactions.readSnapshot(() -> {
             var current =
                     attempts.find(original.attempt().id()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
@@ -105,7 +106,7 @@ public class PaymentCloseService {
         }
 
         var target = new ChannelPaymentTarget(
-                original.attempt().identity(), original.attempt().amount());
+                original.attempt().identity(), original.attempt().amount(), payableUntil);
         var observed = channels.close(target);
         if (observed == null
                 || !target.identity().equals(observed.identity())

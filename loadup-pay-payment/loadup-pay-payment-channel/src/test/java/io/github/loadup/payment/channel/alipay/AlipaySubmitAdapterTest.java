@@ -85,7 +85,7 @@ class AlipaySubmitAdapterTest {
 
     private final AlipayProtocolClient client = mock(AlipayProtocolClient.class);
     private final JsonMapper json = JsonMapper.builder().build();
-    private final AlipayPaymentAdapter queries = new AlipayPaymentAdapter(client, json, CLOCK);
+    private final AlipayPaymentAdapter queries = new AlipayPaymentAdapter(client, json, CLOCK, false);
     private final AlipayNotificationProperties notifications = new AlipayNotificationProperties(Map.of());
     private final AlipaySubmitAdapter adapter = new AlipaySubmitAdapter(
             client, queries, json, CLOCK, notifications, new AlipayH5Properties(null, Map.of()));

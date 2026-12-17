@@ -310,19 +310,22 @@ class PaymentExecutionServiceTest {
     @Test
     void expiredH5WithAnAlreadyPublishedActionStillRequiresChannelEvidence() {
         stored.set(interruptedLocalH5());
+        var payableUntil =
+                new PaymentFixturesCommandWithExpiredDeadline().command().payableUntil();
         when(codec.decode(any())).thenReturn(new PaymentFixturesCommandWithExpiredDeadline().command());
         when(actions.find("attempt")).thenReturn(Optional.of(mock(StoredPaymentAction.class)));
-        when(closing.close(stored.get())).thenReturn(result());
+        when(closing.close(stored.get(), payableUntil)).thenReturn(result());
 
         service.progress("payment");
 
-        verify(closing).close(stored.get());
+        verify(closing).close(stored.get(), payableUntil);
         verify(attempts, never()).update(any(), anyLong());
         verifyNoInteractions(channels, submission);
     }
 
     @Test
     void closingPaymentDelegatesOriginalAttemptToDurableCloseRecovery() {
+        var payableUntil = AttemptFixtures.command().payableUntil();
         var original = accepted.get();
         var value = new StoredPaymentAcceptance(
                 original.payment().requestClose(),
@@ -334,14 +337,14 @@ class PaymentExecutionServiceTest {
                 null);
         accepted.set(value);
         stored.set(started(PaymentAttemptState.UNKNOWN));
-        when(closing.close(stored.get())).thenAnswer(call -> {
+        when(closing.close(stored.get(), payableUntil)).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return result();
         });
 
         service.progress("payment");
 
-        verify(closing).close(stored.get());
+        verify(closing).close(stored.get(), payableUntil);
         verifyNoInteractions(channels, results, submission);
     }
 

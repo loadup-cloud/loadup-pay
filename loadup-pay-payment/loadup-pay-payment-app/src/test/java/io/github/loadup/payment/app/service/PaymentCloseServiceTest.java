@@ -136,7 +136,9 @@ class PaymentCloseServiceTest {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(
                     new ChannelPaymentTarget(
-                            original.attempt().identity(), original.attempt().amount()),
+                            original.attempt().identity(),
+                            original.attempt().amount(),
+                            AttemptFixtures.command().payableUntil()),
                     call.getArgument(0));
             return observation(
                     ChannelPaymentOutcome.Kind.NO_COLLECTION, PaymentObservation.Source.CLOSE_RESPONSE, "a".repeat(64));
@@ -155,7 +157,7 @@ class PaymentCloseServiceTest {
 
     @Test
     void acknowledgedCloseIsCommittedBeforeY3AndReplaysTheSameSourceWithoutAnotherChannelCall() {
-        assertEquals(applied, service.close(original));
+        assertEquals(applied, service.close(original, AttemptFixtures.command().payableUntil()));
         var proof = saved.get();
         assertNotNull(proof);
         assertEquals(1L, proof.executionEpoch());
@@ -165,7 +167,7 @@ class PaymentCloseServiceTest {
         ordered.verify(channels).close(any());
         ordered.verify(evidence).insert(proof);
         ordered.verify(results).record(any());
-        service.close(original);
+        service.close(original, AttemptFixtures.command().payableUntil());
         verify(channels, times(1)).close(any());
         verify(evidence, times(1)).insert(any());
         verify(results, times(2))
@@ -182,11 +184,13 @@ class PaymentCloseServiceTest {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             throw new IllegalStateException("controlled Y3 rollback");
         });
-        assertThrows(IllegalStateException.class, () -> service.close(original));
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.close(original, AttemptFixtures.command().payableUntil()));
         var first = saved.get();
         assertNotNull(first);
         doReturn(applied).when(results).record(any());
-        assertEquals(applied, service.close(original));
+        assertEquals(applied, service.close(original, AttemptFixtures.command().payableUntil()));
         assertEquals(first, saved.get());
         verify(channels, times(1)).close(any());
     }
@@ -198,7 +202,8 @@ class PaymentCloseServiceTest {
         }) {
             var observed = observation(kind, PaymentObservation.Source.QUERY_RESPONSE, "b".repeat(64));
             doReturn(observed).when(channels).close(any());
-            assertEquals(applied, service.close(original));
+            assertEquals(
+                    applied, service.close(original, AttemptFixtures.command().payableUntil()));
             verify(results).record(observed);
         }
         verify(evidence, never()).insert(any());
@@ -215,7 +220,10 @@ class PaymentCloseServiceTest {
                     .close(any());
             assertEquals(
                     SNAPSHOT_INVALID,
-                    assertThrows(CommonException.class, () -> service.close(original))
+                    assertThrows(
+                                    CommonException.class,
+                                    () -> service.close(
+                                            original, AttemptFixtures.command().payableUntil()))
                             .getResultCode());
         }
         verify(evidence, never()).insert(any());
@@ -225,7 +233,9 @@ class PaymentCloseServiceTest {
     @Test
     void lostNetworkResponseLeavesNoEvidenceAndDoesNotReleaseAnyFinancialState() {
         doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(channels).close(any());
-        assertThrows(CommonException.class, () -> service.close(original));
+        assertThrows(
+                CommonException.class,
+                () -> service.close(original, AttemptFixtures.command().payableUntil()));
         assertNull(saved.get());
         verifyNoInteractions(results);
         verify(evidence, never()).insert(any());
@@ -243,7 +253,10 @@ class PaymentCloseServiceTest {
                 AttemptFixtures.NOW));
         assertEquals(
                 SNAPSHOT_INVALID,
-                assertThrows(CommonException.class, () -> service.close(original))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        original, AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         verifyNoInteractions(channels, results);
     }
@@ -267,7 +280,7 @@ class PaymentCloseServiceTest {
                 })
                 .when(channels)
                 .close(any());
-        service.close(original);
+        service.close(original, AttemptFixtures.command().payableUntil());
         verify(evidence, never()).insert(any());
         assertEquals(winner, saved.get());
         verify(results)
@@ -279,12 +292,19 @@ class PaymentCloseServiceTest {
     void neverSubmittedAndOuterTransactionAreRejectedBeforeAnyStateOrNetworkRead() {
         assertEquals(
                 INVALID_ARGUMENT,
-                assertThrows(CommonException.class, () -> service.close(AttemptFixtures.prepared()))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        AttemptFixtures.prepared(),
+                                        AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         TransactionSynchronizationManager.setActualTransactionActive(true);
         assertEquals(
                 INVALID_STATE,
-                assertThrows(CommonException.class, () -> service.close(original))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        original, AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         verifyNoInteractions(payments, attempts, locks, evidence, channels, results);
     }
@@ -294,7 +314,10 @@ class PaymentCloseServiceTest {
         when(payments.find("payment")).thenReturn(Optional.of(base));
         assertEquals(
                 INVALID_STATE,
-                assertThrows(CommonException.class, () -> service.close(original))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        original, AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         var terminal = new StoredPaymentAcceptance(
                 base.payment().fail(new NoCollectionEvidence("proof", "payment", true)),
@@ -307,7 +330,10 @@ class PaymentCloseServiceTest {
         when(payments.find("payment")).thenReturn(Optional.of(terminal));
         assertEquals(
                 INVALID_STATE,
-                assertThrows(CommonException.class, () -> service.close(original))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        original, AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         verifyNoInteractions(channels, results);
     }
@@ -329,7 +355,10 @@ class PaymentCloseServiceTest {
                 .close(any());
         assertEquals(
                 SNAPSHOT_INVALID,
-                assertThrows(CommonException.class, () -> service.close(original))
+                assertThrows(
+                                CommonException.class,
+                                () -> service.close(
+                                        original, AttemptFixtures.command().payableUntil()))
                         .getResultCode());
         verifyNoInteractions(results);
         verify(evidence, never()).insert(any());
