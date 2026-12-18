@@ -195,8 +195,8 @@ public class PaymentOutcomeGatewayImpl implements PaymentOutcomeGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_order_outcome_allocation", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_order_payment_outcome_allocation", """
                     INSERT INTO acquire_order_payment_outcome (id, created_at, updated_at, allocation_id, order_id,
                         payment_id, amount_minor, currency, outcome_kind, payment_source_version, evidence_id, execution_fenced, observed_at)
                     VALUES (:id, :createdAt, :updatedAt, :allocationId, :orderId, :paymentId, :amountMinor,

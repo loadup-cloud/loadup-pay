@@ -82,7 +82,8 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
         LocalDateTime now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_admission_order", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_product_order_admission_order", """
             INSERT INTO product_order_admission (id, created_at, updated_at, order_id, payee_merchant_id,
                 product_scope_key, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
                 contract_id, contract_revision, contract_generation, merchant_fact_version, authorization_version,

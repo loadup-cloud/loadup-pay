@@ -85,10 +85,13 @@ public class CheckoutSessionRevocationGatewayImpl implements CheckoutSessionRevo
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(
-                jdbc, "uk_session_revocation_request", """
+                jdbc,
+                "uk_acquire_checkout_session_revocation_receipt_request",
+                """
                 INSERT INTO acquire_checkout_session_revocation_receipt (id, created_at, updated_at, session_id, order_id, request_key, caller_scope_hash, request_digest, reason, newly_revoked, before_version, session_version, revoked_at, accepted_at)
                 VALUES (:id, :createdAt, :updatedAt, :sessionId, :orderId, :requestKey, :callerScopeHash, :requestDigest, :reason, :newlyRevoked, :beforeVersion, :sessionVersion, :revokedAt, :acceptedAt)
-                """, new BeanPropertySqlParameterSource(row));
+                """,
+                new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException(
                     "acquire_checkout_session_revocation_receipt business key already exists");

@@ -47,6 +47,7 @@ public class PaymentInputDO extends BaseDO {
 
     private LocalDateTime preparedAt;
     private LocalDateTime expiresAt;
+    private LocalDateTime redactedAt;
     private String state;
     private String boundAttemptId;
     private Long rowVersion;
@@ -177,6 +178,14 @@ public class PaymentInputDO extends BaseDO {
 
     public void setPreparedAt(LocalDateTime value) {
         preparedAt = value;
+    }
+
+    public LocalDateTime getRedactedAt() {
+        return redactedAt;
+    }
+
+    public void setRedactedAt(LocalDateTime value) {
+        redactedAt = value;
     }
 
     public LocalDateTime getExpiresAt() {

@@ -221,7 +221,8 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_code", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_channel_merchant_binding_code", """
             INSERT INTO payment_channel_merchant_binding (id, created_at, updated_at, payee_merchant_id,
                 binding_code, channel, access_mode, state, current_revision_id, current_revision, priority, row_version)
             VALUES (:id, :createdAt, :updatedAt, :payeeMerchantId, :bindingCode, :channel,
@@ -277,7 +278,8 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_revision", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_channel_binding_revision_number", """
             INSERT INTO payment_channel_binding_revision (id, created_at, updated_at, binding_id, revision,
                 payee_merchant_id, channel, access_mode, account_scope_hash, credential_reference, credential_version,
                 identity_payload, identity_hash, payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at)
@@ -300,12 +302,16 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_binding_change", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc,
+                "uk_payment_channel_binding_change_receipt_request",
+                """
             INSERT INTO payment_channel_binding_change_receipt (id, created_at, updated_at, binding_id, kind,
                 request_key, request_digest, caller_service_id, binding_revision_id, revision, state, applied_version, applied_at)
             VALUES (:id, :createdAt, :updatedAt, :bindingId, :kind, :requestKey, :requestDigest,
                 :callerServiceId, :bindingRevisionId, :revision, :state, :appliedVersion, :appliedAt)
-            """, new BeanPropertySqlParameterSource(row));
+            """,
+                new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Channel binding change already exists");
         }

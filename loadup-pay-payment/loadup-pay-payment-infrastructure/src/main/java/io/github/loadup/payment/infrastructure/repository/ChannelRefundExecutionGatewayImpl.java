@@ -111,7 +111,7 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
                 .addValue("amount", refund.amount().getCent())
                 .addValue("currency", refund.amount().getCurrencyValue())
                 .addValue("created", execution.createdAt());
-        if (JdbcInsert.ifAbsent(jdbc, "uk_channel_refund_allocation", """
+        if (JdbcInsert.ifAbsent(jdbc, "uk_payment_refund_order_channel_refund_allocation", """
                 INSERT INTO payment_refund_order (id, created_at, updated_at, allocation_id, refund_request_id,
                     order_id, payee_merchant_id, payment_id, original_attempt_id, binding_revision_id, channel,
                     account_scope_hash, original_channel_request_no, original_channel_transaction_no,

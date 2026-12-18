@@ -85,7 +85,7 @@ public class LimitSettlementGatewayImpl implements LimitSettlementGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(
-                jdbc, "uk_limit_settlement_operation", """
+                jdbc, "uk_limit_settlement_receipt_operation", """
                 INSERT INTO limit_settlement_receipt (id, created_at, updated_at, operation_id,
                     payment_id, kind, business_event_id, request_digest, payment_version, evidence_id)
                 VALUES (:id, :createdAt, :updatedAt, :operationId, :paymentId, :kind,

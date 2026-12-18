@@ -23,6 +23,7 @@ import io.github.loadup.limitcenter.domain.gateway.MerchantLimitGateway.ExpiryCa
 import io.github.loadup.limitcenter.infrastructure.converter.LimitStorageConverterImpl;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,7 +67,7 @@ class LimitExpiryClaimIT {
                     new LimitStorageConverterImpl(),
                     new NamedParameterJdbcTemplate(dataSource),
                     () -> UUID.randomUUID().toString(),
-                    Clock.systemUTC());
+                    Clock.fixed(CLAIMED_AT.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
             var transaction = new TransactionTemplate(new JdbcTransactionManager(dataSource));
             transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
             insertDueReservations(jdbc);
@@ -84,6 +85,13 @@ class LimitExpiryClaimIT {
                 assertEquals(RESERVATION_COUNT, union.size(), "The two claims must cover disjoint rows");
             });
 
+            assertEquals(
+                    RESERVATION_COUNT,
+                    jdbc.queryForObject(
+                            "SELECT count(*) FROM limit_reservation WHERE updated_at = ? AND expiry_lease_until = ?",
+                            Integer.class,
+                            CLAIMED_AT,
+                            LEASE_UNTIL));
             assertTrue(claim(transaction, reservations, RESERVATION_COUNT, CLAIMED_AT, LEASE_UNTIL)
                     .isEmpty());
             assertEquals(

@@ -150,7 +150,8 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_parent_gate", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_parent_gate_order_id", """
             INSERT INTO payment_parent_gate (id, created_at, updated_at, order_id,
                 payee_merchant_id, caller_service_id, state, close_epoch, row_version)
             VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
@@ -174,7 +175,8 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_gate", """
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_payment_gate_payment_id", """
             INSERT INTO payment_gate (id, created_at, updated_at, order_id, payment_id,
                 payee_merchant_id, caller_service_id, state, fence_epoch, reason_code, row_version)
             VALUES (:id, :createdAt, :updatedAt, :orderId, :paymentId, :payeeMerchantId,
@@ -195,7 +197,8 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_allocation", """
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_payment_order_allocation", """
             INSERT INTO payment_order (id, created_at, updated_at, order_id, allocation_id,
                 admission_id, payee_merchant_id, amount_minor, currency, request_digest, caller_service_id, state,
                 active_attempt_id, successful_attempt_id, limit_operation_id, initiated_at, first_unknown_at, succeeded_at,

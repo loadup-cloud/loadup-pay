@@ -243,7 +243,8 @@ public class PaymentControlGatewayImpl implements PaymentControlGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_control_request", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_control_receipt_request", """
             INSERT INTO payment_control_receipt (id, created_at, updated_at, kind, target_id,
                 order_id, payee_merchant_id, caller_service_id, request_key, request_digest, requested_epoch,
                 reason_code, no_collection_evidence_id)

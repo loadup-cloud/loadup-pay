@@ -185,13 +185,13 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 .addValue("updated", now);
         int inserted;
         try {
-            inserted = JdbcInsert.ifAbsent(jdbc, "uk_merchant_contract_request", """
+            inserted = JdbcInsert.ifAbsent(jdbc, "uk_product_merchant_contract_request", """
                 INSERT INTO product_merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
                     request_key, request_digest, created_by, created_at, updated_at)
                 VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated)
                 """, args);
         } catch (DuplicateKeyException failure) {
-            if (JdbcInsert.violates(failure, "uk_merchant_contract_scope")) {
+            if (JdbcInsert.violates(failure, "uk_product_merchant_contract_scope")) {
                 throw new CommonException(ContractResultCodeEnum.CONFLICT, failure);
             }
             throw failure;

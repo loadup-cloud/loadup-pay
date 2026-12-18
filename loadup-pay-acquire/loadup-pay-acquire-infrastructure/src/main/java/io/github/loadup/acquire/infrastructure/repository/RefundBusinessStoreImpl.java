@@ -33,6 +33,7 @@ import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentState;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -45,9 +46,11 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RefundBusinessStoreImpl implements RefundBusinessStore {
     private final NamedParameterJdbcTemplate jdbc;
+    private final Clock clock;
 
-    public RefundBusinessStoreImpl(NamedParameterJdbcTemplate jdbc) {
+    public RefundBusinessStoreImpl(NamedParameterJdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -59,12 +62,13 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                 .addValue("payment", payment.paymentId())
                 .addValue("order", payment.orderId())
                 .addValue("amount", payment.amountMinor())
+                .addValue("now", LocalDateTime.now(clock))
                 .addValue("paidAt", local(payment.succeededAt()))
                 .addValue("evidence", JsonUtil.toJson(payment));
-        if (JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
+        if (JdbcInsert.ifAbsent(jdbc, "pk_acquire_payment_refund_capacity", """
                 INSERT INTO acquire_payment_refund_capacity
-                    (payment_id, order_id, payment_amount_minor, paid_at, payment_evidence)
-                VALUES (:payment, :order, :amount, :paidAt, :evidence)
+                    (payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, created_at, updated_at)
+                VALUES (:payment, :order, :amount, :paidAt, :evidence, :now, :now)
                 """, args) == 0) {
             var original = jdbc.queryForObject("""
                     SELECT payment_evidence FROM acquire_payment_refund_capacity WHERE payment_id = :payment
@@ -145,7 +149,21 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     @Override
     public void insert(Request request, List<Allocation> allocations) {
         var snapshot = request.snapshot();
+        long remaining = snapshot.amountMinor();
+        for (var allocation : allocations) {
+            if (!snapshot.refundRequestId().equals(allocation.refundRequestId())
+                    || allocation.amountMinor() <= 0
+                    || allocation.amountMinor() > remaining) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            remaining -= allocation.amountMinor();
+        }
+        if (remaining != 0) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        var now = LocalDateTime.now(clock);
         var params = new MapSqlParameterSource()
+                .addValue("now", now)
                 .addValue("id", snapshot.refundRequestId())
                 .addValue("order", snapshot.orderId())
                 .addValue("merchant", snapshot.payeeMerchantId())
@@ -156,19 +174,23 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                 .addValue("applicant", request.applicant())
                 .addValue("digest", request.digest())
                 .addValue("created", local(snapshot.refundCreatedAt()));
-        if (JdbcInsert.ifAbsent(jdbc, "uk_acquire_refund_merchant_no", """
+        if (JdbcInsert.ifAbsent(jdbc, "uk_acquire_refund_request_merchant_no", """
                 INSERT INTO acquire_refund_request (id, order_id, payee_merchant_id, merchant_refund_no, amount_minor,
-                    currency, reason_code, applicant, request_digest, state, created_at)
-                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest, 'INIT', :created)
+                    currency, reason_code, applicant, request_digest, state, created_at, updated_at)
+                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest,
+                    'INIT', :created, :now)
                 """, params) != 1) {
             throw new AcquireWriteConflictException("Refund number already registered");
         }
-        JdbcInsert.ifAbsent(jdbc, "PRIMARY", """
-                INSERT INTO acquire_order_refund_summary (order_id) VALUES (:order)
+        JdbcInsert.ifAbsent(jdbc, "pk_acquire_order_refund_summary", """
+                INSERT INTO acquire_order_refund_summary (order_id, created_at, updated_at)
+                VALUES (:order, :now, :now)
                 """, params);
         int sequence = 0;
         for (var allocation : allocations) {
             var args = new MapSqlParameterSource()
+                    .addValue("now", now)
+                    .addValue("order", snapshot.orderId())
                     .addValue("id", allocation.id())
                     .addValue("request", allocation.refundRequestId())
                     .addValue("payment", allocation.paymentId())
@@ -177,21 +199,26 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                     .addValue("created", local(allocation.createdAt()));
             requireOne(jdbc.update("""
                     UPDATE acquire_payment_refund_capacity SET reserved_minor = reserved_minor + :amount,
-                        row_version = row_version + 1
-                    WHERE payment_id = :payment AND :amount <= payment_amount_minor - refunded_minor - reserved_minor
+                        row_version = row_version + 1, updated_at = :now
+                    WHERE payment_id = :payment AND order_id = :order
+                        AND :amount <= payment_amount_minor - refunded_minor - reserved_minor
                     """, args));
             requireOne(jdbc.update("""
                     INSERT INTO acquire_refund_allocation_plan
-                        (id, refund_request_id, payment_id, sequence_no, amount_minor, state, created_at)
-                    VALUES (:id, :request, :payment, :sequence, :amount, 'INIT', :created)
+                        (id, refund_request_id, payment_id, sequence_no, amount_minor, state, created_at, updated_at)
+                    VALUES (:id, :request, :payment, :sequence, :amount, 'INIT', :created, :now)
                     """, args));
         }
-        moveSummary(snapshot.orderId(), snapshot.amountMinor(), 0);
+        moveSummary(snapshot.orderId(), snapshot.amountMinor(), 0, now);
     }
 
     @Override
     public void apply(Allocation before, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next) {
+        var now = LocalDateTime.now(clock);
         var args = new MapSqlParameterSource()
+                .addValue("updated", now)
+                .addValue("order", next.orderId())
+                .addValue("request", next.refundRequestId())
                 .addValue("id", before.id())
                 .addValue("payment", before.paymentId())
                 .addValue("expected", before.version())
@@ -204,46 +231,36 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
         requireOne(jdbc.update("""
                 UPDATE acquire_refund_allocation_plan SET state = :state, row_version = :version,
                     execution_id = :execution, execution_version = :executionVersion,
-                    evidence_id = :evidence, succeeded_at = :succeededAt
-                WHERE id = :id AND row_version = :expected
+                    evidence_id = :evidence, succeeded_at = :succeededAt, updated_at = :updated
+                WHERE id = :id AND refund_request_id = :request AND payment_id = :payment AND row_version = :expected
                 """, args));
         if (result.state() == RefundState.SUCCEEDED || result.state() == RefundState.FAILED) {
             long success = result.state() == RefundState.SUCCEEDED ? before.amountMinor() : 0;
             args.addValue("release", before.amountMinor()).addValue("success", success);
             requireOne(jdbc.update("""
                     UPDATE acquire_payment_refund_capacity SET reserved_minor = reserved_minor - :release,
-                        refunded_minor = refunded_minor + :success, row_version = row_version + 1
-                    WHERE payment_id = :payment AND reserved_minor >= :release
+                        refunded_minor = refunded_minor + :success, row_version = row_version + 1, updated_at = :updated
+                    WHERE payment_id = :payment AND order_id = :order AND reserved_minor >= :release
                     """, args));
-            moveSummary(next.orderId(), -before.amountMinor(), success);
+            moveSummary(next.orderId(), -before.amountMinor(), success, now);
         }
-        requireOne(jdbc.update(
-                """
-                UPDATE acquire_refund_request SET state = :state, succeeded_minor = :succeeded,
-                    failed_minor = :failed, unknown_count = :unknown, row_version = :version
-                WHERE id = :request AND row_version = :expected
-                """,
-                Map.of(
-                        "state",
-                        next.state(),
-                        "succeeded",
-                        next.succeededMinor(),
-                        "failed",
-                        next.failedMinor(),
-                        "unknown",
-                        next.unknownCount(),
-                        "version",
-                        next.sourceVersion(),
-                        "request",
-                        next.refundRequestId(),
-                        "expected",
-                        next.sourceVersion() - 1)));
+        args.addValue("requestState", next.state())
+                .addValue("succeeded", next.succeededMinor())
+                .addValue("failed", next.failedMinor())
+                .addValue("unknown", next.unknownCount())
+                .addValue("requestVersion", next.sourceVersion())
+                .addValue("expectedRequestVersion", next.sourceVersion() - 1);
+        requireOne(jdbc.update("""
+                UPDATE acquire_refund_request SET state = :requestState, succeeded_minor = :succeeded,
+                    failed_minor = :failed, unknown_count = :unknown, row_version = :requestVersion, updated_at = :updated
+                WHERE id = :request AND order_id = :order AND row_version = :expectedRequestVersion
+                """, args));
     }
 
-    private void moveSummary(String orderId, long reservedDelta, long refundedDelta) {
+    private void moveSummary(String orderId, long reservedDelta, long refundedDelta, LocalDateTime now) {
         requireOne(jdbc.update("""
                 UPDATE acquire_order_refund_summary SET reserved_minor = reserved_minor + :reserve,
-                    refunded_minor = refunded_minor + :refund, row_version = row_version + 1
+                    refunded_minor = refunded_minor + :refund, row_version = row_version + 1, updated_at = :updated
                 WHERE order_id = :order AND reserved_minor + :reserve >= 0
                 """, Map.of("reserve", reservedDelta, "refund", refundedDelta, "order", orderId)));
     }

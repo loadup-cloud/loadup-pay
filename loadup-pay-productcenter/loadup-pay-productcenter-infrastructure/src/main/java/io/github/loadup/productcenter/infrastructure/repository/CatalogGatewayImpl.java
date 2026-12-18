@@ -120,7 +120,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
         var args = params(entry)
                 .addValue("createdAt", entry.createdAt() == null ? now : entry.createdAt())
                 .addValue("updatedAt", now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_contract_catalog_version", """
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_product_contract_catalog_version_kind_code_version", """
             INSERT INTO product_contract_catalog_version (id, kind, code, version, status, row_version,
                 content, updated_by, created_at, updated_at)
             VALUES (:id, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,

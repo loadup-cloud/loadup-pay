@@ -158,9 +158,9 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
                 throw new IllegalStateException("Unexpected publication insert count");
             }
         } catch (DuplicateKeyException failure) {
-            if (JdbcInsert.violates(failure, "uk_contract_policy_publication")
-                    || JdbcInsert.violates(failure, "uk_policy_publication_version")
-                    || JdbcInsert.violates(failure, "uk_initial_policy_merchant")) {
+            if (JdbcInsert.violates(failure, "uk_product_contract_limit_publication_contract_revision")
+                    || JdbcInsert.violates(failure, "uk_product_contract_limit_publication_policy_version")
+                    || JdbcInsert.violates(failure, "uk_product_contract_limit_publication_initial_policy_merchant")) {
                 throw new PublicationKeyConflictException(failure);
             }
             throw failure;

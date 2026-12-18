@@ -19,8 +19,10 @@ Acquire 在对应业务事务内登记完整快照，Payment 在付款生命周�
 - 高版本以 CAS 推进；同版本同内容幂等，低版本返回 STALE ACK，同版本不同内容或不合法金额/身份/状态拒绝覆盖。
 - 完整强类型 payload、索引列及规范哈希必须一致；读取重新校验，snapshotAt 不进入源内容哈希。单消息上限 1 MiB。
 - 投影变更和 realtime_trade_projection_receipt 同事务；原 delivery 重放返回首次语义 ACK，不依赖来源在线。回滚不得留下孤立 receipt 或半个投影。
-- 退款主单的 refund_request_id 全局唯一：写入按 refund_request_id 加行锁，复用读取完整性校验与来源兼容检查；同一 ID 换商户的新 delivery 拒绝为 SOURCE_CONFLICT。首次插入由 uk_refund_request 兜底；命中第二唯一索引 uk_merchant_refund_no（payee_merchant_id, merchant_refund_no）时，在同一 READ_COMMITTED 事务内按商户退款号复查：被不同主单 ID 占用则拒绝为 SOURCE_CONFLICT，不写新行或 receipt；同 ID 或不可见走既有本地写竞争重试。另一商户复用相同商户退款号不受影响，按 payee_merchant_id 隔离。
+- 退款主单的 refund_request_id 全局唯一：写入按 refund_request_id 加行锁，复用读取完整性校验与来源兼容检查；同一 ID 换商户的新 delivery 拒绝为 SOURCE_CONFLICT。首次插入由 uk_realtime_trade_refund_request_projection_refund_request_id 兜底；命中第二唯一索引 uk_realtime_trade_refund_request_projection_merchant_refund_no（payee_merchant_id, merchant_refund_no）时，在同一 READ_COMMITTED 事务内按商户退款号复查：被不同主单 ID 占用则拒绝为 SOURCE_CONFLICT，不写新行或 receipt；同 ID 或不可见走既有本地写竞争重试。另一商户复用相同商户退款号不受影响，按 payee_merchant_id 隔离。
 - 付款/退款可先于订单落库，不因缺父投影阻塞接收，也不拼造订单总额。商户读模型按认证 merchant_id 过滤，退款主单查询同样强制商户过滤，不提供跨商户或可选商户绕过，在本地默认 schema 运行。
+
+四类交易投影按上游的 AcquireOrderState、PaymentState、RefundState 和 RefundRequestSnapshotDTO.STATES 限定状态。source_version 从零开始，回执 projected_version 不得小于收到的 source_version。上游扩展枚举时同步调整投影 DDL 和消费端契约，部署前用架构检查核对集合。
 
 ## 金额与查询
 

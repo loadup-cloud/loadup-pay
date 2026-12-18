@@ -95,6 +95,11 @@ class PaymentInputAccessTest {
     }
 
     private PaymentInput input(PaymentInputState state, String boundAttemptId, LocalDateTime expiresAt) {
+        return input(state, boundAttemptId, expiresAt, null);
+    }
+
+    private PaymentInput input(
+            PaymentInputState state, String boundAttemptId, LocalDateTime expiresAt, LocalDateTime redactedAt) {
         return new PaymentInput(
                 INPUT_REF,
                 command.paymentId(),
@@ -110,9 +115,10 @@ class PaymentInputAccessTest {
                 "a".repeat(64),
                 "vault-key",
                 2,
-                "vault:v2:ciphertext",
+                redactedAt == null ? "vault:v2:ciphertext" : null,
                 NOW.minusMinutes(2),
                 expiresAt,
+                redactedAt,
                 state,
                 boundAttemptId,
                 state == PaymentInputState.BOUND ? 1 : 0);
@@ -163,6 +169,14 @@ class PaymentInputAccessTest {
 
         var expired = input(PaymentInputState.BOUND, ATTEMPT, NOW.minusNanos(1));
         when(inputs.find(INPUT_REF)).thenReturn(Optional.of(expired));
+        assertSame(
+                INPUT_EXPIRED,
+                assertThrows(CommonException.class, () -> access.openForAttempt(command.paymentId(), ATTEMPT))
+                        .getResultCode());
+
+        var redacted = input(PaymentInputState.BOUND, ATTEMPT, NOW.minusSeconds(1), NOW);
+        assertTrue(redacted.expired(NOW.minusMinutes(1)));
+        when(inputs.find(INPUT_REF)).thenReturn(Optional.of(redacted));
         assertSame(
                 INPUT_EXPIRED,
                 assertThrows(CommonException.class, () -> access.openForAttempt(command.paymentId(), ATTEMPT))

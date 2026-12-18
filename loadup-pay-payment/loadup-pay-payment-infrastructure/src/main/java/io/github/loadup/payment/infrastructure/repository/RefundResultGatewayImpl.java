@@ -92,8 +92,8 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_refund_channel_receipt", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_refund_channel_receipt_source_key", """
                     INSERT INTO payment_refund_channel_receipt (id, created_at, updated_at, refund_id, source,
                         receipt_key, facts_digest, source_digest, observation_payload, disposition, reason_code, received_at)
                     VALUES (:id, :createdAt, :updatedAt, :refundId, :source, :receiptKey, :factsDigest,
@@ -119,12 +119,16 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
         var now = LocalDateTime.now(databaseClock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_refund_result_anomaly", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc,
+                "uk_payment_refund_result_anomaly_receipt_facts_reason",
+                """
             INSERT INTO payment_refund_result_anomaly (id, created_at, updated_at, refund_id,
                 receipt_id, reason_code, facts_digest, observation_payload, received_at)
             VALUES (:id, :createdAt, :updatedAt, :refundId, :receiptId, :reasonCode,
                 :factsDigest, :observationPayload, :receivedAt)
-            """, new BeanPropertySqlParameterSource(row));
+            """,
+                new BeanPropertySqlParameterSource(row));
         if (count != 0 && count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }

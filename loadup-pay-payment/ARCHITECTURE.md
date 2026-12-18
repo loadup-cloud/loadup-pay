@@ -26,6 +26,12 @@ flowchart TD
     Fact --> Delivery["各目标独立交付与确认"]
 ```
 
+## 支付输入与历史数据
+
+payment_input 到期后仍用于幂等与关闭核对。仅当付款有终态证据或未受理且已封禁并持有关单证明，独立维护批次才可清除密文。redacted_at 非空时密文必须为空，此后即使时钟回拨也视作过期，禁止绑定、解密与重新生成输入。保留摘要和绑定记录。执行方式见[维护手册](../deploy/sql/README.md#过期支付输入)。
+
+UnknownRecoveryReaderImpl 按 first_unknown_at、id 分页，付款和退款分别以未决状态作为部分索引条件。PaymentCaptureReaderImpl 以渠道和账户范围选择成功窗口与最早未决提交。索引只改变访问路径，原有无收款证明和退款受理证据判断不变。参见[执行计划采集](../deploy/sql/README.md#执行计划与索引)。
+
 ## 当前业务轮询
 
 付款与退款使用同一个纯领域 RecoveryPollingPolicy，配置由 payment-app 的 RecoveryPollingConfiguration 注入。

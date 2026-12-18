@@ -80,8 +80,8 @@ public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGatewa
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_acquire_payment_delivery", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_payment_event_receipt_delivery", """
                     INSERT INTO acquire_payment_event_receipt (id, created_at, updated_at, delivery_id,
                         business_event_id, payment_id, order_id, allocation_id, payment_version, evidence_id, request_digest,
                         caller_service_id, order_version, accepted_at)

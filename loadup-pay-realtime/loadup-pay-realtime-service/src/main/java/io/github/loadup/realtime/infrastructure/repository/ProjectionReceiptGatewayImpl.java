@@ -82,7 +82,8 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_projection_delivery", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_realtime_trade_projection_receipt_delivery", """
             INSERT INTO realtime_trade_projection_receipt (id, created_at, updated_at, delivery_id,
                 business_event_id, producer, aggregate_id, source_version, projected_version, disposition,
                 request_digest, caller_service_id, accepted_at)

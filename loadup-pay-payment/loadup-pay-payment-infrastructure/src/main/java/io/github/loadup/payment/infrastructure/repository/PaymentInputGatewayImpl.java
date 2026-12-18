@@ -44,7 +44,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
     private static final String COLUMNS = "id, created_at, updated_at, payment_id, order_id, allocation_id,"
             + " payee_merchant_id, amount_minor, currency, input_key, channel, method, caller_service_id,"
             + " fingerprint_key_id, input_digest, encryption_key, encryption_version, ciphertext, prepared_at, expires_at,"
-            + " state, bound_attempt_id, row_version";
+            + " redacted_at, state, bound_attempt_id, row_version";
     private final JdbcClient queries;
     private final NamedParameterJdbcTemplate jdbc;
     private final PaymentInputStorageConverter converter;
@@ -109,14 +109,14 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
     @Override
     public void insert(PaymentInput value) {
         requireTransaction();
-        if (value.state() != PaymentInputState.INIT || value.rowVersion() != 0) {
+        if (value.state() != PaymentInputState.INIT || value.rowVersion() != 0 || value.redactedAt() != null) {
             throw new CommonException(INVALID_STATE);
         }
         var row = converter.toDO(value);
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_input_payment", """
+        int count = JdbcInsert.ifAbsent(jdbc, "uk_payment_input_payment", """
             INSERT INTO payment_input (id, created_at, updated_at, payment_id, order_id,
                 allocation_id, payee_merchant_id, amount_minor, currency, input_key, channel, method, caller_service_id,
                 fingerprint_key_id, input_digest, encryption_key, encryption_version, ciphertext, prepared_at, expires_at,
@@ -149,7 +149,7 @@ public class PaymentInputGatewayImpl implements PaymentInputGateway {
         int changed = jdbc.update("""
             UPDATE payment_input SET state = 'BOUND', bound_attempt_id = :attempt, row_version = 1, updated_at = :updated
             WHERE id = :id AND payment_id = :payment AND state = 'INIT'
-                AND row_version = :expected
+                AND row_version = :expected AND redacted_at IS NULL
             """, args);
         if (changed != 1) {
             throw new CommonException(CONCURRENT_UPDATE);

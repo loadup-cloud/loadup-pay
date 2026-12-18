@@ -105,7 +105,7 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toHeadDO(new LimitPolicyHead(policy, payee, 0, 0));
         fill(row);
-        JdbcInsert.ifAbsent(jdbc, "uk_limit_policy_head", """
+        JdbcInsert.ifAbsent(jdbc, "uk_limit_policy_head_policy_id", """
             INSERT INTO limit_policy_head (id, created_at, updated_at, policy_id, payee_merchant_id, latest_version, row_version)
             VALUES (:id, :createdAt, :updatedAt, :policyId, :payeeMerchantId, :latestVersion, :rowVersion)
             """, new BeanPropertySqlParameterSource(row));
@@ -152,7 +152,8 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toRuntimeDO(rule);
         fill(row);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_limit_runtime_scope", """
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_limit_rule_runtime_scope", """
             INSERT INTO limit_rule_runtime (id, created_at, updated_at, owner_policy_id, policy_version,
                 rule_scope_id, merchant_id, metric, currency, window_type, week_start, timezone, current_limit,
                 enforcement_enabled, metering_enabled, row_version)
@@ -200,7 +201,8 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
         transaction();
         var row = converter.toRevisionDO(policy, codec.encode(policy));
         fill(row);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_limit_policy_version", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_limit_policy_revision_version", """
             INSERT INTO limit_policy_revision (id, created_at, updated_at, policy_id,
                 policy_version, policy_hash, payee_merchant_id, compiled_rules, activated_at)
             VALUES (:id, :createdAt, :updatedAt, :policyId, :policyVersion, :policyHash,

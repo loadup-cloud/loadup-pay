@@ -83,15 +83,18 @@ public class PaymentRecoveryRetryGatewayImpl implements PaymentRecoveryRetryGate
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_payment_recovery_retry", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc,
+                "uk_payment_recovery_retry_receipt_caller_scope_hash",
+                """
                     INSERT INTO payment_recovery_retry_receipt (id, created_at, updated_at, request_key,
                         caller_scope_hash, caller_service_id, operator_id, request_digest, kind, subject_id, generation, order_id,
                         native_task_id, expected_attempts, expected_next_execute_at, reason, result, accepted_at)
                     VALUES (:id, :createdAt, :updatedAt, :requestKey, :callerScopeHash, :callerServiceId, :operatorId,
                         :requestDigest, :kind, :subjectId, :generation, :orderId, :nativeTaskId, :expectedAttempts,
                         :expectedNextExecuteAt, :reason, :result, :acceptedAt)
-                    """, new BeanPropertySqlParameterSource(row));
+                    """,
+                new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Recovery retry request key already exists");
         }

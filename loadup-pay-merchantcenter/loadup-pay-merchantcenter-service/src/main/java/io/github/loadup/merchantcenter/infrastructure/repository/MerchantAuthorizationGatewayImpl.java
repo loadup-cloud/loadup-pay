@@ -205,7 +205,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         if (expected == -1) {
             changed = JdbcInsert.ifAbsent(
                     jdbc,
-                    "uk_merchant_relationship",
+                    "uk_merchant_relationship_active_pair",
                     """
                     INSERT INTO merchant_relationship (id, created_at, updated_at,
                         parent_merchant_id, child_merchant_id, relation_type, state, valid_from, valid_to, row_version)
@@ -267,7 +267,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
         if (expected == -1) {
             changed = JdbcInsert.ifAbsent(
                     jdbc,
-                    "uk_merchant_action",
+                    "uk_merchant_action_grant_active_scope",
                     """
                     INSERT INTO merchant_action_grant (id, created_at, updated_at, principal_type,
                         principal_id, payee_merchant_id, relationship_id, action, state, valid_from, valid_to, row_version)

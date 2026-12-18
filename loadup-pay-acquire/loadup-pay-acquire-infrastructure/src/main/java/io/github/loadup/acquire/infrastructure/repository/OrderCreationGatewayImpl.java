@@ -106,7 +106,8 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_intent_merchant", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_order_create_intent_merchant", """
             INSERT INTO acquire_order_create_intent (id, created_at, updated_at, payee_merchant_id, merchant_order_no,
                 order_id, request_digest, caller_scope_hash, entry_mode, intent_payload, state, admission_id, materialize_before,
                 result_code, row_version, initial_session_id)

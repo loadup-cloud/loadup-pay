@@ -156,13 +156,17 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
-            int count = JdbcInsert.ifAbsent(jdbc, "uk_order", """
+            int count = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_realtime_trade_order_projection_order_id",
+                    """
                 INSERT INTO realtime_trade_order_projection (id, created_at, updated_at, order_id,
                     payee_merchant_id, merchant_order_no, state, business_created_at, source_version,
                     content_hash, payload, snapshot_at)
                 VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
                     :merchantOrderNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+                """,
+                    new BeanPropertySqlParameterSource(created));
             if (count == 0) {
                 throw new ProjectionWriteRaceException("Order projection business key already exists");
             }
@@ -256,12 +260,16 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
-            int count = JdbcInsert.ifAbsent(jdbc, "uk_payment", """
+            int count = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_realtime_trade_payment_projection_payment_id",
+                    """
                 INSERT INTO realtime_trade_payment_projection (id, created_at, updated_at, payment_id,
                     order_id, payee_merchant_id, state, business_created_at, source_version, content_hash, payload, snapshot_at)
                 VALUES (:id, :createdAt, :updatedAt, :paymentId, :orderId, :payeeMerchantId,
                     :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+                """,
+                    new BeanPropertySqlParameterSource(created));
             if (count == 0) {
                 throw new ProjectionWriteRaceException("Payment projection business key already exists");
             }
@@ -357,13 +365,17 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
-            int count = JdbcInsert.ifAbsent(jdbc, "uk_refund", """
+            int count = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_realtime_trade_refund_projection_refund_id",
+                    """
                 INSERT INTO realtime_trade_refund_projection (id, created_at, updated_at, refund_id,
                     refund_request_id, payment_id, order_id, payee_merchant_id, state, business_created_at,
                     source_version, content_hash, payload, snapshot_at)
                 VALUES (:id, :createdAt, :updatedAt, :refundId, :refundRequestId, :paymentId,
                     :orderId, :payeeMerchantId, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+                """,
+                    new BeanPropertySqlParameterSource(created));
             if (count == 0) {
                 throw new ProjectionWriteRaceException("Refund projection business key already exists");
             }
@@ -555,15 +567,19 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     private int insertRefundRequestIfAbsent(TradeRefundRequestDO created) {
         try {
-            return JdbcInsert.ifAbsent(jdbc, "uk_refund_request", """
+            return JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_realtime_trade_refund_request_projection_refund_request_id",
+                    """
                 INSERT INTO realtime_trade_refund_request_projection (id, created_at, updated_at,
                     refund_request_id, order_id, payee_merchant_id, merchant_refund_no, state,
                     business_created_at, source_version, content_hash, payload, snapshot_at)
                 VALUES (:id, :createdAt, :updatedAt, :refundRequestId, :orderId, :payeeMerchantId,
                     :merchantRefundNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+                """,
+                    new BeanPropertySqlParameterSource(created));
         } catch (DuplicateKeyException collision) {
-            if (!JdbcInsert.violates(collision, "uk_merchant_refund_no")) {
+            if (!JdbcInsert.violates(collision, "uk_realtime_trade_refund_request_projection_merchant_refund_no")) {
                 throw collision;
             }
             var occupant = refundRequest(created.getPayeeMerchantId(), null, created.getMerchantRefundNo())
@@ -594,12 +610,16 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
             created.setUpdatedAt(now);
-            int count = JdbcInsert.ifAbsent(jdbc, "uk_summary", """
+            int count = JdbcInsert.ifAbsent(
+                    jdbc,
+                    "uk_realtime_trade_refund_summary_order_id",
+                    """
                 INSERT INTO realtime_trade_refund_summary (id, created_at, updated_at, order_id,
                     payee_merchant_id, source_version, content_hash, payload, snapshot_at)
                 VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
                     :sourceVersion, :contentHash, :payload, :snapshotAt)
-                """, new BeanPropertySqlParameterSource(created));
+                """,
+                    new BeanPropertySqlParameterSource(created));
             if (count == 0) {
                 throw new ProjectionWriteRaceException("Refund summary business key already exists");
             }

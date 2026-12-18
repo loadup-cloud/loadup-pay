@@ -2,55 +2,65 @@
 
 CREATE TABLE product_contract_catalog_version
 (
-    id          VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
+    id          VARCHAR(64) COLLATE "C"  NOT NULL
+        CONSTRAINT pk_product_contract_catalog_version PRIMARY KEY,
 
-    kind        VARCHAR(24) COLLATE "C"  NOT NULL,
+    kind        VARCHAR(32) COLLATE "C"  NOT NULL,
     code        VARCHAR(128) COLLATE "C" NOT NULL,
     version     INT                      NOT NULL,
-    status      VARCHAR(24) COLLATE "C"  NOT NULL,
-    row_version BIGINT                   NOT NULL,
+    status      VARCHAR(32) COLLATE "C"  NOT NULL,
+    row_version BIGINT                   NOT NULL
+        CONSTRAINT ck_product_contract_catalog_version_row_version CHECK (row_version >= 0),
     content     TEXT                     NOT NULL,
     updated_by  VARCHAR(256) COLLATE "C" NOT NULL,
-    created_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
+    created_at  TIMESTAMP(6)             NOT NULL,
+    updated_at  TIMESTAMP(6)             NOT NULL,
+    CONSTRAINT ck_product_contract_catalog_version_number CHECK (version > 0),
+    CONSTRAINT ck_product_contract_catalog_version_status CHECK (status IN ('DRAFT', 'PUBLISHED', 'RETIRED'))
 );
 
-CREATE UNIQUE INDEX uk_contract_catalog_version ON product_contract_catalog_version (kind, code, version);
+CREATE UNIQUE INDEX uk_product_contract_catalog_version_kind_code_version ON product_contract_catalog_version (kind, code, version);
 
-CREATE INDEX idx_contract_catalog_page ON product_contract_catalog_version (kind, status, updated_at);
+CREATE INDEX ix_product_contract_catalog_version_page
+    ON product_contract_catalog_version (kind, status, updated_at);
 
 CREATE TABLE product_merchant_contract
 (
-    id              VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
+    id              VARCHAR(64) COLLATE "C"  NOT NULL
+        CONSTRAINT pk_product_merchant_contract PRIMARY KEY,
 
     merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
     scope_key       VARCHAR(128) COLLATE "C" NOT NULL,
     plan_version_id VARCHAR(64) COLLATE "C"  NOT NULL,
-    status          VARCHAR(24) COLLATE "C"  NOT NULL,
+    status          VARCHAR(32) COLLATE "C"  NOT NULL,
     generation      BIGINT                   NOT NULL,
     request_key     VARCHAR(128) COLLATE "C" NOT NULL,
     request_digest  VARCHAR(64) COLLATE "C"  NOT NULL,
     created_by      VARCHAR(256) COLLATE "C" NOT NULL,
-    created_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at      TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
+    created_at      TIMESTAMP(6)             NOT NULL,
+    updated_at      TIMESTAMP(6)             NOT NULL,
+    CONSTRAINT ck_product_merchant_contract_generation CHECK (generation > 0),
+    CONSTRAINT ck_product_merchant_contract_status CHECK (status IN ('NORMAL', 'SUSPENDED', 'TERMINATED'))
 );
 
-CREATE UNIQUE INDEX uk_merchant_contract_scope ON product_merchant_contract (merchant_id, scope_key);
+CREATE UNIQUE INDEX uk_product_merchant_contract_scope ON product_merchant_contract (merchant_id, scope_key);
 
-CREATE UNIQUE INDEX uk_merchant_contract_request ON product_merchant_contract (request_key);
+CREATE UNIQUE INDEX uk_product_merchant_contract_request ON product_merchant_contract (request_key);
 
-CREATE INDEX idx_merchant_contract_page ON product_merchant_contract (merchant_id, created_at);
+CREATE INDEX ix_product_merchant_contract_page ON product_merchant_contract (merchant_id, created_at);
 
 CREATE TABLE product_merchant_contract_revision
 (
-    id            VARCHAR(64) COLLATE "C"  NOT NULL PRIMARY KEY,
+    id            VARCHAR(64) COLLATE "C"  NOT NULL
+        CONSTRAINT pk_product_merchant_contract_revision PRIMARY KEY,
 
     contract_id   VARCHAR(64) COLLATE "C"  NOT NULL,
     revision      INT                      NOT NULL,
     snapshot      TEXT                     NOT NULL,
     snapshot_hash VARCHAR(128) COLLATE "C" NOT NULL,
-    created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
+    created_at    TIMESTAMP(6)             NOT NULL,
+    updated_at    TIMESTAMP(6)             NOT NULL,
+    CONSTRAINT ck_product_merchant_contract_revision_number CHECK (revision > 0)
 );
 
-CREATE UNIQUE INDEX uk_merchant_contract_revision ON product_merchant_contract_revision (contract_id, revision);
+CREATE UNIQUE INDEX uk_product_merchant_contract_revision_number ON product_merchant_contract_revision (contract_id, revision);

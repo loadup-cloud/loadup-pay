@@ -41,6 +41,7 @@ public interface PaymentInputConverter {
                     + " command.currency()))")
     @Mapping(target = "channel", source = "command.choice.channel")
     @Mapping(target = "method", source = "command.choice.method")
+    @Mapping(target = "redactedAt", ignore = true)
     @Mapping(target = "state", constant = "INIT")
     @Mapping(target = "boundAttemptId", ignore = true)
     @Mapping(target = "rowVersion", constant = "0L")

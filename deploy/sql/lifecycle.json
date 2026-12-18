@@ -1,0 +1,40 @@
+{
+  "fact": [
+    "acquire_order", "acquire_order_fee", "acquire_fee_adjustment",
+    "acquire_order_payment_allocation", "acquire_merchant_notification_delivery",
+    "acquire_payment_refund_capacity", "acquire_refund_request", "acquire_refund_allocation_plan",
+    "acquire_order_refund_summary", "payment_order", "payment_attempt", "payment_refund_order",
+    "payment_reconciliation_capture", "limit_bucket", "limit_reservation", "limit_reservation_item"
+  ],
+  "evidence": [
+    "acquire_order_contract_snapshot", "acquire_order_payment_outcome", "product_order_admission",
+    "payment_channel_receipt", "payment_result_anomaly", "payment_channel_transaction_claim",
+    "payment_refund_channel_receipt", "payment_refund_result_anomaly", "payment_refund_transaction_claim",
+    "payment_action", "payment_refund_acceptance_evidence", "payment_reconciliation_line",
+    "payment_close_evidence", "limit_execution_grant"
+  ],
+  "deduplication": [
+    "loadup_global_unique", "acquire_order_extension_receipt", "acquire_payment_event_receipt",
+    "acquire_merchant_notification_wake_receipt", "acquire_checkout_session_revocation_receipt",
+    "acquire_recovery_retry_receipt", "payment_control_receipt", "payment_channel_binding_change_receipt",
+    "payment_recovery_retry_receipt", "limit_settlement_receipt", "limit_refund_receipt",
+    "realtime_trade_projection_receipt"
+  ],
+  "coordination": [
+    "acquire_order_create_intent", "acquire_order_close_intent", "acquire_checkout_session",
+    "acquire_allocation_recovery_cursor", "payment_parent_gate", "payment_gate", "payment_recovery_cursor",
+    "payment_refund_recovery_cursor", "limit_operation_gate", "limit_rule_runtime",
+    "product_contract_limit_publication"
+  ],
+  "configuration": [
+    "payment_channel_merchant_binding", "payment_channel_binding_revision", "payment_routing_profile",
+    "merchant_relationship", "merchant_action_grant", "merchant_profile", "limit_policy_head",
+    "limit_policy_revision", "product_contract_catalog_version", "product_merchant_contract",
+    "product_merchant_contract_revision"
+  ],
+  "projection": [
+    "realtime_trade_order_projection", "realtime_trade_payment_projection", "realtime_trade_refund_projection",
+    "realtime_trade_refund_request_projection", "realtime_trade_refund_summary"
+  ],
+  "sensitive": ["payment_input"]
+}

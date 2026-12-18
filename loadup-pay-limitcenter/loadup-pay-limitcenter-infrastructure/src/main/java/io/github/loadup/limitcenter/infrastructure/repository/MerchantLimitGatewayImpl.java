@@ -148,14 +148,15 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
         try {
-            JdbcInsert.ifAbsent(jdbc, "uk_limit_gate_operation", """
+            JdbcInsert.ifAbsent(
+                    jdbc, "uk_limit_operation_gate_operation_id", """
                 INSERT INTO limit_operation_gate (id, created_at, updated_at, operation_id,
                     payment_id, state, payment_source_version, no_collection_evidence_id, row_version)
                 VALUES (:id, :createdAt, :updatedAt, :operationId, :paymentId, :state,
                     :paymentSourceVersion, :noCollectionEvidenceId, :rowVersion)
                 """, new BeanPropertySqlParameterSource(row));
         } catch (DuplicateKeyException collision) {
-            if (JdbcInsert.violates(collision, "uk_limit_gate_payment")) {
+            if (JdbcInsert.violates(collision, "uk_limit_operation_gate_payment")) {
                 throw new LimitWriteRaceException("Payment gate was concurrently created", collision);
             }
             throw collision;
@@ -188,12 +189,16 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
                         row.getString("operation_id"),
                         row.getObject("reserve_expires_at", LocalDateTime.class)));
         if (!claimed.isEmpty()) {
-            jdbc.update(
-                    "UPDATE limit_reservation SET expiry_lease_until = :until WHERE id IN (:ids)",
+            int changed = jdbc.update(
+                    "UPDATE limit_reservation SET expiry_lease_until = :until, updated_at = :updated WHERE id IN (:ids)",
                     new MapSqlParameterSource("until", leaseUntil)
+                            .addValue("updated", LocalDateTime.now(clock))
                             .addValue(
                                     "ids",
                                     claimed.stream().map(ExpiryCandidate::id).toList()));
+            if (changed != claimed.size()) {
+                throw new CommonException(CONCURRENT_UPDATE);
+            }
         }
         return claimed;
     }
@@ -266,7 +271,8 @@ public class MerchantLimitGatewayImpl implements MerchantLimitGateway {
                 created.setId(ids.generate());
                 created.setCreatedAt(now);
                 created.setUpdatedAt(now);
-                JdbcInsert.ifAbsent(jdbc, "uk_limit_bucket", """
+                JdbcInsert.ifAbsent(
+                        jdbc, "uk_limit_bucket_scope_window", """
                     INSERT INTO limit_bucket (id, created_at, updated_at, rule_scope_id,
                         merchant_id, metric, currency, window_type, window_start, window_end, used_value, held_value, row_version)
                     VALUES (:id, :createdAt, :updatedAt, :ruleScopeId, :merchantId, :metric,

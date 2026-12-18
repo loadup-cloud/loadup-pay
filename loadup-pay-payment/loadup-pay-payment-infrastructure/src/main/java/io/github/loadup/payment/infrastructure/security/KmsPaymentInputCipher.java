@@ -107,7 +107,7 @@ public class KmsPaymentInputCipher implements PaymentInputCipher, SmartInitializ
     @Override
     public PaymentInteractionDTO decrypt(PaymentInput stored) {
         requireNoTransaction();
-        if (!properties.encryptionKey().equals(stored.encryptionKey())) {
+        if (stored.redactedAt() != null || !properties.encryptionKey().equals(stored.encryptionKey())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         byte[] bytes = kms.decrypt(

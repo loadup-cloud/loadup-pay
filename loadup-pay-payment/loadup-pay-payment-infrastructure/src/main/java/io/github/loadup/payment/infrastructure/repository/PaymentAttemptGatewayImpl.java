@@ -143,7 +143,8 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_attempt_action", """
+        int count =
+                JdbcInsert.ifAbsent(jdbc, "uk_payment_attempt_request", """
             INSERT INTO payment_attempt (id, created_at, updated_at, payment_id, attempt_no,
                 amount_minor, currency, binding_revision_id, channel, access_mode, account_scope_hash, method,
                 channel_request_no, state, execution_epoch, no_collection_evidence_id, limit_operation_id,

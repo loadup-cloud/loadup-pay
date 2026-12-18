@@ -114,6 +114,14 @@ def local_resources(app, directory):
         jwk_set = config.get(f"{prefix}_JWT_JWK_SET_URI", config.get("JWT_JWK_SET_URI", ""))
         if public_key or not jwk_set:
             fail(f"AuthServer migration requires JWKS verification, without legacy public-key files: {app}.")
+    if os.environ.get("APP_ENV", directory.parent.name) == "prod":
+        login = config.get(f"{prefix}_JDBC_USERNAME", "").strip()
+        if config.get("SPRING_FLYWAY_ENABLED") != "false" or any(
+                key.startswith("SPRING_FLYWAY_") and key != "SPRING_FLYWAY_ENABLED"
+                for key in config.keys() | secret.keys()):
+            fail(f"Production {app} requires an independently migrated schema without Flyway credentials.")
+        if login.lower() in {"admin", "postgres"} or login.lower().endswith(("_owner", "_migrator")):
+            fail(f"Production {app} requires a dedicated runtime login.")
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
     if app == "limitcenter":
         required_secret.append("LIMITCENTER_PERMIT_SECRET")
@@ -161,6 +169,11 @@ def local_resources(app, directory):
 
 def resolve_versions(apps, directory):
     values = {app: local_resources(app, directory / app) for app in apps}
+    if os.environ.get("APP_ENV", directory.name) == "prod":
+        logins = [data[0][("AUTHSERVER" if app == "oauth2-server" else app.upper()) + "_JDBC_USERNAME"].strip()
+                  for app, data in values.items()]
+        if len(logins) != len(set(logins)):
+            fail("Production applications must use distinct runtime logins.")
     versions = []
     for index, variable, prefix in ((0, "CONFIG_VERSION", "cfg"), (1, "SECRET_VERSION", "sec")):
         content = json.dumps({app: (value[0] if index == 0 else value[1:])

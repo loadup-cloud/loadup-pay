@@ -117,7 +117,8 @@ public class CheckoutSessionGatewayImpl implements CheckoutSessionGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_session_request", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_checkout_session_request", """
             INSERT INTO acquire_checkout_session (id, created_at, updated_at, order_id, payee_merchant_id,
                 request_key, request_digest, token_hash, token_nonce, token_key_ref, token_key_version, state, expires_at,
                 allowed_origin, scope_snapshot, row_version, revoked_at)

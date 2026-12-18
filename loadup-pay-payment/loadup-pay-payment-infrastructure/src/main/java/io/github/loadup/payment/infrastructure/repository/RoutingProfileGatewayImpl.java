@@ -126,8 +126,8 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int inserted =
-                JdbcInsert.ifAbsent(jdbc, "uk_routing_profile_request", """
+        int inserted = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_routing_profile_request", """
                     INSERT INTO payment_routing_profile (id, created_at, updated_at, profile_ref,
                         payee_merchant_id, spec_payload, content_hash, caller_service_id, request_key, request_digest, published_at)
                     VALUES (:id, :createdAt, :updatedAt, :profileRef, :payeeMerchantId, :specPayload,

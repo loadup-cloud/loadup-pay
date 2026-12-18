@@ -134,8 +134,10 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_notification_event_target", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc,
+                "uk_acquire_merchant_notification_delivery_event_target",
+                """
                     INSERT INTO acquire_merchant_notification_delivery (id, created_at, updated_at, event_id, order_id,
                         payee_merchant_id, event_type, aggregate_id, source_version, body, body_digest, target_ref, signing_identity_ref,
                         timeout_millis, retry_initial_seconds, retry_multiplier, retry_maximum_seconds, retry_max_attempts,
@@ -144,7 +146,8 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                         :sourceVersion, :body, :bodyDigest, :targetRef, :signingIdentityRef, :timeoutMillis, :retryInitialSeconds,
                         :retryMultiplier, :retryMaximumSeconds, :retryMaxAttempts, :retryWindowSeconds, :occurredAt, :expiresAt,
                         :nextAttemptAt, :attemptCount, :state, :routeFingerprint, :acknowledgedAt, :rowVersion)
-                    """, new BeanPropertySqlParameterSource(row));
+                    """,
+                new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException("Notification event target already exists");
         }

@@ -323,6 +323,7 @@ class PaymentControlServiceTest {
                 "ciphertext",
                 now.minusMinutes(5),
                 expiresAt,
+                null,
                 PaymentInputState.INIT,
                 null,
                 0L);

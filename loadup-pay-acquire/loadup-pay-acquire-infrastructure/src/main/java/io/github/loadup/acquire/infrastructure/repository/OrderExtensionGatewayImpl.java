@@ -125,8 +125,8 @@ public class OrderExtensionGatewayImpl implements OrderExtensionGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_order_extension_request", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_order_extension_receipt_request", """
                     INSERT INTO acquire_order_extension_receipt (id, created_at, updated_at, order_id, caller_scope_hash,
                         request_key, request_digest, original_due_at, previous_due_at, requested_due_at, expected_order_version, deadline_version, applied_at)
                     VALUES (:id, :createdAt, :updatedAt, :orderId, :callerScopeHash, :requestKey, :requestDigest,

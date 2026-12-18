@@ -89,8 +89,8 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_payment_channel_receipt", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_channel_receipt_source_key", """
                     INSERT INTO payment_channel_receipt (id, created_at, updated_at, payment_id, attempt_id,
                         channel, binding_revision_id, account_scope_hash, channel_request_no, source, receipt_key, facts_digest,
                         source_digest, observation_payload, disposition, reason_code, received_at)
@@ -114,7 +114,8 @@ public class PaymentResultGatewayImpl implements PaymentResultGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_result_anomaly", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_result_anomaly_receipt_facts_reason", """
             INSERT INTO payment_result_anomaly (id, created_at, updated_at, payment_id,
                 attempt_id, receipt_id, reason_code, facts_digest, observation_payload, received_at)
             VALUES (:id, :createdAt, :updatedAt, :paymentId, :attemptId, :receiptId,

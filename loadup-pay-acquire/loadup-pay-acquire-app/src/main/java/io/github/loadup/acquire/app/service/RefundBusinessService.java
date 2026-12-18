@@ -151,6 +151,11 @@ public class RefundBusinessService {
             var allocations = new ArrayList<Allocation>();
             for (var capacity : refunds.capacities(order.id())) {
                 var payment = capacity.payment();
+                if (!order.id().equals(payment.orderId())
+                        || !order.payeeMerchantId().equals(payment.payeeMerchantId())
+                        || !order.amount().getCurrencyValue().equals(payment.currency())) {
+                    throw new CommonException(SNAPSHOT_INVALID);
+                }
                 if (!now.isBefore(payment.succeededAt().plusSeconds(policy.windowSeconds()))) {
                     continue;
                 }

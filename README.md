@@ -23,7 +23,7 @@
 ## 快速开始
 
 1. 准备 Java 25、Maven Daemon 与匹配的 Framework、Modules、Testify 制品。
-2. 创建空 PostgreSQL 数据库，为各应用指定 JDBC 配置和固定 schema。首次启动由 Flyway 初始化。 [部署 SQL](deploy/sql/README.md)
+2. 创建空 PostgreSQL 数据库，为各应用指定 JDBC 配置和固定 schema。开发和测试环境首次启动由 Flyway 初始化。生产先由独立账号完成迁移和运行权限核验。 [部署 SQL](deploy/sql/README.md)
 3. 按应用 README 配置 JWT、出站服务凭证与所需渠道、KMS 或存储参数。OAuth2 Server 的客户端注册先由运维流程或开发沙箱种子准备。 [环境配置](deploy/config/README.md) · [支付宝沙箱](deploy/sql/sandbox/README.md)
 4. 按模块 README 启动单个应用，或使用发布脚本部署到 Kubernetes。需要编译时使用 `clean`，清理生成代码和旧迁移资源。 [应用部署](deploy/README.md) · [脚本](scripts/README.md)
 

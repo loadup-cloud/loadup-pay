@@ -117,6 +117,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -325,6 +326,28 @@ class AcquiringFinancialPersistenceIT {
     }
 
     @Test
+    void refundTerminalRequiresBalancedAmountsAndEvidence() {
+        var refund = seedRefund(seed("ORDER"), 3000L);
+        for (var state : List.of("SUCCEEDED", "FAILED", "PARTIAL_SUCCEEDED")) {
+            assertThrows(
+                    DataIntegrityViolationException.class,
+                    () -> jdbc.update(
+                            "UPDATE acquire_refund_request SET state = ? WHERE id = ?",
+                            state,
+                            refund.request().refundRequestId()));
+        }
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> jdbc.update(
+                        "UPDATE acquire_refund_allocation_plan SET state = 'SUCCEEDED' WHERE id = ?",
+                        refund.allocation().id()));
+        assertEquals(1, jdbc.update("""
+                        UPDATE acquire_refund_request SET state = 'PARTIAL_SUCCEEDED',
+                            succeeded_minor = 1000, failed_minor = 2000, updated_at = ? WHERE id = ?
+                        """, AT, refund.request().refundRequestId()));
+    }
+
+    @Test
     void refundUnknownKeepsReservationAndSuccessRestoresLimitOnceWithReplayAcks() {
         var fixture = seed("ORDER");
         var refund = seedRefund(fixture, 3000L);
@@ -341,7 +364,31 @@ class AcquiringFinancialPersistenceIT {
         assertThrows(InjectedLimitRestoreException.class, () -> refunds.accept(success));
         assertRefundUnknown(fixture, refund, executionId);
 
+        // The fixture clock is fixed. Distinguish an actual write from the original insert.
+        var earlier = AT.minusMinutes(1);
+        jdbc.update(
+                "UPDATE acquire_refund_request SET updated_at = ? WHERE id = ?",
+                earlier,
+                refund.request().refundRequestId());
+        jdbc.update("UPDATE acquire_refund_allocation_plan SET updated_at = ? WHERE id = ?", earlier, allocationId);
+        jdbc.update(
+                "UPDATE acquire_payment_refund_capacity SET updated_at = ? WHERE payment_id = ?",
+                earlier,
+                refund.payment().paymentId());
+        jdbc.update(
+                "UPDATE acquire_order_refund_summary SET updated_at = ? WHERE order_id = ?",
+                earlier,
+                refund.request().orderId());
         assertEquals(allocationId, refunds.accept(success));
+        assertEquals(1, jdbc.queryForObject("""
+                        SELECT count(*) FROM acquire_refund_request r
+                        JOIN acquire_refund_allocation_plan p ON p.refund_request_id = r.id
+                        JOIN acquire_payment_refund_capacity c ON c.payment_id = p.payment_id
+                        JOIN acquire_order_refund_summary s ON s.order_id = r.order_id
+                        WHERE r.id = ? AND r.created_at = ? AND p.created_at = r.created_at
+                            AND r.updated_at = ? AND p.updated_at = r.updated_at
+                            AND c.updated_at = r.updated_at AND s.updated_at = r.updated_at
+                        """, Integer.class, refund.request().refundRequestId(), AT, AT));
         assertRefundSucceeded(fixture, refund, executionId);
 
         assertEquals(allocationId, refunds.accept(success));

@@ -114,8 +114,8 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_payment_capture_request", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_payment_reconciliation_capture_request", """
                     INSERT INTO payment_reconciliation_capture (id, created_at, updated_at, caller_service_id,
                         request_key, request_digest, channel, account_scope_hash, bill_date, statement_profile, system_zone,
                         state, started_at, finished_at, payment_count, payment_amount_minor, refund_count, refund_amount_minor,

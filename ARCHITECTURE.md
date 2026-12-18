@@ -166,6 +166,10 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 ## PostgreSQL 与事务
 
+生产由迁移账号先初始化，应用仅使用独立运行账号。所有自有表必须登记生命周期，变更查询索引时同步执行计划采集和静态规则。详见[数据库操作手册](deploy/sql/README.md#生产账号与初始化)。
+
+Pay 的字段字典、状态契约、版本边界、审计列和冲突键命名见[表结构规范](design/table-design.md)。[部署 SQL 手册](deploy/sql/README.md)列出分库只读巡检及静态校验入口。
+
 acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema。各应用只读写自己拥有的表，跨域操作使用 HTTP 和可靠任务。Flyway 按应用显式选择 Pay、Framework 和 Modules 的迁移路径。多数应用直接引用 Framework 的 Task/Sequence 迁移并通过 Flyway placeholder 绑定默认表名前缀 `loadup_`。NotificationCenter 直接装配 Framework 的 Task 和 Sequence 迁移。 [部署 SQL](deploy/sql/README.md) · [NotificationCenter 迁移](loadup-pay-notificationcenter/ARCHITECTURE.md#持久化与事务)
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行

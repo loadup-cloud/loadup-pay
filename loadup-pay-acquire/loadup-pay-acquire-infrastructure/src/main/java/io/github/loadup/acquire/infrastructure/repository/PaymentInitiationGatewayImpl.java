@@ -166,7 +166,8 @@ public class PaymentInitiationGatewayImpl implements PaymentInitiationGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_allocation_action", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_order_payment_allocation_action", """
             INSERT INTO acquire_order_payment_allocation (id, created_at, updated_at, order_id, payment_id,
                 actor_scope, action_key, request_digest, caller_scope_hash, amount_minor, currency, state, payment_source_version,
                 intent_payload, payload_hash, row_version)

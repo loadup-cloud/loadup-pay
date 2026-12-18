@@ -83,11 +83,14 @@ public class MerchantNotificationWakeGatewayImpl implements MerchantNotification
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count =
-                JdbcInsert.ifAbsent(jdbc, "uk_notification_wake_request", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc,
+                "uk_acquire_merchant_notification_wake_receipt_request",
+                """
                     INSERT INTO acquire_merchant_notification_wake_receipt (id, created_at, updated_at, delivery_id, event_id, request_key, caller_scope_hash, principal_type, principal_id, reason, request_digest, result, attempt_count, delivery_version, native_task_id, accepted_at)
                     VALUES (:id, :createdAt, :updatedAt, :deliveryId, :eventId, :requestKey, :callerScopeHash, :principalType, :principalId, :reason, :requestDigest, :result, :attemptCount, :deliveryVersion, :nativeTaskId, :acceptedAt)
-                    """, new BeanPropertySqlParameterSource(row));
+                    """,
+                new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new AcquireWriteConflictException(
                     "acquire_merchant_notification_wake_receipt business key already exists");

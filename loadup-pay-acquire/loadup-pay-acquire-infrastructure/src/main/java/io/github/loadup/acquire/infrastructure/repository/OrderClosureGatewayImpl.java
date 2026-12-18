@@ -146,7 +146,8 @@ public class OrderClosureGatewayImpl implements OrderClosureGateway {
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);
         row.setUpdatedAt(now);
-        int count = JdbcInsert.ifAbsent(jdbc, "uk_order_close_order", """
+        int count = JdbcInsert.ifAbsent(
+                jdbc, "uk_acquire_order_close_intent_order_id", """
             INSERT INTO acquire_order_close_intent (id, created_at, updated_at, order_id, payee_merchant_id,
                 caller_scope_hash, request_key, request_digest, reason_code, close_epoch, requested_at, cursor_payment_id, row_version)
             VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId, :callerScopeHash, :requestKey,

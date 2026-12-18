@@ -48,6 +48,7 @@ public record PaymentInput(
         @DiagnosticHidden String ciphertext,
         LocalDateTime preparedAt,
         LocalDateTime expiresAt,
+        LocalDateTime redactedAt,
         PaymentInputState state,
         String boundAttemptId,
         long rowVersion) {
@@ -61,7 +62,11 @@ public record PaymentInput(
         DomainChecks.text(inputKey, 128);
         DomainChecks.id(fingerprintKeyId);
         DomainChecks.text(encryptionKey, 128);
-        DomainChecks.text(ciphertext, 65536);
+        if (redactedAt == null) {
+            DomainChecks.text(ciphertext, 65536);
+        } else {
+            require(ciphertext == null && !redactedAt.isBefore(expiresAt), INVALID_ARGUMENT);
+        }
         PaymentAmounts.cnyAmount(amount);
         DomainChecks.positive(amount.getCent());
         Objects.requireNonNull(channel);
@@ -84,7 +89,7 @@ public record PaymentInput(
     }
 
     public boolean expired(LocalDateTime now) {
-        return !now.isBefore(expiresAt);
+        return redactedAt != null || !now.isBefore(expiresAt);
     }
 
     public PaymentInput bind(String attemptId, LocalDateTime now) {
@@ -112,6 +117,7 @@ public record PaymentInput(
                 ciphertext,
                 preparedAt,
                 expiresAt,
+                redactedAt,
                 PaymentInputState.BOUND,
                 attemptId,
                 1);
