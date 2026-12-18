@@ -74,7 +74,7 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
                         """
                             SELECT id, created_at, updated_at, payee_merchant_id, merchant_order_no, order_id, request_digest,
                                    caller_scope_hash, entry_mode, intent_payload, state, admission_id, materialize_before, result_code,
-                                   row_version, initial_session_id FROM acquire_order_create_intent WHERE """ + predicate + (lock ? " FOR UPDATE" : ""),
+                                   row_version, initial_session_id FROM acquire_order_create_intent WHERE """ + " " + predicate + (lock ? " FOR UPDATE" : ""),
                         args,
                         BeanPropertyRowMapper.newInstance(OrderCreateIntentDO.class))
                 .stream()

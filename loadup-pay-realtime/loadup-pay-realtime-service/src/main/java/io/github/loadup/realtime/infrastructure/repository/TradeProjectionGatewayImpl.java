@@ -465,7 +465,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private Optional<TradeRefundRequestDO> refundRequest(String payee, String requestId, String merchantRefundNo) {
-        var sql = "SELECT * FROM realtime_trade_refund_request_projection " + "AND payee_merchant_id = :payee AND ";
+        var sql = "SELECT * FROM realtime_trade_refund_request_projection WHERE payee_merchant_id = :payee AND ";
         var args = new MapSqlParameterSource().addValue("payee", payee);
         if (requestId != null) {
             sql += "refund_request_id = :requestId";

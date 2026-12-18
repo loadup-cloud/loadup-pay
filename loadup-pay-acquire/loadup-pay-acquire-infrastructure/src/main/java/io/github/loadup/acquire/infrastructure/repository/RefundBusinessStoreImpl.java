@@ -258,11 +258,17 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     private void moveSummary(String orderId, long reservedDelta, long refundedDelta, LocalDateTime now) {
-        requireOne(jdbc.update("""
+        requireOne(jdbc.update(
+                """
                 UPDATE acquire_order_refund_summary SET reserved_minor = reserved_minor + :reserve,
                     refunded_minor = refunded_minor + :refund, row_version = row_version + 1, updated_at = :updated
                 WHERE order_id = :order AND reserved_minor + :reserve >= 0
-                """, Map.of("reserve", reservedDelta, "refund", refundedDelta, "order", orderId)));
+                """,
+                new MapSqlParameterSource()
+                        .addValue("reserve", reservedDelta)
+                        .addValue("refund", refundedDelta)
+                        .addValue("order", orderId)
+                        .addValue("updated", now)));
     }
 
     private Request requestRow(ResultSet row, int index) throws SQLException {
