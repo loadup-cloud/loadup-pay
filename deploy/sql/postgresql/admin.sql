@@ -38,7 +38,7 @@ CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);
 -- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
 
--- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
+-- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-core/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 -- SHA-256: 097ce1405c16e5ebc0f9fd083597d90d060ac3655460372f565eb1e2be4e1bd2
 -- ============================================================================
 -- LoadUp UPMS (User Permission Management System) Database Schema
@@ -285,7 +285,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_oauth_provider_openid ON upms_user_oauth_bi
 CREATE INDEX IF NOT EXISTS idx_oauth_user_id ON upms_user_oauth_binding (user_id);
 
 CREATE INDEX IF NOT EXISTS idx_oauth_provider ON upms_user_oauth_binding (provider);
--- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
+-- END loadup-modules/loadup-modules-upms/loadup-modules-upms-core/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
 -- SHA-256: fd333d29e149abb4fc36f48457afaf74bc29877cab47992a23d3739ceee21aba

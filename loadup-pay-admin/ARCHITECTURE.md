@@ -19,7 +19,7 @@ Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目
 
 ## UPMS 和数据库
 
-POM 显式声明 UPMS infrastructure、web、authserver 与应用层组件。AdminApplication 限定自身包扫描，Boot imports 发现 UPMS persistence、app、web、authserver 自动配置。Admin 使用自有 JDBC 数据源；Flyway 显式加载 Admin、UPMS、Audit 与 Framework Sequence 迁移。应用不扫描 merchantcenter/productcenter 包，也不访问它们的表。
+POM 显式声明 `loadup-modules-upms-web`，由它传递 UPMS core 与登录签发适配。AdminApplication 限定自身包扫描，Boot imports 发现 UPMS persistence、app、web、authserver 自动配置。Admin 使用自有 JDBC 数据源；Flyway 显式加载 Admin、UPMS、Audit 与 Framework Sequence 迁移。应用不扫描 merchantcenter/productcenter 包，也不访问它们的表。
 
 `UpmsAssemblyTest` 以 `ImportCandidates` 检查自动配置发现，并以 `ApplicationContextRunner` 组合 UPMS persistence/app/web/authserver 配置；夹具使用模拟 JDBC 与 Mapper，并关闭协议端点。该测试不等于真实登录或生产数据库迁移验收。
 
