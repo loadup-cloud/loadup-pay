@@ -57,6 +57,7 @@ import io.github.loadup.acquire.app.service.PaymentOutcomeOperations;
 import io.github.loadup.acquire.app.service.PaymentProgressService;
 import io.github.loadup.acquire.app.service.RefundBusinessEvents;
 import io.github.loadup.acquire.app.service.RefundBusinessService;
+import io.github.loadup.acquire.client.command.AcquireRefundCommand;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
@@ -398,6 +399,109 @@ class AcquiringFinancialPersistenceIT {
     }
 
     @Test
+    void unrelatedPaymentEvidenceRollsBackTheSuccessfulTransition() {
+        var refund = seedRefund(seed("ORDER"), 3000L);
+        var payment = refund.payment();
+        String wrongEvidence = JsonUtil.toJson(payment).replace(payment.paymentId(), "unrelated-payment");
+        assertEquals(1, jdbc.update("""
+                UPDATE acquire_payment_refund_capacity SET payment_evidence = ?, updated_at = ?
+                WHERE payment_id = ?
+                """, wrongEvidence, AT, payment.paymentId()));
+        var success = execution(
+                refund,
+                AcquiringPersistenceFixtures.id("execution"),
+                RefundState.SUCCEEDED,
+                3L,
+                refund.evidenceId(),
+                refund.succeededAt());
+
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> refunds.accept(success))
+                        .getResultCode());
+        assertEquals(new RefundCapacityRow(10000L, 0L, 3000L, 1L), capacity(payment.paymentId()));
+        assertEquals(new RefundSummaryRow(0L, 3000L, 1L), summary(payment.orderId()));
+        assertEquals("INIT", allocation(refund.allocation().id()).state());
+        assertEquals(
+                refund.request(),
+                refundStore.request(refund.request().refundRequestId()).snapshot());
+        assertEquals(0L, limitTaskCount(refund.allocation().id()));
+    }
+
+    @Test
+    void splitRefundKeepsIndependentBalancesAndConvergesToPartialSuccess() {
+        var fixture = seed("ORDER");
+        var first = collect(fixture, 4000L);
+        var second = collect(fixture, 6000L);
+        transactions.writeLocal(() -> {
+            refundStore.registerCollection(first);
+            refundStore.registerCollection(second);
+            return true;
+        });
+        var request = refunds.create(new AcquireRefundCommand(
+                first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 10000L, "RETURN"));
+        var successful = refundPart(fixture, request, first);
+        var rejected = refundPart(fixture, request, second);
+        String firstId = AcquiringPersistenceFixtures.id("execution");
+        String secondId = AcquiringPersistenceFixtures.id("execution");
+        var unknown = execution(successful, firstId, RefundState.UNKNOWN, 2, null, null);
+        refunds.accept(unknown);
+        refunds.accept(execution(rejected, secondId, RefundState.UNKNOWN, 2, null, null));
+        String id = request.refundRequestId();
+        assertEquals(2, refundStore.request(id).snapshot().unknownCount());
+
+        var success = execution(
+                successful, firstId, RefundState.SUCCEEDED, 3, successful.evidenceId(), successful.succeededAt());
+        refunds.accept(success);
+        refunds.accept(success);
+        refunds.accept(unknown);
+        var partial = refundStore.request(id).snapshot();
+        assertEquals("PROCESSING", partial.state());
+        assertEquals(4000L, partial.succeededMinor());
+        assertEquals(1, partial.unknownCount());
+        assertEquals(3L, partial.sourceVersion());
+        assertEquals(6000L, capacity(second.paymentId()).reserved());
+
+        var failure = execution(rejected, secondId, RefundState.FAILED, 3, rejected.evidenceId(), null);
+        refunds.accept(failure);
+        refunds.accept(failure);
+        var completed = refundStore.request(id).snapshot();
+        assertEquals("PARTIAL_SUCCEEDED", completed.state());
+        assertEquals(4000L, completed.succeededMinor());
+        assertEquals(6000L, completed.failedMinor());
+        assertEquals(0, completed.unknownCount());
+        assertEquals(4L, completed.sourceVersion());
+        assertEquals(new RefundSummaryRow(4000L, 0L, 3L), summary(first.orderId()));
+        assertEquals(new RefundCapacityRow(4000L, 4000L, 0L, 2L), capacity(first.paymentId()));
+        assertEquals(new RefundCapacityRow(6000L, 0L, 0L, 2L), capacity(second.paymentId()));
+        assertEquals(0L, limitTaskCount(rejected.allocation().id()));
+        assertEquals(1L, limitTaskCount(successful.allocation().id()));
+        var evidence =
+                JsonUtil.fromJson(limitTaskPayload(successful.allocation().id()), RefundFinancialEvidence.class);
+        assertEquals(first, evidence.payment());
+        assertEquals(4000L, evidence.cumulativePaymentRefundedMinor());
+        assertEquals(2L, evidence.paymentRefundVersion());
+    }
+
+    private RefundSeed refundPart(
+            AcquiringPersistenceFixtures.Fixture fixture,
+            RefundRequestSnapshotDTO request,
+            PaymentFinancialEvidence payment) {
+        String id = jdbc.queryForObject(
+                "SELECT id FROM acquire_refund_allocation_plan WHERE refund_request_id = ? AND payment_id = ?",
+                String.class,
+                request.refundRequestId(),
+                payment.paymentId());
+        return new RefundSeed(
+                fixture,
+                payment,
+                request,
+                refundStore.allocation(id),
+                AcquiringPersistenceFixtures.id("refund-evidence"),
+                BusinessTime.external(AT));
+    }
+
+    @Test
     void failedRefundReleasesReservationWithoutRefundingOrLimitTask() {
         var fixture = seed("ORDER");
         var refund = seedRefund(fixture, 3000L);
@@ -526,14 +630,20 @@ class AcquiringFinancialPersistenceIT {
         });
     }
 
-    private RefundSeed seedRefund(AcquiringPersistenceFixtures.Fixture fixture, long refundMinor) {
+    private PaymentFinancialEvidence collect(AcquiringPersistenceFixtures.Fixture fixture, long amount) {
         String orderId = fixture.stored().order().id();
-        String paymentId = starts.startPayment(startCommand(fixture, 10000L)).paymentId();
+        var start = new PaymentStartCommand(
+                orderId,
+                AcquiringPersistenceFixtures.id("action"),
+                amount,
+                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                new NoInteractionDTO());
+        String paymentId = starts.startPayment(start).paymentId();
         remote.successful.add(paymentId);
         progress.refresh(new PaymentProgressRefreshCommand(orderId, paymentId));
         var command = remote.commands.get(paymentId);
         assertNotNull(command);
-        var payment = new PaymentFinancialEvidence(
+        return new PaymentFinancialEvidence(
                 1,
                 paymentId,
                 orderId,
@@ -549,13 +659,19 @@ class AcquiringFinancialPersistenceIT {
                 BusinessTime.external(AT.minusMinutes(1)),
                 BusinessTime.external(AT),
                 false);
+    }
+
+    private RefundSeed seedRefund(AcquiringPersistenceFixtures.Fixture fixture, long refundMinor) {
+        var payment = collect(fixture, 10000L);
+        String orderId = payment.orderId();
+        String paymentId = payment.paymentId();
         var createdAt = BusinessTime.external(AT);
         String requestId = AcquiringPersistenceFixtures.id("refund-request");
         String allocationId = AcquiringPersistenceFixtures.id("refund-allocation");
         var snapshot = new RefundRequestSnapshotDTO(
                 requestId,
                 orderId,
-                command.payeeMerchantId(),
+                payment.payeeMerchantId(),
                 AcquiringPersistenceFixtures.id("merchant-refund"),
                 refundMinor,
                 "CNY",
@@ -687,6 +803,7 @@ class AcquiringFinancialPersistenceIT {
                     0L);
             return true;
         });
+        remote.merchant.set(fixture.stored().order().payeeMerchantId());
         remote.actor.set(new AcquireActor(OWNER, Set.of("pay:acquire:payment:start", "pay:acquire:payment:refresh")));
         return fixture;
     }
@@ -804,6 +921,7 @@ class AcquiringFinancialPersistenceIT {
 
     static class RemotePayment {
         final AtomicReference<AcquireActor> actor = new AtomicReference<>();
+        final AtomicReference<String> merchant = new AtomicReference<>("synthetic-merchant");
         final AtomicBoolean failSnapshot = new AtomicBoolean();
         final AtomicBoolean failLimitRestore = new AtomicBoolean();
         final Map<String, PaymentAcceptanceRequest> commands = new ConcurrentHashMap<>();
@@ -943,11 +1061,11 @@ class AcquiringFinancialPersistenceIT {
         }
 
         @Bean
-        MerchantNotificationActorProvider merchantNotificationActorProvider() {
+        MerchantNotificationActorProvider merchantNotificationActorProvider(RemotePayment remote) {
             return () -> new MerchantNotificationActor(
                     "MERCHANT_APP",
                     "synthetic-merchant-app",
-                    "synthetic-merchant",
+                    remote.merchant.get(),
                     Set.of(RefundBusinessService.CREATE_SCOPE));
         }
 

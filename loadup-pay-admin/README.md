@@ -16,6 +16,8 @@ APP_ENV=dev IMAGE_TAG=admin-console-dev-001 python3 scripts/up.py admin
 
 管理站点使用独立 HTTPS 域名，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 保留自身的业务响应契约。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
 
+Pay 只开放匿名登录。发布脚本为前端设置 `VITE_LOADUP_PASSWORD_RESET=false`，隐藏找回密码入口并将重置页直达请求转回登录页。独立构建和本地联调时也需设置此变量。
+
 修改前端时可通过 Vite 获取热更新。在一个终端转发 K8s 后端，在第二个终端从 `loadup-admin` 启动开发服务器。
 
 ```sh
@@ -24,7 +26,7 @@ kubectl --context orbstack -n loadup-pay port-forward svc/admin 18080:8080
 
 ```sh
 LOADUP_API_TARGET=http://127.0.0.1:18080 VITE_LOADUP_TENANT_CODE=local \
-  pnpm run dev --port 15173 --strictPort
+  VITE_LOADUP_PASSWORD_RESET=false pnpm run dev --port 15173 --strictPort
 ```
 
 ## OAuth 客户端管理

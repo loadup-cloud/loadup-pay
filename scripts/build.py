@@ -36,7 +36,11 @@ def build_admin_ui() -> Path:
         common.fail(f"Admin frontend checkout is missing: {frontend}. Set ADMIN_FRONTEND_DIR.")
     common.require_command("pnpm")
     common.run(["pnpm", "install", "--frozen-lockfile"], cwd=frontend)
-    common.run(["pnpm", "run", "build"], cwd=frontend)
+    common.run(
+        ["pnpm", "run", "build"],
+        cwd=frontend,
+        env={**os.environ, "VITE_LOADUP_PASSWORD_RESET": "false"},
+    )
     dist = frontend / "dist"
     if not (dist / "index.html").is_file():
         common.fail(f"Admin frontend build did not produce {dist / 'index.html'}.")

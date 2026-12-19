@@ -120,13 +120,12 @@ public interface RefundBusinessStore {
 
     Allocation allocation(String id);
 
-    List<Allocation> allocations(String requestId);
-
     List<Capacity> capacities(String orderId);
 
     OrderRefundSummaryEventDTO summary(RefundRequestSnapshotDTO request);
 
     void insert(Request request, List<Allocation> allocations);
 
-    void apply(Allocation allocation, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next);
+    /** Applies one transition and returns the updated original payment balance only for a successful refund. */
+    Optional<Capacity> apply(Allocation allocation, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next);
 }

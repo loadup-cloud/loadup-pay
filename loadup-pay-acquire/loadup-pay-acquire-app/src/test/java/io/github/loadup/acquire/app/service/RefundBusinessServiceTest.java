@@ -194,7 +194,7 @@ class RefundBusinessServiceTest {
         acceptUnknown();
 
         when(refunds.summary(any())).thenReturn(new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 7000, 0, 3));
-        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(paid, 7000, 0, 6)));
+        when(refunds.apply(any(), any(), any())).thenReturn(Optional.of(new Capacity(paid, 7000, 0, 6)));
         var result = execution(RefundState.SUCCEEDED, 3, "evidence", SUCCEEDED_AT);
 
         assertEquals(ALLOCATION_ID, service.accept(result));
@@ -208,6 +208,9 @@ class RefundBusinessServiceTest {
                         successPublished.capture(),
                         nullable(OrderRefundSummaryEventDTO.class));
         assertEquals(2L, requestSnapshots.getValue().sourceVersion());
+        assertEquals(0, requestSnapshots.getValue().unknownCount());
+        assertEquals(3000L, requestSnapshots.getValue().succeededMinor());
+        verify(refunds, never()).capacities(any());
         var succeeded = successPublished.getValue().getFirst();
         assertEquals(2L, succeeded.version());
         assertEquals(3L, succeeded.executionVersion());
@@ -234,7 +237,7 @@ class RefundBusinessServiceTest {
         acceptUnknown();
 
         when(refunds.summary(any())).thenReturn(new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 7000, 0, 3));
-        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(paid, 7000, 0, 6)));
+        when(refunds.apply(any(), any(), any())).thenReturn(Optional.of(new Capacity(paid, 7000, 0, 6)));
         var success = execution(RefundState.SUCCEEDED, 3, "evidence", SUCCEEDED_AT);
         assertEquals(ALLOCATION_ID, service.accept(success));
 
@@ -258,6 +261,84 @@ class RefundBusinessServiceTest {
         verify(fees).applyRefundBasis(any(), any(), eq(3L), eq(7000L), eq("evidence"), eq(CheckoutFixtures.NOW));
         verify(events).restoreLimit(any());
         verify(notifications, times(2)).refund(any(), any());
+    }
+
+    @Test
+    void repeatedUnknownPreservesOtherAllocationsAndTheirTotals() {
+        var request = new RefundRequestSnapshotDTO(
+                REQUEST_ID,
+                "order",
+                "merchant",
+                "refund-no",
+                10000,
+                "CNY",
+                "PROCESSING",
+                2000,
+                1000,
+                2,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                5);
+        givenCurrent(allocation(RefundState.UNKNOWN, 1, 2, EXECUTION_ID, null, null), request);
+
+        service.accept(execution(RefundState.UNKNOWN, 3, null, null));
+
+        var next = ArgumentCaptor.forClass(RefundRequestSnapshotDTO.class);
+        verify(refunds).apply(any(), any(), next.capture());
+        assertEquals(2, next.getValue().unknownCount());
+        assertEquals(2000L, next.getValue().succeededMinor());
+        assertEquals(1000L, next.getValue().failedMinor());
+        assertEquals("PROCESSING", next.getValue().state());
+        assertEquals(6L, next.getValue().sourceVersion());
+        verify(refunds, never()).capacities(any());
+        verifyNoInteractions(fees, notifications);
+    }
+
+    @Test
+    void unknownCannotBeReleasedFromAnInconsistentRequest() {
+        givenCurrent(allocation(RefundState.UNKNOWN, 1, 2, EXECUTION_ID, null, null), requestSnapshot());
+        var failed = execution(RefundState.FAILED, 3, "failed", null);
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(failed))
+                        .getResultCode());
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void refusesToApplyMoreThanTheOutstandingRequestAmount() {
+        var request = new RefundRequestSnapshotDTO(
+                REQUEST_ID,
+                "order",
+                "merchant",
+                "refund-no",
+                10000,
+                "CNY",
+                "PROCESSING",
+                6000,
+                1001,
+                0,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                2);
+        givenCurrent(allocation(RefundState.INIT, 0, -1, null, null, null), request);
+        var success = execution(RefundState.SUCCEEDED, 3, "success", SUCCEEDED_AT);
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(success))
+                        .getResultCode());
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void successWithoutTheUpdatedBalanceCannotPublishOrRestoreLimit() {
+        givenCurrent(allocation(RefundState.INIT, 0, -1, null, null, null), requestSnapshot());
+        var success = execution(RefundState.SUCCEEDED, 3, "success", SUCCEEDED_AT);
+        when(refunds.apply(any(), any(), any())).thenReturn(Optional.empty());
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(success))
+                        .getResultCode());
+        verify(refunds, never()).capacities(any());
+        verifyNoInteractions(events, fees, notifications);
     }
 
     @Test
@@ -320,7 +401,6 @@ class RefundBusinessServiceTest {
 
     private void givenCurrent(Allocation allocation, RefundRequestSnapshotDTO snapshot) {
         when(refunds.allocation(ALLOCATION_ID)).thenReturn(allocation);
-        when(refunds.allocations(REQUEST_ID)).thenReturn(List.of(allocation));
         when(refunds.request(REQUEST_ID)).thenReturn(new Request(snapshot, "RETURN", "applicant", "digest"));
     }
 

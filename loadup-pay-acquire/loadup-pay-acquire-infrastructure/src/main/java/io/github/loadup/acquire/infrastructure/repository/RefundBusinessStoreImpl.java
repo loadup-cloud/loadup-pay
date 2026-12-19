@@ -109,24 +109,20 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     @Override
-    public List<Allocation> allocations(String requestId) {
+    public List<Capacity> capacities(String orderId) {
         return jdbc.query("""
-                SELECT * FROM acquire_refund_allocation_plan WHERE refund_request_id = :id ORDER BY sequence_no
-                """, Map.of("id", requestId), this::allocationRow);
+                SELECT payment_evidence, refunded_minor, reserved_minor, row_version
+                FROM acquire_payment_refund_capacity
+                WHERE order_id = :order ORDER BY paid_at, payment_id FOR UPDATE
+                """, Map.of("order", orderId), this::capacityRow);
     }
 
-    @Override
-    public List<Capacity> capacities(String orderId) {
-        return jdbc.query(
-                """
-                SELECT * FROM acquire_payment_refund_capacity WHERE order_id = :order ORDER BY paid_at, payment_id FOR UPDATE
-                """,
-                Map.of("order", orderId),
-                (row, n) -> new Capacity(
-                        JsonUtil.fromJson(row.getString("payment_evidence"), PaymentFinancialEvidence.class),
-                        row.getLong("refunded_minor"),
-                        row.getLong("reserved_minor"),
-                        row.getLong("row_version")));
+    private Capacity capacityRow(ResultSet row, int index) throws SQLException {
+        return new Capacity(
+                JsonUtil.fromJson(row.getString("payment_evidence"), PaymentFinancialEvidence.class),
+                row.getLong("refunded_minor"),
+                row.getLong("reserved_minor"),
+                row.getLong("row_version"));
     }
 
     @Override
@@ -213,7 +209,8 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     @Override
-    public void apply(Allocation before, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next) {
+    public Optional<Capacity> apply(
+            Allocation before, ChannelRefundExecutionDTO result, RefundRequestSnapshotDTO next) {
         var now = LocalDateTime.now(clock);
         var args = new MapSqlParameterSource()
                 .addValue("updated", now)
@@ -234,14 +231,25 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                     evidence_id = :evidence, succeeded_at = :succeededAt, updated_at = :updated
                 WHERE id = :id AND refund_request_id = :request AND payment_id = :payment AND row_version = :expected
                 """, args));
+        Optional<Capacity> balance = Optional.empty();
         if (result.state() == RefundState.SUCCEEDED || result.state() == RefundState.FAILED) {
             long success = result.state() == RefundState.SUCCEEDED ? before.amountMinor() : 0;
             args.addValue("release", before.amountMinor()).addValue("success", success);
-            requireOne(jdbc.update("""
+            String update = """
                     UPDATE acquire_payment_refund_capacity SET reserved_minor = reserved_minor - :release,
                         refunded_minor = refunded_minor + :success, row_version = row_version + 1, updated_at = :updated
                     WHERE payment_id = :payment AND order_id = :order AND reserved_minor >= :release
-                    """, args));
+                    """;
+            if (result.state() == RefundState.SUCCEEDED) {
+                var rows = jdbc.query(
+                        update + " RETURNING payment_evidence, refunded_minor, reserved_minor, row_version",
+                        args,
+                        this::capacityRow);
+                requireOne(rows.size());
+                balance = Optional.of(rows.getFirst());
+            } else {
+                requireOne(jdbc.update(update, args));
+            }
             moveSummary(next.orderId(), -before.amountMinor(), success, now);
         }
         args.addValue("requestState", next.state())
@@ -255,6 +263,7 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                     failed_minor = :failed, unknown_count = :unknown, row_version = :requestVersion, updated_at = :updated
                 WHERE id = :request AND order_id = :order AND row_version = :expectedRequestVersion
                 """, args));
+        return balance;
     }
 
     private void moveSummary(String orderId, long reservedDelta, long refundedDelta, LocalDateTime now) {

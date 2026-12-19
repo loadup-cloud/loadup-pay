@@ -26,6 +26,7 @@ import io.github.loadup.acquire.app.converter.AcquireOrderConverter;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.app.port.RefundBusinessStore.Allocation;
+import io.github.loadup.acquire.app.port.RefundBusinessStore.Capacity;
 import io.github.loadup.acquire.app.port.RefundBusinessStore.Request;
 import io.github.loadup.acquire.app.security.AcquireServiceActorProvider;
 import io.github.loadup.acquire.app.security.MerchantNotificationActorProvider;
@@ -231,14 +232,17 @@ public class RefundBusinessService {
                 return true;
             }
             var updated = advanced.get();
-            var next = summarize(request, refunds.allocations(request.refundRequestId()), updated);
-            refunds.apply(allocation, result, next);
+            var next = summarize(request, allocation, updated);
+            var balance = refunds.apply(allocation, result, next);
+            var evidence = updated.state() == RefundState.SUCCEEDED
+                    ? financialEvidence(next, updated, balance.orElseThrow(() -> new CommonException(SNAPSHOT_INVALID)))
+                    : null;
             OrderRefundSummaryEventDTO summary = updated.terminal() ? refunds.summary(next) : null;
             events.publish(next, List.of(updated), summary);
             if (updated.terminal()) {
                 var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
                 notifyTerminal(next, updated, now);
-                if (updated.state() == RefundState.SUCCEEDED) {
+                if (evidence != null) {
                     var policy = codec.decodeAdmission(order.admissionPayload(), order.payloadHash())
                             .terms()
                             .fee();
@@ -249,25 +253,33 @@ public class RefundBusinessService {
                             summary.refundedMinor(),
                             result.evidenceId(),
                             now);
-                    var balance = refunds.capacities(next.orderId()).stream()
-                            .filter(value -> value.payment().paymentId().equals(updated.paymentId()))
-                            .findFirst()
-                            .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                    events.restoreLimit(new RefundFinancialEvidence(
-                            1,
-                            updated.id(),
-                            next.refundRequestId(),
-                            updated.version(),
-                            updated.evidenceId(),
-                            updated.amountMinor(),
-                            balance.refundedMinor(),
-                            balance.version(),
-                            updated.succeededAt(),
-                            balance.payment()));
+                    events.restoreLimit(evidence);
                 }
             }
             return true;
         });
+    }
+
+    private static RefundFinancialEvidence financialEvidence(
+            RefundRequestSnapshotDTO request, Allocation allocation, Capacity balance) {
+        var payment = balance.payment();
+        if (!allocation.paymentId().equals(payment.paymentId())
+                || !request.orderId().equals(payment.orderId())
+                || !request.payeeMerchantId().equals(payment.payeeMerchantId())
+                || !request.currency().equals(payment.currency())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return new RefundFinancialEvidence(
+                1,
+                allocation.id(),
+                request.refundRequestId(),
+                allocation.version(),
+                allocation.evidenceId(),
+                allocation.amountMinor(),
+                balance.refundedMinor(),
+                balance.version(),
+                allocation.succeededAt(),
+                payment);
     }
 
     private void notifyTerminal(RefundRequestSnapshotDTO request, Allocation allocation, LocalDateTime now) {
@@ -316,30 +328,35 @@ public class RefundBusinessService {
     }
 
     private RefundRequestSnapshotDTO summarize(
-            RefundRequestSnapshotDTO request, List<Allocation> allocations, Allocation updated) {
-        long succeeded = 0;
-        long failed = 0;
-        int unknown = 0;
-        boolean started = false;
-        for (var previous : allocations) {
-            var allocation = previous.id().equals(updated.id()) ? updated : previous;
-            started |= allocation.state() != RefundState.INIT;
-            switch (allocation.state()) {
-                case SUCCEEDED -> succeeded += allocation.amountMinor();
-                case FAILED -> failed += allocation.amountMinor();
-                case UNKNOWN -> unknown++;
-                default -> {}
-            }
+            RefundRequestSnapshotDTO request, Allocation before, Allocation updated) {
+        // advance() already rejected replays, stale versions and changes to terminal allocations.
+        long succeeded = request.succeededMinor();
+        long failed = request.failedMinor();
+        long outstanding = request.amountMinor() - succeeded - failed;
+        int unknown = request.unknownCount();
+        if (before.state() == RefundState.UNKNOWN) {
+            unknown--;
         }
-        String state = "INIT";
+        // Every other unknown allocation must account for at least one minor unit.
+        if (before.amountMinor() > outstanding
+                || unknown < 0
+                || unknown > outstanding - before.amountMinor()
+                || !("INIT".equals(request.state()) || "PROCESSING".equals(request.state()))) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        switch (updated.state()) {
+            case SUCCEEDED -> succeeded += updated.amountMinor();
+            case FAILED -> failed += updated.amountMinor();
+            case UNKNOWN -> unknown = Math.incrementExact(unknown);
+            default -> {}
+        }
+        String state = updated.state() == RefundState.INIT ? request.state() : "PROCESSING";
         if (succeeded == request.amountMinor()) {
             state = "SUCCEEDED";
         } else if (failed == request.amountMinor()) {
             state = "FAILED";
         } else if (succeeded + failed == request.amountMinor()) {
             state = "PARTIAL_SUCCEEDED";
-        } else if (started) {
-            state = "PROCESSING";
         }
         return new RefundRequestSnapshotDTO(
                 request.refundRequestId(),
@@ -353,6 +370,6 @@ public class RefundBusinessService {
                 failed,
                 unknown,
                 request.refundCreatedAt(),
-                request.sourceVersion() + 1);
+                Math.incrementExact(request.sourceVersion()));
     }
 }
