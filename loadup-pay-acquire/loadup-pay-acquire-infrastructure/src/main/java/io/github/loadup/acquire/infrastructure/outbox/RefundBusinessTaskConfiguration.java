@@ -28,7 +28,10 @@ import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
+import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
+import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
+import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.payment.client.command.RefundExecutionCommand;
@@ -43,6 +46,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.core.type.TypeReference;
 
 @Configuration(proxyBeanMethods = false)
 class RefundBusinessTaskConfiguration {
@@ -65,23 +69,41 @@ class RefundBusinessTaskConfiguration {
     }
 
     @Bean
-    TaskHandler projectRefundBusiness(RealtimeHttpService realtime, HttpTemplate http, Clock clock) {
-        return new Handler(RefundBusinessEvents.PROJECTION_TASK, http, clock, task -> {
-            var projection = JsonUtil.fromJson(task.payload(), RefundBusinessEvents.Projection.class);
-            var request = projection.request();
-            if (!task.bizId().equals(request.deliveryId())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            requireAck(request, HttpServiceResponses.requiredData(realtime.refundRequest(request)));
-            for (var allocation : projection.allocations()) {
-                requireAck(allocation, HttpServiceResponses.requiredData(realtime.refund(allocation)));
-            }
-            if (projection.summary() != null) {
-                requireAck(
-                        projection.summary(),
-                        HttpServiceResponses.requiredData(realtime.refundSummary(projection.summary())));
-            }
+    TaskHandler projectRefundRequest(RealtimeHttpService realtime, HttpTemplate http, Clock clock) {
+        var type = new TypeReference<EventEnvelope<RefundRequestSnapshotDTO>>() {};
+        return new Handler(RefundBusinessEvents.REQUEST_TASK, http, clock, task -> {
+            var event = projection(task, type);
+            event.data().requireEnvelope(event);
+            requireAck(event, HttpServiceResponses.requiredData(realtime.refundRequest(event)));
         });
+    }
+
+    @Bean
+    TaskHandler projectRefundAllocation(RealtimeHttpService realtime, HttpTemplate http, Clock clock) {
+        var type = new TypeReference<EventEnvelope<RefundSnapshotEventDTO>>() {};
+        return new Handler(RefundBusinessEvents.ALLOCATION_TASK, http, clock, task -> {
+            var event = projection(task, type);
+            event.data().requireEnvelope(event);
+            requireAck(event, HttpServiceResponses.requiredData(realtime.refund(event)));
+        });
+    }
+
+    @Bean
+    TaskHandler projectRefundSummary(RealtimeHttpService realtime, HttpTemplate http, Clock clock) {
+        var type = new TypeReference<EventEnvelope<OrderRefundSummaryEventDTO>>() {};
+        return new Handler(RefundBusinessEvents.SUMMARY_TASK, http, clock, task -> {
+            var event = projection(task, type);
+            event.data().requireEnvelope(event);
+            requireAck(event, HttpServiceResponses.requiredData(realtime.refundSummary(event)));
+        });
+    }
+
+    private static <T> EventEnvelope<T> projection(TaskExecution task, TypeReference<EventEnvelope<T>> type) {
+        var event = JsonUtil.fromJson(task.payload(), type);
+        if (event == null || !event.deliveryId().equals(task.bizId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return event;
     }
 
     @Bean
@@ -126,6 +148,7 @@ class RefundBusinessTaskConfiguration {
                 || !event.aggregateId().equals(ack.aggregateId())
                 || event.aggregateVersion() != ack.sourceVersion()
                 || ack.sourceVersion() > ack.projectedVersion()
+                || ack.disposition() == null
                 || !Set.of("APPLIED", "DUPLICATE", "STALE").contains(ack.disposition())) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
@@ -137,6 +160,9 @@ class RefundBusinessTaskConfiguration {
         public void handle(TaskExecution event) {
             if (event == null || event.leaseUntil() == null) {
                 throw new CommonException(INVALID_STATE);
+            }
+            if (!taskType.equals(event.taskType())) {
+                throw new CommonException(SNAPSHOT_INVALID);
             }
             var now = LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
             var remainingLease = Duration.between(now, event.leaseUntil());

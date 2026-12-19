@@ -111,7 +111,11 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 3. 任务将固定分配交给 Payment。Acquire 收到执行结果后在原订单锁内复核归属、金额、币种、执行 ID 和版本。成功结转预占为已退，明确失败释放预占，未知结果继续占用。原订单的 `PAID` 和原始已付金额保留。
 4. Acquire 在订单锁内按本次分配的前后状态增量更新申请的成功额、失败额和未知笔数。重复或旧版本结果不推进主单。成功结转时通过 PostgreSQL `UPDATE … RETURNING` 取回当前付款的余额、版本和原始证据，复核归属后发布退款主单、分配与汇总快照。成功退款按原条款计算费用基数并登记额度恢复任务，终态产生对应的商户通知。
 
-持久任务分别使用 `pay.acquire.refund.dispatch.v1`、`pay.acquire.refund.project.v1` 和 `pay.acquire.refund.limit.v1`。三类退款任务的同步下游调用使用当前任务剩余租约扣除 250ms 本地提交预留作为总截止时间；投影任务的退款主单、分配与汇总调用共享同一预算作用域，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投。额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)。2026-12-15 本地 OrbStack 双 Pod 演练以 `ACQUIRE_TASK_LEASE=PT3S` 和 Payment 表锁阻塞验证 `dispatch` 租约到期接管：旧领取完成被拒（旧 Pod `lease_lost=1`），新领取完成并删除任务，Payment 退款执行单与模拟器提交各一次；演练后恢复单副本与默认配置。未覆盖多节点、真实进程冻结、其余任务类型及额度实际归还。
+退款执行使用 `pay.acquire.refund.dispatch.v1`，额度恢复使用 `pay.acquire.refund.limit.v1`。主单、每笔分配和订单退款汇总各自登记一条 Task，类型依次为 `pay.acquire.refund.project.request.v1`、`pay.acquire.refund.project.allocation.v1` 和 `pay.acquire.refund.project.summary.v1`。创建时有 N 笔分配就登记 N + 2 条投影任务，进度更新只登记主单和当前分配，终态额外登记汇总。任一登记失败会回滚本次业务写入。
+
+每条投影任务只携带一个完整事件，以 `deliveryId` 为业务键，复用原事件、目标回执和版本。Realtime 允许不同聚合乱序到达，按各自的来源版本推进，跨投影查询可能短暂不一致。每次领取只执行一次 HTTP 调用，总预算为剩余租约减 250ms 本地提交预留。预算不足时不发请求。超时、回执缺失或身份不符仅重试当前任务，已确认任务不随其他任务重发。超过尝试上限后按原任务核查和重试。
+
+额度恢复命令携带已提交的累计退款证据。 [LimitCenter 恢复规则](../loadup-pay-limitcenter/ARCHITECTURE.md#成功退款恢复与权威事实)。2026-12-15 本地 OrbStack 双 Pod 演练以 `ACQUIRE_TASK_LEASE=PT3S` 和 Payment 表锁阻塞验证 `dispatch` 租约到期接管：旧领取完成被拒（旧 Pod `lease_lost=1`），新领取完成并删除任务，Payment 退款执行单与模拟器提交各一次；演练后恢复单副本与默认配置。未覆盖多节点、真实进程冻结、其余任务类型及额度实际归还。
 
 ## 事件边界
 

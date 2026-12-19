@@ -105,6 +105,14 @@ loadup:
             path: /api/internal/v1/payment/channel-callbacks/{endpointRef}/refund
   task:
     enabled: true
+    worker-threads: ${ACQUIRE_TASK_WORKER_THREADS:4}
+    types:
+      "[pay.acquire.order.deadline]":
+        dedicated-threads: 1
+      "[pay.acquire.order.close.progress]":
+        dedicated-threads: 1
+      "[pay.acquire.payment.intent.progress]":
+        dedicated-threads: 1
     batch-size: ${ACQUIRE_TASK_BATCH_SIZE:100}
     max-attempts: ${ACQUIRE_TASK_MAX_ATTEMPTS:5}
     lease: ${ACQUIRE_TASK_LEASE:PT5M}

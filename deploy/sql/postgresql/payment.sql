@@ -3,7 +3,7 @@
 -- Select a fresh empty schema before importing. This script does not register Flyway history.
 
 -- BEGIN loadup-framework/loadup-components/reliability/loadup-components-task/src/main/resources/db/migration/framework/postgresql/task/V20260101000001__create_task.sql
--- SHA-256: 787fd8ca136916d93aaf3e836dd450453a8f96d5e133b73b9444509801d13456
+-- SHA-256: 1129b58a22375f1a5ccd366cf21d7b31127cd5ad2265be11c9347f6d0f8a8d45
 -- PostgreSQL task schema; table names follow loadup_.
 CREATE TABLE loadup_task (
     id VARCHAR(64) COLLATE "C" PRIMARY KEY,
@@ -21,7 +21,8 @@ CREATE TABLE loadup_task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 );
-CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_ready ON loadup_task(task_type,next_execute_at,id) WHERE status = 'PENDING';
+CREATE INDEX loadup_task_reclaim ON loadup_task(task_type,lease_until,id) WHERE status = 'RUNNING';
 CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
 CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
 CREATE TABLE loadup_task_operation (

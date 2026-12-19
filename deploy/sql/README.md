@@ -4,6 +4,8 @@
 
 开发和测试环境由 Flyway 根据应用的 `spring.flyway.locations` 初始化 schema。需要离线验证或手动建表时，可对单独的空 schema 执行对应脚本。脚本按 Flyway 版本顺序包含应用及其 Framework、Modules 依赖的迁移，执行时不写入 Flyway 历史。生成器只导出 PostgreSQL，并把组件迁移中的 `${taskTablePrefix}`、`${sequenceTablePrefix}` 按 `spring.flyway.placeholders` 的默认值 `loadup_` 展开。
 
+含 Task 的应用使用按任务类型设计的 task_ready 和 task_reclaim 索引，保留跨类型扫描用的 task_lease。已有库需单独评审索引变更和 Flyway 校验和处理，不能直接重跑空库脚本。
+
 修改初始迁移后，从 Pay 仓库根目录重新生成和校验。生成器默认读取同级 Framework 和 Modules checkout，也可以用 `--framework`、`--modules` 指定对应路径。每个迁移段附有源路径和 SHA-256。
 
 ```bash

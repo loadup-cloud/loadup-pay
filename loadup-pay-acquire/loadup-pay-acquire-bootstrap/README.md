@@ -12,4 +12,8 @@
 
 打包或部署时按 [服务接入说明](../README.md) 选择依赖和 profile，环境发布流程见 [配置与发布](../../deploy/README.md)。
 
+## Task 调度容量
+
+`ACQUIRE_TASK_WORKER_THREADS` 控制共享池大小，默认 4。`pay.acquire.order.deadline`、`pay.acquire.order.close.progress`、`pay.acquire.payment.intent.progress` 各使用 1 个专用线程。默认配置下每实例最多使用 7 个投递线程。按副本数评估数据库连接和下游并发预算，各池仍共享这些资源。
+
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)

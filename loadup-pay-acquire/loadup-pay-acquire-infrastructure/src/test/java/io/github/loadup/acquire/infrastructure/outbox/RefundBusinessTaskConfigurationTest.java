@@ -17,6 +17,7 @@ package io.github.loadup.acquire.infrastructure.outbox;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.acquire.app.port.RefundBusinessStore.Allocation;
 import io.github.loadup.acquire.app.service.RefundBusinessEvents;
 import io.github.loadup.acquire.app.service.RefundBusinessService;
 import io.github.loadup.commons.error.CommonException;
@@ -40,8 +42,10 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskStatus;
-import io.github.loadup.contracts.event.BusinessEventTypes;
+import io.github.loadup.components.task.TaskSubmission;
+import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
+import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
@@ -56,14 +60,18 @@ import io.github.loadup.payment.client.command.RefundExecutionCommand;
 import io.github.loadup.payment.client.http.RefundExecutionHttpService;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -148,44 +156,126 @@ class RefundBusinessTaskConfigurationTest {
         verify(refunds).converge(response);
     }
 
+    private List<TaskSubmission> publish(int count, boolean includeSummary) {
+        var submitted = new ArrayList<TaskSubmission>();
+        var queue = mock(TaskTemplate.class);
+        when(queue.submit(any())).thenAnswer(call -> {
+            TaskSubmission submission = call.getArgument(0);
+            submitted.add(submission);
+            return submission.bizId();
+        });
+        var sequence = new AtomicInteger();
+        var events = new RefundBusinessEvents(queue, () -> "id-" + sequence.incrementAndGet(), CLOCK);
+        var request = new RefundRequestSnapshotDTO(
+                "request", "order", "merchant", "merchant-refund", count, "CNY", "INIT", 0, 0, 0, OCCURRED_AT, 0);
+        var allocations = IntStream.range(0, count)
+                .mapToObj(i -> new Allocation(
+                        "refund-" + i,
+                        "request",
+                        "payment-" + i,
+                        1,
+                        RefundState.INIT,
+                        0,
+                        null,
+                        -1,
+                        null,
+                        OCCURRED_AT,
+                        null))
+                .toList();
+        events.publish(
+                request,
+                allocations,
+                includeSummary ? new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 0, count, 1) : null);
+        return submitted;
+    }
+
+    private TaskExecution claim(TaskSubmission submission) {
+        return task(submission.taskType(), submission.bizId(), submission.payload(), NOW.plusSeconds(30));
+    }
+
     @Test
-    void projectionUsesOneLeaseDeadlineForEveryRealtimeCall() throws Exception {
-        var requestData = new RefundRequestSnapshotDTO(
-                "request", "order", "merchant", "merchant-refund", 100, "CNY", "PROCESSING", 0, 0, 0, OCCURRED_AT, 1);
-        var request = envelope(RefundRequestSnapshotDTO.TYPE, "request", requestData);
-        var allocationData = new RefundSnapshotEventDTO(
-                "refund",
-                "request",
-                "payment",
-                "order",
-                "merchant",
-                100,
-                "CNY",
-                RefundState.PROCESSING,
-                OCCURRED_AT,
-                null,
-                1);
-        var allocation = envelope(BusinessEventTypes.REFUND_SNAPSHOT, "refund", allocationData);
-        var projection = new RefundBusinessEvents.Projection(request, List.of(allocation), null);
-        when(realtime.refundRequest(any())).thenAnswer(invocation -> {
-            assertTrue(inDeadline.get());
-            return ack(invocation.getArgument(0));
-        });
-        when(realtime.refund(any())).thenAnswer(invocation -> {
-            assertTrue(inDeadline.get());
-            return ack(invocation.getArgument(0));
-        });
-        var handler = configuration.projectRefundBusiness(realtime, http, CLOCK);
+    void largeRefundHasOneBoundedDeliveryPerSnapshot() {
+        var tasks = publish(3000, true);
+        assertEquals(3002, tasks.size());
+        assertEquals(3002L, tasks.stream().map(TaskSubmission::bizId).distinct().count());
+        assertEquals(RefundBusinessEvents.REQUEST_TASK, tasks.getFirst().taskType());
+        assertEquals(RefundBusinessEvents.SUMMARY_TASK, tasks.getLast().taskType());
+        long bytes = 0;
+        for (int i = 0; i < 3000; i++) {
+            var allocation = tasks.get(i + 1);
+            assertEquals(RefundBusinessEvents.ALLOCATION_TASK, allocation.taskType());
+            int size = allocation.payload().getBytes(StandardCharsets.UTF_8).length;
+            assertTrue(size < 4096);
+            bytes += size;
+        }
+        assertTrue(bytes > 1_048_576);
+    }
 
-        handler.handle(task(
-                RefundBusinessEvents.PROJECTION_TASK,
-                request.deliveryId(),
-                JsonUtil.toJson(projection),
-                NOW.plusSeconds(30)));
+    @Test
+    void lostAllocationAckRetriesOnlyThatSnapshotWithItsOriginalIdentity() throws Exception {
+        var tasks = publish(2, true);
+        var request = configuration.projectRefundRequest(realtime, http, CLOCK);
+        var allocation = configuration.projectRefundAllocation(realtime, http, CLOCK);
+        var summary = configuration.projectRefundSummary(realtime, http, CLOCK);
+        when(realtime.refundRequest(any())).thenAnswer(call -> {
+            assertTrue(inDeadline.get());
+            return ack(call.getArgument(0));
+        });
+        when(realtime.refundSummary(any())).thenAnswer(call -> {
+            assertTrue(inDeadline.get());
+            return ack(call.getArgument(0));
+        });
+        var delivered = new ArrayList<EventEnvelope<RefundSnapshotEventDTO>>();
+        when(realtime.refund(any())).thenAnswer(call -> {
+            assertTrue(inDeadline.get());
+            EventEnvelope<RefundSnapshotEventDTO> event = call.getArgument(0);
+            delivered.add(event);
+            if (delivered.size() == 1) {
+                throw new IllegalStateException("ACK lost");
+            }
+            return delivered.size() == 2
+                    ? ack(event, "STALE", event.aggregateVersion() + 1)
+                    : ack(event, "DUPLICATE", event.aggregateVersion());
+        });
 
-        verify(http, times(1)).withDeadline(eq(BUDGET), any());
+        summary.handle(claim(tasks.getLast()));
+        assertThrows(IllegalStateException.class, () -> allocation.handle(claim(tasks.get(1))));
+        allocation.handle(claim(tasks.get(2)));
+        request.handle(claim(tasks.getFirst()));
+        allocation.handle(claim(tasks.get(1)));
+
+        assertEquals(tasks.get(1).bizId(), delivered.getFirst().deliveryId());
+        assertEquals(delivered.getFirst(), delivered.getLast());
+        assertEquals("refund-1", delivered.get(1).data().refundId());
+        verify(http, times(5)).withDeadline(eq(BUDGET), any());
         verify(realtime).refundRequest(any());
-        verify(realtime).refund(any());
+        verify(realtime).refundSummary(any());
+        verify(realtime, times(3)).refund(any());
+    }
+
+    @Test
+    void nonterminalProjectionRejectsWrongTaskIdentityAndUnrelatedAck() {
+        var tasks = publish(1, false);
+        assertEquals(2, tasks.size());
+        var request = tasks.getFirst();
+        var handler = configuration.projectRefundRequest(realtime, http, CLOCK);
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(
+                                CommonException.class,
+                                () -> handler.handle(
+                                        task(request.taskType(), "wrong", request.payload(), NOW.plusSeconds(30))))
+                        .getResultCode());
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> handler.handle(claim(tasks.getLast())))
+                        .getResultCode());
+        verifyNoInteractions(realtime);
+        when(realtime.refundRequest(any())).thenReturn(ack(envelope(RefundRequestSnapshotDTO.TYPE, "wrong", "other")));
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> handler.handle(claim(request)))
+                        .getResultCode());
     }
 
     @Test
@@ -250,7 +340,9 @@ class RefundBusinessTaskConfigurationTest {
     void everyRefundHandlerRequiresLiveLeaseBeforeTouchingHttp() throws Exception {
         var handlers = List.<TaskHandler>of(
                 configuration.dispatchRefundAllocation(payment, refunds, http, CLOCK),
-                configuration.projectRefundBusiness(realtime, http, CLOCK),
+                configuration.projectRefundRequest(realtime, http, CLOCK),
+                configuration.projectRefundAllocation(realtime, http, CLOCK),
+                configuration.projectRefundSummary(realtime, http, CLOCK),
                 configuration.restoreRefundLimit(limitcenter, http, CLOCK));
         for (var handler : handlers) {
             var missingLease = assertThrows(
@@ -288,14 +380,18 @@ class RefundBusinessTaskConfigurationTest {
     }
 
     static SuccessResponse<ProjectionAckDTO> ack(EventEnvelope<?> event) {
+        return ack(event, "APPLIED", event.aggregateVersion());
+    }
+
+    static SuccessResponse<ProjectionAckDTO> ack(EventEnvelope<?> event, String disposition, long projectedVersion) {
         return SuccessResponse.of(new ProjectionAckDTO(
                 event.deliveryId(),
                 event.businessEventId(),
                 event.producer(),
                 event.aggregateId(),
                 event.aggregateVersion(),
-                event.aggregateVersion(),
-                "APPLIED",
+                projectedVersion,
+                disposition,
                 true));
     }
 }

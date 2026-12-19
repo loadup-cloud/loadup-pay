@@ -136,7 +136,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 | acquire → payment（同步受理/查询/关闭） | Acquire / Payment | 8s；后台恢复任务内同时受剩余租约总预算约束 | 250ms / 750ms / 8s | Payment 幂等处理位于总预算内；Acquire 调用后本地落库不在该预算内；超时保留占用 | 20 / 20 | Acquire 付款与关单恢复按原 paymentId 和退款任务查证，耗尽后 ops 重投 |
 | payment → limitcenter（许可/确认/释放） | Payment / LimitCenter | 剩余任务租约 - 250ms；读取超时 4s 为传输上限 | 250ms / 750ms / 4s | 无许可不得首次提交；事务外调用；本地提交预留 250ms | 20 / 20 | Payment 恢复与结算任务按原任务恢复，确认/释放 outbox 重试，耗尽后 pay-ops 重投 |
 | payment → channel（首提/恢复/退款/对账） | Payment / 渠道适配器 | 恢复任务剩余租约 - 250ms；首提位于 Y2 唯一提交权内；对账读取再取政策超时上限 | alipay/wechat/wechat-v2：3s / 3s / 20s；账单下载：3s / 3s / 30s | 渠道超时结果未知，不构成未收款证明；查询与关闭沿原请求 | 渠道客户端 50 / 20（账单 8 / 4）；恢复每渠道 Bulkhead 16、等待 0ms；首提不占恢复名额 | Payment 原恢复任务按原请求查询/关闭；渠道退款按原退款号查证；运营重试原任务 |
-| acquire → realtime（订单快照投递） | Acquire / Realtime | 剩余任务租约 - 250ms；任务内多次投影调用共享一个预算作用域 | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响查询投影 | 20 / 20 | Acquire 订单快照 outbox 任务重试；FAILED 后人工排查，无公开重投接口 |
+| acquire → realtime（订单和退款快照投递） | Acquire / Realtime | 每个快照独享剩余任务租约减 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响查询投影 | 20 / 20 | 按单个快照任务重试，FAILED 后人工排查，无公开重投接口 |
 | acquire → limitcenter（退款额度恢复） | Acquire / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms；携带已提交累计退款证据 | 20 / 20 | Acquire 退款额度恢复任务重试；FAILED 后人工排查 |
 | productcenter → limitcenter（策略激活） | ProductCenter / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms | 20 / 20 | ProductCenter 策略激活 outbox 任务重试；FAILED 后操作员 replay |
 | payment → acquire（结果投递） | Payment / Acquire | 剩余任务租约 - 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅交付既有资金结果 | 20 / 20 | Payment 结果投递 outbox 任务重试，耗尽后 pay-ops 重投；Acquire 付款恢复按原 paymentId 查证 |
@@ -156,7 +156,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 `AllocationRecoveryServiceTest` 与 `OrderClosureRecoveryServiceTest` 使用固定时钟和 mock 调用截止作用域验证付款恢复与关单恢复共享同一剩余租约预算：多次恢复/刷新/关闭调用位于同一次预算作用域内，剩余租约不超过 250ms 预留时不发起下游调用并保留可重试游标，缺失或过期权威租约在业务锁前拒绝；`HttpOutboundCallDeadlineTest` 验证应用端口将预算转发至 `HttpTemplate.withDeadline` 并保留其预算校验。该验证不代表真实租约过期、多 Pod 接管、网络抖动或端到端 P99 deadline 已验证。
 
-`RefundBusinessTaskConfigurationTest` 使用固定时钟和 mock `HttpTemplate` 验证退款分配派发、Realtime 退款投影与额度恢复任务以剩余租约扣除 250ms 本地提交预留作为总预算：投影任务的退款主单与分配调用共享一个预算作用域，剩余租约不足或缺失时不发起下游调用，下游异常不被包装改写。该验证不代表真实租约过期、多 Pod 接管、网络抖动或端到端 P99 deadline 已验证。
+`RefundBusinessTaskConfigurationTest` 用固定时钟和模拟 HTTP 客户端覆盖退款分配派发、Realtime 退款投影和额度恢复的租约预算。每个投影快照独享一次调用预算，缺少租约或剩余时间不足时不请求下游。用例覆盖 3,000 笔分配的载荷拆分、乱序、回执丢失后的独立重试及错误回执。真实多 Pod 接管、网络抖动和端到端 P99 仍需单独验证。
 
 `RefundExecutionOutcomeTaskHandlerTest` 使用固定时钟和 mock `HttpTemplate` 验证 Payment 渠道退款结果投递任务以剩余租约扣除 250ms 本地提交预留作为总预算：剩余租约不足或缺失时不发起下游调用，回执不匹配仍以依赖不可用失败，下游异常不被包装改写。该验证不代表真实租约过期、多 Pod 接管、网络抖动或端到端 P99 deadline 已验证。
 

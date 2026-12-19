@@ -15,7 +15,10 @@
  */
 package io.github.loadup.acquire.app.service;
 
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
+
 import io.github.loadup.acquire.app.port.RefundBusinessStore.Allocation;
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
@@ -26,7 +29,6 @@ import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
-import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -35,7 +37,9 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class RefundBusinessEvents {
-    public static final String PROJECTION_TASK = "pay.acquire.refund.project.v1";
+    public static final String REQUEST_TASK = "pay.acquire.refund.project.request.v1";
+    public static final String ALLOCATION_TASK = "pay.acquire.refund.project.allocation.v1";
+    public static final String SUMMARY_TASK = "pay.acquire.refund.project.summary.v1";
     public static final String LIMIT_TASK = "pay.acquire.refund.limit.v1";
     private final TaskTemplate tasks;
     private final IdGenerator ids;
@@ -49,24 +53,36 @@ public class RefundBusinessEvents {
 
     public void publish(
             RefundRequestSnapshotDTO request, List<Allocation> allocations, OrderRefundSummaryEventDTO summary) {
-        var requestEvent =
-                envelope(RefundRequestSnapshotDTO.TYPE, request.refundRequestId(), request.sourceVersion(), request);
-        var allocationEvents = allocations.stream()
-                .map(allocation -> envelope(
-                        BusinessEventTypes.REFUND_SNAPSHOT,
-                        allocation.id(),
-                        allocation.version(),
-                        allocation.snapshot(request)))
-                .toList();
-        var summaryEvent = summary == null
-                ? null
-                : envelope(
-                        BusinessEventTypes.ORDER_REFUND_SUMMARY,
-                        summary.orderId(),
-                        summary.refundSummaryVersion(),
-                        summary);
-        var delivery = new Projection(requestEvent, allocationEvents, summaryEvent);
-        tasks.submit(TaskSubmission.immediate(PROJECTION_TASK, requestEvent.deliveryId(), JsonUtil.toJson(delivery)));
+        // Each snapshot owns its delivery ID, lease and retry history in the caller's transaction.
+        project(
+                REQUEST_TASK,
+                envelope(RefundRequestSnapshotDTO.TYPE, request.refundRequestId(), request.sourceVersion(), request));
+        for (var allocation : allocations) {
+            project(
+                    ALLOCATION_TASK,
+                    envelope(
+                            BusinessEventTypes.REFUND_SNAPSHOT,
+                            allocation.id(),
+                            allocation.version(),
+                            allocation.snapshot(request)));
+        }
+        if (summary != null) {
+            project(
+                    SUMMARY_TASK,
+                    envelope(
+                            BusinessEventTypes.ORDER_REFUND_SUMMARY,
+                            summary.orderId(),
+                            summary.refundSummaryVersion(),
+                            summary));
+        }
+    }
+
+    private void project(String type, EventEnvelope<?> event) {
+        String payload = JsonUtil.toJson(event);
+        if (payload == null) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        tasks.submit(TaskSubmission.immediate(type, event.deliveryId(), payload));
     }
 
     public void restoreLimit(RefundFinancialEvidence evidence) {
@@ -85,9 +101,4 @@ public class RefundBusinessEvents {
                 BusinessTime.external(LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)),
                 payload);
     }
-
-    public record Projection(
-            EventEnvelope<RefundRequestSnapshotDTO> request,
-            List<EventEnvelope<RefundSnapshotEventDTO>> allocations,
-            EventEnvelope<OrderRefundSummaryEventDTO> summary) {}
 }

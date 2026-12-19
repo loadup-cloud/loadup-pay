@@ -19,6 +19,7 @@ RefundBusinessStoreImpl、RefundBusinessEvents、OrderCreationTransactions、订
 | 并发相同成功事实                        | 已付金额不重复、占用归零，一份 receipt/费用调整，仅新增一份 PAID 快照                                 |
 | 已有 receipt 后同版本不同证据           | 拒绝冲突，金额/费用/receipt/Task 保持原记录                                                           |
 | 退款 UNKNOWN 保留预留与成功恢复         | UNKNOWN 保留容量与预留；成功 Task 写后抛错整体回滚；重放/重复/迟到返回原 ACK，预留清零/已退仅增一次，按 biz_id 与 Task 核对 |
+| 退款投影任务独立登记 | 主单、每笔分配与汇总各自绑定 deliveryId，UNKNOWN 不新增汇总，写事务回滚与结果重放均不多发任务 |
 | 退款 FAILED 释放预留                    | 释放容量与汇总预留、不增加已退、费用不记账，无 LIMIT_TASK 记录                                          |
 
 故障注入类继承真实 OrderSnapshotEvents/RefundBusinessEvents，先调用原 publish/restoreLimit，再抛出一次测试异常；其中

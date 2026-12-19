@@ -358,12 +358,14 @@ class AcquiringFinancialPersistenceIT {
 
         assertEquals(allocationId, refunds.accept(unknown));
         assertRefundUnknown(fixture, refund, executionId);
+        assertProjectionCounts(refund, 1, 0);
 
         var success =
                 execution(refund, executionId, RefundState.SUCCEEDED, 3L, refund.evidenceId(), refund.succeededAt());
         remote.failLimitRestore.set(true);
         assertThrows(InjectedLimitRestoreException.class, () -> refunds.accept(success));
         assertRefundUnknown(fixture, refund, executionId);
+        assertProjectionCounts(refund, 1, 0);
 
         // The fixture clock is fixed. Distinguish an actual write from the original insert.
         var earlier = AT.minusMinutes(1);
@@ -391,11 +393,36 @@ class AcquiringFinancialPersistenceIT {
                             AND c.updated_at = r.updated_at AND s.updated_at = r.updated_at
                         """, Integer.class, refund.request().refundRequestId(), AT, AT));
         assertRefundSucceeded(fixture, refund, executionId);
+        assertProjectionCounts(refund, 2, 1);
 
         assertEquals(allocationId, refunds.accept(success));
         assertEquals(allocationId, refunds.accept(success));
         assertEquals(allocationId, refunds.accept(unknown));
         assertRefundSucceeded(fixture, refund, executionId);
+        assertProjectionCounts(refund, 2, 1);
+    }
+
+    private void assertProjectionCounts(RefundSeed refund, long snapshots, long summaries) {
+        assertEquals(
+                snapshots,
+                projectionCount(
+                        RefundBusinessEvents.REQUEST_TASK, refund.request().refundRequestId()));
+        assertEquals(
+                snapshots,
+                projectionCount(
+                        RefundBusinessEvents.ALLOCATION_TASK,
+                        refund.allocation().id()));
+        assertEquals(
+                summaries,
+                projectionCount(
+                        RefundBusinessEvents.SUMMARY_TASK, refund.request().orderId()));
+    }
+
+    private long projectionCount(String type, String aggregateId) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM loadup_task WHERE task_type = ? AND payload::jsonb ->> 'aggregateId' = ?
+                    AND biz_id = payload::jsonb ->> 'deliveryId'
+                """, Long.class, type, aggregateId);
     }
 
     @Test
@@ -442,6 +469,12 @@ class AcquiringFinancialPersistenceIT {
                 first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 10000L, "RETURN"));
         var successful = refundPart(fixture, request, first);
         var rejected = refundPart(fixture, request, second);
+        assertProjectionCounts(successful, 1, 1);
+        assertEquals(
+                1L,
+                projectionCount(
+                        RefundBusinessEvents.ALLOCATION_TASK,
+                        rejected.allocation().id()));
         String firstId = AcquiringPersistenceFixtures.id("execution");
         String secondId = AcquiringPersistenceFixtures.id("execution");
         var unknown = execution(successful, firstId, RefundState.UNKNOWN, 2, null, null);

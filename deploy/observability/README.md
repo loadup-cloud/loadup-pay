@@ -194,8 +194,9 @@ loadup_task_type_failed{job="loadup-pay",task_type=~"pay\\.payment\\.outcome\\.a
 
 # Realtime 投影积压（Payment 快照与 Acquire/退款投影）
 max by (cluster, namespace, application, task_type) (
-  loadup_task_type_oldest_age{job="loadup-pay",task_type=~"pay\\.payment\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.refund\\.project\\.v1"}
+  loadup_task_type_oldest_age{job="loadup-pay",task_type=~"pay\\.payment\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.snapshot\\.realtime\\.v1|pay\\.acquire\\.refund\\.project\\.(request|allocation|summary)\\.v1"}
 )
+loadup_task_type_failed{job="loadup-pay",application="acquire",task_type=~"pay\\.acquire\\.refund\\.project\\.(request|allocation|summary)\\.v1"}
 
 # Acquire 商户通知积压
 loadup_task_type_pending{job="loadup-pay",application="acquire",task_type="pay.acquire.merchant-notification"}

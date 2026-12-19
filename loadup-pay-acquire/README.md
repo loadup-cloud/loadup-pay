@@ -44,6 +44,8 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 ## 退款接入
 
+退款主单、每笔分配和订单汇总独立投递到 Realtime。查询可能短暂看到不同版本，投影延迟时应检查对应的任务积压和失败记录，避免重新发起退款。升级已有环境前，先停止旧版写入，确认旧版 `pay.acquire.refund.project.v1` 任务已处理完毕（包括失败任务），再切换到新版。新版仅消费拆分后的投影任务。详见 [退款任务说明](ARCHITECTURE.md)。
+
 商户使用具备 `pay:acquire:refund:create` 的令牌调用 `POST /api/acquire/refunds/create`。Acquire 从认证身份取得收款商户，按商户和 `merchantRefundNo` 幂等受理。原参数重试返回同一退款主单，改金额或其他业务参数会返回幂等冲突。
 
 ```json
