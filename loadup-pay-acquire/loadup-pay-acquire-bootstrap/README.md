@@ -14,6 +14,8 @@
 
 ## Task 调度容量
 
+本地 Worker 启动立即扫描。默认活跃间隔 2 秒、空闲间隔 5 秒，每种类型每轮最多连续处理 3 批，每批默认 100 条。分别通过 `ACQUIRE_TASK_POLL_INTERVAL`、`ACQUIRE_TASK_IDLE_POLL_INTERVAL`、`ACQUIRE_TASK_MAX_BATCHES_PER_POLL` 和 `ACQUIRE_TASK_BATCH_SIZE` 调整。缩短间隔会增加空轮询数据库访问，扩容时同时观察任务积压和连接池等待。
+
 `ACQUIRE_TASK_WORKER_THREADS` 控制共享池大小，默认 4。`pay.acquire.order.deadline`、`pay.acquire.order.close.progress`、`pay.acquire.payment.intent.progress` 各使用 1 个专用线程。默认配置下每实例最多使用 7 个投递线程。按副本数评估数据库连接和下游并发预算，各池仍共享这些资源。
 
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)

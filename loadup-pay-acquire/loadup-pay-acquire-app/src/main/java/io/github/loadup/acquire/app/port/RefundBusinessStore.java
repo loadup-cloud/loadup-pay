@@ -39,7 +39,12 @@ public interface RefundBusinessStore {
         }
     }
 
-    record Request(RefundRequestSnapshotDTO snapshot, String reasonCode, String applicant, String digest) {}
+    record Request(
+            RefundRequestSnapshotDTO snapshot,
+            String reasonCode,
+            String applicant,
+            String digest,
+            String compensatesRequestId) {}
 
     record Allocation(
             String id,
@@ -119,6 +124,14 @@ public interface RefundBusinessStore {
     Request request(String id);
 
     Allocation allocation(String id);
+
+    boolean blocked(String allocationId);
+
+    Optional<Allocation> successor(String allocationId);
+
+    List<Allocation> failedAllocations(String requestId);
+
+    boolean hasCompensation(String requestId);
 
     List<Capacity> capacities(String orderId);
 

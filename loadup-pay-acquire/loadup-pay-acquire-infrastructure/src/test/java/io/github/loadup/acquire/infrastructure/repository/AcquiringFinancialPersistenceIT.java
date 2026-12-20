@@ -458,15 +458,18 @@ class AcquiringFinancialPersistenceIT {
     @Test
     void splitRefundKeepsIndependentBalancesAndConvergesToPartialSuccess() {
         var fixture = seed("ORDER");
-        var first = collect(fixture, 4000L);
-        var second = collect(fixture, 6000L);
+        var left = collect(fixture, 4000);
+        var right = collect(fixture, 6000);
+        boolean leftFirst = left.paymentId().compareTo(right.paymentId()) < 0;
+        var first = leftFirst ? left : right;
+        var second = leftFirst ? right : left;
         transactions.writeLocal(() -> {
             refundStore.registerCollection(first);
             refundStore.registerCollection(second);
             return true;
         });
         var request = refunds.create(new AcquireRefundCommand(
-                first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 10000L, "RETURN"));
+                first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 10000L, "RETURN", null));
         var successful = refundPart(fixture, request, first);
         var rejected = refundPart(fixture, request, second);
         assertProjectionCounts(successful, 1, 1);
@@ -479,41 +482,64 @@ class AcquiringFinancialPersistenceIT {
         String secondId = AcquiringPersistenceFixtures.id("execution");
         var unknown = execution(successful, firstId, RefundState.UNKNOWN, 2, null, null);
         refunds.accept(unknown);
-        refunds.accept(execution(rejected, secondId, RefundState.UNKNOWN, 2, null, null));
+        var waiting = execution(rejected, secondId, RefundState.UNKNOWN, 2, null, null);
+        assertEquals(1L, dispatchCount(successful));
+        assertEquals(0L, dispatchCount(rejected));
+        assertThrows(CommonException.class, () -> refunds.accept(waiting));
         String id = request.refundRequestId();
-        assertEquals(2, refundStore.request(id).snapshot().unknownCount());
+        assertEquals(1, refundStore.request(id).snapshot().unknownCount());
 
         var success = execution(
                 successful, firstId, RefundState.SUCCEEDED, 3, successful.evidenceId(), successful.succeededAt());
         refunds.accept(success);
         refunds.accept(success);
         refunds.accept(unknown);
+        assertEquals(1L, dispatchCount(rejected));
+        refunds.accept(waiting);
         var partial = refundStore.request(id).snapshot();
         assertEquals("PROCESSING", partial.state());
-        assertEquals(4000L, partial.succeededMinor());
+        assertEquals(first.amountMinor(), partial.succeededMinor());
         assertEquals(1, partial.unknownCount());
         assertEquals(3L, partial.sourceVersion());
-        assertEquals(6000L, capacity(second.paymentId()).reserved());
+        assertEquals(second.amountMinor(), capacity(second.paymentId()).reserved());
 
         var failure = execution(rejected, secondId, RefundState.FAILED, 3, rejected.evidenceId(), null);
         refunds.accept(failure);
         refunds.accept(failure);
         var completed = refundStore.request(id).snapshot();
         assertEquals("PARTIAL_SUCCEEDED", completed.state());
-        assertEquals(4000L, completed.succeededMinor());
-        assertEquals(6000L, completed.failedMinor());
+        assertEquals(first.amountMinor(), completed.succeededMinor());
+        assertEquals(second.amountMinor(), completed.failedMinor());
         assertEquals(0, completed.unknownCount());
         assertEquals(4L, completed.sourceVersion());
-        assertEquals(new RefundSummaryRow(4000L, 0L, 3L), summary(first.orderId()));
-        assertEquals(new RefundCapacityRow(4000L, 4000L, 0L, 2L), capacity(first.paymentId()));
-        assertEquals(new RefundCapacityRow(6000L, 0L, 0L, 2L), capacity(second.paymentId()));
+        assertEquals(new RefundSummaryRow(first.amountMinor(), 0L, 3L), summary(first.orderId()));
+        assertEquals(
+                new RefundCapacityRow(first.amountMinor(), first.amountMinor(), 0L, 2L), capacity(first.paymentId()));
+        assertEquals(new RefundCapacityRow(second.amountMinor(), 0L, 0L, 2L), capacity(second.paymentId()));
         assertEquals(0L, limitTaskCount(rejected.allocation().id()));
         assertEquals(1L, limitTaskCount(successful.allocation().id()));
         var evidence =
                 JsonUtil.fromJson(limitTaskPayload(successful.allocation().id()), RefundFinancialEvidence.class);
         assertEquals(first, evidence.payment());
-        assertEquals(4000L, evidence.cumulativePaymentRefundedMinor());
+        assertEquals(first.amountMinor(), evidence.cumulativePaymentRefundedMinor());
         assertEquals(2L, evidence.paymentRefundVersion());
+
+        var retry = new AcquireRefundCommand(
+                first.orderId(), AcquiringPersistenceFixtures.id("retry"), second.amountMinor(), "RETURN", id);
+        var compensation = refunds.create(retry);
+        assertEquals(compensation, refunds.create(retry));
+        assertEquals(id, refundStore.request(compensation.refundRequestId()).compensatesRequestId());
+        assertEquals(1L, dispatchCount(refundPart(fixture, compensation, second)));
+        assertEquals(second.amountMinor(), capacity(second.paymentId()).reserved());
+        assertEquals(completed, refundStore.request(id).snapshot());
+    }
+
+    private long dispatchCount(RefundSeed part) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM loadup_task WHERE task_type = ? AND biz_id = ?",
+                Long.class,
+                RefundBusinessService.DISPATCH_TASK,
+                part.allocation().id());
     }
 
     private RefundSeed refundPart(
@@ -719,7 +745,8 @@ class AcquiringFinancialPersistenceIT {
         transactions.writeLocal(() -> {
             refundStore.registerCollection(payment);
             refundStore.insert(
-                    new RefundBusinessStore.Request(snapshot, "RETURN", "synthetic-merchant-applicant", "d".repeat(64)),
+                    new RefundBusinessStore.Request(
+                            snapshot, "RETURN", "synthetic-merchant-applicant", "d".repeat(64), null),
                     List.of(allocation));
             return true;
         });

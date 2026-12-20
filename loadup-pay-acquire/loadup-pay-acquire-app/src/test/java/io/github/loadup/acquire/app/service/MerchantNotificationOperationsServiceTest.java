@@ -269,6 +269,18 @@ class MerchantNotificationOperationsServiceTest {
     }
 
     @Test
+    void wakeCannotExhaustTheLastInFlightAttempt() {
+        var delivery = delivery(NOW.minusSeconds(12));
+        for (int i = 0; i < 3; i++) {
+            delivery = delivery.begin(delivery.nextAttemptAt(), "b".repeat(64));
+        }
+        current.set(delivery);
+        assertEquals("WAITING", service.wake(command()).result());
+        verify(deliveries, never()).update(any(), any());
+        verifyNoInteractions(tasks);
+    }
+
+    @Test
     void ackedExpiredAndExhaustedDeliveriesNeverReceiveNewPermits() {
         var original = current.get();
         current.set(original.begin(original.nextAttemptAt(), "b".repeat(64)).acknowledge(NOW));
@@ -289,7 +301,7 @@ class MerchantNotificationOperationsServiceTest {
                                 "delivery", "operation-3", spent.rowVersion(), "Observe exhausted budget"))
                         .result());
         verifyNoInteractions(tasks);
-        verify(deliveries, never()).update(any(), any());
+        verify(deliveries, times(2)).update(any(), any());
     }
 
     @Test

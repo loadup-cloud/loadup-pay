@@ -59,6 +59,8 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 `amountMinor` 为人民币分。受理响应含 `refundRequestId`、业务状态和已退金额，提交后可按退款主单 ID 或商户退款号查询最终结果。 [Realtime 查询说明](../loadup-pay-realtime/README.md#退款查询)
 
+同一申请的分配逐笔执行。前一笔结果未知时，请等待渠道确认，避免另发申请。主单进入 `PARTIAL_SUCCEEDED` 或 `FAILED` 后，可用新的 `merchantRefundNo`、原订单号和 `compensatesRequestId`（上次的 `refundRequestId`）发起补偿，金额须等于上次的 `failedMinor`。例如全额 10000 分已退 4000 分，补偿金额为 6000 分。每张申请最多关联一张直接补偿单，若补偿再次失败，引用最新补偿单。普通退款省略该字段。
+
 把支付宝 `notify_url` 配到公网 `/api/acquire/channel-callbacks/{endpointRef}`。支持独立退款通知的渠道使用同一路径加 `/refund`。Acquire 通过具名 `payment-callback` 客户端转发原始通知并回传渠道 ACK，传输超时或断连返回 502 而不制造成功 ACK；后续由 Payment 的结果投递更新订单或退款单。 [回调配置与权限](../deploy/config/README.md#退款与渠道回调授权)
 
 ## 托管收银台与通知

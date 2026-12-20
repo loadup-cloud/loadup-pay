@@ -60,6 +60,9 @@ class RefundBusinessTaskConfiguration {
             if (!task.bizId().equals(command.refundAllocationId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
+            if (refunds.skipDispatch(command)) {
+                return;
+            }
             var response = HttpServiceResponses.requiredData(payment.accept(command));
             if (!command.refundAllocationId().equals(response.refundAllocationId())) {
                 throw new CommonException(SNAPSHOT_INVALID);

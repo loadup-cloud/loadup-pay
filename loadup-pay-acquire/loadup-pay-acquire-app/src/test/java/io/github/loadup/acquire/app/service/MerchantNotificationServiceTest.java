@@ -288,6 +288,47 @@ class MerchantNotificationServiceTest {
         assertTrue(operations.stream().anyMatch(value -> value.startsWith("register:delivery:1")));
     }
 
+    @Test
+    void finalFailureClosesDeliveryWithoutWaitingForSuccessorAndCapsWindow() {
+        current.set(delivery(policy(5, 1, 1)));
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        invoke(task, service(NOW.plusNanos(800_000_000)));
+        verify(transport).send(ArgumentMatchers.any(), eq(Duration.ofMillis(200)));
+        assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
+        assertEquals(1, current.get().attemptCount());
+    }
+
+    @Test
+    void windowExpiringDuringPermitCommitPreventsTransport() {
+        current.set(delivery(policy(5, 2, 1)));
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        var clock = mock(Clock.class);
+        var zone = ZoneId.systemDefault();
+        var start = NOW.atZone(zone).toInstant();
+        when(clock.getZone()).thenReturn(zone);
+        when(clock.instant()).thenReturn(start, start, start.plusSeconds(1));
+        invoke(task, new MerchantNotificationService(deliveries, transport, tasks, transactions, clock));
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
+        assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
+    }
+
+    @Test
+    void priorFailureCannotExhaustANewerFinalAttempt() {
+        current.set(delivery(policy(5, 2, 3600)));
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenAnswer(call -> {
+            var prior = current.get();
+            current.set(prior.begin(prior.nextAttemptAt(), ROUTE));
+            return false;
+        });
+        invoke(task, service(NOW));
+        assertEquals(2, current.get().attemptCount());
+        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+    }
+
     private MerchantNotificationService service(LocalDateTime now) {
         var clock = Clock.fixed(now.atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         return new MerchantNotificationService(deliveries, transport, tasks, transactions, clock);

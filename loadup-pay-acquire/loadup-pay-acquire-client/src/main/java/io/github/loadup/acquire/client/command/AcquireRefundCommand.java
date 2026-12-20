@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.client.command;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -24,4 +25,6 @@ public record AcquireRefundCommand(
         @NotBlank @Size(max = 64) String orderId,
         @NotBlank @Size(max = 64) String merchantRefundNo,
         @Positive long amountMinor,
-        @NotBlank @Size(max = 64) String reasonCode) {}
+        @NotBlank @Size(max = 64) String reasonCode,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 64) String compensatesRequestId) {}

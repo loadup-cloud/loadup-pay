@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
--- SHA-256: 686e5df97d24988a782ca705b03f0d815f5a187a631b201e55adb153a30960d4
+-- SHA-256: d2931d83b2be2fc70b46862721c11119deaf6dbe006de495ea217936e200e9bd
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE acquire_order_create_intent
@@ -579,6 +579,7 @@ CREATE TABLE acquire_refund_request
         CONSTRAINT ck_acquire_refund_request_currency CHECK (currency = 'CNY'),
     reason_code        VARCHAR(64) COLLATE "C"  NOT NULL,
     applicant          VARCHAR(192) COLLATE "C" NOT NULL,
+    compensates_request_id VARCHAR(64) COLLATE "C",
     request_digest     VARCHAR(64) COLLATE "C"  NOT NULL,
     state              VARCHAR(32) COLLATE "C"  NOT NULL
         CONSTRAINT ck_acquire_refund_request_state CHECK (state IN ('INIT','PROCESSING','SUCCEEDED','PARTIAL_SUCCEEDED','FAILED')),
@@ -601,6 +602,8 @@ CREATE TABLE acquire_refund_request
             ELSE TRUE
         END)
 );
+CREATE UNIQUE INDEX uk_acquire_refund_request_compensation
+    ON acquire_refund_request (compensates_request_id) WHERE compensates_request_id IS NOT NULL;
 CREATE UNIQUE INDEX uk_acquire_refund_request_merchant_no
     ON acquire_refund_request (payee_merchant_id, merchant_refund_no);
 

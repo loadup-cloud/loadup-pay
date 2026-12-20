@@ -59,6 +59,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -155,6 +156,7 @@ class HttpMerchantNotificationTransportTest {
                 httpProvider,
                 httpPropertiesProvider,
                 signerProvider,
+                Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
                 JsonUtil.customize(JsonMapper.builder()).build());
         var policy = new MerchantNotificationPolicy("target-a", "identity-a", 10000, 5, BigDecimal.ONE, 60, 5, 3600);
         var initial = MerchantNotificationDelivery.init(

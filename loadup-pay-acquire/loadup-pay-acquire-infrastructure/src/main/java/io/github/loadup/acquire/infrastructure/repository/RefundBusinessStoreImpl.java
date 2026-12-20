@@ -109,6 +109,42 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     @Override
+    public boolean blocked(String allocationId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT a.sequence_no > 1 AND NOT EXISTS (
+                    SELECT 1 FROM acquire_refund_allocation_plan p
+                    WHERE p.refund_request_id = a.refund_request_id AND p.sequence_no = a.sequence_no - 1
+                      AND p.state IN ('SUCCEEDED', 'FAILED'))
+                FROM acquire_refund_allocation_plan a WHERE a.id = :id
+                """, Map.of("id", allocationId), Boolean.class));
+    }
+
+    @Override
+    public Optional<Allocation> successor(String allocationId) {
+        return jdbc.query("""
+                SELECT n.* FROM acquire_refund_allocation_plan n
+                WHERE (n.refund_request_id, n.sequence_no) = (
+                    SELECT refund_request_id, sequence_no + 1 FROM acquire_refund_allocation_plan WHERE id = :id)
+                """, Map.of("id", allocationId), this::allocationRow).stream()
+                .findFirst();
+    }
+
+    @Override
+    public List<Allocation> failedAllocations(String requestId) {
+        return jdbc.query("""
+                SELECT * FROM acquire_refund_allocation_plan
+                WHERE refund_request_id = :id AND state = 'FAILED' ORDER BY sequence_no
+                """, Map.of("id", requestId), this::allocationRow);
+    }
+
+    @Override
+    public boolean hasCompensation(String requestId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM acquire_refund_request WHERE compensates_request_id = :id)
+                """, Map.of("id", requestId), Boolean.class));
+    }
+
+    @Override
     public List<Capacity> capacities(String orderId) {
         return jdbc.query("""
                 SELECT payment_evidence, refunded_minor, reserved_minor, row_version
@@ -169,11 +205,12 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                 .addValue("reason", request.reasonCode())
                 .addValue("applicant", request.applicant())
                 .addValue("digest", request.digest())
+                .addValue("parent", request.compensatesRequestId())
                 .addValue("created", local(snapshot.refundCreatedAt()));
         if (JdbcInsert.ifAbsent(jdbc, "uk_acquire_refund_request_merchant_no", """
                 INSERT INTO acquire_refund_request (id, order_id, payee_merchant_id, merchant_refund_no, amount_minor,
-                    currency, reason_code, applicant, request_digest, state, created_at, updated_at)
-                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest,
+                    currency, reason_code, applicant, request_digest, compensates_request_id, state, created_at, updated_at)
+                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest, :parent,
                     'INIT', :created, :now)
                 """, params) != 1) {
             throw new AcquireWriteConflictException("Refund number already registered");
@@ -297,7 +334,8 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                         row.getLong("row_version")),
                 row.getString("reason_code"),
                 row.getString("applicant"),
-                row.getString("request_digest"));
+                row.getString("request_digest"),
+                row.getString("compensates_request_id"));
     }
 
     private Allocation allocationRow(ResultSet row, int index) throws SQLException {

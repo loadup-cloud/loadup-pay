@@ -42,7 +42,9 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -68,13 +70,16 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
     private final ObjectProvider<HttpProperties> httpProperties;
     private final ObjectProvider<RequestSigner> signers;
     private final JsonMapper json;
+    private final Clock clock;
 
     public HttpMerchantNotificationTransport(
             MerchantNotificationProperties properties,
             ObjectProvider<HttpTemplate> http,
             ObjectProvider<HttpProperties> httpProperties,
             ObjectProvider<RequestSigner> signers,
+            Clock clock,
             JsonMapper json) {
+        this.clock = clock;
         this.properties = properties;
         this.http = http;
         this.httpProperties = httpProperties;
@@ -119,10 +124,15 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
         }
         var policyBudget = Duration.ofMillis(delivery.policy().timeoutMillis());
         var effectiveBudget = budget.compareTo(policyBudget) < 0 ? budget : policyBudget;
-        if (effectiveBudget.toNanos() <= 0) {
+        long started = System.nanoTime();
+        var window = Duration.between(LocalDateTime.now(clock), delivery.nextAttemptAt());
+        if (window.compareTo(effectiveBudget) < 0) {
+            effectiveBudget = window;
+        }
+        if (!effectiveBudget.isPositive()) {
             return false;
         }
-        long deadline = System.nanoTime() + effectiveBudget.toNanos();
+        long deadline = started + effectiveBudget.toNanos();
         if (delivery.routeFingerprint() == null || !delivery.routeFingerprint().equals(fingerprint(delivery))) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

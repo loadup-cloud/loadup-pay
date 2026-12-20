@@ -57,6 +57,7 @@ import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.payment.client.command.RefundExecutionCommand;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -68,7 +69,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class RefundBusinessServiceTest {
-    private static final AcquireRefundCommand FULL = new AcquireRefundCommand("order", "refund-no", 10000, "RETURN");
+    private static final AcquireRefundCommand FULL =
+            new AcquireRefundCommand("order", "refund-no", 10000, "RETURN", null);
     private static final String REQUEST_ID = "refund-request";
     private static final String ALLOCATION_ID = "allocation";
     private static final String EXECUTION_ID = "execution";
@@ -151,8 +153,45 @@ class RefundBusinessServiceTest {
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(
                                 CommonException.class,
-                                () -> service.create(new AcquireRefundCommand("order", "refund-no", 9999, "RETURN")))
+                                () -> service.create(
+                                        new AcquireRefundCommand("order", "refund-no", 9999, "RETURN", null)))
                         .getResultCode());
+        verify(tasks).submit(any());
+    }
+
+    @Test
+    void fullOnlyOrderCanCompensateOnlyItsDefinitivelyFailedRemainderOnce() {
+        when(codec.decodeAdmission(any(), any())).thenReturn(CheckoutFixtures.admission(false));
+        var parent = new RefundRequestSnapshotDTO(
+                REQUEST_ID,
+                "order",
+                "merchant",
+                "original",
+                10000,
+                "CNY",
+                "PARTIAL_SUCCEEDED",
+                7000,
+                3000,
+                0,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                2);
+        when(refunds.request(REQUEST_ID)).thenReturn(new Request(parent, "RETURN", "applicant", "digest", null));
+        when(refunds.failedAllocations(REQUEST_ID))
+                .thenReturn(List.of(allocation(RefundState.FAILED, 1, 2, EXECUTION_ID, "proof", null)));
+        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(paid, 7000, 0, 2)));
+        var retry = new AcquireRefundCommand("order", "retry", 3000, "RETURN", REQUEST_ID);
+        assertThrows(
+                CommonException.class,
+                () -> service.create(new AcquireRefundCommand("order", "retry", 3000, "RETURN", null)));
+        assertThrows(
+                CommonException.class,
+                () -> service.create(new AcquireRefundCommand("order", "retry", 2999, "RETURN", REQUEST_ID)));
+        assertEquals(3000L, service.create(retry).amountMinor());
+        when(refunds.hasCompensation(REQUEST_ID)).thenReturn(true);
+        assertThrows(
+                CommonException.class,
+                () -> service.create(new AcquireRefundCommand("order", "retry2", 3000, "RETURN", REQUEST_ID)));
+        verify(refunds).insert(any(), any());
         verify(tasks).submit(any());
     }
 
@@ -261,6 +300,56 @@ class RefundBusinessServiceTest {
         verify(fees).applyRefundBasis(any(), any(), eq(3L), eq(7000L), eq("evidence"), eq(CheckoutFixtures.NOW));
         verify(events).restoreLimit(any());
         verify(notifications, times(2)).refund(any(), any());
+    }
+
+    @Test
+    void dispatchChecksPredecessorAndSkipsTerminalAllocation() {
+        when(tx.readSnapshot(any()))
+                .thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        var command =
+                new RefundExecutionCommand(ALLOCATION_ID, REQUEST_ID, "order", "payment", "merchant", 3000, "CNY");
+        givenCurrent(allocation(RefundState.INIT, 0, -1, null, null, null), requestSnapshot());
+        when(refunds.blocked(ALLOCATION_ID)).thenReturn(true, false);
+        assertThrows(CommonException.class, () -> service.skipDispatch(command));
+        assertEquals(false, service.skipDispatch(command));
+        givenCurrent(allocation(RefundState.FAILED, 1, 2, EXECUTION_ID, "failure", null), requestSnapshot());
+        assertEquals(true, service.skipDispatch(command));
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void definitiveFailureDispatchesNextAllocationWithoutRestoringLimits() {
+        var request = new RefundRequestSnapshotDTO(
+                REQUEST_ID,
+                "order",
+                "merchant",
+                "refund-no",
+                10000,
+                "CNY",
+                "PROCESSING",
+                0,
+                0,
+                1,
+                BusinessTime.external(CheckoutFixtures.NOW),
+                1);
+        givenCurrent(allocation(RefundState.UNKNOWN, 1, 2, EXECUTION_ID, null, null), request);
+        var successor = new Allocation(
+                "second",
+                REQUEST_ID,
+                "other",
+                7000,
+                RefundState.INIT,
+                0,
+                null,
+                -1,
+                null,
+                request.refundCreatedAt(),
+                null);
+        when(refunds.successor(ALLOCATION_ID)).thenReturn(Optional.of(successor));
+        service.accept(execution(RefundState.FAILED, 3, "failure", null));
+        verify(tasks).submit(any());
+        verify(events, never()).restoreLimit(any());
+        verifyNoInteractions(fees);
     }
 
     @Test
@@ -401,7 +490,7 @@ class RefundBusinessServiceTest {
 
     private void givenCurrent(Allocation allocation, RefundRequestSnapshotDTO snapshot) {
         when(refunds.allocation(ALLOCATION_ID)).thenReturn(allocation);
-        when(refunds.request(REQUEST_ID)).thenReturn(new Request(snapshot, "RETURN", "applicant", "digest"));
+        when(refunds.request(REQUEST_ID)).thenReturn(new Request(snapshot, "RETURN", "applicant", "digest", null));
     }
 
     private void verifyNoWriteSideEffects() {

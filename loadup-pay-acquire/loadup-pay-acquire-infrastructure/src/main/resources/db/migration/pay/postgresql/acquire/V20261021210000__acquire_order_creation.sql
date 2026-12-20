@@ -522,6 +522,7 @@ CREATE TABLE acquire_refund_request
         CONSTRAINT ck_acquire_refund_request_currency CHECK (currency = 'CNY'),
     reason_code        VARCHAR(64) COLLATE "C"  NOT NULL,
     applicant          VARCHAR(192) COLLATE "C" NOT NULL,
+    compensates_request_id VARCHAR(64) COLLATE "C",
     request_digest     VARCHAR(64) COLLATE "C"  NOT NULL,
     state              VARCHAR(32) COLLATE "C"  NOT NULL
         CONSTRAINT ck_acquire_refund_request_state CHECK (state IN ('INIT','PROCESSING','SUCCEEDED','PARTIAL_SUCCEEDED','FAILED')),
@@ -544,6 +545,8 @@ CREATE TABLE acquire_refund_request
             ELSE TRUE
         END)
 );
+CREATE UNIQUE INDEX uk_acquire_refund_request_compensation
+    ON acquire_refund_request (compensates_request_id) WHERE compensates_request_id IS NOT NULL;
 CREATE UNIQUE INDEX uk_acquire_refund_request_merchant_no
     ON acquire_refund_request (payee_merchant_id, merchant_refund_no);
 

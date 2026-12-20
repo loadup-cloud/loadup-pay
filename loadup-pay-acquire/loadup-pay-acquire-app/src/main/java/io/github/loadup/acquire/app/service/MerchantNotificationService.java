@@ -132,24 +132,18 @@ public class MerchantNotificationService implements TaskHandler {
         if (sending == null) {
             return;
         }
-        var remainingLease = Duration.between(now(), nativeTask.leaseUntil());
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            return;
+        var atSend = now();
+        var budget = Duration.between(atSend, nativeTask.leaseUntil()).minus(LEASE_COMMIT_RESERVE);
+        // nextAttemptAt is capped at expiresAt. Never send after the successor becomes eligible.
+        var window = Duration.between(atSend, sending.nextAttemptAt());
+        if (window.compareTo(budget) < 0) {
+            budget = window;
         }
-        var budget = remainingLease.minus(LEASE_COMMIT_RESERVE);
         var policyBudget = Duration.ofMillis(sending.policy().timeoutMillis());
         if (budget.compareTo(policyBudget) > 0) {
             budget = policyBudget;
         }
-        boolean ack = false;
-        try {
-            ack = transport.send(sending, budget);
-        } catch (RuntimeException unavailable) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new CommonException(DEPENDENCY_UNAVAILABLE);
-            }
-        }
-        final boolean acknowledged = ack;
+        boolean acknowledged = budget.isPositive() && send(sending, budget);
         transactions.writeLocal(() -> {
             var current = deliveries.lock(key.deliveryId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             if (current.finished()) {
@@ -160,13 +154,29 @@ public class MerchantNotificationService implements TaskHandler {
                     || current.attemptCount() < sending.attemptCount()) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            if (current.expired(now())) {
+            var completedAt = now();
+            if (current.expired(completedAt)) {
                 deliveries.update(current, current.exhaust());
             } else if (acknowledged) {
-                deliveries.update(current, current.acknowledge(now()));
+                deliveries.update(current, current.acknowledge(completedAt));
+            } else if (current.attemptCount() == sending.attemptCount()
+                    && current.attemptCount() >= current.policy().retryMaxAttempts()) {
+                // A late failure from an earlier attempt must not exhaust the current sender.
+                deliveries.update(current, current.exhaust());
             }
             return Boolean.TRUE;
         });
+    }
+
+    private boolean send(MerchantNotificationDelivery sending, Duration budget) {
+        try {
+            return transport.send(sending, budget);
+        } catch (RuntimeException unavailable) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            }
+            return false;
+        }
     }
 
     private LocalDateTime now() {

@@ -96,6 +96,10 @@ final class CheckoutFixtures {
     }
 
     static OrderAdmissionDTO admission() {
+        return admission(true);
+    }
+
+    static OrderAdmissionDTO admission(boolean partialAllowed) {
         return new OrderAdmissionDTO(
                 "admission",
                 "order",
@@ -110,7 +114,7 @@ final class CheckoutFixtures {
                 "b".repeat(64),
                 BusinessTime.external(NOW.minusMinutes(1)),
                 BusinessTime.external(NOW.plusMinutes(5)),
-                terms());
+                terms(partialAllowed));
     }
 
     static StoredCheckoutSession session(CheckoutSessionState state, LocalDateTime expiry) {
@@ -131,12 +135,16 @@ final class CheckoutFixtures {
     }
 
     static AcquiringTermsDTO terms() {
+        return terms(true);
+    }
+
+    private static AcquiringTermsDTO terms(boolean partialAllowed) {
         return new AcquiringTermsDTO(
                 1,
                 new OrderTermsDTO(600, 3600, UnpaidOrderAction.CLOSE, false, 0, 300),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
-                new RefundTermsDTO(true, true, 86400, RefundAllocationPolicy.FIFO),
+                new RefundTermsDTO(true, partialAllowed, 86400, RefundAllocationPolicy.FIFO),
                 new NotificationTermsDTO(false, null, null, 1000, 1, BigDecimal.valueOf(2), 60, 5, 3600),
                 new LimitPolicyRefDTO(
                         "policy",

@@ -167,9 +167,20 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
             return new MerchantNotificationWakeDecision("ACKED", null);
         }
         if (delivery.expired(at)) {
+            if (!delivery.finished()) {
+                deliveries.update(delivery, delivery.exhaust());
+            }
             return new MerchantNotificationWakeDecision("EXPIRED", null);
         }
-        if (delivery.finished() || delivery.attemptCount() >= delivery.policy().retryMaxAttempts()) {
+        if (delivery.finished()) {
+            return new MerchantNotificationWakeDecision("EXHAUSTED", null);
+        }
+        if (delivery.attemptCount() >= delivery.policy().retryMaxAttempts()) {
+            // The final permit is committed before HTTP. Leave time for the in-flight ACK.
+            if (at.isBefore(delivery.nextAttemptAt())) {
+                return new MerchantNotificationWakeDecision("WAITING", null);
+            }
+            deliveries.update(delivery, delivery.exhaust());
             return new MerchantNotificationWakeDecision("EXHAUSTED", null);
         }
         if (at.isBefore(delivery.nextAttemptAt())) {

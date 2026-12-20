@@ -53,7 +53,9 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -117,6 +119,9 @@ public class RefundBusinessService {
         DomainChecks.id(command.orderId());
         DomainChecks.id(command.merchantRefundNo());
         DomainChecks.id(command.reasonCode());
+        if (command.compensatesRequestId() != null) {
+            DomainChecks.id(command.compensatesRequestId());
+        }
         String digest = codec.checksum(JsonUtil.toJson(command));
         return transactions.writeLocal(() -> {
             var stored = orders.lockOrder(command.orderId());
@@ -143,9 +148,17 @@ public class RefundBusinessService {
             long amount = command.amountMinor();
             if (amount <= 0
                     || amount > order.paidAmountMinor()
-                    || !policy.partialAllowed() && amount != order.paidAmountMinor()) {
+                    || command.compensatesRequestId() == null
+                            && !policy.partialAllowed()
+                            && amount != order.paidAmountMinor()) {
                 throw new CommonException(AMOUNT_EXCEEDED);
             }
+            var compensation = compensationPlan(
+                    command,
+                    actor.merchantId(),
+                    order.amount().getCurrencyValue(),
+                    policy.partialAllowed(),
+                    order.paidAmountMinor());
             var now = BusinessTime.external(LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
             String requestId = ids.generate();
             long remaining = amount;
@@ -160,7 +173,12 @@ public class RefundBusinessService {
                 if (!now.isBefore(payment.succeededAt().plusSeconds(policy.windowSeconds()))) {
                     continue;
                 }
-                long portion = Math.min(remaining, capacity.availableMinor());
+                long portion = command.compensatesRequestId() == null
+                        ? Math.min(remaining, capacity.availableMinor())
+                        : compensation.getOrDefault(payment.paymentId(), 0L);
+                if (portion > remaining || portion > capacity.availableMinor()) {
+                    throw new CommonException(AMOUNT_EXCEEDED);
+                }
                 if (portion > 0) {
                     allocations.add(new Allocation(
                             ids.generate(),
@@ -196,20 +214,82 @@ public class RefundBusinessService {
                     0,
                     now,
                     0);
-            refunds.insert(new Request(snapshot, command.reasonCode(), actor.principalId(), digest), allocations);
+            refunds.insert(
+                    new Request(
+                            snapshot,
+                            command.reasonCode(),
+                            actor.principalId(),
+                            digest,
+                            command.compensatesRequestId()),
+                    allocations);
             events.publish(snapshot, allocations, refunds.summary(snapshot));
-            for (var allocation : allocations) {
-                var instruction = new RefundExecutionCommand(
-                        allocation.id(),
-                        requestId,
-                        order.id(),
-                        allocation.paymentId(),
-                        snapshot.payeeMerchantId(),
-                        allocation.amountMinor(),
-                        snapshot.currency());
-                tasks.submit(TaskSubmission.immediate(DISPATCH_TASK, allocation.id(), JsonUtil.toJson(instruction)));
-            }
+            dispatch(snapshot, allocations.getFirst());
             return snapshot;
+        });
+    }
+
+    private Map<String, Long> compensationPlan(
+            AcquireRefundCommand command, String merchant, String currency, boolean partialAllowed, long paid) {
+        String parentId = command.compensatesRequestId();
+        if (parentId == null) {
+            return Map.of();
+        }
+        var parent = refunds.request(parentId);
+        var original = parent.snapshot();
+        if (!merchant.equals(original.payeeMerchantId()) || !command.orderId().equals(original.orderId())) {
+            throw new CommonException(NOT_FOUND);
+        }
+        if (!currency.equals(original.currency())
+                || original.unknownCount() != 0
+                || !("PARTIAL_SUCCEEDED".equals(original.state()) || "FAILED".equals(original.state()))
+                || original.failedMinor() != command.amountMinor()
+                || original.amountMinor() - original.succeededMinor() != original.failedMinor()
+                || (!partialAllowed && parent.compensatesRequestId() == null && original.amountMinor() != paid)
+                || refunds.hasCompensation(parentId)) {
+            throw new CommonException(AMOUNT_EXCEEDED);
+        }
+        var plan = new HashMap<String, Long>();
+        long remaining = command.amountMinor();
+        for (var failed : refunds.failedAllocations(parentId)) {
+            if (failed.state() != RefundState.FAILED
+                    || !parentId.equals(failed.refundRequestId())
+                    || failed.amountMinor() <= 0
+                    || failed.amountMinor() > remaining
+                    || plan.putIfAbsent(failed.paymentId(), failed.amountMinor()) != null) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            remaining -= failed.amountMinor();
+        }
+        if (remaining != 0) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return plan;
+    }
+
+    private static RefundExecutionCommand instruction(RefundRequestSnapshotDTO request, Allocation allocation) {
+        return new RefundExecutionCommand(
+                allocation.id(),
+                request.refundRequestId(),
+                request.orderId(),
+                allocation.paymentId(),
+                request.payeeMerchantId(),
+                allocation.amountMinor(),
+                request.currency());
+    }
+
+    private void dispatch(RefundRequestSnapshotDTO request, Allocation allocation) {
+        tasks.submit(TaskSubmission.immediate(
+                DISPATCH_TASK, allocation.id(), JsonUtil.toJson(instruction(request, allocation))));
+    }
+
+    public boolean skipDispatch(RefundExecutionCommand command) {
+        return transactions.readSnapshot(() -> {
+            var allocation = refunds.allocation(command.refundAllocationId());
+            var request = refunds.request(allocation.refundRequestId()).snapshot();
+            if (!command.equals(instruction(request, allocation)) || refunds.blocked(allocation.id())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            return allocation.terminal();
         });
     }
 
@@ -231,6 +311,9 @@ public class RefundBusinessService {
             if (advanced.isEmpty()) {
                 return true;
             }
+            if (refunds.blocked(allocation.id())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
             var updated = advanced.get();
             var next = summarize(request, allocation, updated);
             var balance = refunds.apply(allocation, result, next);
@@ -242,6 +325,14 @@ public class RefundBusinessService {
             if (updated.terminal()) {
                 var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
                 notifyTerminal(next, updated, now);
+                if ("PROCESSING".equals(next.state())) {
+                    var successor =
+                            refunds.successor(updated.id()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+                    if (successor.state() != RefundState.INIT) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    dispatch(next, successor);
+                }
                 if (evidence != null) {
                     var policy = codec.decodeAdmission(order.admissionPayload(), order.payloadHash())
                             .terms()
