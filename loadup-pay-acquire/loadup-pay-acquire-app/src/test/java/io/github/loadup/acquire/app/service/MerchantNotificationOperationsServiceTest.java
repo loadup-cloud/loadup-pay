@@ -208,6 +208,33 @@ class MerchantNotificationOperationsServiceTest {
     }
 
     @Test
+    void wakeRechecksReceiptAfterLockBeforeRejectingAnAdvancedVersion() {
+        current.set(delivery(NOW.minusHours(2)));
+        var original = command();
+        var first = service.wake(original);
+        assertEquals("EXPIRED", first.result());
+        var committed = Map.copyOf(accepted);
+        accepted.clear();
+        // Simulate the winner committing while the second request waits for the delivery.
+        doAnswer(call -> {
+                    accepted.putAll(committed);
+                    return Optional.of(current.get().exhaust());
+                })
+                .when(deliveries)
+                .lock("delivery");
+        assertEquals(first, service.wake(original));
+        accepted.clear();
+        var changed = new MerchantNotificationWakeCommand(
+                "delivery", "operation", original.expectedVersion(), "Different reason");
+        assertSame(
+                IDEMPOTENCY_CONFLICT,
+                assertThrows(CommonException.class, () -> service.wake(changed)).getResultCode());
+        verify(receipts, times(1)).insert(any());
+        verify(deliveries, times(1)).update(any(), any());
+        verifyNoInteractions(tasks);
+    }
+
+    @Test
     void changedReasonOrVersionOnTheSameKeyIsRejected() {
         var original = command();
         service.wake(original);

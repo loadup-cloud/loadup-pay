@@ -116,11 +116,13 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
                 return replay(known.get(), actor, scope, digest);
             }
             return transactions.writeLocal(() -> {
+                var locked = deliveries.lock(command.id());
+                // READ COMMITTED sees the winner's receipt after waiting for its delivery lock.
                 var existing = receipts.find(scope, command.requestKey());
                 if (existing.isPresent()) {
                     return replay(existing.get(), actor, scope, digest);
                 }
-                var delivery = deliveries.lock(command.id()).orElseThrow(() -> new CommonException(NOT_FOUND));
+                var delivery = locked.orElseThrow(() -> new CommonException(NOT_FOUND));
                 if (delivery.rowVersion() != command.expectedVersion()) {
                     throw new CommonException(VERSION_CONFLICT);
                 }

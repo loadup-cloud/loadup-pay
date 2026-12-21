@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.app.service;
 
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -276,16 +277,62 @@ class MerchantNotificationServiceTest {
     }
 
     @Test
-    void skipsTransportWhenRemainingLeaseCannotCoverCommitReserve() {
+    void shortLeasePreservesTheLastPermitForNativeRetry() {
+        var original = delivery(policy(5, 1, 3600));
+        current.set(original);
         var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plus(Duration.ofMillis(250)));
         nativeTasks.put(task.bizId(), task);
-
-        invoke(task, service(NOW));
-
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> invoke(task, service(NOW)))
+                        .getResultCode());
+        assertSame(original, current.get());
+        assertTrue(operations.isEmpty());
+        assertEquals(1, manager.rollbacks);
+        verify(transport, never()).fingerprint(ArgumentMatchers.any());
         verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
-        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+
+        var retry = runningTask("delivery:0", NOW.plusMinutes(1), "native-0", 2, NOW.plusMinutes(2));
+        nativeTasks.put(retry.bizId(), retry);
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenReturn(true);
+        invoke(retry, service(retry.nextExecuteAt()));
         assertEquals(1, current.get().attemptCount());
-        assertTrue(operations.stream().anyMatch(value -> value.startsWith("register:delivery:1")));
+        assertEquals(MerchantNotificationState.ACKED, current.get().state());
+        verify(transport).send(ArgumentMatchers.any(), ArgumentMatchers.any());
+    }
+
+    @Test
+    void leaseLostWhileWaitingForDeliveryLockCannotAdvanceTheCursor() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        assertThrows(
+                IllegalStateException.class,
+                () -> service(NOW).handle(task, () -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    throw new IllegalStateException("Task lease lost");
+                }));
+        verify(deliveries).lock("delivery");
+        assertEquals(0, current.get().attemptCount());
+        assertTrue(operations.isEmpty());
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
+    }
+
+    @Test
+    void routeResolutionCannotSpendTheRemainingLeaseAndStillReserveAnAttempt() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusSeconds(1));
+        nativeTasks.put(task.bizId(), task);
+        var clock = mock(Clock.class);
+        var zone = ZoneId.systemDefault();
+        var start = NOW.atZone(zone).toInstant();
+        when(clock.getZone()).thenReturn(zone);
+        when(clock.instant()).thenReturn(start, start, start.plusMillis(800));
+        var handler = new MerchantNotificationService(deliveries, transport, tasks, transactions, clock);
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> invoke(task, handler)).getResultCode());
+        assertEquals(0, current.get().attemptCount());
+        assertTrue(operations.isEmpty());
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -300,6 +347,26 @@ class MerchantNotificationServiceTest {
     }
 
     @Test
+    void leaseBudgetLostAfterCommitKeepsPermitAndSuccessorWithoutSending() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusSeconds(1));
+        nativeTasks.put(task.bizId(), task);
+        var clock = mock(Clock.class);
+        var zone = ZoneId.systemDefault();
+        var start = NOW.atZone(zone).toInstant();
+        when(clock.getZone()).thenReturn(zone);
+        when(clock.instant()).thenReturn(start, start, start, start.plusMillis(800));
+        invoke(task, new MerchantNotificationService(deliveries, transport, tasks, transactions, clock));
+        verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
+        assertEquals(1, current.get().attemptCount());
+        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+        verify(tasks)
+                .submit(eq(TaskSubmission.scheduled(
+                        MerchantNotificationService.TYPE,
+                        "delivery:1",
+                        current.get().nextAttemptAt())));
+    }
+
+    @Test
     void windowExpiringDuringPermitCommitPreventsTransport() {
         current.set(delivery(policy(5, 2, 1)));
         var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
@@ -308,7 +375,7 @@ class MerchantNotificationServiceTest {
         var zone = ZoneId.systemDefault();
         var start = NOW.atZone(zone).toInstant();
         when(clock.getZone()).thenReturn(zone);
-        when(clock.instant()).thenReturn(start, start, start.plusSeconds(1));
+        when(clock.instant()).thenReturn(start, start, start, start.plusSeconds(1));
         invoke(task, new MerchantNotificationService(deliveries, transport, tasks, transactions, clock));
         verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
         assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
@@ -335,6 +402,6 @@ class MerchantNotificationServiceTest {
     }
 
     private void invoke(TaskExecution task, MerchantNotificationService service) {
-        service.handle(task);
+        service.handle(task, () -> assertTrue(TransactionSynchronizationManager.isActualTransactionActive()));
     }
 }

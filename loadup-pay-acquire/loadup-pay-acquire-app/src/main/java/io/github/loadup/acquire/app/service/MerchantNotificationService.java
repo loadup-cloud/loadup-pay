@@ -24,8 +24,9 @@ import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationKey;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.task.GuardedTaskHandler;
 import io.github.loadup.components.task.TaskExecution;
-import io.github.loadup.components.task.TaskHandler;
+import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
@@ -42,7 +43,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * event body.
  */
 @Service
-public class MerchantNotificationService implements TaskHandler {
+public class MerchantNotificationService implements GuardedTaskHandler {
     public static final String TYPE = "pay.acquire.merchant-notification";
     private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final MerchantNotificationGateway deliveries;
@@ -70,7 +71,7 @@ public class MerchantNotificationService implements TaskHandler {
     }
 
     @Override
-    public void handle(TaskExecution task) {
+    public void handle(TaskExecution task, TaskLeaseGuard guard) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -108,10 +109,8 @@ public class MerchantNotificationService implements TaskHandler {
                             || task.nextExecuteAt().isBefore(before.nextAttemptAt())) {
                         throw new CommonException(SNAPSHOT_INVALID);
                     }
-                    var startedAt = now();
-                    if (before.expired(startedAt)
-                            || before.attemptCount() >= before.policy().retryMaxAttempts()) {
-                        deliveries.update(before, before.exhaust());
+                    guard.lock();
+                    if (!canReserve(before, nativeTask, now())) {
                         return Optional.<MerchantNotificationDelivery>empty();
                     }
                     String route = null;
@@ -119,6 +118,11 @@ public class MerchantNotificationService implements TaskHandler {
                         route = transport.fingerprint(before);
                     } catch (RuntimeException unavailable) {
                         /* Missing local configuration consumes no network call. */
+                    }
+                    // Lock waits and route resolution can use up the original lease.
+                    var startedAt = now();
+                    if (!canReserve(before, nativeTask, startedAt)) {
+                        return Optional.<MerchantNotificationDelivery>empty();
                     }
                     var next = before.begin(startedAt, route);
                     deliveries.update(before, next);
@@ -133,7 +137,7 @@ public class MerchantNotificationService implements TaskHandler {
             return;
         }
         var atSend = now();
-        var budget = Duration.between(atSend, nativeTask.leaseUntil()).minus(LEASE_COMMIT_RESERVE);
+        var budget = leaseBudget(atSend, nativeTask);
         // nextAttemptAt is capped at expiresAt. Never send after the successor becomes eligible.
         var window = Duration.between(atSend, sending.nextAttemptAt());
         if (window.compareTo(budget) < 0) {
@@ -166,6 +170,22 @@ public class MerchantNotificationService implements TaskHandler {
             }
             return Boolean.TRUE;
         });
+    }
+
+    private boolean canReserve(MerchantNotificationDelivery delivery, TaskExecution task, LocalDateTime at) {
+        if (delivery.expired(at) || delivery.attemptCount() >= delivery.policy().retryMaxAttempts()) {
+            deliveries.update(delivery, delivery.exhaust());
+            return false;
+        }
+        // Retry the native task without consuming a merchant permit or registering a successor.
+        if (!leaseBudget(at, task).isPositive()) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        return true;
+    }
+
+    private static Duration leaseBudget(LocalDateTime at, TaskExecution task) {
+        return Duration.between(at, task.leaseUntil()).minus(LEASE_COMMIT_RESERVE);
     }
 
     private boolean send(MerchantNotificationDelivery sending, Duration budget) {

@@ -10,4 +10,6 @@
 
 查阅 [`OrderCreationService`](src/main/java/io/github/loadup/acquire/app/service/OrderCreationService.java)、[`PaymentInitiationService`](src/main/java/io/github/loadup/acquire/app/service/PaymentInitiationService.java) 对应的业务接口。接入实现时由服务启动配置提供领域、持久化、身份及必要的远端端口。
 
+商户通知由 Task 调度器调用 `MerchantNotificationService.handle(task, guard)`，必须传入当前领取的租约校验器。人工唤醒通过 `MerchantNotificationOperationsService.wake` 执行，重试时沿用原请求键、版本和原因。
+
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)
