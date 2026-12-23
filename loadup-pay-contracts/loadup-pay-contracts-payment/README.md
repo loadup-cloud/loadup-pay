@@ -2,6 +2,8 @@
 
 本模块提供收单、付款、产品、限额和查询投影等服务共同使用的支付值类型。服务间 HTTP 方法、请求和响应从提供方的 `*-client` 接入。
 
+[`ChannelPaymentWindow`](src/main/java/io/github/loadup/contracts/payment/ChannelPaymentWindow.java) 统一合约等待、首次预占和渠道提交的时间约束。微信和支付宝按截止时间截断到秒后计算剩余时长，支付宝单笔付款最多 15 天。
+
 ## Maven 依赖
 
 版本由 [Pay BOM](../../loadup-pay-bom/README.md) 管理。本工件作为普通 JAR 使用，无需额外配置或启动服务。
@@ -14,6 +16,8 @@
 ```
 
 ## 能力与入口
+
+[`ChannelPaymentSubject`](src/main/java/io/github/loadup/contracts/payment/ChannelPaymentSubject.java) 生成和校验付款标题。支付宝将 `/`、`=`、`&` 换成对应全角字符。微信付款码先将 XML 编码器不支持的补充字符、U+FFFE 和 U+FFFF 替换为全角问号。所有微信标题超过 127 个 UTF-8 字节时去掉前导空白，按完整 Unicode 码点截断。
 
 `PaymentOutcomeDTO.operationId` 对应原付款的额度操作号，`payeeMerchantId` 对应收款商户。`succeededAt` 仅在 `SUCCEEDED` 时必填，取自原始渠道交易凭据。
 

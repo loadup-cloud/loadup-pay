@@ -164,7 +164,7 @@ public class CheckoutSessionOperations {
         }
         var admission = codec.decodeAdmission(order.admissionPayload(), order.payloadHash());
         LocalDateTime now = now();
-        if (!order.order().canAcceptNewPayment(now)) {
+        if (!order.order().canAcceptNewPayment(now, admission.terms().order().waitSeconds())) {
             throw new CommonException(ORDER_NOT_PAYABLE);
         }
         LocalDateTime expiry =

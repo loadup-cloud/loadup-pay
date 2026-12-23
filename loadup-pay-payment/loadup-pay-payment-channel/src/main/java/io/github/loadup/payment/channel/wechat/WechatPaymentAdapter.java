@@ -21,6 +21,7 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.wechat.protocol.WechatBindingGuard;
 import io.github.loadup.payment.channel.wechat.protocol.WechatMethod;
 import io.github.loadup.payment.channel.wechat.protocol.WechatProtocolClient;
@@ -81,7 +82,8 @@ public final class WechatPaymentAdapter {
                             null,
                             PaymentObservation.Source.QUERY_RESPONSE,
                             response.sourceDigest()),
-                    null);
+                    null,
+                    false);
         }
         responses.account(data, account);
         responses.match(data, "out_trade_no", target.identity().channelRequestNo());
@@ -109,7 +111,8 @@ public final class WechatPaymentAdapter {
                             succeededAt,
                             PaymentObservation.Source.QUERY_RESPONSE,
                             response.sourceDigest()),
-                    tradeType);
+                    tradeType,
+                    false);
         }
         var kind = "NOTPAY".equals(state) || "USERPAYING".equals(state)
                 ? ChannelPaymentOutcome.Kind.ACCEPTED
@@ -118,7 +121,13 @@ public final class WechatPaymentAdapter {
         return new Probe(
                 observation(
                         target, kind, tradeNo, null, PaymentObservation.Source.QUERY_RESPONSE, response.sourceDigest()),
-                tradeType);
+                tradeType,
+                "CLOSED".equals(state)
+                        && tradeNo == null
+                        && data.get("success_time") == null
+                        && data.get("amount") instanceof Map<?, ?> amount
+                        && (amount.get("payer_total") == null
+                                || Integer.valueOf(0).equals(amount.get("payer_total"))));
     }
 
     public ChannelPaymentSubmission recover(ChannelExecutionContext context, ChannelPaymentRecovery request) {
@@ -134,15 +143,18 @@ public final class WechatPaymentAdapter {
         var account = original(context, target);
         var original = probe(context, target);
         var before = original.observation();
-        // Micropay reversal can refund a paid transaction; it requires a separate compensation protocol
-        // and mTLS.
-        // Neither the V3 unpaid close nor a fabricated no-collection fact is valid for this product.
-        if (!"JSAPI".equals(original.tradeType()) && !"MWEB".equals(original.tradeType())) {
+        // A verified CLOSED query can authorize another close, never a release on its own.
+        // The original attempt determines the product even when WeChat omits trade_type.
+        if (before.kind() != ChannelPaymentOutcome.Kind.ACCEPTED && !original.canReconfirmClose()) {
             return before;
         }
-        // A pending observation can also mean USERPAYING; only an acknowledged close establishes the
-        // stop boundary.
-        if (before.kind() != ChannelPaymentOutcome.Kind.ACCEPTED) {
+        var method = target.method();
+        if (method != PaymentMethod.JSAPI && method != PaymentMethod.H5) {
+            return before;
+        }
+        var expectedType = method == PaymentMethod.JSAPI ? "JSAPI" : "MWEB";
+        if (!context.binding().capabilities().contains(method)
+                || original.tradeType() != null && !expectedType.equals(original.tradeType())) {
             return before;
         }
         boolean partner = account.subMerchantId() != null;
@@ -167,8 +179,9 @@ public final class WechatPaymentAdapter {
                 || !response.sourceDigest().matches("[0-9a-f]{64}")) {
             throw new CommonException(CHANNEL_RESPONSE_INVALID);
         }
-        var digest =
-                DigestUtils.sha256("wechat-unpaid-close-v1|" + before.sourceDigest() + "|" + response.sourceDigest());
+        var digest = DigestUtils.sha256(
+                (original.canReconfirmClose() ? "wechat-reconfirmed-close-v1|" : "wechat-unpaid-close-v1|")
+                        + before.sourceDigest() + "|" + response.sourceDigest());
         return observation(
                 target,
                 ChannelPaymentOutcome.Kind.NO_COLLECTION,
@@ -207,7 +220,7 @@ public final class WechatPaymentAdapter {
                 digest);
     }
 
-    private record Probe(PaymentObservation observation, String tradeType) {
+    private record Probe(PaymentObservation observation, String tradeType, boolean canReconfirmClose) {
         @Override
         public String toString() {
             return ToStringAsJson.reflectionToString(this);

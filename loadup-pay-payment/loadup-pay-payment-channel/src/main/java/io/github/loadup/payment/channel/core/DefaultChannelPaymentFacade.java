@@ -24,6 +24,7 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.UNS
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
 import io.github.loadup.payment.channel.api.spi.ChannelProvider;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
@@ -67,9 +68,14 @@ public final class DefaultChannelPaymentFacade implements ChannelPaymentFacade {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var payment = request.payment();
-        var provider = route(context, payment.identity());
-        if (!context.binding().capabilities().contains(payment.method())) {
-            throw new CommonException(UNSUPPORTED_CAPABILITY);
+        final ChannelProvider provider;
+        try {
+            provider = route(context, payment.identity());
+            if (!context.binding().capabilities().contains(payment.method())) {
+                throw new CommonException(UNSUPPORTED_CAPABILITY);
+            }
+        } catch (CommonException local) {
+            throw new ChannelSubmissionRejected(local);
         }
         var result = provider.submit(context, request);
         if (result == null

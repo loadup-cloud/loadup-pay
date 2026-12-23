@@ -32,6 +32,7 @@ import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
@@ -98,6 +99,7 @@ class PaymentSubmissionPreparationTest {
     final AtomicReference<StoredPaymentAttempt> stored = new AtomicReference<>(AttemptFixtures.prepared());
     final AtomicReference<StoredPaymentGate> gate = new AtomicReference<>(AttemptFixtures.gate(false));
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
+    final Clock clock = mock(Clock.class);
     final PaymentSubmissionPreparation service = new PaymentSubmissionPreparation(
             payments,
             changes,
@@ -111,7 +113,7 @@ class PaymentSubmissionPreparationTest {
             context.getBean(PaymentControlConverter.class),
             new PaymentAcceptanceTransactions(manager),
             () -> "local-no-submission-proof",
-            Clock.fixed(AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone()),
+            clock,
             events,
             channels,
             channelInputs);
@@ -135,6 +137,9 @@ class PaymentSubmissionPreparationTest {
 
     @BeforeEach
     void setup() {
+        when(clock.getZone()).thenReturn(BusinessTime.zone());
+        when(clock.instant())
+                .thenReturn(AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant());
         when(payments.find("payment")).thenAnswer(call -> Optional.of(accepted.get()));
         when(attempts.find("attempt")).thenAnswer(call -> Optional.of(stored.get()));
         when(attempts.lock("attempt")).thenAnswer(call -> Optional.of(stored.get()));
@@ -206,6 +211,7 @@ class PaymentSubmissionPreparationTest {
         calls.verify(limits).reserve(any());
         calls.verify(limits).begin(argThat(value -> value.requestKey().equals("attempt/attempt")));
         calls.verify(limits).verify(any());
+        calls.verify(channels).validate(any());
         calls.verify(locks).lock("payment", "acquire");
         calls.verify(inputs).bindToAttempt(any(), eq("attempt"), any());
         calls.verify(attempts).update(any(), eq(2L));
@@ -265,6 +271,46 @@ class PaymentSubmissionPreparationTest {
         verify(limits, never()).reserve(any());
         assertTrue(service.prepare("payment", "attempt").isEmpty());
         verify(events, times(1)).publish(eq(accepted.get()), eq(true), any());
+    }
+
+    @Test
+    void windowCrossedFrom61To59SecondsIsRejectedUnderLockEvenIfProviderValidationPassed() {
+        var deadline = PaymentFixtures.PAYABLE_UNTIL.toInstant();
+        when(clock.instant()).thenReturn(deadline.minusSeconds(61));
+        when(limits.verify(any())).thenAnswer(call -> {
+            when(clock.instant()).thenReturn(deadline.minusSeconds(59));
+            return new LimitExecutionVerificationDTO(true, "VALID");
+        });
+        assertSame(
+                PaymentResultCodeEnum.PAYMENT_EXPIRED,
+                assertThrows(CommonException.class, () -> service.prepare("payment", "attempt"))
+                        .getResultCode());
+        assertEquals(0L, stored.get().attempt().executionEpoch());
+        assertEquals(PaymentState.FAILED, accepted.get().payment().state());
+        assertEquals(GateState.FENCED, gate.get().gate().state());
+        verify(inputs, never()).bindToAttempt(any(), anyString(), any());
+        verify(events).publish(eq(accepted.get()), eq(true), any());
+    }
+
+    @Test
+    void rejectedFinalValidationAfterPermitPublishesFencedFailureWithoutSubmitting() {
+        doNothing()
+                .doThrow(new CommonException(ChannelResultCodeEnum.INVALID_ARGUMENT))
+                .when(channels)
+                .validate(any());
+        assertSame(
+                ChannelResultCodeEnum.INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> service.prepare("payment", "attempt"))
+                        .getResultCode());
+        verify(limits).verify(any());
+        verify(inputs, never()).bindToAttempt(any(), anyString(), any());
+        assertEquals(PaymentAttemptState.CLOSED, stored.get().attempt().state());
+        assertEquals(0L, stored.get().attempt().executionEpoch());
+        assertEquals(PaymentState.FAILED, accepted.get().payment().state());
+        assertEquals(GateState.FENCED, gate.get().gate().state());
+        assertEquals("local-no-submission-proof", accepted.get().terminalEvidenceId());
+        verify(events).publish(eq(accepted.get()), eq(true), any());
+        verify(channels, never()).submit(any());
     }
 
     @Test

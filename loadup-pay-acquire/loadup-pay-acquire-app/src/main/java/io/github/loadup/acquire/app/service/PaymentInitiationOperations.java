@@ -45,6 +45,8 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
@@ -161,10 +163,12 @@ public class PaymentInitiationOperations {
                 }
                 actor.authorize(order, true);
                 var initiated = now();
-                if (!order.order().canAcceptNewPayment(initiated)) {
+                var admission = ordersCodec.decodeAdmission(order.admissionPayload(), order.payloadHash());
+                if (!order.order()
+                        .canAcceptNewPayment(
+                                initiated, admission.terms().order().waitSeconds())) {
                     throw new CommonException(ORDER_NOT_PAYABLE);
                 }
-                var admission = ordersCodec.decodeAdmission(order.admissionPayload(), order.payloadHash());
                 // Older admissions can predate the cross-policy check. Never block an original replay.
                 var timing = admission.terms().order();
                 var refund = admission.terms().refund();
@@ -185,6 +189,9 @@ public class PaymentInitiationOperations {
                                 c.channel() == choice.channel() && c.methods().contains(choice.method()))) {
                     throw new CommonException(UNSUPPORTED_CAPABILITY);
                 }
+                var channelSubject = ChannelPaymentSubject.derive(order.subject(), choice);
+                var deadline = ChannelPaymentWindow.cap(
+                        choice.channel(), initiated, order.order().paymentDeadline(initiated, timing.waitSeconds()));
                 var intent = converter.toIntent(
                         command,
                         ids.generate(),
@@ -198,9 +205,8 @@ public class PaymentInitiationOperations {
                         change.allocation(),
                         command,
                         converter.toAdmitted(order, admission),
-                        BusinessTime.external(order.order()
-                                .paymentDeadline(
-                                        initiated, admission.terms().order().waitSeconds())));
+                        channelSubject,
+                        BusinessTime.external(deadline));
                 if (!validator.validate(execute).isEmpty()) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }

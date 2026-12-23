@@ -16,6 +16,7 @@
 package io.github.loadup.productcenter.domain.policy;
 
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 
 /**
  * Order timing and unpaid-order policy.
@@ -35,7 +36,7 @@ public record OrderPolicy(
         long extensionMaxSeconds,
         long sessionSeconds) {
     public OrderPolicy {
-        PolicyChecks.require(waitSeconds > 0
+        PolicyChecks.require(waitSeconds >= ChannelPaymentWindow.MIN_WAIT_SECONDS
                 && maxWaitSeconds >= waitSeconds
                 && sessionSeconds > 0
                 && extensionMaxSeconds >= 0

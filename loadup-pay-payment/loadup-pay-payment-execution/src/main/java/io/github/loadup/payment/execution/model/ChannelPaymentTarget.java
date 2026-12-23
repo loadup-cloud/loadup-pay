@@ -21,11 +21,17 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import java.time.OffsetDateTime;
 import java.util.Objects;
 
 /** Original expected payment facts; error responses need not contain an amount. */
-public record ChannelPaymentTarget(ChannelPaymentIdentity identity, Money amount, OffsetDateTime payableUntil) {
+public record ChannelPaymentTarget(
+        ChannelPaymentIdentity identity, Money amount, OffsetDateTime payableUntil, PaymentMethod method) {
+    public ChannelPaymentTarget(ChannelPaymentIdentity identity, Money amount, OffsetDateTime payableUntil) {
+        this(identity, amount, payableUntil, null);
+    }
+
     public ChannelPaymentTarget(ChannelPaymentIdentity identity, Money amount) {
         this(identity, amount, null);
     }

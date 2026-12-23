@@ -21,11 +21,15 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.wechat.config.WechatCodepayProperties;
 import io.github.loadup.payment.channel.wechat.protocol.WechatBindingGuard;
 import io.github.loadup.payment.channel.wechat.protocol.WechatV2Client;
 import io.github.loadup.payment.channel.wechat.protocol.WechatV2Method;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentCodeInput;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
@@ -35,9 +39,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -75,18 +77,10 @@ public final class WechatCodepayAdapter {
         }
         if (!request.identity().channelRequestNo().matches("[A-Za-z0-9_-]{1,32}")
                 || request.amount().getCent() > Integer.MAX_VALUE
-                || request.subject().getBytes(StandardCharsets.UTF_8).length > 127
-                || request.subject()
-                        .codePoints()
-                        .anyMatch(c ->
-                                Character.isISOControl(c) || c < 32 || c > 0xFFFF || Character.isSurrogate((char) c))
+                || !ChannelPaymentSubject.accepts(PaymentBrand.WECHAT, request.method(), request.subject())
                 || !(request.input() instanceof ChannelPaymentCodeInput code)
                 || !code.paymentCode().matches("1[0-5][0-9]{16}")
-                || Duration.between(
-                                        clock.instant(),
-                                        request.payableUntil().withNano(0).toInstant())
-                                .getSeconds()
-                        < 60) {
+                || !ChannelPaymentWindow.canSubmit(PaymentBrand.WECHAT, clock.instant(), request.payableUntil())) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         if (serverIp(context) == null) {
@@ -99,15 +93,19 @@ public final class WechatCodepayAdapter {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var original = request.payment();
-        validate(
-                context,
-                new ChannelPaymentValidation(
-                        original.identity(),
-                        original.amount(),
-                        original.method(),
-                        request.subject(),
-                        request.payableUntil(),
-                        request.input()));
+        try {
+            validate(
+                    context,
+                    new ChannelPaymentValidation(
+                            original.identity(),
+                            original.amount(),
+                            original.method(),
+                            request.subject(),
+                            request.payableUntil(),
+                            request.input()));
+        } catch (CommonException local) {
+            throw new ChannelSubmissionRejected(local);
+        }
         var account = (WechatAccountIdentity) context.binding().identity();
         var fields = new TreeMap<String, String>();
         fields.put("appid", account.appId());

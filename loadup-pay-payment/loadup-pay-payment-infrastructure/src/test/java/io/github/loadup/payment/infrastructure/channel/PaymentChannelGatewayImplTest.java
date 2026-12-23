@@ -36,7 +36,9 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.service.PaymentChannelRequestFactory;
 import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
+import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
@@ -208,6 +210,26 @@ class PaymentChannelGatewayImplTest {
             TransactionSynchronizationManager.clear();
         }
         verifyNoInteractions(bindings, channels);
+    }
+
+    @Test
+    void onlyRequestConstructionCanTurnExpiryIntoLocalRejection() {
+        var payment = new PreparedChannelPayment(identity, AMOUNT, PaymentMethod.PAYMENT_CODE, 1, "input-ref");
+        var request = new ChannelPaymentRequest(
+                payment,
+                "subject",
+                OffsetDateTime.parse("2026-10-23T12:00:00Z"),
+                new ChannelPaymentCodeInput("123456"));
+        var failure = new CommonException(PaymentResultCodeEnum.PAYMENT_EXPIRED);
+        when(bindings.findRevision("frozen-revision")).thenReturn(Optional.of(frozenRevision));
+        when(requests.create(payment)).thenThrow(failure).thenReturn(request);
+        assertSame(
+                failure,
+                assertThrows(ChannelSubmissionRejected.class, () -> gateway.submit(payment))
+                        .getCause());
+        verifyNoInteractions(channels);
+        when(channels.submit(expectedContext, request)).thenThrow(failure);
+        assertSame(failure, assertThrows(CommonException.class, () -> gateway.submit(payment)));
     }
 
     @Test

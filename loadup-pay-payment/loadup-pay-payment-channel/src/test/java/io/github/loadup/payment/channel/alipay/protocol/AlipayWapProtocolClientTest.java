@@ -15,7 +15,9 @@
  */
 package io.github.loadup.payment.channel.alipay.protocol;
 
+import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.CHANNEL_CREDENTIAL_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
@@ -29,6 +31,7 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.net.URI;
@@ -62,6 +65,21 @@ class AlipayWapProtocolClientTest {
                         mode == AccessMode.DIRECT ? null : "authorization",
                         mode == AccessMode.DIRECT ? null : "v1"),
                 Set.of(PaymentMethod.H5));
+    }
+
+    @Test
+    void credentialFailureOnlyProvesAbsenceForInitialPaymentMethods() {
+        var binding = binding(AccessMode.DIRECT);
+        var failure = new CommonException(CHANNEL_CREDENTIAL_UNAVAILABLE);
+        when(credentials.read(binding)).thenThrow(failure);
+        assertThrows(ChannelSubmissionRejected.class, () -> client.call(binding, AlipayMethod.PAY, business, Map.of()));
+        assertThrows(
+                ChannelSubmissionRejected.class, () -> client.call(binding, AlipayMethod.CREATE, business, Map.of()));
+        assertSame(
+                failure,
+                assertThrows(
+                        CommonException.class, () -> client.call(binding, AlipayMethod.QUERY, business, Map.of())));
+        verifyNoInteractions(http);
     }
 
     @AfterEach

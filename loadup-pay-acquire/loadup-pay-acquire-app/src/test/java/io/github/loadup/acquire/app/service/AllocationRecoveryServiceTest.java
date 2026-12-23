@@ -158,7 +158,7 @@ class AllocationRecoveryServiceTest {
                                 "action",
                                 "e".repeat(64),
                                 Money.ofMinor(1000L, "CNY")),
-                        NOW.minusMinutes(1));
+                        NOW.minusMinutes(2));
         order.set(withOrder(original, change.order()));
         allocation.set(new StoredPaymentAllocation(change.allocation(), OWNER, "original-payload", "f".repeat(64), 0L));
         when(tasks.find(AllocationRecoveryQueue.TYPE, "payment.0")).thenReturn(Optional.of(task));

@@ -42,6 +42,7 @@ import io.github.loadup.payment.channel.wechat.protocol.WechatJsapiSigner;
 import io.github.loadup.payment.channel.wechat.protocol.WechatMethod;
 import io.github.loadup.payment.channel.wechat.protocol.WechatProtocolClient;
 import io.github.loadup.payment.channel.wechat.protocol.WechatVerifiedResponse;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelH5Input;
@@ -358,6 +359,15 @@ class WechatSubmitAdapterTest {
                 until,
                 new ChannelPayerIdentityInput(
                         PaymentBrand.WECHAT, PayerIdentityType.OPEN_ID, "openid-original", appId));
+    }
+
+    @Test
+    void localDeadlineFailureIsDistinguishableFromAnUncertainTransport() {
+        var binding = context(new WechatAccountIdentity("wx-app", "1900000001", null, null));
+        var request =
+                request("wx-app", OffsetDateTime.now(CLOCK).plusSeconds(59).plusNanos(999999999));
+        assertThrows(ChannelSubmissionRejected.class, () -> adapter.submit(binding, request));
+        verifyNoInteractions(client, signer);
     }
 
     private ChannelPaymentRequest h5Request(OffsetDateTime until, ChannelPaymentInput input) {

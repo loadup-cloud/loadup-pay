@@ -150,6 +150,14 @@ class CheckoutSessionServiceTest {
     }
 
     @Test
+    void shortFrozenKeepPendingLifetimeAlsoDisablesTheOrderSummary() {
+        var original = order(AcquireOrderState.INIT, UnpaidOrderAction.KEEP_PENDING, NOW.plusMinutes(10));
+        var summary = context.getBean(AcquireOrderConverter.class).toDTO(order(original.order(), 30), NOW);
+        assertFalse(summary.canAcceptNewPayment());
+        assertEquals(0L, summary.availableToPayMinor());
+    }
+
+    @Test
     void createsAnActiveSessionWithSecondAlignedOriginalLifetimeAndOnlySummaryScope() {
         var result = service(clock(NOW)).create(command("request"));
         assertEquals("session-1", result.sessionId());
@@ -223,10 +231,10 @@ class CheckoutSessionServiceTest {
     @Test
     void closePolicyCapsLifetimeButPendingPolicyUsesOriginalSessionWindow() {
         when(orders.lockOrder("order"))
-                .thenReturn(order(AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, NOW.plusSeconds(30)));
+                .thenReturn(order(AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, NOW.plusSeconds(90)));
         service(clock(NOW)).create(command("short"));
         assertEquals(
-                NOW.plusSeconds(30).truncatedTo(ChronoUnit.SECONDS),
+                NOW.plusSeconds(90).truncatedTo(ChronoUnit.SECONDS),
                 stored.get().session().expiresAt());
         when(orders.lockOrder("order"))
                 .thenReturn(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, NOW.minusSeconds(1)));

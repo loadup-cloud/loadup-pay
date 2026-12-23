@@ -20,6 +20,8 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.productcenter.domain.model.AdmissionIntent;
 import io.github.loadup.productcenter.domain.model.MerchantContractFacts;
 import io.github.loadup.productcenter.domain.model.MerchantEligibilityFacts;
@@ -32,13 +34,20 @@ import java.util.Objects;
  * policy.
  */
 public final class OrderAdmissionPolicy {
-    public boolean acceptsRequestedDeadline(AdmissionIntent intent, LocalDateTime now, long maximumWaitSeconds) {
+    public boolean acceptsRequestedDeadline(
+            AdmissionIntent intent, LocalDateTime now, long maximumWaitSeconds, UnpaidOrderAction action) {
         Objects.requireNonNull(intent);
         Objects.requireNonNull(now);
         DomainViolation.require(maximumWaitSeconds > 0, DomainViolation.Reason.INVALID_ARGUMENT);
-        return intent.requestedDueAt() == null
-                || intent.requestedDueAt().isAfter(now)
-                        && !intent.requestedDueAt().isAfter(now.plusSeconds(maximumWaitSeconds));
+        Objects.requireNonNull(action);
+        var due = intent.requestedDueAt();
+        if (due == null) {
+            return true;
+        }
+        return due.isAfter(now)
+                && !due.isAfter(now.plusSeconds(maximumWaitSeconds))
+                && (action == UnpaidOrderAction.KEEP_PENDING
+                        || !due.isBefore(now.plusSeconds(ChannelPaymentWindow.MIN_WAIT_SECONDS)));
     }
 
     public OrderAdmission authorize(

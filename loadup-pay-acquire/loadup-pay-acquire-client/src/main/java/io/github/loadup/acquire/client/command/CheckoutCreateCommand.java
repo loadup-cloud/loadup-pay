@@ -50,7 +50,8 @@ public record CheckoutCreateCommand(
 
         @Schema(description = "Subject") @NotBlank @Size(max = 200) String subject,
 
-        @Schema(description = "Requested due at") OffsetDateTime requestedDueAt,
+        @Schema(description = "Requested deadline. CLOSE requires at least 65 seconds from admission")
+        OffsetDateTime requestedDueAt,
 
         @Schema(description = "Return target code") @Size(max = 128) String returnTargetCode) {
     public CheckoutCreateCommand {

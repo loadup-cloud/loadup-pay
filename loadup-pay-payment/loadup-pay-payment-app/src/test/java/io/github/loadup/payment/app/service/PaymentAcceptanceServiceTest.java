@@ -364,6 +364,33 @@ class PaymentAcceptanceServiceTest {
     }
 
     @Test
+    void rejectsUnadaptedWechatSubjectBeforeOpeningPaymentGates() {
+        var invalid = new PaymentExecuteCommand(
+                command.paymentId(),
+                command.orderId(),
+                command.allocationId(),
+                command.admissionId(),
+                command.payeeMerchantId(),
+                command.amountMinor(),
+                command.currency(),
+                command.requestDigest(),
+                command.choice(),
+                command.preparedInputRef(),
+                command.admittedTerms(),
+                "中".repeat(50),
+                command.payableUntil());
+        assertSame(
+                INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> accept(invalid)).getResultCode());
+        verify(store, never()).lockParent(anyString());
+        verify(store, never()).insert(any());
+        var original = accept(command);
+        when(codec.decode(stored.get())).thenReturn(invalid);
+        assertEquals(original, accept(invalid));
+        verify(store, times(1)).insert(any());
+    }
+
+    @Test
     void missingOrMismatchedAdmittedFactsAreRejectedBeforeGateCreation() {
         var changed = new PaymentExecuteCommand(
                 "payment",

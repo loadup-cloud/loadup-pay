@@ -23,9 +23,11 @@ import io.github.loadup.payment.app.service.PaymentChannelRequestFactory;
 import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
+import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
@@ -60,8 +62,16 @@ public class PaymentChannelGatewayImpl implements PaymentChannelGateway {
 
     @Override
     public ChannelPaymentSubmission submit(PreparedChannelPayment payment) {
-        var context = context(payment.identity());
-        return channels.submit(context, requests.create(payment));
+        final ChannelExecutionContext context;
+        final ChannelPaymentRequest request;
+        try {
+            context = context(payment.identity());
+            request = requests.create(payment);
+        } catch (CommonException local) {
+            throw new ChannelSubmissionRejected(local);
+        }
+        // Transport failures do not prove absence, even when they use the same result code.
+        return channels.submit(context, request);
     }
 
     @Override

@@ -24,6 +24,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpCall;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.util.Arrays;
@@ -62,9 +63,15 @@ public class WechatV2Client {
                 || !Objects.equals(account.subAppId(), fields.get("sub_appid"))) {
             throw new CommonException(CHANNEL_BINDING_MISMATCH);
         }
-        byte[] key = credentials.apiV2Key(binding);
+        byte[] key = null;
         try {
-            var body = codec.encode(fields, key);
+            final String body;
+            try {
+                key = credentials.apiV2Key(binding);
+                body = codec.encode(fields, key);
+            } catch (CommonException local) {
+                throw new ChannelSubmissionRejected(local);
+            }
             var response = http.exchange(
                     "wechat-v2",
                     method.operation(),

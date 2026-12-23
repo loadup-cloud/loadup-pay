@@ -248,7 +248,8 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             return denied(id, intent, "POLICY_NOT_ACTIVE", merchant);
         }
         AcquiringTermsDTO terms = compiler.compile(policies.parse(runtime.configuration()), publication);
-        if (!policy.acceptsRequestedDeadline(intent, now, terms.order().maxWaitSeconds())) {
+        if (!policy.acceptsRequestedDeadline(
+                intent, now, terms.order().maxWaitSeconds(), terms.order().unpaidAction())) {
             return denied(id, intent, "ORDER_DEADLINE_INVALID", merchant);
         }
         EncodedAcquiringTerms compiled = codec.encode(new CompiledAcquiringTerms(

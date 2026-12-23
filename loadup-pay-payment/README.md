@@ -2,6 +2,10 @@
 
 Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事实。Acquire 管理订单、退款申请与可退余额，LimitCenter 管理商户额度。内部调用契约见 [client 架构](loadup-pay-payment-client/ARCHITECTURE.md)，执行与恢复约束见 [ARCHITECTURE](ARCHITECTURE.md)。
 
+## 付款有效期
+
+微信和支付宝在提交前按整秒截止时间检查至少剩余 60 秒。若额度申请期间窗口不足，Payment 会在本地结束未提交的付款并投递未收款证据。已获得提交权的付款只有在明确的联网前拒绝且原尝试仍匹配时才能按未提交处理。超时、查无交易和历史未决记录须继续查证。
+
 ## 能力与入口
 
 - 内部 HTTP：安全输入、付款受理/查证/关闭、父订单围栏、attempt 启动、付款结果；主路径为 `/api/internal/v1/payment/operations/`，另有 captures/statements/verifications。见 client 架构。
@@ -51,6 +55,10 @@ Payment 将完整付款证据投递给 Acquire 落账，额度确认和释放也
 | 内部执行模型 | [README](loadup-pay-payment-execution/README.md) | [ARCHITECTURE](loadup-pay-payment-execution/ARCHITECTURE.md) |
 | 渠道协议适配 | [README](loadup-pay-payment-channel/README.md) | [ARCHITECTURE](loadup-pay-payment-channel/ARCHITECTURE.md) |
 | 基础设施 | [README](loadup-pay-payment-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-payment-infrastructure/ARCHITECTURE.md) |
+
+### 微信关单响应丢失
+
+从 `unknown/list` 定位长期 `CLOSING` 的付款，按原商户、渠道请求号和金额核对微信交易记录及本地关单证据。若 `COLLECTION` 恢复任务已失败，按下节流程记录核对依据并重试原任务。若仍无法取得[有效关单回执](loadup-pay-payment-channel/ARCHITECTURE.md#微信关单回执丢失)，保留金额和额度占用并向渠道核实，禁止手工改终态或重新下单。
 
 ### 失败恢复任务
 

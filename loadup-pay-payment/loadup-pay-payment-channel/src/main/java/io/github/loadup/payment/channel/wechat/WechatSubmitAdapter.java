@@ -22,7 +22,10 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.wechat.config.WechatNotificationProperties;
 import io.github.loadup.payment.channel.wechat.protocol.WechatBindingGuard;
@@ -30,6 +33,7 @@ import io.github.loadup.payment.channel.wechat.protocol.WechatJsapiSigner;
 import io.github.loadup.payment.channel.wechat.protocol.WechatMethod;
 import io.github.loadup.payment.channel.wechat.protocol.WechatProtocolClient;
 import io.github.loadup.payment.channel.wechat.protocol.WechatResponseReader;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelH5Input;
 import io.github.loadup.payment.execution.model.ChannelPayerIdentityInput;
@@ -42,9 +46,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -103,14 +105,9 @@ public final class WechatSubmitAdapter {
         }
         if (!identity.channelRequestNo().matches("[A-Za-z0-9_-]{1,32}")
                 || amount <= 0
-                || subject == null
-                || subject.getBytes(StandardCharsets.UTF_8).length > 127
-                || subject.isBlank()
-                || subject.chars().anyMatch(Character::isISOControl)
+                || !ChannelPaymentSubject.accepts(PaymentBrand.WECHAT, method, subject)
                 || until == null
-                || Duration.between(clock.instant(), until.withNano(0).toInstant())
-                                .getSeconds()
-                        < 60) {
+                || !ChannelPaymentWindow.canSubmit(PaymentBrand.WECHAT, clock.instant(), until)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         if (method == PaymentMethod.JSAPI) {
@@ -136,14 +133,18 @@ public final class WechatSubmitAdapter {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var payment = request.payment();
-        validate(
-                context,
-                payment.identity(),
-                payment.amount().getCent(),
-                payment.method(),
-                request.subject(),
-                request.payableUntil(),
-                request.input());
+        try {
+            validate(
+                    context,
+                    payment.identity(),
+                    payment.amount().getCent(),
+                    payment.method(),
+                    request.subject(),
+                    request.payableUntil(),
+                    request.input());
+        } catch (CommonException local) {
+            throw new ChannelSubmissionRejected(local);
+        }
         var account = (WechatAccountIdentity) context.binding().identity();
         var body = new TreeMap<String, Object>();
         boolean partner = account.subMerchantId() != null;

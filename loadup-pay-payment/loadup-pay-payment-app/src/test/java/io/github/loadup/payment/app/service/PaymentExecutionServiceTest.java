@@ -44,6 +44,7 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.model.PaymentResultApplication;
@@ -62,6 +63,8 @@ import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAction;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
@@ -308,6 +311,18 @@ class PaymentExecutionServiceTest {
     }
 
     @Test
+    void unexposedH5WithLessThanOneMinuteLeftDoesNotRetryAnImpossibleSignature() {
+        stored.set(interruptedLocalH5());
+        when(codec.decode(any()))
+                .thenReturn(new PaymentFixturesCommandWithExpiredDeadline()
+                        .command(OffsetDateTime.now(clock).plusSeconds(59)));
+        when(ids.generate()).thenReturn("unexposed-h5");
+        service.progress("payment");
+        verify(events).publish(argThat(value -> "unexposed-h5".equals(value.terminalEvidenceId())), eq(true), any());
+        verifyNoInteractions(channels, closing, submission);
+    }
+
+    @Test
     void expiredH5WithAnAlreadyPublishedActionStillRequiresChannelEvidence() {
         stored.set(interruptedLocalH5());
         var payableUntil =
@@ -397,6 +412,52 @@ class PaymentExecutionServiceTest {
     }
 
     @Test
+    void localRejectionOfWinningTicketFencesAttemptAndPublishesOnlyOnce() {
+        when(ids.generate()).thenReturn("local-proof");
+        when(submission.prepare("payment", "attempt")).thenAnswer(c -> {
+            stored.set(started(PaymentAttemptState.SUBMITTING));
+            return Optional.of(new PaymentSubmissionTicket("payment", "attempt", prepared));
+        });
+        when(channels.submit(prepared))
+                .thenThrow(new ChannelSubmissionRejected(new CommonException(ChannelResultCodeEnum.INVALID_ARGUMENT)));
+        doAnswer(c -> {
+                    stored.set(c.getArgument(0));
+                    return null;
+                })
+                .when(attempts)
+                .update(any(), anyLong());
+        doAnswer(c -> {
+                    accepted.set(c.getArgument(0));
+                    return null;
+                })
+                .when(changes)
+                .updatePayment(any(), anyLong());
+        service.progress("payment");
+        service.progress("payment");
+        assertEquals(PaymentState.FAILED, accepted.get().payment().state());
+        assertEquals("local-proof", accepted.get().terminalEvidenceId());
+        assertEquals("local-proof", stored.get().attempt().noCollectionEvidenceId());
+        assertTrue(stored.get().attempt().canSafelyReplace());
+        verify(changes).updateGate(any(), anyLong());
+        verify(events).publish(eq(accepted.get()), eq(true), any());
+        verify(channels).submit(prepared);
+        verifyNoInteractions(results, closing);
+    }
+
+    @Test
+    void localRejectionCannotOverrideAnObservedAttempt() {
+        when(submission.prepare("payment", "attempt")).thenAnswer(c -> {
+            stored.set(started(PaymentAttemptState.PENDING));
+            return Optional.of(new PaymentSubmissionTicket("payment", "attempt", prepared));
+        });
+        when(channels.submit(prepared))
+                .thenThrow(new ChannelSubmissionRejected(new CommonException(ChannelResultCodeEnum.INVALID_ARGUMENT)));
+        service.progress("payment");
+        verifyNoInteractions(changes, events, results);
+        verify(attempts, never()).update(any(), anyLong());
+    }
+
+    @Test
     void submissionFailureCannotTurnTheAlreadyStartedAttemptIntoAnotherTicket() {
         when(submission.prepare("payment", "attempt")).thenAnswer(c -> {
             stored.set(started(PaymentAttemptState.SUBMITTING));
@@ -469,6 +530,10 @@ class PaymentExecutionServiceTest {
     /** Keeps the deadline fixture local so the test does not alter shared payment fixtures. */
     private static final class PaymentFixturesCommandWithExpiredDeadline {
         PaymentExecuteCommand command() {
+            return command(OffsetDateTime.parse("2026-10-20T00:00:00Z"));
+        }
+
+        PaymentExecuteCommand command(OffsetDateTime deadline) {
             var original = AttemptFixtures.command();
             return new PaymentExecuteCommand(
                     original.paymentId(),
@@ -483,7 +548,7 @@ class PaymentExecutionServiceTest {
                     original.preparedInputRef(),
                     original.admittedTerms(),
                     original.subject(),
-                    OffsetDateTime.parse("2026-10-20T00:00:00Z"));
+                    deadline);
         }
     }
 }

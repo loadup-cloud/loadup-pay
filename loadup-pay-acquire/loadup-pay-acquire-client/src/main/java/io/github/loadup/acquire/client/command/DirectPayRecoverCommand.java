@@ -46,7 +46,8 @@ public record DirectPayRecoverCommand(
 
         @Schema(description = "Subject") @NotBlank @Size(max = 200) String subject,
 
-        @Schema(description = "Requested due at") OffsetDateTime requestedDueAt,
+        @Schema(description = "Requested deadline. CLOSE requires at least 65 seconds from admission")
+        OffsetDateTime requestedDueAt,
 
         @Schema(description = "Action key") @NotBlank @Size(max = 128) String actionKey,
 

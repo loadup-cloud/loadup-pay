@@ -692,6 +692,21 @@ class PaymentInitiationServiceTest {
     }
 
     @Test
+    void shortCloseWindowRejectsOnlyNewReservations() {
+        order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.plusSeconds(61)));
+        var first = command("original", 4000);
+        var id = service(clock(NOW)).startPayment(first).paymentId();
+        var late = service(clock(NOW.plusSeconds(1)));
+        assertEquals(id, late.startPayment(first).paymentId());
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> late.startPayment(command("late", 6000)))
+                        .getResultCode());
+        assertEquals(4000L, order.get().order().paymentReservedMinor());
+        verify(allocations, times(1)).reserve(any(), any(), anyLong());
+    }
+
+    @Test
     void keepPendingRenewalFreezesEachNewPaymentWithoutExtendingTheOrderOrReplay() {
         var originalDue = NOW.minusSeconds(1);
         order.set(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, originalDue));
@@ -721,7 +736,7 @@ class PaymentInitiationServiceTest {
         var principal = new PaymentInitiationPrincipal(OWNER, "merchant/" + OWNER, (stored, creating) -> {});
         var command = command("unaccepted", 4000);
         doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(payment).accept(any());
-        var due = NOW.plusSeconds(30);
+        var due = NOW.plusSeconds(65);
         order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, due));
         assertThrows(CommonException.class, () -> operations(clock(NOW)).start(principal, command));
         var original = saved.get("unaccepted").allocation();
@@ -783,6 +798,33 @@ class PaymentInitiationServiceTest {
         assertNull(result.closed());
         verifyNoInteractions(payment);
         assertEquals(4000L, order.get().order().paymentReservedMinor());
+    }
+
+    @Test
+    void freezesWechatSubjectWithoutChangingTheMerchantOrderOnReplay() {
+        var raw = "商品".repeat(25);
+        var old = order.get();
+        order.set(new StoredAcquireOrder(
+                old.order(),
+                old.merchantOrderNo(),
+                raw,
+                old.admission(),
+                old.admittedAt(),
+                old.callerScopeHash(),
+                old.snapshotId(),
+                old.admissionPayload(),
+                old.payloadHash()));
+        var principal = new PaymentInitiationPrincipal(OWNER, "merchant/" + OWNER, (stored, creating) -> {});
+        var command = h5Command("subject", 4000, new NoInteractionDTO());
+        operations(clock(NOW)).start(principal, command);
+        var frozen = commands.get(saved.get("subject").allocation().paymentId());
+        assertEquals("商品".repeat(21), frozen.subject());
+        assertEquals(raw, order.get().subject());
+        clearInvocations(payment, allocations, codec);
+        operations(clock(NOW.plusSeconds(1))).recover(principal, "order", "subject", 4000, command.choice());
+        verify(payment).accept(frozen);
+        verify(codec, never()).encode(any());
+        verify(allocations, never()).reserve(any(), any(), anyLong());
     }
 
     @Test

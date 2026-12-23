@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.channel.wechat.protocol;
 
+import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.CHANNEL_CREDENTIAL_UNAVAILABLE;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -32,6 +33,7 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.nio.charset.StandardCharsets;
@@ -59,6 +61,13 @@ class WechatV2ClientTest {
             Set.of(PaymentMethod.PAYMENT_CODE));
     private final Map<String, String> request =
             Map.of("appid", "wx-app", "mch_id", "1900000001", "sign_type", "HMAC-SHA256");
+
+    @Test
+    void absentV2CredentialRejectsBeforeDebit() {
+        when(credentials.apiV2Key(binding)).thenThrow(new CommonException(CHANNEL_CREDENTIAL_UNAVAILABLE));
+        assertThrows(ChannelSubmissionRejected.class, () -> client.call(binding, WechatV2Method.MICROPAY, request));
+        verifyNoInteractions(http);
+    }
 
     @AfterEach
     void clear() {

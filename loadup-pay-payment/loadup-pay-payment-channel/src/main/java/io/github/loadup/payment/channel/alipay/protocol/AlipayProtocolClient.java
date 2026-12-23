@@ -26,6 +26,7 @@ import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.components.http.HttpCall;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.net.URI;
@@ -83,9 +84,17 @@ public class AlipayProtocolClient {
         if (method == AlipayMethod.WAP_PAY) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        var credential = credentials.read(binding);
-        var request = codec.sign(method, credential, businessJson, options);
-        var body = request.formBody();
+        final AlipayCredentials credential;
+        final String body;
+        try {
+            credential = credentials.read(binding);
+            body = codec.sign(method, credential, businessJson, options).formBody();
+        } catch (CommonException local) {
+            if (method == AlipayMethod.PAY || method == AlipayMethod.CREATE) {
+                throw new ChannelSubmissionRejected(local);
+            }
+            throw local;
+        }
         try {
             var response = http.exchange(
                     "alipay",

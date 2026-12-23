@@ -22,7 +22,10 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.UNS
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.channel.alipay.config.AlipayH5Properties;
 import io.github.loadup.payment.channel.alipay.config.AlipayNotificationProperties;
@@ -32,6 +35,7 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolTime;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayResponseReader;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
@@ -49,7 +53,6 @@ import io.github.loadup.payment.execution.model.NoChannelInput;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.TreeMap;
@@ -89,15 +92,20 @@ public final class AlipaySubmitAdapter {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var payment = request.payment();
-        var account = AlipayBindingGuard.require(context, payment.identity());
-        validateParameters(
-                context,
-                account,
-                payment.method(),
-                payment.amount().getCent(),
-                request.subject(),
-                request.payableUntil(),
-                request.input());
+        final AlipayAccountIdentity account;
+        try {
+            account = AlipayBindingGuard.require(context, payment.identity());
+            validateParameters(
+                    context,
+                    account,
+                    payment.method(),
+                    payment.amount().getCent(),
+                    request.subject(),
+                    request.payableUntil(),
+                    request.input());
+        } catch (CommonException local) {
+            throw new ChannelSubmissionRejected(local);
+        }
         var expiry = request.payableUntil().withNano(0);
         var business = new TreeMap<String, Object>();
         business.put("out_trade_no", payment.identity().channelRequestNo());
@@ -154,13 +162,10 @@ public final class AlipaySubmitAdapter {
                 || !context.binding().capabilities().contains(method)) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        long lifetime = Duration.between(
-                        clock.instant(), payableUntil.withNano(0).toInstant())
-                .getSeconds();
-        if (lifetime < 60 || lifetime > 15 * 86400L) {
+        if (!ChannelPaymentWindow.canSubmit(PaymentBrand.ALIPAY, clock.instant(), payableUntil)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if (subject.chars().anyMatch(c -> Character.isISOControl(c) || c == '/' || c == '=' || c == '&')) {
+        if (!ChannelPaymentSubject.accepts(PaymentBrand.ALIPAY, method, subject)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         if (method == PaymentMethod.H5) {

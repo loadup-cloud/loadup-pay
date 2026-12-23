@@ -17,7 +17,7 @@
 
 | 能力 | 入口 | 使用边界 |
 | --- | --- | --- |
-| 付款准备、首提与查证 | `PreparedChannelPayment`、`ChannelPaymentRecovery`、`ChannelPaymentTarget`、`ChannelPaymentSubmission` | 从原付款与 attempt 构造参数，通过 Payment 领域的 [`PaymentChannelGateway`](../loadup-pay-payment-domain/src/main/java/io/github/loadup/payment/domain/gateway/PaymentChannelGateway.java) 调用。恢复沿用原 attempt。 |
+| 付款准备、首提与查证 | `PreparedChannelPayment`、`ChannelPaymentRecovery`、`ChannelPaymentTarget`、`ChannelPaymentSubmission` | 从原付款与 attempt 构造参数，通过 Payment 领域的 [`PaymentChannelGateway`](../loadup-pay-payment-domain/src/main/java/io/github/loadup/payment/domain/gateway/PaymentChannelGateway.java) 调用。恢复沿用原 attempt。关单时将原付款方式传入 `ChannelPaymentTarget.method`，避免根据查单响应猜测产品。 |
 | 退款与渠道观察 | `PreparedChannelRefund`、`PaymentObservation`、`RefundObservation` | 保留原付款或退款关联、金额、观察来源和回执标识。 |
 | 渠道身份、通知与账单 | `ChannelBindingRevision`、`ChannelNotificationInput`、`VerifiedChannelNotification`、`VerifiedChannelStatement` | 输入与已核验结果使用各自类型，实际核验由渠道适配器处理。 |
 | 动作快照 | [`ChannelActionCodec`](src/main/java/io/github/loadup/payment/execution/codec/ChannelActionCodec.java) | 通过已装配的 codec 读写带类型和校验值的内部动作快照。 |

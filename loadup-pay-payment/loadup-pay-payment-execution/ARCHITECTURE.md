@@ -8,6 +8,8 @@ Payment 领域定义 Gateway，应用层编排本地事务与渠道调用。基�
 
 ## 首提、恢复与证据
 
+[`ChannelSubmissionRejected`](src/main/java/io/github/loadup/payment/execution/error/ChannelSubmissionRejected.java) 仅表示首次提交在调用支付网络前已明确拒绝。渠道适配器只能在本地准备或参数校验阶段产生该异常，禁止包装网络调用、响应解析和查证异常。
+
 - [`ChannelPaymentIdentity`](src/main/java/io/github/loadup/payment/execution/model/ChannelPaymentIdentity.java) 关联付款、attempt、品牌、原绑定修订、账户作用域和渠道请求号。后续查证沿用这些标识及原金额，路由更新适用于后续新交易。
 - [`PreparedChannelPayment`](src/main/java/io/github/loadup/payment/execution/model/PreparedChannelPayment.java) 携带原 attempt 元数据及准备输入引用，首提资格由 Payment 执行门禁决定。[`ChannelPaymentRecovery`](src/main/java/io/github/loadup/payment/execution/model/ChannelPaymentRecovery.java) 只携带查证需要的元数据。付款恢复走查询语义，退款恢复可在核验及渠道幂等条件满足时以原身份重试同一笔退款。
 - [`ChannelPaymentSubmission`](src/main/java/io/github/loadup/payment/execution/model/ChannelPaymentSubmission.java) 分开表达渠道观察和用户唤起动作。支付宝 H5 本地签出的动作可暂时没有渠道观察。应用层据此保留后续查证路径。

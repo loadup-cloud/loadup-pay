@@ -18,6 +18,7 @@ package io.github.loadup.acquire.domain.model;
 import static io.github.loadup.commons.error.DomainViolation.Reason.CONFLICT;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
+import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.commercial.ContractReference;
@@ -31,15 +32,22 @@ import java.util.Objects;
  * @param payeeMerchantId payee merchant id
  * @param requestDigest digest of the admission request
  * @param contract merchant contract referenced by the admission
+ * @param waitSeconds frozen per-payment lifetime for KEEP_PENDING orders
  */
 public record OrderAdmissionProof(
-        String admissionId, String orderId, String payeeMerchantId, String requestDigest, ContractReference contract) {
+        String admissionId,
+        String orderId,
+        String payeeMerchantId,
+        String requestDigest,
+        ContractReference contract,
+        long waitSeconds) {
     public OrderAdmissionProof {
         DomainChecks.id(admissionId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
         DomainChecks.text(requestDigest, 64);
         Objects.requireNonNull(contract);
+        require(waitSeconds > 0, DomainViolation.Reason.INVALID_ARGUMENT);
     }
 
     public void requireBoundTo(String order, String payee, String digest) {

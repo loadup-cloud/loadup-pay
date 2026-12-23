@@ -33,6 +33,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.AccessMode;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -52,8 +53,10 @@ import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
+import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -168,7 +171,15 @@ public class PaymentExecutionService {
                 // This in-memory Y2 winner is consumed exactly once, even when the response or Y3
                 // commit is lost.
                 var prepared = ticket.get().payment();
-                var applied = results.recordSubmission(prepared, channels.submit(prepared));
+                final ChannelPaymentSubmission response;
+                try {
+                    response = channels.submit(prepared);
+                } catch (ChannelSubmissionRejected local) {
+                    // Only the live Y2 winner can attest that the transport was never called.
+                    snapshot(paymentId, true, ticket.get());
+                    return true;
+                }
+                var applied = results.recordSubmission(prepared, response);
                 if (applied.disposition() == PaymentReceiptDisposition.CONFLICT) {
                     throw new CommonException(OUTCOME_UNKNOWN);
                 }
@@ -204,6 +215,11 @@ public class PaymentExecutionService {
     }
 
     private Optional<Work> snapshot(String paymentId, boolean rejectUnsubmitted) {
+        return snapshot(paymentId, rejectUnsubmitted, null);
+    }
+
+    private Optional<Work> snapshot(
+            String paymentId, boolean rejectUnsubmitted, PaymentSubmissionTicket rejectedTicket) {
         return transactions.writeLocal(() -> {
             var found = payments.find(paymentId).orElseThrow(() -> new CommonException(NOT_FOUND));
             var locked = locks.lock(paymentId, found.callerServiceId());
@@ -222,10 +238,18 @@ public class PaymentExecutionService {
                     ? order.state() == PaymentState.INIT && order.version() == 0
                     : stored.attempt().state() == PaymentAttemptState.INIT
                             && stored.attempt().executionEpoch() == 0;
-            // A concurrent Y2 winner turns a local rejection into observation only, never a
-            // fabricated no-collection
-            // fact.
-            if (rejectUnsubmitted && !neverSubmitted) {
+            // A preflight loser cannot cancel a concurrent winner. After Y2 only the exact
+            // in-memory ticket may report that it failed before transport.
+            if (rejectedTicket != null) {
+                if (stored == null
+                        || stored.attempt().state() != PaymentAttemptState.SUBMITTING
+                        || !paymentId.equals(rejectedTicket.paymentId())
+                        || !stored.attempt().id().equals(rejectedTicket.attemptId())
+                        || !conversions.toPrepared(stored).equals(rejectedTicket.payment())
+                        || actions.find(stored.attempt().id()).isPresent()) {
+                    return Optional.empty();
+                }
+            } else if (rejectUnsubmitted && !neverSubmitted) {
                 return Optional.empty();
             }
             var payableUntil = codec.decode(accepted).payableUntil();
@@ -241,6 +265,9 @@ public class PaymentExecutionService {
                     && stored.attempt().binding().accessMode() == AccessMode.DIRECT
                     && stored.attempt().method() == PaymentMethod.H5
                     && actions.find(stored.attempt().id()).isEmpty();
+            if (unexposedH5 && ChannelPaymentWindow.tooLateToSubmit(clock.instant(), payableUntil)) {
+                closing = true;
+            }
             if (closing || rejectUnsubmitted) {
                 if (stored != null) {
                     PaymentExecutionBindings.closableContext(locked, stored);
@@ -260,7 +287,7 @@ public class PaymentExecutionService {
                     if (stored != null) {
                         attempts.update(stored.closeBeforeSubmission(evidence), stored.rowVersion());
                     }
-                } else if (unexposedH5 && closing) {
+                } else if (rejectedTicket != null || unexposedH5 && closing) {
                     evidence = ids.generate();
                     var attempt = stored.attempt();
                     var outcome = new ChannelPaymentOutcome(

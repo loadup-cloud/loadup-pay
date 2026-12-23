@@ -94,12 +94,16 @@ final class CheckoutFixtures {
     }
 
     static StoredAcquireOrder order(AcquireOrder order) {
+        return order(order, 600);
+    }
+
+    static StoredAcquireOrder order(AcquireOrder order, long waitSeconds) {
         var reference = new ContractReference("contract", 1, 1, "snapshot", "b".repeat(64));
         return new StoredAcquireOrder(
                 order,
                 "M001",
                 "<script>plain title</script>",
-                new OrderAdmissionProof("admission", "order", "merchant", "c".repeat(64), reference),
+                new OrderAdmissionProof("admission", "order", "merchant", "c".repeat(64), reference, waitSeconds),
                 NOW.minusMinutes(1),
                 OWNER,
                 "snapshot-id",

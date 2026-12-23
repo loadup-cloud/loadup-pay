@@ -106,7 +106,10 @@ public class PaymentCloseService {
         }
 
         var target = new ChannelPaymentTarget(
-                original.attempt().identity(), original.attempt().amount(), payableUntil);
+                original.attempt().identity(),
+                original.attempt().amount(),
+                payableUntil,
+                original.attempt().method());
         var observed = channels.close(target);
         if (observed == null
                 || !target.identity().equals(observed.identity())

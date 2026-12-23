@@ -31,6 +31,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
@@ -54,6 +55,7 @@ import io.github.loadup.payment.domain.model.RiskDecisionType;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
+import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -148,15 +150,13 @@ public class PaymentSubmissionPreparation {
                 rejectUnsubmitted(accepted, attemptId);
                 throw new CommonException(PAYMENT_EXPIRED);
             }
+            final ChannelPaymentValidation validation;
             try {
                 var interaction = inputs.openForPreparation(accepted, attemptId);
-                channels.validate(channelInputs.toValidation(stored, original, channelInputs.toInput(interaction)));
+                validation = channelInputs.toValidation(stored, original, channelInputs.toInput(interaction));
+                channels.validate(validation);
             } catch (CommonException rejected) {
-                var code = rejected.getResultCode();
-                if (code == INPUT_EXPIRED
-                        || code == ChannelResultCodeEnum.INVALID_ARGUMENT
-                        || code == ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY
-                        || code == ChannelResultCodeEnum.CHANNEL_BINDING_MISMATCH) {
+                if (localRejection(rejected)) {
                     rejectUnsubmitted(accepted, attemptId);
                 }
                 throw rejected;
@@ -182,6 +182,8 @@ public class PaymentSubmissionPreparation {
             }
             String permitHash = codec.checksum(permit.permit());
             try {
+                // The permit round trips can consume the entire remaining channel window.
+                channels.validate(validation);
                 return transactions.writeLocal(() -> {
                     var locked = locks.lock(paymentId, accepted.callerServiceId());
                     var current = attempts.lock(attemptId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
@@ -190,7 +192,8 @@ public class PaymentSubmissionPreparation {
                         return Optional.empty();
                     }
                     PaymentExecutionBindings.submittableContext(locked, current);
-                    if (!clock.instant().isBefore(original.payableUntil().toInstant())) {
+                    if (!ChannelPaymentWindow.canSubmit(
+                            current.attempt().identity().channel(), clock.instant(), original.payableUntil())) {
                         throw new CommonException(PAYMENT_EXPIRED);
                     }
                     inputs.bindToAttempt(locked.payment(), attemptId, now());
@@ -201,12 +204,21 @@ public class PaymentSubmissionPreparation {
                             new PaymentSubmissionTicket(paymentId, attemptId, converter.toPrepared(started)));
                 });
             } catch (CommonException rejected) {
-                if (rejected.getResultCode() == INPUT_EXPIRED || rejected.getResultCode() == PAYMENT_EXPIRED) {
+                if (localRejection(rejected)) {
                     rejectUnsubmitted(accepted, attemptId);
                 }
                 throw rejected;
             }
         });
+    }
+
+    private static boolean localRejection(CommonException failure) {
+        var code = failure.getResultCode();
+        return code == INPUT_EXPIRED
+                || code == PAYMENT_EXPIRED
+                || code == ChannelResultCodeEnum.INVALID_ARGUMENT
+                || code == ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY
+                || code == ChannelResultCodeEnum.CHANNEL_BINDING_MISMATCH;
     }
 
     private void validateReservation(

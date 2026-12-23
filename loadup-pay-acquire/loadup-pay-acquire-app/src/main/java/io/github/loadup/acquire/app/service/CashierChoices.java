@@ -39,7 +39,7 @@ public class CashierChoices {
     }
 
     public Set<PaymentChoiceDTO> choices(StoredAcquireOrder order, LocalDateTime at) {
-        if (order.order().availableToPayMinor(at) == 0) {
+        if (order.order().availableToPayMinor(at, order.admission().waitSeconds()) == 0) {
             return Set.of();
         }
         var original = admissions.decodeAdmission(order.admissionPayload(), order.payloadHash());
@@ -48,7 +48,8 @@ public class CashierChoices {
                 || !original.payeeMerchantId().equals(order.order().payeeMerchantId())
                 || !original.admissionId().equals(order.admission().admissionId())
                 || !original.requestDigest().equals(order.admission().requestDigest())
-                || original.terms() == null) {
+                || original.terms() == null
+                || original.terms().order().waitSeconds() != order.admission().waitSeconds()) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         return hosted.choices().stream()

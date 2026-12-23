@@ -45,7 +45,7 @@ import java.time.OffsetDateTime;
  * @param choice channel and method selected by the payer
  * @param preparedInputRef prepared input reference; hidden from diagnostics
  * @param admittedTerms terms admitted for the order
- * @param subject original order subject
+ * @param subject frozen channel payment subject
  * @param payableUntil frozen payment deadline in the business zone
  */
 public record PaymentExecuteCommand(
@@ -72,7 +72,7 @@ public record PaymentExecuteCommand(
 
         @Schema(description = "Admitted terms") @NotNull @Valid AdmittedOrderTermsDTO admittedTerms,
 
-        @Schema(description = "Original order subject") @NotBlank @Size(max = 256) String subject,
+        @Schema(description = "Frozen channel payment subject") @NotBlank @Size(max = 256) String subject,
 
         @Schema(description = "Frozen deadline for this payment allocation") @NotNull OffsetDateTime payableUntil) {
     public PaymentExecuteCommand {

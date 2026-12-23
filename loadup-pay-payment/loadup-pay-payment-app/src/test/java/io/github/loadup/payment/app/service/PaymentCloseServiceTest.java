@@ -138,7 +138,8 @@ class PaymentCloseServiceTest {
                     new ChannelPaymentTarget(
                             original.attempt().identity(),
                             original.attempt().amount(),
-                            AttemptFixtures.command().payableUntil()),
+                            AttemptFixtures.command().payableUntil(),
+                            original.attempt().method()),
                     call.getArgument(0));
             return observation(
                     ChannelPaymentOutcome.Kind.NO_COLLECTION, PaymentObservation.Source.CLOSE_RESPONSE, "a".repeat(64));
@@ -175,6 +176,28 @@ class PaymentCloseServiceTest {
                         && value.kind() == ChannelPaymentOutcome.Kind.NO_COLLECTION
                         && value.sourceDigest().equals(proof.sourceDigest())
                         && value.receiptKey().equals(proof.receiptKey())));
+    }
+
+    @Test
+    void evidenceInsertFailureRechecksTheOriginalAttemptBeforeApplyingTheResult() {
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE))
+                .doAnswer(call -> {
+                    write();
+                    saved.set(call.getArgument(0));
+                    return null;
+                })
+                .when(evidence)
+                .insert(any());
+        var until = AttemptFixtures.command().payableUntil();
+        assertThrows(CommonException.class, () -> service.close(original, until));
+        assertNull(saved.get());
+        verifyNoInteractions(results);
+        assertEquals(applied, service.close(original, until));
+        assertNotNull(saved.get());
+        assertEquals(applied, service.close(original, until));
+        verify(channels, times(2)).close(any());
+        verify(evidence, times(2)).insert(any());
+        verify(results, times(2)).record(any());
     }
 
     @Test

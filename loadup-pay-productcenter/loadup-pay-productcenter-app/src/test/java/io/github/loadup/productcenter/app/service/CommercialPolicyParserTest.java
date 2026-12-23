@@ -26,6 +26,7 @@ import io.github.loadup.productcenter.domain.model.ValueType;
 import io.github.loadup.productcenter.domain.policy.CommercialPolicyParser;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -159,6 +160,18 @@ class CommercialPolicyParserTest {
         values.put("refund.partialAllowed", TypedValue.bool(false));
         values.put("refund.enabled", TypedValue.bool(false));
         parser.parse(AcquiringFixtures.configuration(values));
+    }
+
+    @Test
+    void paymentWaitIncludesTimeForSchedulingAndWholeSecondPrecision() {
+        var values = AcquiringFixtures.values();
+        for (String action : List.of("KEEP_PENDING", "CLOSE")) {
+            values.put("order.unpaidAction", TypedValue.text(action));
+            values.put("order.waitSeconds", TypedValue.integer(64));
+            unsupported(values);
+            values.put("order.waitSeconds", TypedValue.integer(65));
+            parser.parse(AcquiringFixtures.configuration(values));
+        }
     }
 
     private void unsupported(Map<String, TypedValue> values) {

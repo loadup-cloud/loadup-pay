@@ -49,7 +49,8 @@ public record AcquireOrderCreateCommand(
 
         @Schema(description = "Subject") @NotBlank @Size(max = 200) String subject,
 
-        @Schema(description = "Requested due at") OffsetDateTime requestedDueAt) {
+        @Schema(description = "Requested deadline. CLOSE requires at least 65 seconds from admission")
+        OffsetDateTime requestedDueAt) {
     public AcquireOrderCreateCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
         if (requestedDueAt != null) {

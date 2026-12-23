@@ -173,7 +173,7 @@ class AcquireRecoveryOperationsServiceTest {
                                 "action",
                                 "e".repeat(64),
                                 allocation.allocation().amount()),
-                        NOW.minusMinutes(1));
+                        NOW.minusMinutes(2));
         order.set(withOrder(original, changed.order()));
         when(orders.findOrder("order")).thenAnswer(c -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());

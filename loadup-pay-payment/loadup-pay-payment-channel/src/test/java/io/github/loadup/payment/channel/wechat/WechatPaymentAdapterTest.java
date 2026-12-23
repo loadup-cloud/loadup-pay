@@ -68,7 +68,8 @@ class WechatPaymentAdapterTest {
             new WechatPaymentAdapter(client, JsonMapper.builder().build(), CLOCK);
     private final ChannelPaymentIdentity identity = new ChannelPaymentIdentity(
             "payment", "attempt", PaymentBrand.WECHAT, "binding", "a".repeat(64), "original_01");
-    private final ChannelPaymentTarget target = new ChannelPaymentTarget(identity, AMOUNT);
+    private final ChannelPaymentTarget target =
+            new ChannelPaymentTarget(identity, AMOUNT, OffsetDateTime.now(CLOCK), PaymentMethod.JSAPI);
     private final ChannelExecutionContext context = new ChannelExecutionContext(new ChannelBindingRevision(
             "binding",
             "merchant",
@@ -160,10 +161,9 @@ class WechatPaymentAdapterTest {
     }
 
     @Test
-    void micropayOrMissingProductNeverUsesTheUnpaidCloseOrInventsAnUncollectedResult() {
+    void micropayOrMismatchedProductNeverUsesTheUnpaidCloseOrInventsAnUncollectedResult() {
         for (String changed : List.of(
-                body("USERPAYING").replace("JSAPI", "MICROPAY"),
-                body("NOTPAY").replace("\"trade_type\":\"JSAPI\",", ""))) {
+                body("USERPAYING").replace("JSAPI", "MICROPAY"), body("NOTPAY").replace("JSAPI", "MWEB"))) {
             when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
                     .thenReturn(query(200, changed));
             var result = adapter.close(context, target);
@@ -184,6 +184,142 @@ class WechatPaymentAdapterTest {
                 ChannelPaymentOutcome.Kind.SUCCEEDED,
                 adapter.close(context, target).kind());
         verify(client, times(2)).call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull());
+    }
+
+    @Test
+    void lostPartnerCloseResponseCanBeReconfirmedAfterRestartWithoutAnotherSubmission() {
+        var closed = query(200, unpaid("CLOSED"));
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(query(200, unpaid("NOTPAY")), closed);
+        var ack = new WechatVerifiedResponse(WechatMethod.PARTNER_CLOSE, 204, "", "e".repeat(64));
+        when(client.call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString()))
+                .thenThrow(new IllegalStateException("response lost"))
+                .thenReturn(ack);
+        assertThrows(IllegalStateException.class, () -> adapter.close(context, target));
+
+        var restarted = new WechatPaymentAdapter(client, JsonMapper.builder().build(), CLOCK);
+        var proof = restarted.close(context, target);
+        assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, proof.kind());
+        assertEquals(PaymentObservation.Source.CLOSE_RESPONSE, proof.source());
+        assertEquals(
+                DigestUtils.sha256("wechat-reconfirmed-close-v1|" + closed.sourceDigest() + "|" + ack.sourceDigest()),
+                proof.sourceDigest());
+        var sent = ArgumentCaptor.forClass(String.class);
+        verify(client, times(2))
+                .call(
+                        eq(context.binding()),
+                        eq(WechatMethod.PARTNER_CLOSE),
+                        eq(Map.of("out_trade_no", "original_01")),
+                        eq(Map.of()),
+                        sent.capture());
+        for (var payload : sent.getAllValues()) {
+            assertEquals(
+                    Map.of("sp_mchid", "1900000001", "sub_mchid", "1900000002"),
+                    JsonMapper.builder().build().readValue(payload, Map.class));
+        }
+        verify(client, times(2)).call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull());
+        verifyNoMoreInteractions(client);
+    }
+
+    @Test
+    void directH5UsesFrozenMethodWhenClosedQueryOmitsTradeType() {
+        var direct = new ChannelExecutionContext(new ChannelBindingRevision(
+                "binding",
+                "merchant",
+                PaymentBrand.WECHAT,
+                AccessMode.DIRECT,
+                "a".repeat(64),
+                "credential",
+                "v1",
+                new WechatAccountIdentity("wx-app", "1900000001", null, null),
+                Set.of(PaymentMethod.H5)));
+        var payload = """
+                {"appid":"wx-app","mchid":"1900000001","out_trade_no":"original_01",
+                 "trade_state":"CLOSED","amount":{"total":1250,"currency":"CNY"}}
+                """;
+        when(client.call(any(), eq(WechatMethod.DIRECT_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(new WechatVerifiedResponse(
+                        WechatMethod.DIRECT_QUERY, 200, payload, DigestUtils.sha256(payload)));
+        when(client.call(
+                        eq(direct.binding()),
+                        eq(WechatMethod.DIRECT_CLOSE),
+                        eq(Map.of("out_trade_no", "original_01")),
+                        eq(Map.of()),
+                        eq("{\"mchid\":\"1900000001\"}")))
+                .thenReturn(new WechatVerifiedResponse(WechatMethod.DIRECT_CLOSE, 204, "", "a".repeat(64)));
+        var result = adapter.close(
+                direct, new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.H5));
+        assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, result.kind());
+    }
+
+    @Test
+    void closedNeedsTheOriginalProductAndNoConflictingPaymentFacts() {
+        for (String payload : List.of(
+                body("CLOSED"),
+                unpaid("CLOSED").replace("JSAPI", "MICROPAY"),
+                unpaid("CLOSED").replace("JSAPI", "MWEB"),
+                unpaid("CLOSED").replace("\"total\"", "\"payer_total\":10,\"total\""),
+                unpaid("CLOSED").replace("\"amount\"", "\"success_time\":\"2026-10-24T03:00:00Z\",\"amount\""),
+                unpaid("REVOKED"),
+                unpaid("PAYERROR"))) {
+            when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                    .thenReturn(query(200, payload));
+            assertEquals(
+                    ChannelPaymentOutcome.Kind.UNKNOWN,
+                    adapter.close(context, target).kind());
+        }
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(query(200, unpaid("CLOSED")));
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                adapter.close(context, new ChannelPaymentTarget(identity, AMOUNT))
+                        .kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                adapter.close(
+                                context,
+                                new ChannelPaymentTarget(
+                                        identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE))
+                        .kind());
+        verify(client, never()).call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString());
+    }
+
+    @Test
+    void malformedRepeatAcknowledgementsCannotReleaseFunds() {
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(query(200, unpaid("CLOSED")));
+        when(client.call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString()))
+                .thenReturn(
+                        new WechatVerifiedResponse(WechatMethod.PARTNER_CLOSE, 204, "{}", "a".repeat(64)),
+                        new WechatVerifiedResponse(WechatMethod.DIRECT_CLOSE, 204, "", "a".repeat(64)),
+                        new WechatVerifiedResponse(WechatMethod.PARTNER_CLOSE, 204, "", null));
+        for (int i = 0; i < 3; i++) {
+            assertThrows(CommonException.class, () -> adapter.close(context, target));
+        }
+    }
+
+    @Test
+    void repeatCloseErrorStillRequiresRequeryAndNeverProvesNonCollection() {
+        var closed = query(200, unpaid("CLOSED"));
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(closed, closed, closed, query(200, body("SUCCESS")));
+        when(client.call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString()))
+                .thenReturn(new WechatVerifiedResponse(
+                        WechatMethod.PARTNER_CLOSE, 400, "{\"code\":\"ORDER_CLOSED\"}", "d".repeat(64)));
+        assertEquals(
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                adapter.close(context, target).kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.SUCCEEDED,
+                adapter.close(context, target).kind());
+        verify(client, times(2)).call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString());
+    }
+
+    private String unpaid(String state) {
+        return """
+                {"sp_appid":"wx-provider","sp_mchid":"1900000001","sub_appid":"wx-sub-app","sub_mchid":"1900000002",
+                 "trade_type":"JSAPI","out_trade_no":"original_01","trade_state":"%s","amount":{"total":1250,"currency":"CNY"}}
+                """.formatted(state);
     }
 
     private String body(String state) {

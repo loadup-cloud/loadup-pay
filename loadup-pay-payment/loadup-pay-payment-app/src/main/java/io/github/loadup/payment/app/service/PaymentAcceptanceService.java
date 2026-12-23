@@ -28,6 +28,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
@@ -118,6 +119,11 @@ public class PaymentAcceptanceService implements PaymentAcceptanceFacade, Paymen
                 var prior = store.find(command.paymentId());
                 if (prior.isPresent()) {
                     return replay(actor, command, prior.get());
+                }
+                // Historical replays use the exact persisted command, including its original title.
+                var choice = command.choice();
+                if (!ChannelPaymentSubject.accepts(choice.channel(), choice.method(), command.subject())) {
+                    throw new CommonException(INVALID_ARGUMENT);
                 }
                 // Gate creation races roll back the entire transaction before a fresh retry.
                 var parent = store.lockParent(command.orderId());

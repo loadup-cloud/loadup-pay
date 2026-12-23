@@ -53,6 +53,7 @@ public interface AcquireOrderConverter {
     UnpaidOrderAction toUnpaidAction(UnpaidOrderAction action);
 
     @Mapping(target = "contract", source = "value")
+    @Mapping(target = "waitSeconds", source = "value.terms.order.waitSeconds")
     OrderAdmissionProof toProof(OrderAdmissionDTO value);
 
     ContractReference toReference(OrderAdmissionDTO value);
@@ -82,10 +83,14 @@ public interface AcquireOrderConverter {
     @Mapping(target = "paidAmountMinor", source = "value.order.paidAmountMinor")
     @Mapping(target = "paymentReservedMinor", source = "value.order.paymentReservedMinor")
     @Mapping(target = "outstandingAmountMinor", expression = "java(value.order().outstandingAmountMinor())")
-    @Mapping(target = "availableToPayMinor", expression = "java(value.order().availableToPayMinor(now))")
+    @Mapping(
+            target = "availableToPayMinor",
+            expression = "java(value.order().availableToPayMinor(now, value.admission().waitSeconds()))")
     @Mapping(target = "state", source = "value.order.state")
     @Mapping(target = "progress", expression = "java(progress(value.order()))")
-    @Mapping(target = "canAcceptNewPayment", expression = "java(value.order().canAcceptNewPayment(now))")
+    @Mapping(
+            target = "canAcceptNewPayment",
+            expression = "java(value.order().canAcceptNewPayment(now, value.admission().waitSeconds()))")
     @Mapping(target = "orderDueAt", source = "value.order.orderDueAt")
     @Mapping(target = "version", source = "value.order.version")
     AcquireOrderDTO toDTO(StoredAcquireOrder value, LocalDateTime now);

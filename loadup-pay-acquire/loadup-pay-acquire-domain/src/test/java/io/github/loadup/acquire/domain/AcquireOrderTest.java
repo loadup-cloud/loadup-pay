@@ -92,7 +92,7 @@ class AcquireOrderTest {
                                 "fenced",
                                 true))
                 .order();
-        assertEquals(40, released.availableToPayMinor(DUE.minusMinutes(1)));
+        assertEquals(40, released.availableToPayMinor(DUE.minusMinutes(2), 600));
         assertEquals(AcquireOrderState.PAID, pay(released, "retry", 40).order().state());
     }
 
@@ -106,7 +106,7 @@ class AcquireOrderTest {
     private OrderPaymentChange hold(AcquireOrder order, String id, long minor) {
         return order.reservePayment(
                 new PaymentIntent("a" + id, id, "merchant", id, "digest", Money.ofMinor(minor, "CNY")),
-                DUE.minusMinutes(1));
+                DUE.minusMinutes(2));
     }
 
     private OrderPaymentChange pay(AcquireOrder order, String id, long minor) {
@@ -144,7 +144,7 @@ class AcquireOrderTest {
                                 "evidence",
                                 false));
         assertSame(last.order(), replay.order());
-        assertEquals(0, replay.order().availableToPayMinor(DUE));
+        assertEquals(0, replay.order().availableToPayMinor(DUE, 600));
     }
 
     @Test
@@ -152,7 +152,7 @@ class AcquireOrderTest {
         var held = order(UnpaidOrderAction.CLOSE)
                 .reservePayment(
                         new PaymentIntent("a1", "p1", "merchant", "action", "digest", Money.ofMinor(7000, "CNY")),
-                        DUE.minusMinutes(1));
+                        DUE.minusMinutes(2));
         var unknown = held.order()
                 .applyPaymentOutcome(
                         held.allocation(),
@@ -170,7 +170,7 @@ class AcquireOrderTest {
                 () -> unknown.order()
                         .reservePayment(
                                 new PaymentIntent("a2", "p2", "merchant", "next", "digest", Money.ofMinor(4000, "CNY")),
-                                DUE.minusMinutes(1)));
+                                DUE.minusMinutes(2)));
         var closing = unknown.order().requestClose();
         assertThrows(
                 DomainViolation.class,
@@ -178,8 +178,21 @@ class AcquireOrderTest {
     }
 
     @Test
+    void shortWindowHidesNewPaymentsButKeepsAnOpenOrderExtendable() {
+        var order = order(UnpaidOrderAction.CLOSE);
+        var now = DUE.minusSeconds(60);
+        assertTrue(order.canAcceptNewPayment(DUE.minusSeconds(61)));
+        assertFalse(order.canAcceptNewPayment(now));
+        assertEquals(0L, order.availableToPayMinor(now, 600));
+        var extended = order.extend(DUE.plusMinutes(2), DUE, true, 120, now);
+        assertTrue(extended.canAcceptNewPayment(now));
+    }
+
+    @Test
     void dueTimeBlocksClosePolicyButKeepPendingCanContinue() {
         assertFalse(order(UnpaidOrderAction.CLOSE).canAcceptNewPayment(DUE));
+        assertFalse(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 30));
+        assertTrue(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 61));
         assertTrue(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE.plusDays(10)));
     }
 }

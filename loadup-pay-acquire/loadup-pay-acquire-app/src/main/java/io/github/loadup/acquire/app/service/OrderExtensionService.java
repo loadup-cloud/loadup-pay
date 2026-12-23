@@ -136,7 +136,7 @@ public class OrderExtensionService implements AcquireOrderExtensionFacade {
             var admission = codec.decodeAdmission(stored.admissionPayload(), stored.payloadHash());
             var terms = admission.terms().order();
             var appliedAt = now();
-            if (!order.canAcceptNewPayment(appliedAt)) {
+            if (!order.withinCollectionPeriod(appliedAt)) {
                 throw new CommonException(ORDER_NOT_PAYABLE);
             }
             if (!terms.extensionAllowed()) {

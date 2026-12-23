@@ -70,13 +70,14 @@ public interface PaymentInitiationConverter {
     @Mapping(target = "choice", source = "command.choice")
     @Mapping(target = "admittedTerms", source = "admittedTerms")
     @Mapping(target = "preparedInputRef", ignore = true)
-    @Mapping(target = "subject", source = "order.subject")
+    @Mapping(target = "subject", source = "channelSubject")
     @Mapping(target = "payableUntil", source = "payableUntil")
     PaymentAcceptanceRequest toAcceptance(
             StoredAcquireOrder order,
             OrderPaymentAllocation allocation,
             PaymentStartCommand command,
             AdmittedOrderTermsDTO admittedTerms,
+            String channelSubject,
             OffsetDateTime payableUntil);
 
     @Mapping(target = "allocation", source = "allocation")

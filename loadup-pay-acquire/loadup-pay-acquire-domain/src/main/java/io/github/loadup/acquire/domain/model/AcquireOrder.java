@@ -28,6 +28,7 @@ import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -108,6 +109,20 @@ public record AcquireOrder(
     }
 
     public boolean canAcceptNewPayment(LocalDateTime now) {
+        return withinCollectionPeriod(now)
+                && (unpaidAction == UnpaidOrderAction.KEEP_PENDING
+                        || !orderDueAt.isBefore(now.plusSeconds(ChannelPaymentWindow.MIN_START_SECONDS)));
+    }
+
+    /** Also check the frozen per-payment lifetime of an older KEEP_PENDING admission. */
+    public boolean canAcceptNewPayment(LocalDateTime now, long waitSeconds) {
+        return canAcceptNewPayment(now)
+                && (unpaidAction != UnpaidOrderAction.KEEP_PENDING
+                        || waitSeconds >= ChannelPaymentWindow.MIN_START_SECONDS);
+    }
+
+    /** A short remaining channel window does not prevent extending a still-open order. */
+    public boolean withinCollectionPeriod(LocalDateTime now) {
         Objects.requireNonNull(now);
         return (state == AcquireOrderState.INIT || state == AcquireOrderState.PENDING)
                 && (unpaidAction == UnpaidOrderAction.KEEP_PENDING || now.isBefore(orderDueAt));
@@ -115,14 +130,14 @@ public record AcquireOrder(
 
     /** Freeze a finite execution deadline once per new allocation, never on recovery. */
     public LocalDateTime paymentDeadline(LocalDateTime initiatedAt, long waitSeconds) {
-        require(canAcceptNewPayment(initiatedAt), INVALID_STATE);
+        require(canAcceptNewPayment(initiatedAt, waitSeconds), INVALID_STATE);
         require(waitSeconds > 0, INVALID_ARGUMENT);
         return unpaidAction == UnpaidOrderAction.KEEP_PENDING ? initiatedAt.plusSeconds(waitSeconds) : orderDueAt;
     }
 
-    public long availableToPayMinor(LocalDateTime now) {
+    public long availableToPayMinor(LocalDateTime now, long waitSeconds) {
         long available = unallocatedAmountMinor();
-        return canAcceptNewPayment(now)
+        return canAcceptNewPayment(now, waitSeconds)
                         && paymentPolicy.canSettle(available, (long) successfulPaymentCount + reservedPaymentCount)
                 ? available
                 : 0;
@@ -290,7 +305,7 @@ public record AcquireOrder(
         Objects.requireNonNull(requestedDueAt);
         Objects.requireNonNull(originalDueAt);
         require(extensionMaxSeconds >= 0 && !originalDueAt.isAfter(orderDueAt), INVALID_ARGUMENT);
-        require(canAcceptNewPayment(now) && extensionAllowed, INVALID_STATE);
+        require(withinCollectionPeriod(now) && extensionAllowed, INVALID_STATE);
         require(
                 requestedDueAt.isAfter(orderDueAt)
                         && requestedDueAt.isAfter(now)

@@ -52,6 +52,7 @@ import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
+import io.github.loadup.contracts.payment.ChannelPaymentSubject;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import jakarta.validation.Validator;
 import java.time.Clock;
@@ -165,7 +166,9 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
         DomainChecks.id(command.payeeMerchantId());
         DomainChecks.id(command.merchantOrderNo());
         DomainChecks.text(command.productScopeKey(), 128);
-        DomainChecks.text(command.subject(), 200);
+        if (!ChannelPaymentSubject.validOriginal(command.subject())) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
         PaymentAmounts.cnyAmount(command.amountMinor(), command.currency());
         if (command.requestedDueAt() != null) {
             time(command.requestedDueAt());

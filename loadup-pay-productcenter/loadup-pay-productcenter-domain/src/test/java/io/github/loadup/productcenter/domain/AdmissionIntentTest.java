@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.productcenter.domain.model.AdmissionIntent;
 import io.github.loadup.productcenter.domain.policy.OrderAdmissionPolicy;
@@ -66,9 +67,12 @@ class AdmissionIntentTest {
                 PaymentAmounts.cnyAmount(100, "CNY"),
                 now.plusSeconds(600),
                 "b".repeat(64));
-        assertTrue(policy.acceptsRequestedDeadline(future, now, 600));
-        assertFalse(policy.acceptsRequestedDeadline(future, now, 599));
-        assertFalse(policy.acceptsRequestedDeadline(future, now.plusSeconds(600), 600));
+        assertTrue(policy.acceptsRequestedDeadline(future, now, 600, UnpaidOrderAction.CLOSE));
+        assertFalse(policy.acceptsRequestedDeadline(future, now, 599, UnpaidOrderAction.CLOSE));
+        assertFalse(policy.acceptsRequestedDeadline(future, now.plusSeconds(600), 600, UnpaidOrderAction.KEEP_PENDING));
+        assertTrue(policy.acceptsRequestedDeadline(future, now.plusSeconds(535), 600, UnpaidOrderAction.CLOSE));
+        assertFalse(policy.acceptsRequestedDeadline(future, now.plusSeconds(536), 600, UnpaidOrderAction.CLOSE));
+        assertTrue(policy.acceptsRequestedDeadline(future, now.plusSeconds(536), 600, UnpaidOrderAction.KEEP_PENDING));
     }
 
     @Test

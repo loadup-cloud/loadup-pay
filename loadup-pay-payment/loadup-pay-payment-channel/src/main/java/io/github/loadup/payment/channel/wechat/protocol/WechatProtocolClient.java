@@ -22,6 +22,7 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.http.HttpCall;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import java.util.List;
 import java.util.Map;
@@ -53,15 +54,23 @@ public class WechatProtocolClient {
         if (method == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        var original = credentials.read(binding);
+        final WechatCredentials original;
+        try {
+            original = credentials.read(binding);
+        } catch (CommonException local) {
+            throw beforeTransport(method, local);
+        }
         var call = new HttpCall(
                 path, query, Map.of("Accept", "application/json", "Content-Type", "application/json"), body);
         try {
-            var response = http.exchange(
-                    "wechat",
-                    method.operation(),
-                    call,
-                    (verb, uri, bytes) -> codec.sign(method, original, verb, uri, bytes));
+            var response = http.exchange("wechat", method.operation(), call, (verb, uri, bytes) -> {
+                // HttpTemplate invokes the signer before issuing the HTTP request.
+                try {
+                    return codec.sign(method, original, verb, uri, bytes);
+                } catch (CommonException local) {
+                    throw beforeTransport(method, local);
+                }
+            });
             // Error responses also require the original platform pin; unsigned errors cannot become
             // financial evidence.
             return codec.verify(method, original, response);
@@ -70,5 +79,12 @@ public class WechatProtocolClient {
         } catch (RuntimeException failure) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }
+    }
+
+    private static CommonException beforeTransport(WechatMethod method, CommonException failure) {
+        return switch (method) {
+            case DIRECT_JSAPI, PARTNER_JSAPI, DIRECT_H5, PARTNER_H5 -> new ChannelSubmissionRejected(failure);
+            default -> failure;
+        };
     }
 }
