@@ -74,7 +74,7 @@ public record PaymentExecuteCommand(
 
         @Schema(description = "Original order subject") @NotBlank @Size(max = 256) String subject,
 
-        @Schema(description = "Frozen order payment deadline") @NotNull OffsetDateTime payableUntil) {
+        @Schema(description = "Frozen deadline for this payment allocation") @NotNull OffsetDateTime payableUntil) {
     public PaymentExecuteCommand {
         if (payableUntil != null) {
             payableUntil = payableUntil.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();

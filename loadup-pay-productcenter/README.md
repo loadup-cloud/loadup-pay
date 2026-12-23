@@ -10,6 +10,12 @@ Admin BFF 使用面向 ProductCenter 的 SERVICE 令牌管理目录及合约。A
 - 交易准入：`/api/internal/v1/productcenter/admissions/authorize`、`/detail`。
 - 额度发布与回执：`/api/internal/v1/productcenter/management/limit-publications/**`。
 
+## 分笔付款与全额退款
+
+启用退款且仅支持全额退款时，若允许多笔付款，须使用 `CLOSE` 并满足 `refund.windowSeconds > order.maxWaitSeconds + order.extensionMaxSeconds`。例如最长初始等待 24 小时，最多再延期 2 小时，退款窗口必须超过 26 小时。建议为结果确认和退款申请留出额外时间。
+
+`KEEP_PENDING` 没有收款期限上限。仅支持全额退款时，须启用 `payment.maxSuccessfulPaymentsEnabled` 并将 `payment.maxSuccessfulPayments` 设为 1。发布或新单准入时，不符合条件的配置会被拒绝。上线前请核对已有合约。
+
 ## 构建与发布
 
 启动模块为 `loadup-pay-productcenter-bootstrap`，默认端口 8080，`local` profile 为 8085。配置 `PRODUCTCENTER_JDBC_*`、固定部署标识、JWT issuer/JWKS，以及调用 MerchantCenter、LimitCenter 的服务凭证。Flyway 读取 ProductCenter 业务迁移及 Framework 的 Task 和 Sequence 迁移。 [应用配置](loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) · [本地配置](loadup-pay-productcenter-bootstrap/src/main/resources/application-local.yml)

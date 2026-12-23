@@ -66,4 +66,6 @@ product_contract_limit_publication 保存来源字段、冻结载荷、Task 绑�
 
 CommercialPolicyParser 位于 domain/policy，不依赖 Spring/Jakarta Validator 或公开 DTO。ValidatedCommercialPolicy 保留原 ResolvedConfiguration 和来源，包含订单、付款、费用、退款、通知、额度、渠道七类不可变片段。完整发布和新单准入都在原合约/资格/ACTIVE 检查位置调用统一解析，原幂等回放不进入新解析。
 
+启用退款且只允许全额退款时，解析器按生效的成功付款次数上限识别分笔能力。未限次数或上限大于 1 时，调用共享的 `UnpaidOrderAction.collectionEndsBeforeRefundExpiry`，要求最长初始等待加累计延期严格短于退款窗口，且到期关单。相等时首笔可能已失效。比较采用减法避免时长求和溢出。不满足时抛出 `PRODUCT_UNSUPPORTED_POLICY`。
+
 AcquiringTermsCompiler 只核对真实发布引用并投影条款，CommercialPolicyConverter 使用 runtime 的 MapStruct Spring 配置，原 Validator 保留为应用边界补充。LimitPolicyCompiler 只消费 LimitPolicy 与受信 tenant/payee，保留范围 ID、八组规则和 v1 哈希，不读其他片段或伪造激活。内部片段不写入公开快照；现有 client DTO、compilerVersion/schemaVersion、codec、存储与 acquire/payment 消费模型不变。

@@ -20,6 +20,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPO
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ORDER_NOT_PAYABLE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_EXPIRED;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
@@ -39,6 +40,7 @@ import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
@@ -163,6 +165,20 @@ public class PaymentInitiationOperations {
                     throw new CommonException(ORDER_NOT_PAYABLE);
                 }
                 var admission = ordersCodec.decodeAdmission(order.admissionPayload(), order.payloadHash());
+                // Older admissions can predate the cross-policy check. Never block an original replay.
+                var timing = admission.terms().order();
+                var refund = admission.terms().refund();
+                if (refund.enabled()
+                        && !refund.partialAllowed()
+                        && command.amountMinor() < order.order().amount().getCent()
+                        && !order.order()
+                                .unpaidAction()
+                                .collectionEndsBeforeRefundExpiry(
+                                        timing.maxWaitSeconds(),
+                                        timing.extensionMaxSeconds(),
+                                        refund.windowSeconds())) {
+                    throw new CommonException(ORDER_NOT_PAYABLE);
+                }
                 var choice = command.choice();
                 if (admission.terms().capabilities().stream()
                         .noneMatch(c ->
@@ -178,7 +194,13 @@ public class PaymentInitiationOperations {
                         order.order().amount().getCurrencyValue());
                 var change = order.order().reservePayment(intent, initiated);
                 var execute = converter.toAcceptance(
-                        order, change.allocation(), command, converter.toAdmitted(order, admission));
+                        order,
+                        change.allocation(),
+                        command,
+                        converter.toAdmitted(order, admission),
+                        BusinessTime.external(order.order()
+                                .paymentDeadline(
+                                        initiated, admission.terms().order().waitSeconds())));
                 if (!validator.validate(execute).isEmpty()) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
@@ -304,6 +326,10 @@ public class PaymentInitiationOperations {
             var stored = plan.allocation();
             var execute = codec.decode(stored);
             if (stored.allocation().state() == AllocationState.HELD
+                    && !clock.instant().isBefore(execute.payableUntil().toInstant())) {
+                return closeExpiredPayment(execute, plan.inputRequired() && execute.preparedInputRef() == null);
+            }
+            if (stored.allocation().state() == AllocationState.HELD
                     && plan.inputRequired()
                     && execute.preparedInputRef() == null) {
                 var lookup = payment.lookupInput(converter.toInputLookup(execute, actionKey));
@@ -314,7 +340,7 @@ public class PaymentInitiationOperations {
                     if (clock.instant().isBefore(execute.payableUntil().toInstant())) {
                         return new PaymentIntentRecovery(PaymentIntentRecovery.State.INPUT_REQUIRED, null, null);
                     }
-                    return closeExpiredPreparation(actor, execute);
+                    return closeExpiredPayment(execute, true);
                 }
                 validatePrepared(lookup.input());
                 var reference = lookup.input().inputRef();
@@ -366,19 +392,27 @@ public class PaymentInitiationOperations {
                 // Exact original idempotent acceptance; no current route, interaction or financial
                 // identity is
                 // substituted.
-                var result = payment.accept(execute);
-                validateResult(execute, result);
+                try {
+                    validateResult(execute, payment.accept(execute));
+                } catch (CommonException failure) {
+                    if (failure.getResultCode() != PAYMENT_EXPIRED) {
+                        throw failure;
+                    }
+                    // Payment may cross the deadline after the local check. Only the fence proves absence.
+                    return closeExpiredPayment(execute, false);
+                }
             }
             return new PaymentIntentRecovery(
                     PaymentIntentRecovery.State.RESOLVED, stored.allocation().paymentId(), null);
         });
     }
 
-    private PaymentIntentRecovery closeExpiredPreparation(
-            PaymentInitiationPrincipal actor, PaymentAcceptanceRequest execute) {
-        // Absence is not evidence. The original close serializes with acceptance and fences any late
-        // preparation.
-        var response = closure.close(converter.toPreparationExpiryClose(execute));
+    private PaymentIntentRecovery closeExpiredPayment(PaymentAcceptanceRequest execute, boolean missingPreparation) {
+        // Preserve the existing close identity for missing preparations, including lost replies.
+        var response = closure.close(
+                missingPreparation
+                        ? converter.toPreparationExpiryClose(execute)
+                        : converter.toPaymentDeadlineClose(execute));
         if (response == null
                 || !validator.validate(response).isEmpty()
                 || !response.fenced()

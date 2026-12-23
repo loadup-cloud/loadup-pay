@@ -32,6 +32,7 @@ import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import io.github.loadup.payment.client.command.PaymentInputExpireCommand;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
+import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -70,14 +71,13 @@ public interface PaymentInitiationConverter {
     @Mapping(target = "admittedTerms", source = "admittedTerms")
     @Mapping(target = "preparedInputRef", ignore = true)
     @Mapping(target = "subject", source = "order.subject")
-    @Mapping(
-            target = "payableUntil",
-            expression = "java(io.github.loadup.commons.time.BusinessTime.external(order.order().orderDueAt()))")
+    @Mapping(target = "payableUntil", source = "payableUntil")
     PaymentAcceptanceRequest toAcceptance(
             StoredAcquireOrder order,
             OrderPaymentAllocation allocation,
             PaymentStartCommand command,
-            AdmittedOrderTermsDTO admittedTerms);
+            AdmittedOrderTermsDTO admittedTerms,
+            OffsetDateTime payableUntil);
 
     @Mapping(target = "allocation", source = "allocation")
     @Mapping(target = "rowVersion", constant = "0L")
@@ -124,6 +124,14 @@ public interface PaymentInitiationConverter {
             expression =
                     "java(io.github.loadup.acquire.app.model.payment.support.PaymentInputExpiryPolicy.PREPARATION_REASON)")
     PaymentCloseCommand toPreparationExpiryClose(PaymentAcceptanceRequest command);
+
+    @Mapping(target = "requestKey", expression = "java(\"payment-deadline/\" + command.allocationId())")
+    @Mapping(
+            target = "fenceEpoch",
+            expression =
+                    "java(io.github.loadup.acquire.app.model.payment.support.PaymentInputExpiryPolicy.FENCE_EPOCH)")
+    @Mapping(target = "reasonCode", constant = "PAYMENT_EXPIRED")
+    PaymentCloseCommand toPaymentDeadlineClose(PaymentAcceptanceRequest command);
 
     @Mapping(target = "preparedInputRef", source = "inputRef")
     PaymentAcceptanceRequest withPreparedInput(PaymentAcceptanceRequest original, String inputRef);

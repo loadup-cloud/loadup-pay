@@ -19,6 +19,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPEND
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_EXPIRED;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_INPUT_EXPIRED;
 
 import io.github.loadup.acquire.app.port.PaymentAcceptanceClient;
@@ -141,6 +142,7 @@ public class PaymentAcceptanceHttpClient
             if (guarded) {
                 var code = switch (HttpServiceResponses.resultCode(failure)) {
                     case "PAYMENT_IDEMPOTENCY_CONFLICT", "PAYMENT_INPUT_ALREADY_BOUND" -> IDEMPOTENCY_CONFLICT;
+                    case "PAYMENT_EXPIRED" -> PAYMENT_EXPIRED;
                     case "PAYMENT_INPUT_EXPIRED" -> PAYMENT_INPUT_EXPIRED;
                     case "PAYMENT_INVALID_ARGUMENT" -> INVALID_ARGUMENT;
                     default -> DEPENDENCY_UNAVAILABLE;

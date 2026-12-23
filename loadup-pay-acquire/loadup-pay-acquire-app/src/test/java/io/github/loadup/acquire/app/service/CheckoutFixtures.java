@@ -112,6 +112,14 @@ final class CheckoutFixtures {
     }
 
     static OrderAdmissionDTO admission(boolean partialAllowed) {
+        return admission(partialAllowed, UnpaidOrderAction.CLOSE);
+    }
+
+    static OrderAdmissionDTO admission(boolean partialAllowed, UnpaidOrderAction action) {
+        return admission(partialAllowed, action, 86400);
+    }
+
+    static OrderAdmissionDTO admission(boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds) {
         return new OrderAdmissionDTO(
                 "admission",
                 "order",
@@ -126,7 +134,7 @@ final class CheckoutFixtures {
                 "b".repeat(64),
                 BusinessTime.external(NOW.minusMinutes(1)),
                 BusinessTime.external(NOW.plusMinutes(5)),
-                terms(partialAllowed));
+                terms(partialAllowed, action, refundWindowSeconds));
     }
 
     static StoredCheckoutSession session(CheckoutSessionState state, LocalDateTime expiry) {
@@ -147,16 +155,16 @@ final class CheckoutFixtures {
     }
 
     static AcquiringTermsDTO terms() {
-        return terms(true);
+        return terms(true, UnpaidOrderAction.CLOSE, 86400);
     }
 
-    private static AcquiringTermsDTO terms(boolean partialAllowed) {
+    private static AcquiringTermsDTO terms(boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds) {
         return new AcquiringTermsDTO(
                 1,
-                new OrderTermsDTO(600, 3600, UnpaidOrderAction.CLOSE, false, 0, 300),
+                new OrderTermsDTO(600, 3600, action, false, 0, 300),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
-                new RefundTermsDTO(true, partialAllowed, 86400, RefundAllocationPolicy.FIFO),
+                new RefundTermsDTO(true, partialAllowed, refundWindowSeconds, RefundAllocationPolicy.FIFO),
                 new NotificationTermsDTO(false, null, null, 1000, 1, BigDecimal.valueOf(2), 60, 5, 3600),
                 new LimitPolicyRefDTO(
                         "policy",

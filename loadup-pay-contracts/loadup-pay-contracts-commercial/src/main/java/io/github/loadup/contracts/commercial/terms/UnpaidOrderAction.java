@@ -20,5 +20,15 @@ public enum UnpaidOrderAction {
     /** Close the order. */
     CLOSE,
     /** Leave the order pending for later payment. */
-    KEEP_PENDING
+    KEEP_PENDING;
+
+    /** A full refund needs time after the latest possible collection, even with all extensions. */
+    public boolean collectionEndsBeforeRefundExpiry(long maxWaitSeconds, long extensionMaxSeconds, long windowSeconds) {
+        // Compare by subtraction to avoid overflowing the sum of two positive durations.
+        return this == CLOSE
+                && maxWaitSeconds > 0
+                && extensionMaxSeconds >= 0
+                && windowSeconds > maxWaitSeconds
+                && extensionMaxSeconds < windowSeconds - maxWaitSeconds;
+    }
 }

@@ -28,6 +28,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPO
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ORDER_NOT_PAYABLE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_EXPIRED;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.UNSUPPORTED_CAPABILITY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -333,7 +334,8 @@ class PaymentInitiationServiceTest {
         doReturn(response(frozen)).when(payment).accept(frozen);
         clearInvocations(payment, allocations, snapshots);
         guarded.clear();
-        var recovered = operations(clock(NOW.plusHours(1))).recover(principal, "order", "lost", 4000, command.choice());
+        var recovered =
+                operations(clock(NOW.plusMinutes(1))).recover(principal, "order", "lost", 4000, command.choice());
         assertEquals(PaymentIntentRecovery.State.RESOLVED, recovered.state());
         assertEquals(frozen.paymentId(), recovered.paymentId());
         assertSame(original, saved.get("lost"));
@@ -636,6 +638,151 @@ class PaymentInitiationServiceTest {
                                                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5)))
                         .getResultCode());
         verify(payment, never()).accept(any());
+    }
+
+    @Test
+    void legacyFullOnlyPendingOrderCannotAddToAnUnprotectedCollection() {
+        order.set(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, NOW.minusDays(2)));
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING));
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("balance", 8000)))
+                        .getResultCode());
+        assertEquals(2000L, order.get().order().paidAmountMinor());
+        assertEquals(0L, order.get().order().paymentReservedMinor());
+        verify(allocations, never()).reserve(any(), any(), anyLong());
+        verifyNoInteractions(payment, recovery, snapshots);
+    }
+
+    @Test
+    void legacyUnsafeTermsPermitOnlyOneFullChargeAndItsReplay() {
+        order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.KEEP_PENDING, NOW.plusMinutes(5)));
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING));
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("split", 4000)))
+                        .getResultCode());
+        var full = command("full", 10000);
+        var original = service(clock(NOW)).startPayment(full);
+        assertEquals(
+                original.paymentId(),
+                service(clock(NOW.plusMinutes(1))).startPayment(full).paymentId());
+        verify(allocations, times(1)).reserve(any(), any(), anyLong());
+    }
+
+    @Test
+    void legacyCloseOrderRejectsSplitWhenRefundWindowEqualsMaximumWait() {
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(false, UnpaidOrderAction.CLOSE, 3600));
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("split", 4000)))
+                        .getResultCode());
+        verify(allocations, never()).reserve(any(), any(), anyLong());
+        verifyNoInteractions(payment, recovery, snapshots);
+    }
+
+    @Test
+    void boundedCollectionStillAllowsSplitPaymentsWithFullOnlyRefunds() {
+        when(hashes.decodeAdmission(anyString(), anyString())).thenReturn(admission(false));
+        service(clock(NOW)).startPayment(command("split", 4000));
+        assertEquals(4000L, order.get().order().paymentReservedMinor());
+    }
+
+    @Test
+    void keepPendingRenewalFreezesEachNewPaymentWithoutExtendingTheOrderOrReplay() {
+        var originalDue = NOW.minusSeconds(1);
+        order.set(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, originalDue));
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(true, UnpaidOrderAction.KEEP_PENDING));
+        var first = command("continued", 3000);
+        var paymentId = service(clock(NOW)).startPayment(first).paymentId();
+        var original = commands.get(paymentId);
+        assertEquals(BusinessTime.external(NOW.plusSeconds(600)), original.payableUntil());
+        assertEquals(
+                paymentId,
+                service(clock(NOW.plusMinutes(1))).startPayment(first).paymentId());
+        verify(payment, times(2)).accept(original);
+
+        var second = service(clock(NOW.plusMinutes(2))).startPayment(command("another", 5000));
+        assertEquals(
+                BusinessTime.external(NOW.plusMinutes(12)),
+                commands.get(second.paymentId()).payableUntil());
+        assertEquals(originalDue, order.get().order().orderDueAt());
+        assertEquals(2000L, order.get().order().paidAmountMinor());
+        assertEquals(8000L, order.get().order().paymentReservedMinor());
+        assertEquals(2, order.get().order().reservedPaymentCount());
+    }
+
+    @Test
+    void inputlessH5AtDeadlineFencesOnlyTheOriginalPaymentAndReplaysTheProof() {
+        var principal = new PaymentInitiationPrincipal(OWNER, "merchant/" + OWNER, (stored, creating) -> {});
+        var command = command("unaccepted", 4000);
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(payment).accept(any());
+        var due = NOW.plusSeconds(30);
+        order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, due));
+        assertThrows(CommonException.class, () -> operations(clock(NOW)).start(principal, command));
+        var original = saved.get("unaccepted").allocation();
+        assertEquals(
+                BusinessTime.external(due), commands.get(original.paymentId()).payableUntil());
+        var proof = new PaymentCloseDTO(original.paymentId(), "order", 1L, true, null, "never-accepted");
+        clearInvocations(payment);
+        when(closure.close(any())).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            PaymentCloseCommand close = call.getArgument(0);
+            assertEquals(original.paymentId(), close.paymentId());
+            assertEquals("payment-deadline/" + original.id(), close.requestKey());
+            assertEquals("PAYMENT_EXPIRED", close.reasonCode());
+            return proof;
+        });
+        for (var at : List.of(due, due.plusHours(1))) {
+            var result = operations(clock(at)).recover(principal, "order", "unaccepted", 4000, command.choice());
+            assertEquals(proof, result.closed());
+        }
+        verifyNoInteractions(payment);
+        assertEquals(4000L, order.get().order().paymentReservedMinor());
+        verify(allocations, times(1)).reserve(any(), any(), anyLong());
+    }
+
+    @Test
+    void deadlineCrossedDuringAcceptanceRequiresAFencedProof() {
+        var principal = new PaymentInitiationPrincipal(OWNER, "merchant/" + OWNER, (stored, creating) -> {});
+        var command = command("late", 4000);
+        doThrow(new CommonException(PAYMENT_EXPIRED)).when(payment).accept(any());
+        assertThrows(CommonException.class, () -> operations(clock(NOW)).start(principal, command));
+        var id = saved.get("late").allocation().paymentId();
+        var proof = new PaymentCloseDTO(id, "order", 1L, true, null, "fenced");
+        when(closure.close(any())).thenReturn(new PaymentCloseDTO(id, "order", 1L, false, null, "invalid"), proof);
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(
+                                CommonException.class,
+                                () -> operations(clock(NOW))
+                                        .recover(principal, "order", "late", 4000, command.choice()))
+                        .getResultCode());
+        assertEquals(4000L, order.get().order().paymentReservedMinor());
+        assertEquals(
+                proof,
+                operations(clock(NOW))
+                        .recover(principal, "order", "late", 4000, command.choice())
+                        .closed());
+    }
+
+    @Test
+    void preparedPaymentAtDeadlineRefreshesAnExistingPaymentWithoutReacceptance() {
+        var principal = preparedCheckout("attached");
+        var execute = commands.get(saved.get("attached").allocation().paymentId());
+        clearInvocations(payment);
+        when(closure.close(any()))
+                .thenReturn(new PaymentCloseDTO(execute.paymentId(), "order", 1L, true, response(execute), null));
+        var result =
+                operations(clock(NOW.plusHours(1))).recover(principal, "order", "attached", 4000, execute.choice());
+        assertEquals(execute.paymentId(), result.paymentId());
+        assertNull(result.closed());
+        verifyNoInteractions(payment);
+        assertEquals(4000L, order.get().order().paymentReservedMinor());
     }
 
     @Test

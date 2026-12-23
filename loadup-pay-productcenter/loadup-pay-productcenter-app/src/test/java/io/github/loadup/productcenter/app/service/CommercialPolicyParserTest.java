@@ -124,6 +124,43 @@ class CommercialPolicyParserTest {
         parser.parse(AcquiringFixtures.configuration(values));
     }
 
+    @Test
+    void fullRefundMustOutlastMaximumInitialWaitAndAllExtensions() {
+        var values = AcquiringFixtures.values();
+        values.put("refund.partialAllowed", TypedValue.bool(false));
+        values.put("order.unpaidAction", TypedValue.text("CLOSE"));
+        values.put("order.maxWaitSeconds", TypedValue.integer(86400));
+        unsupported(values);
+        values.put("order.maxWaitSeconds", TypedValue.integer(86399));
+        parser.parse(AcquiringFixtures.configuration(values));
+        values.put("order.extensionAllowed", TypedValue.bool(true));
+        values.put("order.extensionMaxSeconds", TypedValue.integer(1));
+        unsupported(values);
+        values.put("refund.windowSeconds", TypedValue.integer(86401));
+        parser.parse(AcquiringFixtures.configuration(values));
+        values.put("order.extensionMaxSeconds", TypedValue.integer(Long.MAX_VALUE));
+        unsupported(values);
+    }
+
+    @Test
+    void unboundedCollectionRequiresPartialRefundsOrASinglePaymentWhenRefundsAreEnabled() {
+        var values = AcquiringFixtures.values();
+        values.put("order.unpaidAction", TypedValue.text("KEEP_PENDING"));
+        values.put("refund.partialAllowed", TypedValue.bool(false));
+        unsupported(values);
+        values.put("payment.maxSuccessfulPayments", TypedValue.integer(1));
+        unsupported(values);
+        values.put("payment.maxSuccessfulPaymentsEnabled", TypedValue.bool(true));
+        parser.parse(AcquiringFixtures.configuration(values));
+        values.put("payment.maxSuccessfulPayments", TypedValue.integer(2));
+        unsupported(values);
+        values.put("refund.partialAllowed", TypedValue.bool(true));
+        parser.parse(AcquiringFixtures.configuration(values));
+        values.put("refund.partialAllowed", TypedValue.bool(false));
+        values.put("refund.enabled", TypedValue.bool(false));
+        parser.parse(AcquiringFixtures.configuration(values));
+    }
+
     private void unsupported(Map<String, TypedValue> values) {
         var failure = assertThrows(CommonException.class, () -> parser.parse(AcquiringFixtures.configuration(values)));
         assertSame(ProductResultCodeEnum.UNSUPPORTED_POLICY, failure.getResultCode());

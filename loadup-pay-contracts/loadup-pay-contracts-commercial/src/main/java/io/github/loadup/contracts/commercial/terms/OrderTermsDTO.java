@@ -29,7 +29,7 @@ import jakarta.validation.constraints.PositiveOrZero;
  * have a positive limit.
  *
  * @param waitSeconds initial payment wait in seconds
- * @param maxWaitSeconds maximum wait after extensions, at least {@code waitSeconds}
+ * @param maxWaitSeconds maximum initial wait before extensions, at least {@code waitSeconds}
  * @param unpaidAction action taken when the order remains unpaid at the deadline
  * @param extensionAllowed whether the wait may be extended
  * @param extensionMaxSeconds maximum extension in seconds; positive when allowed, zero otherwise
@@ -37,7 +37,9 @@ import jakarta.validation.constraints.PositiveOrZero;
  */
 public record OrderTermsDTO(
         @Schema(description = "Wait seconds") @Positive long waitSeconds,
-        @Schema(description = "Max wait seconds") @Positive long maxWaitSeconds,
+
+        @Schema(description = "Maximum initial wait in seconds before extensions") @Positive long maxWaitSeconds,
+
         @Schema(description = "Unpaid action") @NotNull UnpaidOrderAction unpaidAction,
         @Schema(description = "Extension allowed") boolean extensionAllowed,
 

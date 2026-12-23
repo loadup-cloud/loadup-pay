@@ -19,6 +19,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ACTION
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_EXPIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -540,6 +541,16 @@ class PaymentAcceptanceHttpClientTest {
             assertNull(failure.getCause());
             assertFalse(failure.toString().contains("synthetic-secret"));
         }
+    }
+
+    @Test
+    void paymentDeadlineRejectionStaysDistinctFromTransportFailure() {
+        doThrow(remoteFailure("PAYMENT_EXPIRED")).when(paymentHttp).accept(any());
+        assertSame(
+                PAYMENT_EXPIRED,
+                assertThrows(CommonException.class, () -> client.accept(request))
+                        .getResultCode());
+        verify(paymentHttp, times(1)).accept(any());
     }
 
     @Test

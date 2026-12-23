@@ -164,6 +164,16 @@ public final class CommercialPolicyParser {
                     r.text("checkout.returnTargetCode"),
                     configuration);
             r.requireAllConsumed();
+            var order = policy.order();
+            var refund = policy.refund();
+            if (refund.enabled()
+                    && !refund.partialAllowed()
+                    && !Integer.valueOf(1).equals(policy.payment().maxSuccessfulPayments())
+                    && !order.unpaidAction()
+                            .collectionEndsBeforeRefundExpiry(
+                                    order.maxWaitSeconds(), order.extensionMaxSeconds(), refund.windowSeconds())) {
+                throw unsupported();
+            }
             return policy;
         } catch (IllegalArgumentException | ArithmeticException failure) {
             throw unsupported();

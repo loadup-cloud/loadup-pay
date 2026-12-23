@@ -113,6 +113,13 @@ public record AcquireOrder(
                 && (unpaidAction == UnpaidOrderAction.KEEP_PENDING || now.isBefore(orderDueAt));
     }
 
+    /** Freeze a finite execution deadline once per new allocation, never on recovery. */
+    public LocalDateTime paymentDeadline(LocalDateTime initiatedAt, long waitSeconds) {
+        require(canAcceptNewPayment(initiatedAt), INVALID_STATE);
+        require(waitSeconds > 0, INVALID_ARGUMENT);
+        return unpaidAction == UnpaidOrderAction.KEEP_PENDING ? initiatedAt.plusSeconds(waitSeconds) : orderDueAt;
+    }
+
     public long availableToPayMinor(LocalDateTime now) {
         long available = unallocatedAmountMinor();
         return canAcceptNewPayment(now)
