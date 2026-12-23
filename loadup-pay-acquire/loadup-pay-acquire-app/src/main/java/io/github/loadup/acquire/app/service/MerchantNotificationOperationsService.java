@@ -140,7 +140,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
     public PageDTO<MerchantNotificationWakeDTO> wakes(MerchantNotificationWakePageQuery query) {
         var actor = access.operations();
         validate(query);
-        return transactions.guarded(() -> {
+        return transactions.readSnapshot(() -> {
             DomainChecks.id(query.deliveryId());
             deliveries.find(query.deliveryId()).orElseThrow(() -> new CommonException(NOT_FOUND));
             return PageDTO.of(receipts.page(query.deliveryId(), query.page(), query.size())

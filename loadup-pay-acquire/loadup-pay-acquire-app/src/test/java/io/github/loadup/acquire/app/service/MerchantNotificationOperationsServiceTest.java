@@ -180,6 +180,13 @@ class MerchantNotificationOperationsServiceTest {
     }
 
     @Test
+    void wakesRejectOuterTransactionBeforeReading() {
+        CheckoutFixtures.assertRejectsOuterTransaction(
+                () -> service.wakes(new MerchantNotificationWakePageQuery("delivery", 2, 10)));
+        verifyNoInteractions(deliveries, receipts);
+    }
+
+    @Test
     void missingWakeIsRegisteredAndAuditedWithoutChangingDeliveryBudgetOrIdentity() {
         var original = current.get();
         var result = service.wake(command());
@@ -393,7 +400,14 @@ class MerchantNotificationOperationsServiceTest {
     void historyIsOperatorOnlyAndKeepsPaginationMetadata() {
         service.wake(command());
         var record = accepted.values().iterator().next();
-        when(receipts.page("delivery", 2, 10)).thenReturn(PageResult.of(List.of(record), 11, 2, 10));
+        when(deliveries.find("delivery")).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return Optional.of(current.get());
+        });
+        when(receipts.page("delivery", 2, 10)).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return PageResult.of(List.of(record), 11, 2, 10);
+        });
         var page = service.wakes(new MerchantNotificationWakePageQuery("delivery", 2, 10));
         var wake = page.getData().iterator().next();
         assertEquals(record.id(), wake.id());

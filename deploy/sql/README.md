@@ -6,7 +6,7 @@
 
 Acquire 已有库升级前需补齐 `acquire_refund_request.compensates_request_id` 和唯一索引 `uk_acquire_refund_request_compensation`，评审 Flyway 校验和。先暂停新申请并排空旧版并行退款，逐笔核对未决执行，避免新旧派发逻辑混用。
 
-Admin 初始化脚本包含 UPMS 的 `idx_dept_leader_user_id` 索引，用于删除用户时按负责人查找并解除部门关联。已有库需单独评审该索引和 UPMS 初始迁移校验和。
+Admin 初始化脚本包含 UPMS 的 `idx_dept_leader_user_id` 索引，用于删除用户时按负责人查找并解除部门关联。个人登录历史使用组合索引 `idx_login_user_time_id (user_id, login_time DESC, id DESC)`。已有库需评审 UPMS 初始迁移校验和，确认新索引和执行计划后再移除原单列索引 `idx_login_user_id`。
 
 含 Task 的应用使用按任务类型设计的 task_ready 和 task_reclaim 索引，保留跨类型扫描用的 task_lease。已有库需单独评审索引变更和 Flyway 校验和处理，不能直接重跑空库脚本。
 

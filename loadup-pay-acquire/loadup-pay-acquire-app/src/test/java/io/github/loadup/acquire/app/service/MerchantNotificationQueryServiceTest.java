@@ -36,6 +36,7 @@ import io.github.loadup.acquire.app.security.MerchantNotificationActor;
 import io.github.loadup.acquire.client.query.MerchantNotificationPageQuery;
 import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.model.MerchantNotificationFilter;
+import io.github.loadup.acquire.domain.model.MerchantNotificationSummary;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
@@ -69,6 +70,13 @@ class MerchantNotificationQueryServiceTest {
     void close() {
         validation.close();
         context.close();
+    }
+
+    @Test
+    void pageRejectsOuterTransactionBeforeReading() {
+        CheckoutFixtures.assertRejectsOuterTransaction(() ->
+                service.page(new MerchantNotificationPageQuery("merchant", "order", null, null, null, null, 2, 20)));
+        verifyNoInteractions(deliveries);
     }
 
     @Test
@@ -109,11 +117,31 @@ class MerchantNotificationQueryServiceTest {
     @Test
     void pageUsesExplicitMerchantAndSourceTimeFiltersAndSharedPageContract() {
         var original = MerchantNotificationOperationsServiceTest.delivery(NOW);
-        when(deliveries.page(any())).thenReturn(PageResult.of(List.of(original), 21, 2, 20));
+        var summary = new MerchantNotificationSummary(
+                original.id(),
+                original.eventId(),
+                original.orderId(),
+                original.payeeMerchantId(),
+                original.eventType(),
+                original.aggregateId(),
+                original.sourceVersion(),
+                original.state(),
+                original.attemptCount(),
+                original.policy().retryMaxAttempts(),
+                original.occurredAt(),
+                original.expiresAt(),
+                original.nextAttemptAt(),
+                original.acknowledgedAt(),
+                original.rowVersion());
+        when(deliveries.page(any())).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return PageResult.of(List.of(summary), 21, 2, 20);
+        });
         var page = service.page(new MerchantNotificationPageQuery("merchant", "order", null, null, null, null, 2, 20));
         var first = page.getData().iterator().next();
         assertEquals(1, page.getData().size());
-        assertEquals(original.id(), first.id());
+        assertEquals(context.getBean(MerchantNotificationQueryConverter.class).toDTO(original), first);
+        verify(deliveries, never()).find(any());
         var filter = ArgumentCaptor.forClass(MerchantNotificationFilter.class);
         verify(deliveries).page(filter.capture());
         assertEquals("merchant", filter.getValue().payeeMerchantId());

@@ -39,7 +39,7 @@ CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);
 -- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
 
 -- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-core/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
--- SHA-256: 3f350f598802a8ce02972d1b523f189dfb77922fb6fe0ba980c5e0c1df628a61
+-- SHA-256: cb83d3ac2743cadc250d3d147235078556e3d68653e6b38c70607f2ca3d0c292
 -- ============================================================================
 -- LoadUp UPMS (User Permission Management System) Database Schema
 -- RBAC3 Model: Role-Based Access Control with Role Hierarchy and Constraints
@@ -256,7 +256,7 @@ CREATE TABLE IF NOT EXISTS upms_login_log
     updated_at     TIMESTAMP(6) NOT NULL,
     PRIMARY KEY (id)
 );
-CREATE INDEX IF NOT EXISTS idx_login_user_id ON upms_login_log (user_id);
+CREATE INDEX IF NOT EXISTS idx_login_user_time_id ON upms_login_log (user_id, login_time DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_login_time ON upms_login_log (login_time);
 CREATE INDEX IF NOT EXISTS idx_login_status ON upms_login_log (login_status);

@@ -84,6 +84,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 - 启用 `acquire-cashier` profile，并以 `ACQUIRE_CASHIER_H5_CHANNELS` 开通已验证的 H5 渠道；choices 与原冻结合约相交，默认目录为空。
 - 页面与 cashier API 同源，不开放 CORS；须配置可信代理还原实际客户端 IP。JSAPI 动作桥接模块可复用，托管后端的渠道身份/OAuth 尚未接通。
 - 商户异步通知按 `loadup.modules.acquire.merchant-notifications` 配置已审核 targets、signing-identities、KMS 版本及命名 HTTP 客户端；不能由订单提供任意 URL。签名、ACK、重试及人工唤醒约束见架构文档。
+- 商户通知列表只读取投递元数据，保留原有筛选、分页和排序。详情、投递和重试仍读取完整记录。列表与详情的响应均不包含通知正文。
 - 人工唤醒超时后请使用相同身份和原请求参数重试。发送许可登记前若租约不足，Task 会按技术重试策略处理，不消耗商户通知次数。技术重试耗尽时需检查失败任务和剩余投递窗口。
 
 ## 能力限制与待验收

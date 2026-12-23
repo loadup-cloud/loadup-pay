@@ -17,6 +17,7 @@ package io.github.loadup.acquire.domain.gateway;
 
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationFilter;
+import io.github.loadup.acquire.domain.model.MerchantNotificationSummary;
 import io.github.loadup.commons.domain.PageResult;
 import java.util.Optional;
 
@@ -24,7 +25,7 @@ import java.util.Optional;
 public interface MerchantNotificationGateway {
     Optional<MerchantNotificationDelivery> find(String deliveryId);
 
-    PageResult<MerchantNotificationDelivery> page(MerchantNotificationFilter filter);
+    PageResult<MerchantNotificationSummary> page(MerchantNotificationFilter filter);
 
     Optional<MerchantNotificationDelivery> findEvent(String eventId, String targetRef);
 

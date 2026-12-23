@@ -30,5 +30,6 @@ public interface CheckoutSessionManagementFacade {
 
     CheckoutSessionRevocationDTO revoke(CheckoutSessionRevokeCommand command);
 
+    /** Reads one page and its count in a local read-only snapshot. Call outside a transaction. */
     PageDTO<CheckoutSessionRevocationDTO> revocations(CheckoutSessionRevocationPageQuery query);
 }

@@ -26,5 +26,6 @@ import io.github.loadup.commons.result.PageDTO;
 public interface MerchantNotificationQueryFacade {
     MerchantNotificationDTO detail(IdQuery query);
 
+    /** Reads one page and its count in a local read-only snapshot. Call outside a transaction. */
     PageDTO<MerchantNotificationDTO> page(MerchantNotificationPageQuery query);
 }

@@ -157,7 +157,7 @@ public class CheckoutSessionManagementService implements CheckoutSessionManageme
     public PageDTO<CheckoutSessionRevocationDTO> revocations(CheckoutSessionRevocationPageQuery query) {
         validate(query);
         var actor = actor("pay:acquire:session:read");
-        return transactions.guarded(() -> {
+        return transactions.readSnapshot(() -> {
             DomainChecks.id(query.sessionId());
             var session = sessions.find(query.sessionId()).orElseThrow(() -> new CommonException(NOT_FOUND));
             var order = orders.findOrder(session.session().orderId())

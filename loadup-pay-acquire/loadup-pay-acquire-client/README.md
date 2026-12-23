@@ -10,4 +10,6 @@
 
 通过 [`AcquireOrderCreationFacade`](src/main/java/io/github/loadup/acquire/client/facade/AcquireOrderCreationFacade.java)、[`AcquireHttpService`](src/main/java/io/github/loadup/acquire/client/http/AcquireHttpService.java) 查阅本地 Facade 或声明式 HTTP 契约。Payment 回传渠道退款结果使用 [RefundExecutionOutcomeHttpService](src/main/java/io/github/loadup/acquire/client/http/RefundExecutionOutcomeHttpService.java)。跨服务调用方在自己的基础设施中注册 HTTP 代理，为声明的目标提供基础地址和对应认证。服务路径与权限见 [服务接入说明](../README.md)。
 
+本地调用 `MerchantNotificationQueryFacade.page`、`MerchantNotificationOperationsFacade.wakes` 和 `CheckoutSessionManagementFacade.revocations` 时，请在事务外发起。每次调用在同一数据库快照中读取总数和当前页，跨页请求仍可能看到新提交的变化。
+
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)

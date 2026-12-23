@@ -15,7 +15,12 @@
  */
 package io.github.loadup.acquire.app.service;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import io.github.loadup.acquire.client.enums.CheckoutSessionState;
+import io.github.loadup.acquire.client.error.AcquireResultCodeEnum;
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.CheckoutSession;
 import io.github.loadup.acquire.domain.model.CheckoutSessionScope;
@@ -23,6 +28,7 @@ import io.github.loadup.acquire.domain.model.OrderAdmissionProof;
 import io.github.loadup.acquire.domain.model.OrderPaymentPolicy;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.commercial.ContractReference;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
@@ -55,6 +61,8 @@ import java.util.Set;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 final class CheckoutFixtures {
     static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 21, 12, 0, 0, 123456000);
@@ -161,6 +169,21 @@ final class CheckoutFixtures {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
+    }
+
+    static void assertReadSnapshot() {
+        assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+        assertTrue(TransactionSynchronizationManager.isCurrentTransactionReadOnly());
+        assertEquals(
+                Integer.valueOf(TransactionDefinition.ISOLATION_REPEATABLE_READ),
+                TransactionSynchronizationManager.getCurrentTransactionIsolationLevel());
+    }
+
+    static void assertRejectsOuterTransaction(Runnable query) {
+        new TransactionTemplate(new UnitTransactions())
+                .executeWithoutResult(status -> assertEquals(
+                        AcquireResultCodeEnum.INVALID_STATE,
+                        assertThrows(CommonException.class, query::run).getResultCode()));
     }
 
     static final class UnitTransactions extends AbstractPlatformTransactionManager {

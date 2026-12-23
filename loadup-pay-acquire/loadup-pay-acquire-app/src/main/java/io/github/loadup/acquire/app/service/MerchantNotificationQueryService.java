@@ -75,7 +75,7 @@ public class MerchantNotificationQueryService implements MerchantNotificationQue
         if (actor.merchant() && !actor.merchantId().equals(query.payeeMerchantId())) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        return transactions.guarded(
+        return transactions.readSnapshot(
                 () -> PageDTO.of(deliveries.page(converter.toFilter(query)).map(converter::toDTO)));
     }
 

@@ -6,6 +6,8 @@
 
 [`RefundBusinessStoreImpl`](src/main/java/io/github/loadup/acquire/infrastructure/repository/RefundBusinessStoreImpl.java) 只在创建退款时按付款时间和付款 ID 锁定订单的可退余额。结果回写按付款 ID、订单 ID 及预占金额条件更新单行。成功时用 `RETURNING` 读取本次写入后的累计已退额、版本及付款证据，失败时只释放预占。分配和申请均按原版本更新，影响行数不符则回滚。
 
+商户通知分页由 `MerchantNotificationGatewayImpl.page` 按收款商户过滤，按事件发生时间和投递 ID 倒序排列。查询只读取 `MerchantNotificationSummary` 的 15 个字段，其中 `retry_max_attempts` 对应响应的 `maxAttempts`。摘要校验版本、次数、时间范围及签收状态。正文、摘要哈希、路由和签名配置仅在读取完整投递记录时加载和校验。
+
 [本层接入](README.md) · [服务整体设计](../ARCHITECTURE.md)
 
 ## 集成测试的数据边界

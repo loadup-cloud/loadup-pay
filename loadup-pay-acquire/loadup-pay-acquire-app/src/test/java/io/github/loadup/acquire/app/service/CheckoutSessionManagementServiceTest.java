@@ -142,6 +142,28 @@ class CheckoutSessionManagementServiceTest {
     }
 
     @Test
+    void revocationsReadSessionAndEmptyHistoryInSnapshot() {
+        when(sessions.find("session")).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return Optional.of(current.get());
+        });
+        when(receipts.page("session", 1, 20)).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return PageResult.of(List.<CheckoutSessionRevocationReceipt>of(), 0L, 1, 20);
+        });
+        assertTrue(service.revocations(new CheckoutSessionRevocationPageQuery("session", 1, 20))
+                .getData()
+                .isEmpty());
+    }
+
+    @Test
+    void revocationsRejectOuterTransactionBeforeReading() {
+        CheckoutFixtures.assertRejectsOuterTransaction(
+                () -> service.revocations(new CheckoutSessionRevocationPageQuery("session", 1, 20)));
+        verifyNoInteractions(orders, sessions, receipts);
+    }
+
+    @Test
     void firstRevocationLocksOrderThenSessionAndWritesMarkerAndReceiptInOneTransaction() {
         var before = current.get();
         var result = service.revoke(command("revoke", 0L, "issuer request"));
@@ -251,7 +273,10 @@ class CheckoutSessionManagementServiceTest {
         assertFalse(status.toString().contains(current.get().tokenHash()));
         assertFalse(status.toString().contains(current.get().tokenNonce()));
         assertFalse(status.toString().contains("private-reason"));
-        when(receipts.page("session", 1, 20)).thenReturn(PageResult.of(List.of(recorded.get()), 1L, 1, 20));
+        when(receipts.page("session", 1, 20)).thenAnswer(call -> {
+            CheckoutFixtures.assertReadSnapshot();
+            return PageResult.of(List.of(recorded.get()), 1L, 1, 20);
+        });
         var query = new CheckoutSessionRevocationPageQuery("session", null, null);
         assertNotNull(service.revocations(query));
         actor.set(new AcquireActor("b".repeat(64), Set.of("pay:acquire:session:read", "pay:acquire:session:revoke")));

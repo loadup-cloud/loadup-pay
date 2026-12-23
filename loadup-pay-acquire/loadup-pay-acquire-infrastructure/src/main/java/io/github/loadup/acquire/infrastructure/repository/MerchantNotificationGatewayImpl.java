@@ -20,14 +20,18 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.acquire.app.port.AcquireWriteConflictException;
+import io.github.loadup.acquire.client.enums.MerchantNotificationState;
 import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationFilter;
+import io.github.loadup.acquire.domain.model.MerchantNotificationSummary;
 import io.github.loadup.acquire.infrastructure.converter.MerchantNotificationStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.MerchantNotificationDeliveryDO;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -38,9 +42,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** MyBatis-backed implementation of the merchant notification gateway. */
+/** JDBC-backed implementation of the merchant notification gateway. */
 @Repository
 public class MerchantNotificationGatewayImpl implements MerchantNotificationGateway {
+    private static final String SUMMARY_COLUMNS = "id, event_id, order_id, payee_merchant_id, event_type, aggregate_id,"
+            + " source_version, state, attempt_count, retry_max_attempts, occurred_at, expires_at, next_attempt_at,"
+            + " acknowledged_at, row_version";
     private static final String COLUMNS = "id, created_at, updated_at, event_id, order_id, payee_merchant_id,"
             + " event_type, aggregate_id, source_version, body, body_digest, target_ref, signing_identity_ref,"
             + " timeout_millis, retry_initial_seconds, retry_multiplier, retry_maximum_seconds, retry_max_attempts,"
@@ -65,7 +72,7 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
     }
 
     @Override
-    public PageResult<MerchantNotificationDelivery> page(MerchantNotificationFilter filter) {
+    public PageResult<MerchantNotificationSummary> page(MerchantNotificationFilter filter) {
         var args = new MapSqlParameterSource()
                 .addValue("payee", filter.payeeMerchantId())
                 .addValue("limit", filter.size())
@@ -95,13 +102,36 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                 "SELECT COUNT(*) FROM acquire_merchant_notification_delivery WHERE " + where, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
-                        + COLUMNS
+                        + SUMMARY_COLUMNS
                         + " FROM acquire_merchant_notification_delivery WHERE "
                         + where
                         + " ORDER BY occurred_at DESC, id DESC LIMIT :limit OFFSET :offset",
                 args,
-                BeanPropertyRowMapper.newInstance(MerchantNotificationDeliveryDO.class));
-        return PageResult.of(rows.stream().map(this::decode).toList(), total, filter.page(), filter.size());
+                MerchantNotificationGatewayImpl::summary);
+        return PageResult.of(rows, total, filter.page(), filter.size());
+    }
+
+    private static MerchantNotificationSummary summary(ResultSet row, int index) throws SQLException {
+        try {
+            return new MerchantNotificationSummary(
+                    row.getString("id"),
+                    row.getString("event_id"),
+                    row.getString("order_id"),
+                    row.getString("payee_merchant_id"),
+                    row.getString("event_type"),
+                    row.getString("aggregate_id"),
+                    row.getLong("source_version"),
+                    MerchantNotificationState.valueOf(row.getString("state")),
+                    row.getInt("attempt_count"),
+                    row.getInt("retry_max_attempts"),
+                    row.getObject("occurred_at", LocalDateTime.class),
+                    row.getObject("expires_at", LocalDateTime.class),
+                    row.getObject("next_attempt_at", LocalDateTime.class),
+                    row.getObject("acknowledged_at", LocalDateTime.class),
+                    row.getLong("row_version"));
+        } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
     }
 
     @Override

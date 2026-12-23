@@ -23,6 +23,7 @@ import io.github.loadup.acquire.client.dto.MerchantNotificationWakeDTO;
 import io.github.loadup.acquire.client.query.MerchantNotificationPageQuery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationFilter;
+import io.github.loadup.acquire.domain.model.MerchantNotificationSummary;
 import io.github.loadup.acquire.domain.model.MerchantNotificationWakeReceipt;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
@@ -36,6 +37,8 @@ import org.mapstruct.Mapping;
 public interface MerchantNotificationQueryConverter {
     @Mapping(target = "maxAttempts", source = "policy.retryMaxAttempts")
     MerchantNotificationDTO toDTO(MerchantNotificationDelivery value);
+
+    MerchantNotificationDTO toDTO(MerchantNotificationSummary value);
 
     MerchantNotificationFilter toFilter(MerchantNotificationPageQuery value);
 
