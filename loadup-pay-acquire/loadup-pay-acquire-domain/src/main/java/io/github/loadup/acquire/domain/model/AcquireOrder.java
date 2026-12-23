@@ -87,8 +87,9 @@ public record AcquireOrder(
             LocalDateTime due,
             UnpaidOrderAction action,
             OrderPaymentPolicy policy) {
-        require(policy.canSettle(amount.getCent(), 0), AMOUNT_EXCEEDED);
-        return new AcquireOrder(id, payee, amount, 0, 0, 0, 0, AcquireOrderState.INIT, due, action, policy, 0, 0);
+        var order = new AcquireOrder(id, payee, amount, 0, 0, 0, 0, AcquireOrderState.INIT, due, action, policy, 0, 0);
+        require(policy.canSettle(order.amount().getCent(), 0), AMOUNT_EXCEEDED);
+        return order;
     }
 
     public long outstandingAmountMinor() {
