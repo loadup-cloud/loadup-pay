@@ -215,7 +215,9 @@ public class PaymentAcceptanceService implements PaymentAcceptanceFacade, Paymen
             }
             return converter.toOutcome(
                     actions.present(PaymentExecutionBindings.locked(current, parent, gate)),
-                    gate.gate().state() == GateState.FENCED);
+                    gate.gate().state() == GateState.FENCED,
+                    current,
+                    events.collectionTime(current));
         });
     }
 

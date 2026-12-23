@@ -98,6 +98,33 @@ public class PaymentEvents {
         facts.publish(freezeSnapshot(payment, occurredAt));
     }
 
+    LocalDateTime collectionTime(StoredPaymentAcceptance payment) {
+        if (payment.payment().state() != PaymentState.SUCCEEDED) {
+            return null;
+        }
+        var attempt = attempts.find(payment.payment().successfulAttemptId())
+                .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        PaymentExecutionBindings.active(payment, attempt);
+        return collectionTime(payment, attempt);
+    }
+
+    private LocalDateTime collectionTime(StoredPaymentAcceptance payment, StoredPaymentAttempt attempt) {
+        if (payment.payment().state() == PaymentState.SUCCEEDED) {
+            if (attempt == null || attempt.attempt().state() != PaymentAttemptState.SUCCEEDED) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            var claim = results.attemptClaim(attempt.attempt().id())
+                    .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+            if (!claim.identity().equals(attempt.attempt().identity())
+                    || !claim.amount().equals(payment.payment().amount())
+                    || !claim.receiptId().equals(payment.terminalEvidenceId())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            return claim.succeededAt();
+        }
+        return null;
+    }
+
     private BusinessFact<PaymentSnapshotEventDTO> freezeSnapshot(
             StoredPaymentAcceptance payment, LocalDateTime occurredAt) {
         if (payment == null || occurredAt == null) {
@@ -131,20 +158,7 @@ public class PaymentEvents {
                 || payment.payment().state() == PaymentState.SUCCEEDED) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        LocalDateTime succeededAt = null;
-        if (payment.payment().state() == PaymentState.SUCCEEDED) {
-            if (attempt == null || attempt.attempt().state() != PaymentAttemptState.SUCCEEDED) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            var claim = results.attemptClaim(attempt.attempt().id())
-                    .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-            if (!claim.identity().equals(attempt.attempt().identity())
-                    || !claim.amount().equals(payment.payment().amount())
-                    || !claim.receiptId().equals(payment.terminalEvidenceId())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            succeededAt = claim.succeededAt();
-        }
+        LocalDateTime succeededAt = collectionTime(payment, attempt);
         final PaymentSnapshotEventDTO snapshot;
         try {
             snapshot = snapshots.toSnapshot(

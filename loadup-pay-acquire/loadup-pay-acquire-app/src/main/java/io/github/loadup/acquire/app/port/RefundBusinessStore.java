@@ -119,6 +119,9 @@ public interface RefundBusinessStore {
 
     void registerCollection(PaymentFinancialEvidence payment);
 
+    /** Called under the order lock for an already consumed allocation. */
+    void reconcileCollection(PaymentFinancialEvidence payment);
+
     Optional<Request> byMerchantNumber(String merchantId, String merchantRefundNo);
 
     Request request(String id);

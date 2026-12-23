@@ -39,17 +39,7 @@ public class CashierChoices {
     }
 
     public Set<PaymentChoiceDTO> choices(StoredAcquireOrder order, LocalDateTime at) {
-        var policy = order.order().paymentPolicy();
-        if (policy.maxSuccessfulPayments() != null
-                && (long) order.order().successfulPaymentCount() + order.order().reservedPaymentCount()
-                        >= policy.maxSuccessfulPayments()) {
-            return Set.of();
-        }
-        if (!order.order().canAcceptNewPayment(at)
-                || order.order().amount().getCent()
-                                - order.order().paidAmountMinor()
-                                - order.order().paymentReservedMinor()
-                        <= 0) {
+        if (order.order().availableToPayMinor(at) == 0) {
             return Set.of();
         }
         var original = admissions.decodeAdmission(order.admissionPayload(), order.payloadHash());

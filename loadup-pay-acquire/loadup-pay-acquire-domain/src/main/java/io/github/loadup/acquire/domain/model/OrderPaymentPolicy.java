@@ -49,7 +49,23 @@ public record OrderPaymentPolicy(
         require(
                 payment.getCent() >= minAmountMinor || allowExactRemainderBelowMin && payment.getCent() == available,
                 INVALID_ARGUMENT);
-        require(maxSuccessfulPayments == null || occupiedCount < maxSuccessfulPayments, AMOUNT_EXCEEDED);
+        require(occupiedCount >= 0 && occupiedCount < Integer.MAX_VALUE, AMOUNT_EXCEEDED);
+        require(canSettle(available - payment.getCent(), occupiedCount + 1), AMOUNT_EXCEEDED);
+    }
+
+    /** Count successes and holds together. A released hold restores both its amount and its slot. */
+    public boolean canSettle(long remainingMinor, long occupiedCount) {
+        long limit = maxSuccessfulPayments == null ? Integer.MAX_VALUE : maxSuccessfulPayments;
+        if (remainingMinor < 0 || occupiedCount < 0 || occupiedCount > limit) {
+            return false;
+        }
+        if (remainingMinor == 0) {
+            return true;
+        }
+        // More payments only raise the minimum total. Divide to avoid overflowing either bound.
+        long fewest = 1 + (remainingMinor - 1) / maxAmountMinor;
+        return fewest <= limit - occupiedCount
+                && (allowExactRemainderBelowMin || fewest <= remainingMinor / minAmountMinor);
     }
 
     @Override

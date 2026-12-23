@@ -15,6 +15,8 @@
 
 ## 能力与入口
 
+`PaymentOutcomeDTO.operationId` 对应原付款的额度操作号，`payeeMerchantId` 对应收款商户。`succeededAt` 仅在 `SUCCEEDED` 时必填，取自原始渠道交易凭据。
+
 | 能力 | 接入类型 | 使用边界 |
 | --- | --- | --- |
 | 支付选项 | `PaymentBrand`、`PaymentMethod`、`AccessMode`、[`PaymentChoiceDTO`](src/main/java/io/github/loadup/contracts/payment/PaymentChoiceDTO.java) | 表达品牌、方式和接入模式。可用组合由服务结合产品条款和渠道能力判断。 |

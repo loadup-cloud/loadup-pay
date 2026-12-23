@@ -149,6 +149,8 @@ function failure(error) {
     } else if (operation) {
         stopPoll();
         notice("本次结果尚未确认，操作信息已保留。请刷新查询或按原金额重试，不要另建付款。");
+    } else if (code === "UNPAYABLE_REMAINDER") {
+        notice("按此金额付款后，剩余金额无法在单笔限额和剩余次数内付清。请调整本次金额。");
     } else if (["INVALID_AMOUNT", "AMOUNT_UNAVAILABLE", "AMOUNT_BELOW_MINIMUM", "ORDER_NOT_PAYABLE"].includes(code)) {
         notice(code === "AMOUNT_BELOW_MINIMUM" ? "金额低于单笔最低金额；最后一笔请填写准确尾款。"
             : code === "INVALID_AMOUNT" ? "请输入大于 0、最多两位小数的金额。"

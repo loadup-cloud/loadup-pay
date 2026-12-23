@@ -82,6 +82,10 @@ final class CheckoutFixtures {
                 new OrderPaymentPolicy(1, 100000, null, true),
                 0,
                 0);
+        return order(order);
+    }
+
+    static StoredAcquireOrder order(AcquireOrder order) {
         var reference = new ContractReference("contract", 1, 1, "snapshot", "b".repeat(64));
         return new StoredAcquireOrder(
                 order,

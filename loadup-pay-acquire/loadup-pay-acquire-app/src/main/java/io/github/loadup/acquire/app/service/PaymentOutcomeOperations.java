@@ -27,6 +27,7 @@ import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
@@ -41,6 +42,7 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -57,6 +59,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PaymentOutcomeOperations {
     private final OrderCreationGateway orders;
     private final PaymentOutcomeGateway allocations;
+    private final RefundBusinessStore refunds;
     private final OrderFeeGateway fees;
     private final PaymentOutcomeClient payment;
     private final PaymentInitiationCodec codec;
@@ -74,6 +77,7 @@ public class PaymentOutcomeOperations {
     public PaymentOutcomeOperations(
             OrderCreationGateway orders,
             PaymentOutcomeGateway allocations,
+            RefundBusinessStore refunds,
             OrderFeeGateway fees,
             PaymentOutcomeClient payment,
             PaymentInitiationCodec codec,
@@ -89,6 +93,7 @@ public class PaymentOutcomeOperations {
             MerchantNotificationEvents notifications) {
         this.orders = orders;
         this.allocations = allocations;
+        this.refunds = refunds;
         this.fees = fees;
         this.payment = payment;
         this.codec = codec;
@@ -123,12 +128,12 @@ public class PaymentOutcomeOperations {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 // There is intentionally no payment record to fabricate or query after a tombstone.
-                var current = converge(actor, command, receipt.get().outcome());
+                var current = converge(actor, command, receipt.get().outcome(), null);
                 return converter.toProgress(null, orderConverter.toDTO(current, now()));
             }
             var response = payment.outcome(query.paymentId());
             var outcome = terminal(command, response);
-            var current = converge(actor, command, outcome);
+            var current = converge(actor, command, outcome, response);
             return converter.toProgress(response.payment(), orderConverter.toDTO(current, now()));
         });
     }
@@ -185,7 +190,15 @@ public class PaymentOutcomeOperations {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
             }
-            return converge(actor, command, outcome);
+            PaymentOutcomeDTO observed = null;
+            if (outcome != null && outcome.kind() == VerifiedPaymentOutcome.Kind.SUCCEEDED) {
+                // Close has no collection timestamp. Verify the same immutable success outside the order lock.
+                observed = payment.outcome(command.paymentId());
+                if (observed == null || !response.payment().equals(observed.payment()) || !observed.executionFenced()) {
+                    throw new CommonException(SNAPSHOT_INVALID);
+                }
+            }
+            return converge(actor, command, outcome, observed);
         });
     }
 
@@ -206,12 +219,35 @@ public class PaymentOutcomeOperations {
     }
 
     private StoredAcquireOrder converge(
-            OrderPaymentScope actor, PaymentAcceptanceRequest command, VerifiedPaymentOutcome outcome) {
-        return transactions.writeLocal(() -> convergeLocked(actor, command, outcome));
+            OrderPaymentScope actor,
+            PaymentAcceptanceRequest command,
+            VerifiedPaymentOutcome outcome,
+            PaymentOutcomeDTO observed) {
+        var proof = outcome != null && outcome.kind() == VerifiedPaymentOutcome.Kind.SUCCEEDED
+                ? collection(command, observed)
+                : null;
+        return transactions.writeLocal(() -> convergeLocked(actor, command, outcome, proof));
+    }
+
+    private PaymentFinancialEvidence collection(PaymentAcceptanceRequest command, PaymentOutcomeDTO observed) {
+        if (observed == null
+                || observed.succeededAt() == null
+                || observed.operationId() == null
+                || !command.payeeMerchantId().equals(observed.payeeMerchantId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        try {
+            return converter.toCollection(observed);
+        } catch (DomainViolation invalid) {
+            throw new CommonException(SNAPSHOT_INVALID, invalid);
+        }
     }
 
     StoredAcquireOrder convergeLocked(
-            OrderPaymentScope actor, PaymentAcceptanceRequest command, VerifiedPaymentOutcome outcome) {
+            OrderPaymentScope actor,
+            PaymentAcceptanceRequest command,
+            VerifiedPaymentOutcome outcome,
+            PaymentFinancialEvidence proof) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -223,6 +259,23 @@ public class PaymentOutcomeOperations {
         if (!command.equals(bound(actor, currentOrder, current))) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        boolean collected = outcome != null && outcome.kind() == VerifiedPaymentOutcome.Kind.SUCCEEDED;
+        if (collected != (proof != null)) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        if (proof != null) {
+            if (proof.state() != PaymentState.SUCCEEDED
+                    || !proof.paymentId().equals(command.paymentId())
+                    || !proof.orderId().equals(command.orderId())
+                    || !proof.allocationId().equals(command.allocationId())
+                    || !proof.payeeMerchantId().equals(command.payeeMerchantId())
+                    || proof.amountMinor() != command.amountMinor()
+                    || !proof.currency().equals(command.currency())
+                    || proof.paymentVersion() != outcome.paymentVersion()
+                    || !proof.terminalEvidenceId().equals(outcome.evidenceId())) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+        }
         var receipt = allocations.findReceipt(current.allocation().id());
         if (receipt.isPresent()) {
             try {
@@ -233,6 +286,10 @@ public class PaymentOutcomeOperations {
                 receipt.get().requireSameOutcome(outcome);
             } catch (DomainViolation corrupt) {
                 throw new CommonException(SNAPSHOT_INVALID);
+            }
+            // Replays also repair a missing balance, without resetting existing reservations.
+            if (proof != null) {
+                refunds.reconcileCollection(proof);
             }
             return currentOrder;
         }
@@ -253,6 +310,9 @@ public class PaymentOutcomeOperations {
         var change = currentOrder.order().applyPaymentOutcome(current.allocation(), outcome);
         var accepted = converter.toReceipt(ids.generate(), current.allocation().id(), outcome, now());
         allocations.apply(change, current, accepted, currentOrder.order().version());
+        if (proof != null) {
+            refunds.registerCollection(proof);
+        }
         if (change.order().state() == AcquireOrderState.PAID) {
             var admission = orderCodec.decodeAdmission(currentOrder.admissionPayload(), currentOrder.payloadHash());
             fees.confirmPaid(

@@ -19,13 +19,20 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.OffsetDateTime;
 
 /** A consistent authoritative payment and its persistent execution gate. */
 public record PaymentOutcomeDTO(
         @Schema(description = "Authoritative persisted payment") @NotNull @Valid PaymentExecutionDTO payment,
 
         @Schema(description = "The payment execution gate is persistently fenced")
-        boolean executionFenced) {
+        boolean executionFenced,
+
+        @Schema(description = "Original limit operation id") String operationId,
+        @Schema(description = "Collecting merchant id") String payeeMerchantId,
+
+        @Schema(description = "Verified channel collection time, required for SUCCEEDED only")
+        OffsetDateTime succeededAt) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

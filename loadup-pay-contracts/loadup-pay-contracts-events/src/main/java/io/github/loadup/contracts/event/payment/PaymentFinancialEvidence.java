@@ -82,6 +82,26 @@ public record PaymentFinancialEvidence(
         }
     }
 
+    /** Compare immutable collection facts only. A later close may change the current execution gate. */
+    public boolean sameCollection(PaymentFinancialEvidence other) {
+        return other != null
+                && state == PaymentState.SUCCEEDED
+                && other.state == PaymentState.SUCCEEDED
+                && schemaVersion == other.schemaVersion
+                && paymentId.equals(other.paymentId)
+                && orderId.equals(other.orderId)
+                && allocationId.equals(other.allocationId)
+                && operationId.equals(other.operationId)
+                && payeeMerchantId.equals(other.payeeMerchantId)
+                && amountMinor == other.amountMinor
+                && currency.equals(other.currency)
+                && paymentVersion == other.paymentVersion
+                && terminalEvidenceId.equals(other.terminalEvidenceId)
+                && activeAttemptId.equals(other.activeAttemptId)
+                && initiatedAt.equals(other.initiatedAt)
+                && succeededAt.equals(other.succeededAt);
+    }
+
     public List<String> canonicalFields() {
         return List.of(
                 "payment-financial-evidence-v1",

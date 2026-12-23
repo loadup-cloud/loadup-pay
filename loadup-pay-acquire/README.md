@@ -42,9 +42,23 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 创单准入使用原 JWT 委托 ProductCenter，再由其委托 MerchantCenter。令牌须包含相关 audience 和权限。调用 Payment、Realtime 和 LimitCenter 使用 SERVICE 凭证。内部 `/api/internal/v1/acquire/events/` 接收付款与渠道退款执行结果，并验证 Payment 服务身份。
 
+## 分笔付款
+
+创单时，订单总额必须能按冻结的单笔上下限和付款次数付清。DirectPay 还会检查指定首笔及其余款。无法付清时返回 `ACQUIRE_ORDER_NOT_PAYABLE`，同一商户订单号重放原拒绝结果。
+
+例如订单 100 元，最多付两笔，每笔上限 60 元。首笔付 39 元会留下 61 元，系统在预占前返回 `ACQUIRE_AMOUNT_EXCEEDED`。首笔付 40 元后，最后一笔必须付 60 元。在途付款占用金额和次数，确认未收款并释放后可重新使用。只有条款允许时，准确尾款才可低于单笔下限。
+
 ## 退款接入
 
+先升级 Payment，再升级 Acquire。主动查单返回的原始收款成功时间决定退款顺序及窗口。旧版成功响应缺少金融证据时，Acquire 拒绝按查询时间入账。
+
+新退款申请按订单已确认的成功付款核对额度。缺少付款额度时返回 `ACQUIRE_DEPENDENCY_UNAVAILABLE`，不预占、不派发。用[关联巡检](../deploy/sql/checks/acquire.sql)定位缺失的付款 ID，重新刷新原付款进度。已存在分配历史但缺少额度的付款须先对账，系统拒绝重建未使用的余额。补齐后沿用原商户退款号和原参数重试。
+
 退款主单、每笔分配和订单汇总独立投递到 Realtime。查询可能短暂看到不同版本，投影延迟时应检查对应的任务积压和失败记录，避免重新发起退款。升级已有环境前，先停止旧版写入，确认旧版 `pay.acquire.refund.project.v1` 任务已处理完毕（包括失败任务），再切换到新版。新版仅消费拆分后的投影任务。详见 [退款任务说明](ARCHITECTURE.md)。
+
+仅允许全额退款（`refund.partialAllowed=false`）时，订单须已付清（`PAID`）或已关闭（`CLOSED`），且在途付款金额和笔数均为零。否则新申请返回 `ACQUIRE_REFUND_REQUIRES_FINAL_ORDER`，不会预占退款额度或占用商户退款号。需要停止收款时，由有权限的调用方申请关单，等待终态后重新查询实收金额。退款不会自动关单或延长原退款窗口。
+
+例如订单 100 元，已收 40 元，另有 60 元在途。若最终关闭且实收仍为 40 元，普通全退申请应填 4000 分。若在途付款成功并付清，则应填 10000 分。补偿申请仍按原失败金额提交。允许部分退款的订单沿用原有规则。
 
 商户使用具备 `pay:acquire:refund:create` 的令牌调用 `POST /api/acquire/refunds/create`。Acquire 从认证身份取得收款商户，按商户和 `merchantRefundNo` 幂等受理。原参数重试返回同一退款主单，改金额或其他业务参数会返回幂等冲突。
 

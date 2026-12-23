@@ -45,6 +45,7 @@ import io.github.loadup.acquire.domain.model.OrderFee;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
@@ -237,13 +238,27 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
                     || due.isAfter(admittedAt.plusSeconds(terms.order().maxWaitSeconds()))) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            var order = AcquireOrder.init(
-                    locked.orderId(),
-                    locked.payeeMerchantId(),
-                    PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
-                    due,
-                    converter.toUnpaidAction(terms.order().unpaidAction()),
-                    converter.toPaymentPolicy(terms.payment()));
+            var policy = converter.toPaymentPolicy(terms.payment());
+            var amount = PaymentAmounts.cnyAmount(command.amountMinor(), command.currency());
+            var action = converter.toUnpaidAction(terms.order().unpaidAction());
+            AcquireOrder order;
+            try {
+                order = AcquireOrder.init(locked.orderId(), locked.payeeMerchantId(), amount, due, action, policy);
+                if (directPay != null) {
+                    policy.validate(
+                            PaymentAmounts.cnyAmount(directPay.firstPaymentAmountMinor(), command.currency()),
+                            amount.getCent(),
+                            0);
+                }
+            } catch (DomainViolation impossible) {
+                if (impossible.reason() != DomainViolation.Reason.AMOUNT_EXCEEDED
+                        && impossible.reason() != DomainViolation.Reason.INVALID_ARGUMENT) {
+                    throw impossible;
+                }
+                var rejected = locked.finish("REJECTED", admission.admissionId(), before, ORDER_NOT_PAYABLE.getCode());
+                store.updateIntent(rejected, locked.rowVersion());
+                return rejected;
+            }
             var stored = converter.toStored(
                     order,
                     command,

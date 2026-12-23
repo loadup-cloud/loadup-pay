@@ -47,10 +47,70 @@ class AcquireOrderTest {
                 new OrderPaymentPolicy(1, 10000, null, false));
     }
 
-    private OrderPaymentChange pay(AcquireOrder order, String id, long minor) {
-        var held = order.reservePayment(
+    private AcquireOrder constrained(long total, OrderPaymentPolicy policy) {
+        return AcquireOrder.init(
+                "order", "merchant", Money.ofMinor(total, "CNY"), DUE, UnpaidOrderAction.CLOSE, policy);
+    }
+
+    @Test
+    void remainingSlotsMustCoverTheBalanceIncludingTheLastPayment() {
+        var policy = new OrderPaymentPolicy(1, 60, 2, false);
+        assertThrows(DomainViolation.class, () -> constrained(121, policy));
+        var order = constrained(100, policy);
+        assertThrows(DomainViolation.class, () -> hold(order, "short", 39));
+        var partial = pay(order, "first", 40).order();
+        assertThrows(DomainViolation.class, () -> hold(partial, "short", 59));
+        assertEquals(AcquireOrderState.PAID, pay(partial, "last", 60).order().state());
+    }
+
+    @Test
+    void minimumCanPreventSplittingEvenWithUnlimitedSlots() {
+        var strict = new OrderPaymentPolicy(40, 45, null, false);
+        assertThrows(DomainViolation.class, () -> constrained(75, strict));
+        var order = constrained(120, strict);
+        assertThrows(DomainViolation.class, () -> hold(order, "gap", 45));
+        assertEquals(80, hold(order, "valid", 40).order().unallocatedAmountMinor());
+        var flexible = constrained(75, new OrderPaymentPolicy(40, 45, 2, true));
+        var partial = pay(flexible, "first", 45).order();
+        assertThrows(DomainViolation.class, () -> hold(partial, "short", 29));
+        assertEquals(AcquireOrderState.PAID, pay(partial, "tail", 30).order().state());
+    }
+
+    @Test
+    void heldPaymentConsumesASlotUntilFencedRelease() {
+        var first = hold(constrained(100, new OrderPaymentPolicy(30, 60, 2, false)), "first", 40);
+        assertThrows(DomainViolation.class, () -> hold(first.order(), "short", 30));
+        var next = pay(first.order(), "second", 60).order();
+        var released = next.applyPaymentOutcome(
+                        first.allocation(),
+                        new VerifiedPaymentOutcome(
+                                "order",
+                                "first",
+                                Money.ofMinor(40, "CNY"),
+                                VerifiedPaymentOutcome.Kind.NO_COLLECTION,
+                                1,
+                                "fenced",
+                                true))
+                .order();
+        assertEquals(40, released.availableToPayMinor(DUE.minusMinutes(1)));
+        assertEquals(AcquireOrderState.PAID, pay(released, "retry", 40).order().state());
+    }
+
+    @Test
+    void settlementBoundsDoNotOverflow() {
+        var policy = new OrderPaymentPolicy(1, Long.MAX_VALUE - 1, 2, false);
+        assertTrue(policy.canSettle(Long.MAX_VALUE, 0));
+        assertFalse(policy.canSettle(Long.MAX_VALUE, 1));
+    }
+
+    private OrderPaymentChange hold(AcquireOrder order, String id, long minor) {
+        return order.reservePayment(
                 new PaymentIntent("a" + id, id, "merchant", id, "digest", Money.ofMinor(minor, "CNY")),
                 DUE.minusMinutes(1));
+    }
+
+    private OrderPaymentChange pay(AcquireOrder order, String id, long minor) {
+        var held = hold(order, id, minor);
         return held.order()
                 .applyPaymentOutcome(
                         held.allocation(),

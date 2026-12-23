@@ -36,6 +36,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -70,13 +71,38 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                     (payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, created_at, updated_at)
                 VALUES (:payment, :order, :amount, :paidAt, :evidence, :now, :now)
                 """, args) == 0) {
-            var original = jdbc.queryForObject("""
-                    SELECT payment_evidence FROM acquire_payment_refund_capacity WHERE payment_id = :payment
-                    """, args, String.class);
-            if (!payment.equals(JsonUtil.fromJson(original, PaymentFinancialEvidence.class))) {
+            if (!matchesCollection(payment)) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
         }
+    }
+
+    @Override
+    public void reconcileCollection(PaymentFinancialEvidence payment) {
+        if (matchesCollection(payment)) {
+            return;
+        }
+        // A missing row with prior allocations cannot safely be rebuilt with zero usage.
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM acquire_refund_allocation_plan WHERE payment_id = :payment)
+                """, Map.of("payment", payment.paymentId()), Boolean.class))) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        registerCollection(payment);
+    }
+
+    private boolean matchesCollection(PaymentFinancialEvidence payment) {
+        var rows = jdbc.query("""
+                SELECT payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, refunded_minor, reserved_minor, row_version
+                FROM acquire_payment_refund_capacity WHERE payment_id = :payment
+                """, Map.of("payment", payment.paymentId()), this::capacityRow);
+        if (rows.isEmpty()) {
+            return false;
+        }
+        if (!rows.getFirst().payment().sameCollection(payment)) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return true;
     }
 
     @Override
@@ -146,19 +172,45 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
 
     @Override
     public List<Capacity> capacities(String orderId) {
-        return jdbc.query("""
-                SELECT payment_evidence, refunded_minor, reserved_minor, row_version
+        var capacities = jdbc.query("""
+                SELECT payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, refunded_minor, reserved_minor, row_version
                 FROM acquire_payment_refund_capacity
                 WHERE order_id = :order ORDER BY paid_at, payment_id FOR UPDATE
                 """, Map.of("order", orderId), this::capacityRow);
+        // Count and value alone cannot detect a substituted payment of the same amount.
+        var unmatched = new HashMap<String, PaymentFinancialEvidence>();
+        capacities.forEach(c -> unmatched.put(c.payment().paymentId(), c.payment()));
+        jdbc.query("""
+                SELECT id, payment_id, amount_minor, currency, payment_source_version
+                FROM acquire_order_payment_allocation WHERE order_id = :order AND state = 'CONSUMED'
+                """, Map.of("order", orderId), row -> {
+            var proof = unmatched.remove(row.getString("payment_id"));
+            if (proof != null
+                    && (!proof.allocationId().equals(row.getString("id"))
+                            || proof.amountMinor() != row.getLong("amount_minor")
+                            || !proof.currency().equals(row.getString("currency"))
+                            || proof.paymentVersion() != row.getLong("payment_source_version"))) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+        });
+        if (!unmatched.isEmpty()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return capacities;
     }
 
     private Capacity capacityRow(ResultSet row, int index) throws SQLException {
+        var payment = JsonUtil.fromJson(row.getString("payment_evidence"), PaymentFinancialEvidence.class);
+        if (payment == null
+                || payment.state() != PaymentState.SUCCEEDED
+                || !payment.paymentId().equals(row.getString("payment_id"))
+                || !payment.orderId().equals(row.getString("order_id"))
+                || payment.amountMinor() != row.getLong("payment_amount_minor")
+                || !local(payment.succeededAt()).equals(row.getObject("paid_at", LocalDateTime.class))) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
         return new Capacity(
-                JsonUtil.fromJson(row.getString("payment_evidence"), PaymentFinancialEvidence.class),
-                row.getLong("refunded_minor"),
-                row.getLong("reserved_minor"),
-                row.getLong("row_version"));
+                payment, row.getLong("refunded_minor"), row.getLong("reserved_minor"), row.getLong("row_version"));
     }
 
     @Override
@@ -279,7 +331,8 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                     """;
             if (result.state() == RefundState.SUCCEEDED) {
                 var rows = jdbc.query(
-                        update + " RETURNING payment_evidence, refunded_minor, reserved_minor, row_version",
+                        update
+                                + " RETURNING payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, refunded_minor, reserved_minor, row_version",
                         args,
                         this::capacityRow);
                 requireOne(rows.size());

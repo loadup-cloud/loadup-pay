@@ -352,11 +352,42 @@ class OrderCreationServiceTest {
                 terms());
     }
 
+    private PaymentTermsDTO paymentTerms = new PaymentTermsDTO(1, 100000, null, true);
+
+    @Test
+    void impossibleTotalCommitsRejectionBeforeCheckoutSessionCreation() {
+        paymentTerms = new PaymentTermsDTO(1, 4900, 2, true);
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service.checkout(checkout))
+                        .getResultCode());
+        assertEquals("REJECTED", intent.get().state());
+        assertNull(order.get());
+        verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void frozenDirectPaymentMustLeaveAPayableBalanceEvenOnReplay() {
+        paymentTerms = new PaymentTermsDTO(1, 5500, 2, false);
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service.createDirectPay(direct()))
+                        .getResultCode());
+        assertEquals("REJECTED", intent.get().state());
+        assertNull(order.get());
+        clearInvocations(product);
+        assertSame(
+                ORDER_NOT_PAYABLE,
+                assertThrows(CommonException.class, () -> service.resumeDirectPay(direct()))
+                        .getResultCode());
+        verifyNoInteractions(product);
+    }
+
     AcquiringTermsDTO terms() {
         return new AcquiringTermsDTO(
                 1,
                 new OrderTermsDTO(600, 3600, UnpaidOrderAction.CLOSE, false, 0, 300),
-                new PaymentTermsDTO(1, 100000, null, true),
+                paymentTerms,
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
                 new RefundTermsDTO(true, true, 86400, RefundAllocationPolicy.FIFO),
                 new NotificationTermsDTO(false, null, null, 1000, 1, BigDecimal.valueOf(2), 60, 5, 3600),

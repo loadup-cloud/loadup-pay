@@ -66,6 +66,11 @@ final class AcquiringPersistenceFixtures {
     }
 
     static Fixture order(OrderCreationCodec codec, AcquireOrderConverter converter, String mode) {
+        return order(codec, converter, mode, true);
+    }
+
+    static Fixture order(
+            OrderCreationCodec codec, AcquireOrderConverter converter, String mode, boolean partialRefunds) {
         String tenant = id("tenant");
         String orderId = id("order");
         String merchant = id("merchant");
@@ -123,7 +128,7 @@ final class AcquiringPersistenceFixtures {
                 "b".repeat(64),
                 BusinessTime.external(admittedAt),
                 BusinessTime.external(AT.plusMinutes(5)),
-                terms());
+                terms(partialRefunds));
         String admittedPayload = codec.encodeAdmission(admission);
         var aggregate = AcquireOrder.init(
                 orderId,
@@ -149,13 +154,13 @@ final class AcquiringPersistenceFixtures {
         return new Fixture(tenant, intent, stored, fee, codec.encodeFee(fee.policy()), admission);
     }
 
-    static AcquiringTermsDTO terms() {
+    private static AcquiringTermsDTO terms(boolean partialRefunds) {
         return new AcquiringTermsDTO(
                 1,
                 new OrderTermsDTO(600L, 3600L, UnpaidOrderAction.CLOSE, false, 0L, 300L),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
-                new RefundTermsDTO(true, true, 86400L, RefundAllocationPolicy.FIFO),
+                new RefundTermsDTO(true, partialRefunds, 86400L, RefundAllocationPolicy.FIFO),
                 new NotificationTermsDTO(false, null, null, 1000, 1, BigDecimal.valueOf(2), 60, 5, 3600),
                 new LimitPolicyRefDTO(
                         "policy",

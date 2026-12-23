@@ -41,7 +41,13 @@ public interface PaymentAcceptanceConverter {
             StoredPaymentAcceptance value, PaymentExecutionDTO payment, boolean executionFenced);
 
     @Mapping(target = "payment", source = "payment")
-    PaymentOutcomeDTO toOutcome(PaymentExecutionDTO payment, boolean executionFenced);
+    @Mapping(target = "operationId", source = "stored.payment.limitOperationId")
+    @Mapping(target = "payeeMerchantId", source = "stored.payment.payeeMerchantId")
+    PaymentOutcomeDTO toOutcome(
+            PaymentExecutionDTO payment,
+            boolean executionFenced,
+            StoredPaymentAcceptance stored,
+            LocalDateTime succeededAt);
 
     @Mapping(target = "paymentId", source = "payment.id")
     @Mapping(target = "orderId", source = "payment.orderId")

@@ -172,4 +172,6 @@ Y3。Y3 失败后的原任务优先应用旧确认，避免把随后模糊的 CL
 
 渠道通知由 Acquire 转发至 Payment 内部地址。Payment 按已发布的端点与绑定验签和查证，持久化结果后返回渠道原生 ACK。渠道退款状态变更和 `pay.payment.refund.execution.acquire.v1` 投递任务在同一事务提交。Acquire 收到结果后推进退款业务单、更新余额和费用并发布退款投影。
 
-付款结果和付款快照仍由 `PaymentEvents` 登记投递。 [内部执行契约](loadup-pay-payment-client/ARCHITECTURE.md) · [Acquire 退款账务](../loadup-pay-acquire/ARCHITECTURE.md#退款业务与余额)
+付款结果和付款快照仍由 `PaymentEvents` 登记投递。
+
+付款结果查询和金融事件共用收款时间校验。Payment 在原付款锁内读取成功尝试和渠道交易凭据，核对身份、金额和终态证据 ID。凭据缺失或不一致时拒绝返回成功结果。 [内部执行契约](loadup-pay-payment-client/ARCHITECTURE.md) · [Acquire 退款账务](../loadup-pay-acquire/ARCHITECTURE.md#退款业务与余额)

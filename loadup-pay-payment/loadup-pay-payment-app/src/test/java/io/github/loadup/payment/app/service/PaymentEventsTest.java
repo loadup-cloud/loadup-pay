@@ -32,6 +32,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
+import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
 import io.github.loadup.payment.app.converter.PaymentRealtimeConverter;
 import io.github.loadup.payment.app.converter.PaymentResultConverter;
@@ -251,6 +252,11 @@ class PaymentEventsTest {
         var payment = context.getBean(PaymentControlConverter.class)
                 .withPayment(original, original.payment().applyAttempt(succeeded.attempt()), "evidence");
         TransactionSynchronizationManager.setActualTransactionActive(true);
+        var converter = context.getBean(PaymentAcceptanceConverter.class);
+        var observed = converter.toOutcome(converter.toDTO(payment), false, payment, events.collectionTime(payment));
+        assertEquals(BusinessTime.external(AttemptFixtures.NOW.withNano(0)), observed.succeededAt());
+        assertEquals(payment.payment().limitOperationId(), observed.operationId());
+        assertEquals(payment.payment().payeeMerchantId(), observed.payeeMerchantId());
         publish(payment, false, AttemptFixtures.NOW.plusMinutes(1));
         var messages = ArgumentCaptor.forClass(TaskSubmission.class);
         verify(outbox, times(4)).submit(messages.capture());

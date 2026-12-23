@@ -15,6 +15,8 @@
  */
 package io.github.loadup.acquire.infrastructure.repository;
 
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.REFUND_REQUIRES_FINAL_ORDER;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.acquire.infrastructure.repository.AcquiringPersistenceFixtures.AT;
 import static io.github.loadup.acquire.infrastructure.repository.AcquiringPersistenceFixtures.OWNER;
@@ -272,6 +274,12 @@ class AcquiringFinancialPersistenceIT {
                             .allocation()
                             .state());
             assertEquals(0L, receiptCount(fixture));
+            assertEquals(
+                    0L,
+                    jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM acquire_payment_refund_capacity WHERE payment_id = ?",
+                            Long.class,
+                            payment));
             assertEquals("INIT", feeState(fixture));
             assertEquals(0L, adjustmentCount(fixture));
             assertEquals(1L, outboxCount(fixture));
@@ -456,6 +464,93 @@ class AcquiringFinancialPersistenceIT {
     }
 
     @Test
+    void fullOnlyRefundWaitsForTheLastHeldPaymentAndUsesTheFinalCollectedAmount() {
+        var fixture = seed(AcquiringPersistenceFixtures.order(codec, converter, "ORDER", false));
+        var first = collect(fixture, 4000);
+        var orderId = first.orderId();
+        var refundNo = AcquiringPersistenceFixtures.id("merchant-refund");
+        var premature = new AcquireRefundCommand(orderId, refundNo, 4000L, "RETURN", null);
+        assertSame(
+                REFUND_REQUIRES_FINAL_ORDER,
+                assertThrows(CommonException.class, () -> refunds.create(premature))
+                        .getResultCode());
+        var second = starts.startPayment(startCommand(fixture, 6000L)).paymentId();
+        assertEquals(6000L, current(fixture).order().paymentReservedMinor());
+        assertSame(
+                REFUND_REQUIRES_FINAL_ORDER,
+                assertThrows(CommonException.class, () -> refunds.create(premature))
+                        .getResultCode());
+        assertEquals(0L, capacity(first.paymentId()).reserved());
+        assertTrue(
+                refundStore.byMerchantNumber(first.payeeMerchantId(), refundNo).isEmpty());
+
+        remote.successful.add(second);
+        progress.refresh(new PaymentProgressRefreshCommand(orderId, second));
+        assertEquals(AcquireOrderState.PAID, current(fixture).order().state());
+        var full = new AcquireRefundCommand(orderId, refundNo, 10000L, "RETURN", null);
+        var accepted = refunds.create(full);
+        assertEquals(accepted, refunds.create(full));
+        assertEquals(4000L, capacity(first.paymentId()).reserved());
+        assertEquals(6000L, capacity(second).reserved());
+    }
+
+    @Test
+    void partialRefundPolicyStillAllowsRefundsWhileTheOrderIsOpen() {
+        var fixture = seed("ORDER");
+        var first = collect(fixture, 4000);
+        assertEquals(AcquireOrderState.PENDING, current(fixture).order().state());
+        refunds.create(new AcquireRefundCommand(
+                first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 1000L, "RETURN", null));
+        assertEquals(1000L, capacity(first.paymentId()).reserved());
+    }
+
+    @Test
+    void missingFirstCollectionBlocksEvenASmallRefundUntilRefreshRestoresFifo() {
+        var fixture = seed("ORDER");
+        var left = collect(fixture, 4000);
+        var right = collect(fixture, 6000);
+        boolean leftFirst = left.paymentId().compareTo(right.paymentId()) < 0;
+        var first = leftFirst ? left : right;
+        var second = leftFirst ? right : left;
+        var command = new AcquireRefundCommand(
+                first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 1000L, "RETURN", null);
+        assertEquals(
+                1, jdbc.update("DELETE FROM acquire_payment_refund_capacity WHERE payment_id = ?", first.paymentId()));
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> refunds.create(command))
+                        .getResultCode());
+        assertEquals(0L, capacity(second.paymentId()).reserved());
+        var refresh = new PaymentProgressRefreshCommand(first.orderId(), first.paymentId());
+        progress.refresh(refresh);
+        var request = refunds.create(command);
+        assertEquals(1000L, refundPart(fixture, request, first).allocation().amountMinor());
+        progress.refresh(refresh);
+        assertEquals(1000L, capacity(first.paymentId()).reserved());
+        assertEquals(0L, capacity(second.paymentId()).reserved());
+    }
+
+    @Test
+    void replayMustNotRecreateUnusedCapacityWhenRefundHistoryExists() {
+        var refund = seedRefund(seed("ORDER"), 3000L);
+        var payment = refund.payment();
+        assertEquals(
+                1,
+                jdbc.update("DELETE FROM acquire_payment_refund_capacity WHERE payment_id = ?", payment.paymentId()));
+        var refresh = new PaymentProgressRefreshCommand(payment.orderId(), payment.paymentId());
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> progress.refresh(refresh))
+                        .getResultCode());
+        assertEquals(
+                0L,
+                jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM acquire_payment_refund_capacity WHERE payment_id = ?",
+                        Long.class,
+                        payment.paymentId()));
+    }
+
+    @Test
     void splitRefundKeepsIndependentBalancesAndConvergesToPartialSuccess() {
         var fixture = seed("ORDER");
         var left = collect(fixture, 4000);
@@ -463,11 +558,6 @@ class AcquiringFinancialPersistenceIT {
         boolean leftFirst = left.paymentId().compareTo(right.paymentId()) < 0;
         var first = leftFirst ? left : right;
         var second = leftFirst ? right : left;
-        transactions.writeLocal(() -> {
-            refundStore.registerCollection(first);
-            refundStore.registerCollection(second);
-            return true;
-        });
         var request = refunds.create(new AcquireRefundCommand(
                 first.orderId(), AcquiringPersistenceFixtures.id("merchant-refund"), 10000L, "RETURN", null));
         var successful = refundPart(fixture, request, first);
@@ -707,7 +797,7 @@ class AcquiringFinancialPersistenceIT {
                 paymentId,
                 orderId,
                 command.allocationId(),
-                AcquiringPersistenceFixtures.id("limit-operation"),
+                command.paymentId(),
                 command.payeeMerchantId(),
                 command.amountMinor(),
                 command.currency(),
@@ -715,7 +805,7 @@ class AcquiringFinancialPersistenceIT {
                 3L,
                 "original-proof",
                 "remote-attempt",
-                BusinessTime.external(AT.minusMinutes(1)),
+                BusinessTime.external(AT),
                 BusinessTime.external(AT),
                 false);
     }
@@ -743,7 +833,6 @@ class AcquiringFinancialPersistenceIT {
         var allocation = new RefundBusinessStore.Allocation(
                 allocationId, requestId, paymentId, refundMinor, RefundState.INIT, 0, null, -1, null, createdAt, null);
         transactions.writeLocal(() -> {
-            refundStore.registerCollection(payment);
             refundStore.insert(
                     new RefundBusinessStore.Request(
                             snapshot, "RETURN", "synthetic-merchant-applicant", "d".repeat(64), null),
@@ -849,7 +938,10 @@ class AcquiringFinancialPersistenceIT {
     }
 
     private AcquiringPersistenceFixtures.Fixture seed(String mode) {
-        var fixture = AcquiringPersistenceFixtures.order(codec, converter, mode);
+        return seed(AcquiringPersistenceFixtures.order(codec, converter, mode));
+    }
+
+    private AcquiringPersistenceFixtures.Fixture seed(AcquiringPersistenceFixtures.Fixture fixture) {
         transactions.writeLocal(() -> {
             orders.insertIntent(fixture.intent());
             orders.insertOrder(fixture.stored(), fixture.fee(), fixture.feePayload());
@@ -897,6 +989,7 @@ class AcquiringFinancialPersistenceIT {
                             .allocation()
                             .state());
             assertEquals(1L, receiptCount(fixture));
+            assertEquals(new RefundCapacityRow(10000L, 0L, 0L, 0L), capacity(payment));
             assertEquals("CONFIRMED", feeState(fixture));
             // A non-refundable fee has no refund-driven adjustment to book at confirmation.
             assertEquals(0L, adjustmentCount(fixture));
@@ -1008,7 +1101,13 @@ class AcquiringFinancialPersistenceIT {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
                 PaymentAcceptanceRequest command = commands.get(c.getArgument(0));
                 assertNotNull(command);
-                return new PaymentOutcomeDTO(response(command, successful.contains(command.paymentId())), false);
+                boolean paid = successful.contains(command.paymentId());
+                return new PaymentOutcomeDTO(
+                        response(command, paid),
+                        false,
+                        command.paymentId(),
+                        command.payeeMerchantId(),
+                        paid ? BusinessTime.external(AT) : null);
             });
         }
 

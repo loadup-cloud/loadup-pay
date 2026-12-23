@@ -17,8 +17,10 @@ package io.github.loadup.acquire.app.service;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ACTION_FORBIDDEN;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.AMOUNT_EXCEEDED;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.NOT_FOUND;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.REFUND_REQUIRES_FINAL_ORDER;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
@@ -33,6 +35,7 @@ import io.github.loadup.acquire.app.security.MerchantNotificationActorProvider;
 import io.github.loadup.acquire.client.command.AcquireRefundCommand;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.OrderFeeGateway;
+import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
@@ -48,6 +51,7 @@ import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.client.command.RefundExecutionCommand;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -145,6 +149,11 @@ public class RefundBusinessService {
             if (policy.allocationPolicy() != RefundAllocationPolicy.FIFO) {
                 throw new CommonException(UNSUPPORTED_CAPABILITY);
             }
+            // The same order lock serializes reservations, payment outcomes and close completion.
+            // Do not infer finality from a deadline or an empty set of current holds.
+            if (!policy.partialAllowed() && !order.collectionFinalized()) {
+                throw new CommonException(REFUND_REQUIRES_FINAL_ORDER);
+            }
             long amount = command.amountMinor();
             if (amount <= 0
                     || amount > order.paidAmountMinor()
@@ -163,13 +172,10 @@ public class RefundBusinessService {
             String requestId = ids.generate();
             long remaining = amount;
             var allocations = new ArrayList<Allocation>();
-            for (var capacity : refunds.capacities(order.id())) {
+            var capacities = refunds.capacities(order.id());
+            requireCompleteCollections(order, capacities);
+            for (var capacity : capacities) {
                 var payment = capacity.payment();
-                if (!order.id().equals(payment.orderId())
-                        || !order.payeeMerchantId().equals(payment.payeeMerchantId())
-                        || !order.amount().getCurrencyValue().equals(payment.currency())) {
-                    throw new CommonException(SNAPSHOT_INVALID);
-                }
                 if (!now.isBefore(payment.succeededAt().plusSeconds(policy.windowSeconds()))) {
                     continue;
                 }
@@ -226,6 +232,30 @@ public class RefundBusinessService {
             dispatch(snapshot, allocations.getFirst());
             return snapshot;
         });
+    }
+
+    // Validate every receipt before selecting even a small FIFO prefix. Expired and already
+    // refunded payments still count towards gross receipts.
+    private static void requireCompleteCollections(AcquireOrder order, List<Capacity> capacities) {
+        long missing = order.paidAmountMinor();
+        for (var capacity : capacities) {
+            var payment = capacity.payment();
+            if (payment.state() != PaymentState.SUCCEEDED
+                    || !order.id().equals(payment.orderId())
+                    || !order.payeeMerchantId().equals(payment.payeeMerchantId())
+                    || !order.amount().getCurrencyValue().equals(payment.currency())
+                    || payment.amountMinor() > missing) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            missing -= payment.amountMinor();
+        }
+        if (missing == 0 && capacities.size() == order.successfulPaymentCount()) {
+            return;
+        }
+        if (missing > 0 && capacities.size() < order.successfulPaymentCount()) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+        throw new CommonException(SNAPSHOT_INVALID);
     }
 
     private Map<String, Long> compensationPlan(

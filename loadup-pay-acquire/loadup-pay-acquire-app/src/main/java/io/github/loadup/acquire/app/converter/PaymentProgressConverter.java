@@ -23,6 +23,7 @@ import io.github.loadup.acquire.domain.model.PaymentOutcomeReceipt;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.domain.model.VerifiedPaymentOutcome;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import java.time.LocalDateTime;
@@ -33,7 +34,15 @@ import org.mapstruct.Mapping;
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentProgressConverter {
     @Mapping(target = "payment", source = "payment")
+    @Mapping(target = "operationId", ignore = true)
+    @Mapping(target = "payeeMerchantId", ignore = true)
+    @Mapping(target = "succeededAt", ignore = true)
     PaymentOutcomeDTO toObserved(PaymentExecutionDTO payment, boolean executionFenced);
+
+    @Mapping(target = "schemaVersion", constant = "1")
+    @Mapping(target = ".", source = "payment")
+    @Mapping(target = "paymentVersion", source = "payment.version")
+    PaymentFinancialEvidence toCollection(PaymentOutcomeDTO outcome);
 
     @Mapping(
             target = "amount",

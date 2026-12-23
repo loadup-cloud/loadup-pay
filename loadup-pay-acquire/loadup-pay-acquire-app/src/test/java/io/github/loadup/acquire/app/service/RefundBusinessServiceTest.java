@@ -16,7 +16,9 @@
 package io.github.loadup.acquire.app.service;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.AMOUNT_EXCEEDED;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.REFUND_REQUIRES_FINAL_ORDER;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -44,7 +46,9 @@ import io.github.loadup.acquire.app.security.MerchantNotificationActor;
 import io.github.loadup.acquire.client.command.AcquireRefundCommand;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.OrderFeeGateway;
+import io.github.loadup.acquire.domain.model.ParentCloseEvidence;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.components.task.TaskTemplate;
@@ -160,6 +164,87 @@ class RefundBusinessServiceTest {
     }
 
     @Test
+    void fullOnlyRefundRequiresFinalCollectionEvenAfterExpiryAndDuringClosing() {
+        when(codec.decodeAdmission(any(), any())).thenReturn(CheckoutFixtures.admission(false));
+        var full = new AcquireRefundCommand("order", "full", 2000, "RETURN", null);
+        var retry = new AcquireRefundCommand("order", "retry", 2000, "RETURN", REQUEST_ID);
+        for (var action : List.of(UnpaidOrderAction.CLOSE, UnpaidOrderAction.KEEP_PENDING)) {
+            var pending =
+                    CheckoutFixtures.order(AcquireOrderState.PENDING, action, CheckoutFixtures.NOW.minusMinutes(1));
+            for (var stored :
+                    List.of(pending, CheckoutFixtures.order(pending.order().requestClose()))) {
+                when(orders.lockOrder("order")).thenReturn(stored);
+                for (var request : List.of(full, retry)) {
+                    assertSame(
+                            REFUND_REQUIRES_FINAL_ORDER,
+                            assertThrows(CommonException.class, () -> service.create(request))
+                                    .getResultCode());
+                }
+            }
+        }
+        verify(refunds, never()).request(any());
+        verify(refunds, never()).capacities(any());
+        verify(refunds, never()).insert(any(), any());
+        verifyNoInteractions(events, tasks);
+    }
+
+    @Test
+    void replayOfAnAlreadyAcceptedRefundDoesNotReevaluateCollectionFinality() {
+        when(orders.lockOrder("order"))
+                .thenReturn(CheckoutFixtures.order(
+                        AcquireOrderState.PENDING,
+                        UnpaidOrderAction.KEEP_PENDING,
+                        CheckoutFixtures.NOW.plusMinutes(1)));
+        when(codec.decodeAdmission(any(), any())).thenReturn(CheckoutFixtures.admission(false));
+        var command = new AcquireRefundCommand("order", "prior", 2000, "RETURN", null);
+        var snapshot = new RefundRequestSnapshotDTO(
+                REQUEST_ID, "order", "merchant", "prior", 2000, "CNY", "SUCCEEDED", 2000, 0, 0, SUCCEEDED_AT, 2);
+        var prior = new Request(snapshot, "RETURN", "merchant-client", codec.checksum(JsonUtil.toJson(command)), null);
+        when(refunds.byMerchantNumber("merchant", "prior")).thenReturn(Optional.of(prior));
+        assertEquals(snapshot, service.create(command));
+        verify(refunds, never()).capacities(any());
+        verify(refunds, never()).insert(any(), any());
+        verifyNoInteractions(events, tasks);
+    }
+
+    @Test
+    void closedPartialCollectionCanRefundItsGrossReceiptsInFull() {
+        var closing = CheckoutFixtures.order(
+                        AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, CheckoutFixtures.NOW.plusMinutes(1))
+                .order()
+                .requestClose();
+        var closed = closing.finishClose(new ParentCloseEvidence(closing.id(), closing.closeEpoch(), true, true));
+        when(orders.lockOrder("order")).thenReturn(CheckoutFixtures.order(closed));
+        when(codec.decodeAdmission(any(), any())).thenReturn(CheckoutFixtures.admission(false));
+        var receipt = new PaymentFinancialEvidence(
+                1,
+                paid.paymentId(),
+                paid.orderId(),
+                paid.allocationId(),
+                paid.operationId(),
+                paid.payeeMerchantId(),
+                closed.paidAmountMinor(),
+                paid.currency(),
+                paid.state(),
+                paid.paymentVersion(),
+                paid.terminalEvidenceId(),
+                paid.activeAttemptId(),
+                paid.initiatedAt(),
+                paid.succeededAt(),
+                true);
+        when(refunds.capacities("order")).thenReturn(List.of(new Capacity(receipt, 0, 0, 0)));
+        var partial = new AcquireRefundCommand("order", "partial", 1000, "RETURN", null);
+        assertSame(
+                AMOUNT_EXCEEDED,
+                assertThrows(CommonException.class, () -> service.create(partial))
+                        .getResultCode());
+        var full = new AcquireRefundCommand("order", "full", 2000, "RETURN", null);
+        assertEquals(2000L, service.create(full).amountMinor());
+        verify(refunds).insert(any(), any());
+        verify(tasks).submit(any());
+    }
+
+    @Test
     void fullOnlyOrderCanCompensateOnlyItsDefinitivelyFailedRemainderOnce() {
         when(codec.decodeAdmission(any(), any())).thenReturn(CheckoutFixtures.admission(false));
         var parent = new RefundRequestSnapshotDTO(
@@ -193,6 +278,22 @@ class RefundBusinessServiceTest {
                 () -> service.create(new AcquireRefundCommand("order", "retry2", 3000, "RETURN", REQUEST_ID)));
         verify(refunds).insert(any(), any());
         verify(tasks).submit(any());
+    }
+
+    @Test
+    void missingOrExcessCollectionEvidenceCannotReserveEvenAPartialRefund() {
+        var small = new AcquireRefundCommand("order", "small", 100, "RETURN", null);
+        when(refunds.capacities("order")).thenReturn(List.of());
+        assertSame(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> service.create(small)).getResultCode());
+        var row = new Capacity(paid, 0, 0, 0);
+        when(refunds.capacities("order")).thenReturn(List.of(row, row));
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.create(small)).getResultCode());
+        verify(refunds, never()).insert(any(), any());
+        verifyNoInteractions(events, tasks);
     }
 
     @Test

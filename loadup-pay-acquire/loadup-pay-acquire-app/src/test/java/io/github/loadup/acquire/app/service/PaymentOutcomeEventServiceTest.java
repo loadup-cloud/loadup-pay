@@ -86,6 +86,7 @@ import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.payment.client.command.PaymentCloseCommand;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.util.HashMap;
@@ -99,6 +100,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -125,9 +127,11 @@ class PaymentOutcomeEventServiceTest {
     final UnitTransactions manager = new UnitTransactions();
     final OrderCreationTransactions transactions = new OrderCreationTransactions(manager);
     final AtomicInteger ids = new AtomicInteger();
+    final RefundBusinessStore refunds = mock(RefundBusinessStore.class);
     final PaymentOutcomeOperations operations = new PaymentOutcomeOperations(
             orders,
             allocations,
+            refunds,
             fees,
             payment,
             intents,
@@ -144,7 +148,6 @@ class PaymentOutcomeEventServiceTest {
     final PaymentOutcomeEventService service = new PaymentOutcomeEventService(
             actor::get,
             payment,
-            mock(RefundBusinessStore.class),
             orders,
             allocations,
             events,
@@ -258,6 +261,12 @@ class PaymentOutcomeEventServiceTest {
     @BeforeEach
     void setup() {
         prepare(10000, PaymentState.SUCCEEDED);
+        doAnswer(c -> {
+                    active();
+                    return null;
+                })
+                .when(refunds)
+                .registerCollection(any());
         when(orders.findOrder("order")).thenAnswer(c -> Optional.of(order.get()));
         when(orders.lockOrder("order")).thenAnswer(c -> {
             active();
@@ -281,7 +290,15 @@ class PaymentOutcomeEventServiceTest {
         });
         when(payment.outcome("payment")).thenAnswer(c -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-            return new PaymentOutcomeDTO(facts.get().payment(), facts.get().executionFenced());
+            var f = facts.get();
+            return new PaymentOutcomeDTO(
+                    f.payment(),
+                    f.executionFenced(),
+                    f.limitOperationId(),
+                    f.payeeMerchantId(),
+                    f.payment().state() == PaymentState.SUCCEEDED
+                            ? f.payment().initiatedAt().plusSeconds(1)
+                            : null);
         });
         doAnswer(c -> {
                     active();
@@ -419,15 +436,62 @@ class PaymentOutcomeEventServiceTest {
     @Test
     void eventAfterMerchantRefreshReusesTheAlreadyCommittedOutcomeReceipt() {
         operations.refresh(new OrderPaymentScope(OWNER), new PaymentProgressRefreshCommand("order", "payment"));
-        service.accept(event("delivery"));
+        var delivery = event("delivery");
+        verify(refunds).registerCollection(delivery.data().financialEvidence());
+        service.accept(delivery);
+        verify(refunds).reconcileCollection(delivery.data().financialEvidence());
         verify(allocations, times(1)).apply(any(), any(), any(), anyLong());
         verify(fees, times(1)).confirmPaid(any(), any(), any());
+    }
+
+    @Test
+    void missingCollectionTimeCannotCommitAnObservedSuccess() {
+        var f = facts.get();
+        when(payment.outcome("payment"))
+                .thenReturn(new PaymentOutcomeDTO(f.payment(), false, f.limitOperationId(), f.payeeMerchantId(), null));
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(
+                                CommonException.class,
+                                () -> operations.refresh(
+                                        new OrderPaymentScope(OWNER),
+                                        new PaymentProgressRefreshCommand("order", "payment")))
+                        .getResultCode());
+        verify(allocations, never()).apply(any(), any(), any(), anyLong());
+        verifyNoInteractions(refunds);
+    }
+
+    @Test
+    void closeObservingSuccessRegistersTheVerifiedCollection() {
+        var f = facts.get();
+        facts.set(new PaymentSettlementFactsDTO(f.payment(), f.limitOperationId(), f.payeeMerchantId(), true));
+        operations.applyClose(
+                new OrderPaymentScope(OWNER),
+                new PaymentCloseCommand("payment", "order", "merchant", "close", 1, "EXPIRED"),
+                new PaymentCloseDTO("payment", "order", 1, true, f.payment(), null));
+        verify(refunds).registerCollection(financialEvent("closed").data().financialEvidence());
+        assertEquals(AcquireOrderState.PAID, order.get().order().state());
+    }
+
+    @Test
+    void aFencedRefreshAfterAnEventPreservesTheOriginalCollectionIdentity() {
+        var delivery = event("payment-success");
+        service.accept(delivery);
+        var f = facts.get();
+        facts.set(new PaymentSettlementFactsDTO(f.payment(), f.limitOperationId(), f.payeeMerchantId(), true));
+        operations.refresh(new OrderPaymentScope(OWNER), new PaymentProgressRefreshCommand("order", "payment"));
+        var proof = ArgumentCaptor.forClass(PaymentFinancialEvidence.class);
+        verify(refunds).reconcileCollection(proof.capture());
+        assertTrue(proof.getValue().executionFenced());
+        assertTrue(delivery.data().financialEvidence().sameCollection(proof.getValue()));
+        verify(allocations, times(1)).apply(any(), any(), any(), anyLong());
     }
 
     @Test
     void partialSuccessfulPaymentLeavesTheOrderPendingAndDoesNotConfirmTheFullOrderFee() {
         prepare(4000, PaymentState.SUCCEEDED);
         service.accept(event("delivery"));
+        verify(refunds).registerCollection(event("delivery").data().financialEvidence());
         assertEquals(AcquireOrderState.PENDING, order.get().order().state());
         assertEquals(4000, order.get().order().paidAmountMinor());
         assertEquals(0, order.get().order().paymentReservedMinor());
@@ -534,6 +598,19 @@ class PaymentOutcomeEventServiceTest {
     }
 
     @Test
+    void capacityFailureRollsBackTheOutcomeAndPreventsDeliveryAcknowledgement() {
+        doThrow(new CommonException(SNAPSHOT_INVALID)).when(refunds).registerCollection(any());
+        assertSame(
+                SNAPSHOT_INVALID,
+                assertThrows(CommonException.class, () -> service.accept(event("capacity-failure")))
+                        .getResultCode());
+        assertEquals(0, manager.commits);
+        assertEquals(1, manager.rollbacks);
+        verify(events, never()).insert(any());
+        verifyNoInteractions(fees, snapshots);
+    }
+
+    @Test
     void snapshotFailureCannotCommitTheFinancialTransitionOrItsEventAck() {
         doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(snapshots).publish(anyString(), anyLong());
         assertThrows(CommonException.class, () -> service.accept(event("delivery")));
@@ -628,6 +705,7 @@ class PaymentOutcomeEventServiceTest {
         prepare(4000, PaymentState.CLOSED);
         doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(payment).facts(anyString());
         service.accept(financialEvent("financial-close"));
+        verifyNoInteractions(refunds);
         assertEquals(0, order.get().order().paidAmountMinor());
         assertEquals(0, order.get().order().paymentReservedMinor());
         assertEquals(AllocationState.RELEASED, allocation.get().allocation().state());

@@ -31,6 +31,8 @@ import org.mapstruct.Mapping;
 /** Maps payment outcome facts and events to their client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface PaymentEventConverter {
+    @Mapping(target = "operationId", source = "limitOperationId")
+    @Mapping(target = "succeededAt", ignore = true)
     PaymentOutcomeDTO toObserved(PaymentSettlementFactsDTO facts);
 
     @Mapping(target = "payment", source = "evidence")

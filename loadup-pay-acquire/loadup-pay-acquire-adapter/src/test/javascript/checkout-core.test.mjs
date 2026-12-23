@@ -90,6 +90,20 @@ test("manual partial payments and exact remainder use frozen limits without floa
     assert.throws(() => validateAmount("30", {...current, state: "CLOSED"}));
 });
 
+test("payment must leave a balance payable within the remaining slots and amount limits", () => {
+    const two = order(summary({maximumPaymentMinor: 5000n, remainingPaymentCount: 2n}), "order");
+    assert.throws(() => validateAmount("29.99", two), {code: "UNPAYABLE_REMAINDER"});
+    assert.equal(validateAmount("30", two), 3000n);
+    const last = order(summary({remainingPaymentCount: 1n}), "order");
+    assert.throws(() => validateAmount("79", last), {code: "UNPAYABLE_REMAINDER"});
+    assert.equal(validateAmount("80", last), 8000n);
+    const strict = order(summary({minimumPaymentMinor: 2600n, maximumPaymentMinor: 3000n,
+        remainingPaymentCount: null, allowExactRemainderBelowMin: false}), "order");
+    assert.throws(() => validateAmount("30", strict), {code: "UNPAYABLE_REMAINDER"});
+    assert.equal(validateAmount("28", strict), 2800n);
+    assert.equal(validateAmount("30", {...strict, allowExactRemainderBelowMin: true}), 3000n);
+});
+
 test("order scope, gross totals, reservations and terminal balances must remain coherent", () => {
     assert.throws(() => order(summary(), "another-order"));
     assert.throws(() => order(summary({paymentReservedMinor: 9000n}), "order"));

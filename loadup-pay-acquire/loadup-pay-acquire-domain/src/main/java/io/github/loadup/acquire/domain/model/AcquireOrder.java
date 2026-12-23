@@ -15,6 +15,7 @@
  */
 package io.github.loadup.acquire.domain.model;
 
+import static io.github.loadup.commons.error.DomainViolation.Reason.AMOUNT_EXCEEDED;
 import static io.github.loadup.commons.error.DomainViolation.Reason.CONFLICT;
 import static io.github.loadup.commons.error.DomainViolation.Reason.CURRENCY_MISMATCH;
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGUMENT;
@@ -86,6 +87,7 @@ public record AcquireOrder(
             LocalDateTime due,
             UnpaidOrderAction action,
             OrderPaymentPolicy policy) {
+        require(policy.canSettle(amount.getCent(), 0), AMOUNT_EXCEEDED);
         return new AcquireOrder(id, payee, amount, 0, 0, 0, 0, AcquireOrderState.INIT, due, action, policy, 0, 0);
     }
 
@@ -97,6 +99,13 @@ public record AcquireOrder(
         return outstandingAmountMinor() - paymentReservedMinor;
     }
 
+    /** Full-only refunds need a final gross amount, including any success observed during close. */
+    public boolean collectionFinalized() {
+        return (state == AcquireOrderState.PAID || state == AcquireOrderState.CLOSED)
+                && paymentReservedMinor == 0
+                && reservedPaymentCount == 0;
+    }
+
     public boolean canAcceptNewPayment(LocalDateTime now) {
         Objects.requireNonNull(now);
         return (state == AcquireOrderState.INIT || state == AcquireOrderState.PENDING)
@@ -104,7 +113,11 @@ public record AcquireOrder(
     }
 
     public long availableToPayMinor(LocalDateTime now) {
-        return canAcceptNewPayment(now) ? unallocatedAmountMinor() : 0;
+        long available = unallocatedAmountMinor();
+        return canAcceptNewPayment(now)
+                        && paymentPolicy.canSettle(available, (long) successfulPaymentCount + reservedPaymentCount)
+                ? available
+                : 0;
     }
 
     public OrderPaymentChange reservePayment(PaymentIntent intent, LocalDateTime now) {

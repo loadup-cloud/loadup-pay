@@ -29,6 +29,9 @@ public enum AcquireResultCodeEnum implements ResultCode {
     NOT_FOUND("ACQUIRE_NOT_FOUND", "Resource not found"),
     IDEMPOTENCY_CONFLICT("ACQUIRE_IDEMPOTENCY_CONFLICT", "Idempotency key payload changed"),
     CONTRACT_NOT_ADMITTING("ACQUIRE_CONTRACT_NOT_ADMITTING", "Contract is not admitting new orders"),
+    REFUND_REQUIRES_FINAL_ORDER(
+            "ACQUIRE_REFUND_REQUIRES_FINAL_ORDER",
+            "Full-only refunds require a paid or closed order without pending payments"),
     ORDER_NOT_PAYABLE("ACQUIRE_ORDER_NOT_PAYABLE", "Order cannot accept a new payment"),
     AMOUNT_EXCEEDED("ACQUIRE_AMOUNT_EXCEEDED", "Amount exceeds available order allocation"),
     VERSION_CONFLICT("ACQUIRE_VERSION_CONFLICT", "Resource version changed"),
