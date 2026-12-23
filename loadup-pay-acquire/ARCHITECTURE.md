@@ -76,6 +76,8 @@ orderDueAt、订单版本、deadlineVersion、不可变回执与新到期任务�
 
 ## 收银台会话与浏览器
 
+会话管理详情按查询时刻返回状态。达到 `expiresAt` 时，未终结会话显示为 `EXPIRED`，已完成或取消的会话保留原状态。撤销标记独立返回，查询不写库，版本号不变。
+
 会话绑定原租户、主体、订单、requestKey 和审核过的 returnTargetCode，只允许原合约的安全回跳 code，不接受任意 URL。新会话限可续付 INIT/PENDING；CLOSE 取 sessionSeconds 与原 orderDueAt 较早值，KEEP_PENDING 使用原 sessionSeconds，向下对齐秒且必须仍有效。
 
 会话 HMAC 绑定 sessionId/nonce/密钥引用与版本，库中只存 token_hash 等必要元数据。重放使用原版本重建并核验；旧键缺失/同版本替换返回 SESSION_UNAVAILABLE，不能偷偷续期或换 token。删键不等于撤销。

@@ -18,6 +18,7 @@ package io.github.loadup.acquire.app.converter;
 import io.github.loadup.acquire.client.command.CheckoutSessionRevokeCommand;
 import io.github.loadup.acquire.client.dto.CheckoutSessionRevocationDTO;
 import io.github.loadup.acquire.client.dto.CheckoutSessionStatusDTO;
+import io.github.loadup.acquire.client.enums.CheckoutSessionState;
 import io.github.loadup.acquire.domain.model.CheckoutSessionRevocationReceipt;
 import io.github.loadup.acquire.domain.model.StoredCheckoutSession;
 import io.github.loadup.commons.time.BusinessTime;
@@ -30,12 +31,12 @@ import org.mapstruct.Mapping;
 /** Maps checkout session management commands and stored sessions to client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CheckoutSessionManagementConverter {
-    @Mapping(target = "id", source = "session.id")
-    @Mapping(target = "orderId", source = "session.orderId")
-    @Mapping(target = "state", source = "session.state")
-    @Mapping(target = "expiresAt", source = "session.expiresAt")
+    @Mapping(target = "id", source = "value.session.id")
+    @Mapping(target = "orderId", source = "value.session.orderId")
+    @Mapping(target = "state", source = "effectiveState")
+    @Mapping(target = "expiresAt", source = "value.session.expiresAt")
     @Mapping(target = "revoked", expression = "java(value.revokedAt() != null)")
-    CheckoutSessionStatusDTO toStatus(StoredCheckoutSession value);
+    CheckoutSessionStatusDTO toStatus(StoredCheckoutSession value, CheckoutSessionState effectiveState);
 
     @Mapping(target = "id", source = "id")
     @Mapping(target = "sessionId", source = "after.session.id")

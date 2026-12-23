@@ -65,6 +65,8 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 ## 托管收银台与通知
 
+会话管理详情按查询时刻返回状态。达到 `expiresAt` 时，未终结会话显示为 `EXPIRED`，已完成或取消的会话保留原状态。撤销标记独立返回，查询不写库，版本号不变。
+
 - 启用 `acquire-cashier` profile，并以 `ACQUIRE_CASHIER_H5_CHANNELS` 开通已验证的 H5 渠道；choices 与原冻结合约相交，默认目录为空。
 - 页面与 cashier API 同源，不开放 CORS；须配置可信代理还原实际客户端 IP。JSAPI 动作桥接模块可复用，托管后端的渠道身份/OAuth 尚未接通。
 - 商户异步通知按 `loadup.modules.acquire.merchant-notifications` 配置已审核 targets、signing-identities、KMS 版本及命名 HTTP 客户端；不能由订单提供任意 URL。签名、ACK、重试及人工唤醒约束见架构文档。

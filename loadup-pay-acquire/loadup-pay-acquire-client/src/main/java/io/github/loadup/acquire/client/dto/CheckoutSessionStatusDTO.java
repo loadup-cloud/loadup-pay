@@ -27,7 +27,9 @@ public record CheckoutSessionStatusDTO(
         @Schema(description = "Original order id") String orderId,
         @Schema(description = "Collecting merchant id") String payeeMerchantId,
 
-        @Schema(description = "Business lifecycle, independent of revocation")
+        @Schema(
+                description =
+                        "Effective business state at query time. Nonterminal sessions expire at expiresAt, independently of revocation.")
         CheckoutSessionState state,
 
         @Schema(description = "Original capability deadline")

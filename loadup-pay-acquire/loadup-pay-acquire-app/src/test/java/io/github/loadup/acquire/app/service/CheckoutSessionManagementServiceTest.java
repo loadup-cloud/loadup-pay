@@ -63,6 +63,7 @@ import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -85,16 +86,20 @@ class CheckoutSessionManagementServiceTest {
     final AtomicReference<CheckoutSessionRevocationReceipt> recorded = new AtomicReference<>();
     final AtomicReference<AcquireActor> actor = new AtomicReference<>(
             new AcquireActor(OWNER, Set.of("pay:acquire:session:read", "pay:acquire:session:revoke")));
-    final CheckoutSessionManagementService service = new CheckoutSessionManagementService(
-            actor::get,
-            orders,
-            sessions,
-            receipts,
-            context.getBean(CheckoutSessionManagementConverter.class),
-            new OrderCreationTransactions(new UnitTransactions()),
-            () -> "receipt",
-            validation.getValidator(),
-            clock(NOW));
+    final CheckoutSessionManagementService service = serviceAt(NOW);
+
+    private CheckoutSessionManagementService serviceAt(LocalDateTime now) {
+        return new CheckoutSessionManagementService(
+                actor::get,
+                orders,
+                sessions,
+                receipts,
+                context.getBean(CheckoutSessionManagementConverter.class),
+                new OrderCreationTransactions(new UnitTransactions()),
+                () -> "receipt",
+                validation.getValidator(),
+                clock(now));
+    }
 
     private static CheckoutSessionRevokeCommand command(String key, long version, String reason) {
         return new CheckoutSessionRevokeCommand("session", key, version, reason);
@@ -204,6 +209,37 @@ class CheckoutSessionManagementServiceTest {
         assertTrue(service.revoke(command("revoke", 0L, "reason")).newlyRevoked());
         assertEquals(CheckoutSessionState.COMPLETED, current.get().session().state());
         assertEquals(AcquireOrderState.PAID, paid.order().state());
+    }
+
+    @Test
+    void detailExpiresAtTheDeadlineWithoutPersistingOrChangingRevocation() {
+        var query = new IdQuery("session");
+        var deadline = current.get().session().expiresAt();
+        assertEquals(
+                CheckoutSessionState.ACTIVE,
+                serviceAt(deadline.minusNanos(1000)).detail(query).state());
+        var expired = serviceAt(deadline).detail(query);
+        assertEquals(CheckoutSessionState.EXPIRED, expired.state());
+        assertFalse(expired.revoked());
+        assertEquals(0L, expired.rowVersion());
+        assertEquals(CheckoutSessionState.ACTIVE, current.get().session().state());
+        verify(sessions, never()).revoke(any(), any());
+        service.revoke(command("revoke", 0L, "reason"));
+        var after = serviceAt(deadline.plusSeconds(1)).detail(query);
+        assertEquals(CheckoutSessionState.EXPIRED, after.state());
+        assertEquals(expired.expiresAt(), after.expiresAt());
+        assertTrue(after.revoked());
+        assertEquals(1L, after.rowVersion());
+        assertEquals(service.detail(query).revokedAt(), after.revokedAt());
+    }
+
+    @Test
+    void expiryDoesNotReplaceStoredTerminalStates() {
+        for (var state :
+                List.of(CheckoutSessionState.COMPLETED, CheckoutSessionState.CANCELLED, CheckoutSessionState.EXPIRED)) {
+            current.set(session(state, NOW.minusMinutes(1)));
+            assertEquals(state, service.detail(new IdQuery("session")).state());
+        }
     }
 
     @Test

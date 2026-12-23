@@ -96,7 +96,7 @@ public class CheckoutSessionManagementService implements CheckoutSessionManageme
             var order = orders.findOrder(session.session().orderId())
                     .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
             owned(actor, order, session);
-            return converter.toStatus(session);
+            return converter.toStatus(session, session.session().expire(now()).state());
         });
     }
 
