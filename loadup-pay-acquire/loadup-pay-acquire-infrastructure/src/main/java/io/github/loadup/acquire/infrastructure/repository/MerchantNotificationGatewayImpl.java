@@ -199,6 +199,7 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
         var args = new MapSqlParameterSource()
                 .addValue("id", before.id())
                 .addValue("expected", before.rowVersion())
+                .addValue("expires", patch.getExpiresAt())
                 .addValue("next", patch.getNextAttemptAt())
                 .addValue("attempts", patch.getAttemptCount())
                 .addValue("state", patch.getState())
@@ -207,7 +208,8 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
                 .addValue("version", patch.getRowVersion())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE acquire_merchant_notification_delivery SET next_attempt_at = :next, attempt_count = :attempts, state = :state,
+            UPDATE acquire_merchant_notification_delivery SET expires_at = :expires, next_attempt_at = :next,
+                attempt_count = :attempts, state = :state,
                 route_fingerprint = COALESCE(:fingerprint, route_fingerprint), acknowledged_at = COALESCE(:acknowledged, acknowledged_at),
                 row_version = :version, updated_at = :updated
             WHERE id = :id AND row_version = :expected
@@ -250,9 +252,16 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
     }
 
     private boolean sameIdentity(MerchantNotificationDelivery before, MerchantNotificationDelivery after) {
-        return before != null
-                && after != null
-                && before.id().equals(after.id())
+        if (before == null || after == null) {
+            return false;
+        }
+        if (before.finished()) {
+            return before.state() == MerchantNotificationState.EXHAUSTED
+                    && before.refundNotification()
+                    && !after.nextAttemptAt().isBefore(before.nextAttemptAt())
+                    && before.requeueRefund(after.nextAttemptAt()).equals(after);
+        }
+        return before.id().equals(after.id())
                 && before.eventId().equals(after.eventId())
                 && before.orderId().equals(after.orderId())
                 && before.payeeMerchantId().equals(after.payeeMerchantId())

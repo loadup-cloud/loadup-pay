@@ -102,10 +102,10 @@ public class MerchantNotificationService implements GuardedTaskHandler {
                 .writeLocal(() -> {
                     var before =
                             deliveries.lock(key.deliveryId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-                    if (before.finished() || key.sequence() < before.attemptCount()) {
+                    if (before.finished() || key.sequence() < before.rowVersion()) {
                         return Optional.<MerchantNotificationDelivery>empty();
                     }
-                    if (key.sequence() != before.attemptCount()
+                    if (key.sequence() != before.rowVersion()
                             || task.nextExecuteAt().isBefore(before.nextAttemptAt())) {
                         throw new CommonException(SNAPSHOT_INVALID);
                     }
@@ -128,7 +128,7 @@ public class MerchantNotificationService implements GuardedTaskHandler {
                     deliveries.update(before, next);
                     tasks.submit(TaskSubmission.scheduled(
                             TYPE,
-                            new MerchantNotificationKey(next.id(), next.attemptCount()).bizId(),
+                            new MerchantNotificationKey(next.id(), next.rowVersion()).bizId(),
                             next.nextAttemptAt()));
                     return Optional.of(next);
                 })
@@ -150,7 +150,7 @@ public class MerchantNotificationService implements GuardedTaskHandler {
         boolean acknowledged = budget.isPositive() && send(sending, budget);
         transactions.writeLocal(() -> {
             var current = deliveries.lock(key.deliveryId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-            if (current.finished()) {
+            if (current.finished() || !current.sameWindowAs(sending)) {
                 return Boolean.TRUE;
             }
             if (!current.eventId().equals(sending.eventId())

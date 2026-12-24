@@ -25,6 +25,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A stable event/body with an independent delivery cursor; attempts confer no financial authority.
@@ -116,6 +117,41 @@ public record MerchantNotificationDelivery(
                 null,
                 null,
                 0);
+    }
+
+    public boolean refundNotification() {
+        return Set.of("RefundSucceeded", "RefundFailed", "RefundRequestCompleted")
+                .contains(eventType);
+    }
+
+    /** Reuse the frozen event and route. Only an audited operator command may start a new window. */
+    public MerchantNotificationDelivery requeueRefund(LocalDateTime now) {
+        require(state == MerchantNotificationState.EXHAUSTED && refundNotification(), INVALID_STATE);
+        var start = now.isBefore(nextAttemptAt) ? nextAttemptAt : now;
+        return new MerchantNotificationDelivery(
+                id,
+                eventId,
+                orderId,
+                payeeMerchantId,
+                eventType,
+                aggregateId,
+                sourceVersion,
+                body,
+                bodyDigest,
+                policy,
+                occurredAt,
+                start.plusSeconds(policy.retryWindowSeconds()),
+                start,
+                0,
+                MerchantNotificationState.INIT,
+                routeFingerprint,
+                null,
+                Math.incrementExact(rowVersion));
+    }
+
+    /** Each permit increments both counters. Exhaustion and requeue advance only the version. */
+    public boolean sameWindowAs(MerchantNotificationDelivery other) {
+        return rowVersion - attemptCount == other.rowVersion - other.attemptCount;
     }
 
     public boolean finished() {

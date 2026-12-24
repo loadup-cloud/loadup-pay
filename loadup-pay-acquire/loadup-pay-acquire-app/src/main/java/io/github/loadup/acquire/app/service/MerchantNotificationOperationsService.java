@@ -93,6 +93,15 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
 
     @Override
     public MerchantNotificationWakeDTO wake(MerchantNotificationWakeCommand command) {
+        return operate(command, false);
+    }
+
+    @Override
+    public MerchantNotificationWakeDTO redeliverRefund(MerchantNotificationWakeCommand command) {
+        return operate(command, true);
+    }
+
+    private MerchantNotificationWakeDTO operate(MerchantNotificationWakeCommand command, boolean redeliver) {
         var actor = access.operations();
         validate(command);
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
@@ -101,7 +110,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
         String scope = DigestUtils.sha256(
                 JsonUtil.toJson(List.of("notification-operator-v1", actor.principalType(), actor.principalId())));
         String digest = DigestUtils.sha256(JsonUtil.toJson(List.of(
-                "notification-wake-v1",
+                redeliver ? "notification-refund-redelivery-v1" : "notification-wake-v1",
                 scope,
                 command.id(),
                 command.requestKey(),
@@ -127,7 +136,9 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
                     throw new CommonException(VERSION_CONFLICT);
                 }
                 var at = now();
-                var decision = resume(delivery, at, actor.principalId(), command.reason());
+                var decision = redeliver
+                        ? registerRefundRedelivery(delivery, at)
+                        : resume(delivery, at, actor.principalId(), command.reason());
                 var receipt =
                         converter.toReceipt(ids.generate(), command, delivery, actor, decision, scope, digest, at);
                 receipts.insert(receipt);
@@ -146,6 +157,20 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
             return PageDTO.of(receipts.page(query.deliveryId(), query.page(), query.size())
                     .map(converter::toDTO));
         });
+    }
+
+    private MerchantNotificationWakeDecision registerRefundRedelivery(
+            MerchantNotificationDelivery delivery, LocalDateTime at) {
+        if (!delivery.refundNotification() || delivery.state() != MerchantNotificationState.EXHAUSTED) {
+            throw new CommonException(INVALID_STATE);
+        }
+        var next = delivery.requeueRefund(at);
+        deliveries.update(delivery, next);
+        String taskId = tasks.submit(TaskSubmission.scheduled(
+                MerchantNotificationService.TYPE,
+                new MerchantNotificationKey(next.id(), next.rowVersion()).bizId(),
+                next.nextAttemptAt()));
+        return new MerchantNotificationWakeDecision("REGISTERED", taskId);
     }
 
     private MerchantNotificationWakeDecision resume(
@@ -188,7 +213,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
         if (at.isBefore(delivery.nextAttemptAt())) {
             return new MerchantNotificationWakeDecision("WAITING", null);
         }
-        String key = new MerchantNotificationKey(delivery.id(), delivery.attemptCount()).bizId();
+        String key = new MerchantNotificationKey(delivery.id(), delivery.rowVersion()).bizId();
         var task = tasks.find(MerchantNotificationService.TYPE, key).orElse(null);
         boolean missing = task == null;
         if (missing) {

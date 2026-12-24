@@ -38,15 +38,15 @@ public record MerchantNotificationDTO(
         @Schema(description = "Delivery state; ACKED requires merchant semantic acknowledgement")
         MerchantNotificationState state,
 
-        @Schema(description = "Business attempts already started")
+        @Schema(description = "Business attempts started in the current delivery window")
         int attemptCount,
 
-        @Schema(description = "Frozen maximum business attempts")
+        @Schema(description = "Frozen maximum business attempts per window")
         int maxAttempts,
 
         @Schema(description = "Original source event time") OffsetDateTime occurredAt,
 
-        @Schema(description = "Frozen delivery window deadline")
+        @Schema(description = "Deadline of the current delivery window")
         OffsetDateTime expiresAt,
 
         @Schema(description = "Business next-attempt time; terminal rows retain the historical value")

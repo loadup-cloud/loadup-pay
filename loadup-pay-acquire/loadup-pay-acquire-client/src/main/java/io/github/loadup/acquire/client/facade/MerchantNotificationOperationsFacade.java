@@ -27,6 +27,9 @@ import io.github.loadup.commons.result.PageDTO;
 public interface MerchantNotificationOperationsFacade {
     MerchantNotificationWakeDTO wake(MerchantNotificationWakeCommand command);
 
+    /** Start a new bounded window for an exhausted refund notification. */
+    MerchantNotificationWakeDTO redeliverRefund(MerchantNotificationWakeCommand command);
+
     /** Reads one page and its count in a local read-only snapshot. Call outside a transaction. */
     PageDTO<MerchantNotificationWakeDTO> wakes(MerchantNotificationWakePageQuery query);
 }

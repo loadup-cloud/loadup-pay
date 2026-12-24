@@ -12,4 +12,6 @@
 
 本地调用 `MerchantNotificationQueryFacade.page`、`MerchantNotificationOperationsFacade.wakes` 和 `CheckoutSessionManagementFacade.revocations` 时，请在事务外发起。每次调用在同一数据库快照中读取总数和当前页，跨页请求仍可能看到新提交的变化。
 
+`MerchantNotificationOperationsFacade.wake` 仅恢复原窗口内的任务。运维补发已耗尽的退款通知使用 `redeliverRefund`，参数沿用 `MerchantNotificationWakeCommand`。详见[补发条件和示例](../README.md#补发已耗尽的退款通知)。
+
 [本层架构](ARCHITECTURE.md) · [服务接入](../README.md)

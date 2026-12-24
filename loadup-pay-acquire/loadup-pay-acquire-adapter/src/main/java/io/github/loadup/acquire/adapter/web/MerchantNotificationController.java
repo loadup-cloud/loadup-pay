@@ -71,6 +71,15 @@ public class MerchantNotificationController {
                 .body(SuccessResponse.of(operations.wake(command)));
     }
 
+    @PostMapping("/redeliver-refund")
+    @Operation(summary = "Start a new retry window for one exhausted refund notification; operators only")
+    public ResponseEntity<SuccessResponse<MerchantNotificationWakeDTO>> redeliverRefund(
+            @Valid @RequestBody MerchantNotificationWakeCommand command) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(SuccessResponse.of(operations.redeliverRefund(command)));
+    }
+
     @PostMapping("/wakes")
     @Operation(summary = "Page immutable wake decisions for an original notification; operators only")
     public ResponseEntity<PageResponse<MerchantNotificationWakeDTO>> wakes(

@@ -21,17 +21,17 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 
-/** Native tasks identify a delivery and the number of previously started attempts. */
-public record MerchantNotificationKey(String deliveryId, int sequence) {
+/** Native tasks identify a delivery and its monotonic row version across retry windows. */
+public record MerchantNotificationKey(String deliveryId, long sequence) {
     public MerchantNotificationKey {
         DomainChecks.id(deliveryId);
         require(sequence >= 0, INVALID_ARGUMENT);
     }
 
     public static MerchantNotificationKey parse(String value) {
-        require(value != null && value.matches("[^:]{1,64}:(0|[1-9][0-9]{0,9})"), INVALID_ARGUMENT);
+        require(value != null && value.matches("[^:]{1,64}:(0|[1-9][0-9]{0,18})"), INVALID_ARGUMENT);
         int split = value.lastIndexOf(':');
-        return new MerchantNotificationKey(value.substring(0, split), Integer.parseInt(value.substring(split + 1)));
+        return new MerchantNotificationKey(value.substring(0, split), Long.parseLong(value.substring(split + 1)));
     }
 
     public String bizId() {

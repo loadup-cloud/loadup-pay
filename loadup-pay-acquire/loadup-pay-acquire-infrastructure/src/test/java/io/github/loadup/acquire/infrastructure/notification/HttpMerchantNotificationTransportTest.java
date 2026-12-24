@@ -30,12 +30,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.loadup.acquire.app.model.MerchantNotificationBody;
-import io.github.loadup.acquire.app.model.MerchantRefundNotificationData;
+import io.github.loadup.acquire.app.converter.MerchantNotificationConverter;
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationPolicy;
 import io.github.loadup.acquire.infrastructure.config.MerchantNotificationProperties;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.http.HttpCall;
@@ -51,6 +51,8 @@ import io.github.loadup.components.signature.request.RequestSignature;
 import io.github.loadup.components.signature.request.RequestSignatureProperties;
 import io.github.loadup.components.signature.request.RequestSigner;
 import io.github.loadup.components.signature.request.RequestSigningIdentity;
+import io.github.loadup.contracts.event.BusinessEventTypes;
+import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +69,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.json.JsonMapper;
@@ -96,28 +99,39 @@ class HttpMerchantNotificationTransportTest {
     private static String refundBody(
             String type, String aggregateType, String aggregate, String state, long succeeded, long failed) {
         boolean child = "RefundOrder".equals(aggregateType);
-        return JsonUtil.toJson(new MerchantNotificationBody<>(
-                EVENT,
-                type,
-                1,
-                "payment",
+        var data = new RefundMerchantEventDTO(
                 aggregateType,
+                child ? "refund-a" : null,
+                "request-a",
+                child ? "payment-a" : null,
+                "order-a",
+                MERCHANT,
+                "R001",
+                1250,
+                "CNY",
+                state,
+                succeeded,
+                failed,
+                7,
+                child && "SUCCEEDED".equals(state) ? BusinessTime.external(NOW.minusSeconds(1)) : null);
+        var source = new EventEnvelope<>(
+                "delivery",
+                "business",
+                "acquire",
+                BusinessEventTypes.REFUND_PROGRESS,
+                1,
                 aggregate,
                 7,
                 BusinessTime.external(NOW),
-                new MerchantRefundNotificationData(
-                        "order-a",
-                        "request-a",
-                        "R001",
-                        child ? "refund-a" : null,
-                        child ? "payment-a" : null,
-                        MERCHANT,
-                        1250,
-                        "CNY",
-                        state,
-                        succeeded,
-                        failed,
-                        child && "SUCCEEDED".equals(state) ? BusinessTime.external(NOW.minusSeconds(1)) : null)));
+                data);
+        data.requireEnvelope(source);
+        try (var context =
+                new AnnotationConfigApplicationContext(MerchantNotificationConverter.class.getPackageName())) {
+            var body = context.getBean(MerchantNotificationConverter.class).toRefundBody(EVENT, source);
+            assertEquals(type, body.eventType());
+            assertEquals("acquire", body.producer());
+            return JsonUtil.toJson(body);
+        }
     }
 
     private static MerchantNotificationDelivery refundDelivery(
@@ -529,7 +543,10 @@ class HttpMerchantNotificationTransportTest {
         assertTrue(send(fixture, refundDelivery(fixture.delivery(), "RefundSucceeded", "refund-a", successBody)));
         assertTrue(
                 send(fixture, refundDelivery(fixture.delivery(), "RefundRequestCompleted", "request-a", requestBody)));
-        assertEquals(2, sent.size());
+        var failedBody = refundBody("RefundFailed", "RefundOrder", "refund-a", "FAILED", 0, 1250);
+        assertTrue(send(fixture, refundDelivery(fixture.delivery(), "RefundFailed", "refund-a", failedBody)));
+        assertEquals(3, sent.size());
+        assertArrayEquals(bytes(failedBody), sent.get(2));
         assertArrayEquals(bytes(successBody), sent.get(0));
         assertArrayEquals(bytes(requestBody), sent.get(1));
     }
@@ -540,7 +557,7 @@ class HttpMerchantNotificationTransportTest {
         fixture.signers().set(mock(RequestSigner.class));
         String valid = refundBody("RefundSucceeded", "RefundOrder", "refund-a", "SUCCEEDED", 1250, 0);
         for (var corrupt : List.of(
-                valid.replace("\"producer\":\"payment\"", "\"producer\":\"acquire\""),
+                valid.replace("\"producer\":\"acquire\"", "\"producer\":\"payment\""),
                 valid.replace("\"succeededMinor\":1250", "\"succeededMinor\":1249"),
                 valid.replace("\"payeeMerchantId\":\"merchant-a\"", "\"payeeMerchantId\":\"other\""),
                 valid.replace("\"aggregateType\":\"RefundOrder\"", "\"aggregateType\":\"RefundRequest\""),

@@ -191,17 +191,16 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
 
     private void validateBody(MerchantNotificationDelivery delivery, byte[] body) {
         try {
-            if (Set.of("RefundSucceeded", "RefundFailed", "RefundRequestCompleted")
-                    .contains(delivery.eventType())) {
+            if (delivery.refundNotification()) {
                 var frozen = json.readValue(
                         body, new TypeReference<MerchantNotificationBody<MerchantRefundNotificationData>>() {});
-                metadata(delivery, frozen, "payment");
+                metadata(delivery, frozen);
                 refundData(delivery, frozen);
             } else if (Set.of("PaymentSucceeded", "OrderFullyPaid", "OrderClosed")
                     .contains(delivery.eventType())) {
                 var frozen = json.readValue(
                         body, new TypeReference<MerchantNotificationBody<MerchantNotificationData>>() {});
-                metadata(delivery, frozen, "acquire");
+                metadata(delivery, frozen);
                 orderData(delivery, frozen);
             } else {
                 throw new CommonException(SNAPSHOT_INVALID);
@@ -211,10 +210,10 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
         }
     }
 
-    private void metadata(MerchantNotificationDelivery delivery, MerchantNotificationBody<?> frozen, String producer) {
+    private void metadata(MerchantNotificationDelivery delivery, MerchantNotificationBody<?> frozen) {
         if (frozen == null
                 || frozen.schemaVersion() != 1
-                || !producer.equals(frozen.producer())
+                || !MerchantNotificationBody.PRODUCER.equals(frozen.producer())
                 || !delivery.eventId().equals(frozen.eventId())
                 || !delivery.eventType().equals(frozen.eventType())
                 || !delivery.aggregateId().equals(frozen.aggregateId())

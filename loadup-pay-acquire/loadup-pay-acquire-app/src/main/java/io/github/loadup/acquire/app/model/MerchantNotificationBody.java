@@ -42,6 +42,8 @@ public record MerchantNotificationBody<T>(
         long aggregateVersion,
         OffsetDateTime occurredAt,
         T data) {
+    public static final String PRODUCER = "acquire";
+
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

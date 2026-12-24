@@ -35,7 +35,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 | `/api/acquire/payments/direct-pay/recover` | `pay:acquire:direct-pay:recover` 及 create/read/payment:recover |
 | `/api/cashier/order/summary`、`/api/cashier/payments/{start,progress,recover}` | 对应订单会话 capability，不接受商户身份替代 |
 | `/api/acquire/notifications/{detail,page}` | `pay:acquire:notification:read`，当前实际 merchant_id |
-| `/api/acquire/notifications/{wake,wakes}` | 配置的运维 SERVICE，具有 `pay:acquire:notification:manage` |
+| `/api/acquire/notifications/{wake,wakes,redeliver-refund}` | 配置的运维 SERVICE，具有 `pay:acquire:notification:manage` |
 | `/api/acquire/operations/recovery/tasks/{detail,retry}` | `pay:acquire:recovery:read/retry`，配置的运维 SERVICE |
 
 商户入口接受 MERCHANT_APP 和 MERCHANT，均须携带商户归属。MERCHANT 的 sub 必须等于 merchant_id。订单继续绑定原调用主体，部署标识由本地配置提供。
@@ -96,6 +96,23 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 - 商户异步通知按 `loadup.modules.acquire.merchant-notifications` 配置已审核 targets、signing-identities、KMS 版本及命名 HTTP 客户端；不能由订单提供任意 URL。签名、ACK、重试及人工唤醒约束见架构文档。
 - 商户通知列表只读取投递元数据，保留原有筛选、分页和排序。详情、投递和重试仍读取完整记录。列表与详情的响应均不包含通知正文。
 - 人工唤醒超时后请使用相同身份和原请求参数重试。发送许可登记前若租约不足，Task 会按技术重试策略处理，不消耗商户通知次数。技术重试耗尽时需检查失败任务和剩余投递窗口。
+
+### 补发已耗尽的退款通知
+
+先完成所有 Acquire 实例升级，再用运维 SERVICE 调用 `/api/acquire/notifications/page` 或 `detail` 核对商户、事件、投递状态和 `rowVersion`。仅 `EXHAUSTED` 的 `RefundSucceeded`、`RefundFailed` 和 `RefundRequestCompleted` 支持补发。已过期但仍处于 INIT 或 PENDING 的记录先执行 `wake`，重新查询状态和版本。商户可能已收到原通知，请先核对签收情况、目标配置和按 `eventId` 去重的能力。
+
+对每条确认需要补发的记录，向 `POST /api/acquire/notifications/redeliver-refund` 提交如下请求，示例值须换成实际投递 ID、当前版本和独立操作键。
+
+```json
+{
+  "id": "delivery-001",
+  "requestKey": "refund-repair-001",
+  "expectedVersion": 6,
+  "reason": "已核对商户未签收，补发退款终态通知"
+}
+```
+
+`REGISTERED` 表示新任务已登记。回执保留补发前的次数与版本。超时重试使用原身份、原键和原参数，与 `wake` 分开用键。通过 `wakes` 查看审计记录，通过 `detail` 确认最终状态为 `ACKED`。补发沿用事件 ID、正文和原策略，只重开一次有次数及期限限制的投递窗口，不重新执行退款。
 
 ## 能力限制与待验收
 

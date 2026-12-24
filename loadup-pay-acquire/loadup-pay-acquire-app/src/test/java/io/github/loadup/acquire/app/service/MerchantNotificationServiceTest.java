@@ -90,19 +90,12 @@ class MerchantNotificationServiceTest {
     }
 
     private static MerchantNotificationDelivery delivery(MerchantNotificationPolicy policy) {
+        return delivery(policy, "PaymentSucceeded");
+    }
+
+    private static MerchantNotificationDelivery delivery(MerchantNotificationPolicy policy, String type) {
         return MerchantNotificationDelivery.init(
-                "delivery",
-                "event",
-                "order",
-                "merchant",
-                "PaymentSucceeded",
-                "payment",
-                7,
-                BODY,
-                DIGEST,
-                policy,
-                NOW,
-                NOW);
+                "delivery", "event", "order", "merchant", type, "payment", 7, BODY, DIGEST, policy, NOW, NOW);
     }
 
     private static MerchantNotificationPolicy policy(long initialSeconds, int maxAttempts, long windowSeconds) {
@@ -379,6 +372,43 @@ class MerchantNotificationServiceTest {
         invoke(task, new MerchantNotificationService(deliveries, transport, tasks, transactions, clock));
         verify(transport, never()).send(ArgumentMatchers.any(), ArgumentMatchers.any());
         assertEquals(MerchantNotificationState.EXHAUSTED, current.get().state());
+    }
+
+    @Test
+    void requeuedRefundIgnoresPriorSuccessorAndUsesMonotonicTaskKeys() {
+        var first = delivery(policy(5, 1, 3600), "RefundSucceeded").begin(NOW, ROUTE);
+        var due = first.nextAttemptAt();
+        var reset = first.exhaust().requeueRefund(NOW);
+        assertEquals(due, reset.nextAttemptAt());
+        current.set(reset);
+        var stale = runningTask("delivery:1", due, "old", 1, due.plusMinutes(1));
+        nativeTasks.put(stale.bizId(), stale);
+        invoke(stale, service(due));
+        assertEquals(reset, current.get());
+        assertTrue(operations.isEmpty());
+        var active = runningTask("delivery:3", due, "new", 1, due.plusMinutes(1));
+        nativeTasks.put(active.bizId(), active);
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenReturn(true);
+        invoke(active, service(due));
+        assertTrue(operations.contains("register:delivery:4"));
+        assertEquals(MerchantNotificationState.ACKED, current.get().state());
+        assertEquals(1, current.get().attemptCount());
+    }
+
+    @Test
+    void lateAckCannotFinishARequeuedRefund() {
+        current.set(delivery(policy(5, 1, 3600), "RefundFailed"));
+        var task = runningTask("delivery:0", NOW, "old", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenAnswer(call -> {
+            var sending = current.get();
+            var due = sending.nextAttemptAt();
+            current.set(sending.exhaust().requeueRefund(due).begin(due, ROUTE));
+            return true;
+        });
+        invoke(task, service(NOW));
+        assertEquals(MerchantNotificationState.PENDING, current.get().state());
+        assertEquals(4, current.get().rowVersion());
     }
 
     @Test

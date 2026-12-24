@@ -22,6 +22,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.ACTION
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.CONCURRENT_UPDATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.IDEMPOTENCY_CONFLICT;
+import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.VERSION_CONFLICT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +45,7 @@ import io.github.loadup.acquire.app.converter.MerchantNotificationQueryConverter
 import io.github.loadup.acquire.app.security.MerchantNotificationAccess;
 import io.github.loadup.acquire.app.security.MerchantNotificationActor;
 import io.github.loadup.acquire.client.command.MerchantNotificationWakeCommand;
+import io.github.loadup.acquire.client.enums.MerchantNotificationState;
 import io.github.loadup.acquire.client.query.MerchantNotificationWakePageQuery;
 import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.gateway.MerchantNotificationWakeGateway;
@@ -105,12 +107,16 @@ class MerchantNotificationOperationsServiceTest {
     }
 
     static MerchantNotificationDelivery delivery(LocalDateTime at) {
+        return delivery(at, "PaymentSucceeded");
+    }
+
+    static MerchantNotificationDelivery delivery(LocalDateTime at, String type) {
         return MerchantNotificationDelivery.init(
                 "delivery",
                 "event",
                 "order",
                 "merchant",
-                "PaymentSucceeded",
+                type,
                 "payment",
                 7,
                 "frozen-body",
@@ -130,7 +136,7 @@ class MerchantNotificationOperationsServiceTest {
         return new TaskExecution(
                 "native-task",
                 MerchantNotificationService.TYPE,
-                new MerchantNotificationKey(row.id(), row.attemptCount()).bizId(),
+                new MerchantNotificationKey(row.id(), row.rowVersion()).bizId(),
                 row.nextAttemptAt(),
                 status,
                 5,
@@ -166,7 +172,7 @@ class MerchantNotificationOperationsServiceTest {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             TaskSubmission submission = c.getArgument(0);
             assertEquals(MerchantNotificationService.TYPE, submission.taskType());
-            assertEquals("delivery:0", submission.bizId());
+            assertEquals("delivery:" + current.get().rowVersion(), submission.bizId());
             assertEquals(current.get().nextAttemptAt(), submission.executeAt());
             nativeTask.set(task(TaskStatus.PENDING));
             return nativeTask.get().id();
@@ -177,6 +183,73 @@ class MerchantNotificationOperationsServiceTest {
     void close() {
         validation.close();
         context.close();
+    }
+
+    @Test
+    void exhaustedRefundGetsOneAuditedWindowWithANewTaskAndTheOriginalFrozenEvent() {
+        var at = NOW.minusHours(2);
+        var prior =
+                delivery(at, "RefundRequestCompleted").begin(at, "b".repeat(64)).exhaust();
+        current.set(prior);
+        var request = command();
+        doAnswer(call -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    assertEquals(prior, call.getArgument(0));
+                    current.set(call.getArgument(1));
+                    return null;
+                })
+                .when(deliveries)
+                .update(any(), any());
+        var result = service.redeliverRefund(request);
+        assertEquals("REGISTERED", result.result());
+        assertEquals(prior.attemptCount(), result.attemptCount());
+        assertEquals(prior.rowVersion(), result.deliveryVersion());
+        assertEquals(result, service.redeliverRefund(request));
+        assertEquals(1, accepted.size());
+        var next = current.get();
+        assertEquals(MerchantNotificationState.INIT, next.state());
+        assertEquals(0, next.attemptCount());
+        assertEquals(NOW.plusHours(1), next.expiresAt());
+        assertEquals(prior.eventId(), next.eventId());
+        assertEquals(prior.body(), next.body());
+        assertEquals(prior.bodyDigest(), next.bodyDigest());
+        assertEquals(prior.policy(), next.policy());
+        assertEquals(prior.routeFingerprint(), next.routeFingerprint());
+        verify(tasks).submit(TaskSubmission.scheduled(MerchantNotificationService.TYPE, "delivery:3", NOW));
+        verify(deliveries).update(prior, next);
+        assertEquals(
+                IDEMPOTENCY_CONFLICT,
+                assertThrows(CommonException.class, () -> service.wake(request)).getResultCode());
+        var stale = new MerchantNotificationWakeCommand("delivery", "other", prior.rowVersion(), "Stale");
+        assertEquals(
+                VERSION_CONFLICT,
+                assertThrows(CommonException.class, () -> service.redeliverRefund(stale))
+                        .getResultCode());
+    }
+
+    @Test
+    void refundRedeliveryRequiresTheConfiguredOperationsService() {
+        actor.set(new MerchantNotificationActor("SERVICE", "payment", null, Set.of("pay:acquire:notification:manage")));
+        assertEquals(
+                ACTION_FORBIDDEN,
+                assertThrows(CommonException.class, () -> service.redeliverRefund(command()))
+                        .getResultCode());
+        verifyNoInteractions(deliveries, receipts, tasks);
+    }
+
+    @Test
+    void refundRedeliveryRejectsOtherEventsActiveWindowsAndAcknowledgedRefunds() {
+        var refund = delivery(NOW, "RefundFailed");
+        var pending = refund.begin(NOW, "b".repeat(64));
+        for (var row : List.of(current.get().exhaust(), refund, pending, pending.acknowledge(NOW))) {
+            current.set(row);
+            assertEquals(
+                    INVALID_STATE,
+                    assertThrows(CommonException.class, () -> service.redeliverRefund(command()))
+                            .getResultCode());
+        }
+        verify(deliveries, never()).update(any(), any());
+        verifyNoInteractions(tasks);
     }
 
     @Test

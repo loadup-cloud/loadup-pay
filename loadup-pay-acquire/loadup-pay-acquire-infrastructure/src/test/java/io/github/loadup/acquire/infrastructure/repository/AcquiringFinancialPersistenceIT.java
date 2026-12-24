@@ -63,9 +63,12 @@ import io.github.loadup.acquire.client.command.AcquireRefundCommand;
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
+import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.PaymentOutcomeGateway;
 import io.github.loadup.acquire.domain.model.AllocationState;
+import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
+import io.github.loadup.acquire.domain.model.MerchantNotificationPolicy;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.acquire.infrastructure.codec.OrderCreationCodecImpl;
 import io.github.loadup.acquire.infrastructure.codec.PaymentInitiationCodecImpl;
@@ -93,7 +96,9 @@ import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.testify.fixture.FixtureSession;
 import io.github.loadup.testify.fixture.RowKey;
 import io.github.loadup.testify.starter.TestifyTest;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -170,6 +175,40 @@ class AcquiringFinancialPersistenceIT {
         this.refunds = refunds;
         this.jdbc = jdbc;
         this.remote = remote;
+    }
+
+    @Test
+    void exhaustedRefundReopensWithItsFrozenRouteAndNewDeadline(@Autowired MerchantNotificationGateway notifications) {
+        var start = LocalDateTime.of(2026, 12, 20, 10, 0);
+        var initial = MerchantNotificationDelivery.init(
+                "delivery",
+                "event",
+                "order",
+                "merchant",
+                "RefundSucceeded",
+                "refund",
+                1,
+                "frozen",
+                "a".repeat(64),
+                new MerchantNotificationPolicy("target", "key", 1000, 5, BigDecimal.ONE, 60, 1, 3600),
+                start,
+                start);
+        var pending = initial.begin(start, "b".repeat(64));
+        var exhausted = pending.exhaust();
+        transactions.writeLocal(() -> {
+            notifications.insert(initial);
+            notifications.update(initial, pending);
+            notifications.update(pending, exhausted);
+            return true;
+        });
+        var next = exhausted.requeueRefund(start.plusDays(1));
+        transactions.writeLocal(() -> {
+            var locked = notifications.lock(initial.id()).orElseThrow();
+            assertEquals(exhausted, locked);
+            notifications.update(locked, next);
+            return true;
+        });
+        assertEquals(next, notifications.find(initial.id()).orElseThrow());
     }
 
     private static void await(CountDownLatch latch) {

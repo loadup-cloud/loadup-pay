@@ -30,6 +30,7 @@ public interface MerchantNotificationStorageConverter {
 
     @Mapping(target = "policy", source = "policy")
     @Mapping(target = "acknowledge", ignore = true)
+    @Mapping(target = "requeueRefund", ignore = true)
     MerchantNotificationDelivery toDomain(MerchantNotificationDeliveryDO row, MerchantNotificationPolicy policy);
 
     default MerchantNotificationDelivery toDomain(MerchantNotificationDeliveryDO row) {
@@ -49,6 +50,7 @@ public interface MerchantNotificationStorageConverter {
     MerchantNotificationDeliveryDO toDO(MerchantNotificationDelivery value);
 
     @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "expiresAt", source = "expiresAt")
     @Mapping(target = "nextAttemptAt", source = "nextAttemptAt")
     @Mapping(target = "attemptCount", source = "attemptCount")
     @Mapping(target = "state", source = "state")

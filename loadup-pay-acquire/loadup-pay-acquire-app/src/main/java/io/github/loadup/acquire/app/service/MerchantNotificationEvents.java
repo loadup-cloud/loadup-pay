@@ -135,16 +135,7 @@ public class MerchantNotificationEvents {
         if (policy.isEmpty()) {
             return new MerchantNotificationRegistration(eventId, "DISABLED");
         }
-        var envelope = new MerchantNotificationBody<>(
-                eventId,
-                type,
-                1,
-                "acquire",
-                data.aggregateType(),
-                source.aggregateId(),
-                source.aggregateVersion(),
-                source.occurredAt(),
-                converter.toRefundData(data));
+        var envelope = converter.toRefundBody(eventId, source);
         var occurredAt =
                 source.occurredAt().atZoneSameInstant(BusinessTime.zone()).toLocalDateTime();
         enqueue(
@@ -186,7 +177,7 @@ public class MerchantNotificationEvents {
                 eventId,
                 type,
                 1,
-                "acquire",
+                MerchantNotificationBody.PRODUCER,
                 aggregateType,
                 aggregate,
                 version,
