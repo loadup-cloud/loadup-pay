@@ -61,11 +61,13 @@ import io.github.loadup.payment.domain.gateway.RefundResultGateway;
 import io.github.loadup.payment.domain.model.ChannelRefundExecution;
 import io.github.loadup.payment.domain.model.RefundChannelReceipt;
 import io.github.loadup.payment.domain.model.RefundOrder;
+import io.github.loadup.payment.domain.model.RefundReceiptDisposition;
 import io.github.loadup.payment.domain.model.RefundRecoveryKey;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import io.github.loadup.payment.infrastructure.codec.PaymentAcceptanceCodecImpl;
 import io.github.loadup.payment.infrastructure.codec.RefundResultCodecImpl;
 import io.github.loadup.payment.infrastructure.converter.RefundResultStorageConverter;
@@ -82,6 +84,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -298,6 +303,60 @@ class RefundRecoveryHandlerPersistenceIT {
         verifySubmitOnce(fixture);
         verifyRecoverOnce(fixture);
         verify(remote.channels, never()).queryRefund(any());
+    }
+
+    @Test
+    void concurrentSuccessNoticeAndClosedQueryKeepTheHoldUntilSuccessIsConfirmed() throws Exception {
+        var fixture = seed();
+        var prepared = fixture.prepared();
+        transactions.writeLocal(() -> {
+            var execution = executions.lock(fixture.refundId());
+            executions.update(execution, execution.refund().beginSubmission(), fixture.now(), null, null);
+            return true;
+        });
+        String reference = id("refund-txn");
+        var notice = new VerifiedChannelRefundNotification(prepared, "notice", reference, "SUCCESS", SOURCE_DIGEST);
+        var closed = new RefundObservation(
+                fixture.refundId(),
+                prepared.original(),
+                prepared.channelRefundNo(),
+                prepared.originalChannelTransactionNo(),
+                ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
+                prepared.amount(),
+                reference,
+                null,
+                RefundObservation.Source.QUERY_RESPONSE,
+                "closed",
+                SOURCE_DIGEST,
+                null);
+        var start = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var callback = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                return resultService.rememberWechatNotice(notice);
+            });
+            var query = pool.submit(() -> {
+                start.await(10, TimeUnit.SECONDS);
+                return resultService.record(closed);
+            });
+            assertTrue(callback.get(15, TimeUnit.SECONDS));
+            var disposition = query.get(15, TimeUnit.SECONDS).disposition();
+            assertTrue(disposition == RefundReceiptDisposition.CONFLICT
+                    || disposition == RefundReceiptDisposition.IGNORED);
+        }
+        assertEquals(
+                RefundReceiptDisposition.CONFLICT, resultService.record(closed).disposition());
+        assertStoredExecution(fixture, RefundState.UNKNOWN, 2L, null, null, null);
+        var success = successObservation(
+                fixture, RefundObservation.Source.QUERY_RESPONSE, "confirmed", reference, fixture.now());
+        assertTableCounts(fixture, 2L, 0L, 1L, 0L);
+        assertEquals(APPLIED, resultService.record(success).disposition());
+        assertTableCounts(fixture, 3L, 1L, 1L, 0L);
+        assertEquals(
+                List.of(RefundState.UNKNOWN, RefundState.SUCCEEDED),
+                publishedEvents(fixture).stream()
+                        .map(event -> event.data().state())
+                        .toList());
     }
 
     private Fixture seed() {

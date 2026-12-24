@@ -35,6 +35,7 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -90,8 +91,8 @@ public class PaymentChannelGatewayImpl implements PaymentChannelGateway {
     }
 
     @Override
-    public PaymentObservation close(ChannelPaymentTarget target) {
-        return channels.close(context(target.identity()), target);
+    public PaymentObservation close(ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose) {
+        return channels.close(context(target.identity()), target, beforeClose);
     }
 
     @Override

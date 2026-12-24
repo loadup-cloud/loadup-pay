@@ -168,16 +168,8 @@ public class PaymentActionService {
         var current = attempts.find(attemptId).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         validate(locked, current);
         var action = stored.get();
-        if (!action.identity().equals(current.attempt().identity())
-                || !action.amount().equals(current.attempt().amount())
-                || action.executionEpoch() != current.attempt().executionEpoch()
-                || action.action().method() != current.attempt().method()
-                || action.action()
-                        .expiresAt()
-                        .isAfter(codec.decode(locked.payment()).payableUntil())) {
-            throw new CommonException(SNAPSHOT_INVALID);
-        }
-        if (!clock.instant().isBefore(action.action().expiresAt().toInstant())) {
+        if (!PaymentExecutionBindings.actionAvailable(
+                current, action, codec.decode(locked.payment()).payableUntil(), clock.instant())) {
             return base;
         }
         return views.withAction(base, channelViews.toAction(action.action()));

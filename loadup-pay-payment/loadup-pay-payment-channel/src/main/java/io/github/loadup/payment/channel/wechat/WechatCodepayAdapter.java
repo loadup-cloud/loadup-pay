@@ -21,6 +21,7 @@ import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.INV
 import static io.github.loadup.payment.execution.error.ChannelResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.contracts.payment.ChannelPaymentSubject;
 import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -39,6 +40,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -82,6 +84,9 @@ public final class WechatCodepayAdapter {
                 || !code.paymentCode().matches("1[0-5][0-9]{16}")
                 || !ChannelPaymentWindow.canSubmit(PaymentBrand.WECHAT, clock.instant(), request.payableUntil())) {
             throw new CommonException(INVALID_ARGUMENT);
+        }
+        if (!canReverse(context)) {
+            throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
         if (serverIp(context) == null) {
             throw new CommonException(CHANNEL_CREDENTIAL_UNAVAILABLE);
@@ -159,19 +164,63 @@ public final class WechatCodepayAdapter {
             if (tradeNo == null || !tradeNo.matches("[0-9]{1,64}")) {
                 throw new CommonException(CHANNEL_RESPONSE_INVALID);
             }
-            // The shared V3 query provides a stable success_time for submit, callback and recovery facts.
-            var observed = queries.query(context, new ChannelPaymentTarget(original.identity(), original.amount()));
-            if (observed.channelTransactionNo() != null && !tradeNo.equals(observed.channelTransactionNo())) {
-                throw new CommonException(CHANNEL_RESPONSE_INVALID);
-            }
-            return new ChannelPaymentSubmission(original.identity(), original.amount(), observed, null);
+            // Payment commits this signal before obtaining the canonical V3 success time.
+            var paid = WechatCodepaySignal.paidSignal(
+                    original.identity(),
+                    original.amount(),
+                    tradeNo,
+                    PaymentObservation.Source.SUBMIT_RESPONSE,
+                    verified.sourceDigest());
+            return new ChannelPaymentSubmission(original.identity(), original.amount(), paid, null);
         }
         if (!"FAIL".equals(response.get("result_code"))) {
             throw new CommonException(CHANNEL_RESPONSE_INVALID);
         }
-        var kind = "USERPAYING".equals(response.get("err_code"))
-                ? ChannelPaymentOutcome.Kind.ACCEPTED
-                : ChannelPaymentOutcome.Kind.UNKNOWN;
+        String error = response.getOrDefault("err_code", "");
+        // Only a signed, synchronous rejection of this single debit can prove no collection.
+        // A duplicate order, paid order or transport error always requires an original-order lookup.
+        var kind = ChannelPaymentOutcome.Kind.UNKNOWN;
+        String digest = verified.sourceDigest();
+        String category = "unknown";
+        if ("USERPAYING".equals(error)) {
+            kind = ChannelPaymentOutcome.Kind.ACCEPTED;
+            category = "paying";
+        } else if ("ORDERPAID".equals(error)) {
+            var paid = WechatCodepaySignal.paidSignal(
+                    original.identity(),
+                    original.amount(),
+                    response.get("transaction_id"),
+                    PaymentObservation.Source.SUBMIT_RESPONSE,
+                    digest);
+            return new ChannelPaymentSubmission(original.identity(), original.amount(), paid, null);
+        } else if (WechatCodepaySignal.confirmedRejection(error)) {
+            if (response.containsKey("transaction_id")
+                    || response.containsKey("time_end")
+                    || response.containsKey("cash_fee")
+                    || response.containsKey("bank_type")
+                    || response.containsKey("coupon_fee")
+                    || response.containsKey("settlement_total_fee")
+                    || response.containsKey("trade_state")
+                    || response.containsKey("trade_type") && !"MICROPAY".equals(response.get("trade_type"))) {
+                throw new CommonException(CHANNEL_RESPONSE_INVALID);
+            }
+            category = error;
+            if (!response.containsKey("out_trade_no")) {
+                // V2 errors may omit the order. Require a second signed lookup on the original
+                // account and order. Neither a missing trade nor a transport error suffices alone.
+                var check = queries.query(
+                        context,
+                        ChannelPaymentTarget.forQuery(original.identity(), original.amount(), original.method()));
+                if (!WechatCodepaySignal.WECHAT_CODEPAY_NOT_FOUND.matches(check)
+                        || check.source() != PaymentObservation.Source.QUERY_RESPONSE
+                        || !original.identity().equals(check.identity())
+                        || !original.amount().equals(check.amount())) {
+                    return new ChannelPaymentSubmission(original.identity(), original.amount(), check, null);
+                }
+                digest = DigestUtils.sha256("wechat-v2-rejection|" + digest + "|" + check.sourceDigest());
+            }
+            kind = ChannelPaymentOutcome.Kind.NO_COLLECTION;
+        }
         var observed = new PaymentObservation(
                 original.identity(),
                 kind,
@@ -179,9 +228,13 @@ public final class WechatCodepayAdapter {
                 null,
                 null,
                 PaymentObservation.Source.SUBMIT_RESPONSE,
-                "wechat-v2-micropay:" + verified.sourceDigest(),
-                verified.sourceDigest());
+                "wechat-v2-micropay:" + category + ":" + digest,
+                digest);
         return new ChannelPaymentSubmission(original.identity(), original.amount(), observed, null);
+    }
+
+    boolean canReverse(ChannelExecutionContext context) {
+        return properties.reverseBindings().contains(context.binding().id());
     }
 
     private String serverIp(ChannelExecutionContext context) {

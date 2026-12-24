@@ -21,6 +21,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.RefundResultCodec;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
@@ -40,7 +41,15 @@ public class RefundResultCodecImpl implements RefundResultCodec {
 
     @Override
     public String encode(RefundObservation observation) {
-        var payload = json.writeValueAsString(observation);
+        return bounded(json.writeValueAsString(observation));
+    }
+
+    @Override
+    public String encodeNotice(VerifiedChannelRefundNotification notice) {
+        return bounded(json.writeValueAsString(notice));
+    }
+
+    private static String bounded(String payload) {
         if (payload.getBytes(StandardCharsets.UTF_8).length > 32768) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

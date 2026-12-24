@@ -36,6 +36,11 @@ public record ChannelPaymentTarget(
         this(identity, amount, null);
     }
 
+    /** Select query validation from the original attempt, independently of other enabled products. */
+    public static ChannelPaymentTarget forQuery(ChannelPaymentIdentity identity, Money amount, PaymentMethod method) {
+        return new ChannelPaymentTarget(identity, amount, null, Objects.requireNonNull(method));
+    }
+
     public ChannelPaymentTarget {
         Objects.requireNonNull(identity);
         PaymentAmounts.cnyAmount(amount);

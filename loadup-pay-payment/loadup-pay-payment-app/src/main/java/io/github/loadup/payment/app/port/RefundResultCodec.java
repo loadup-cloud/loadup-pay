@@ -16,10 +16,13 @@
 package io.github.loadup.payment.app.port;
 
 import io.github.loadup.payment.execution.model.RefundObservation;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 
 /** Serializes refund observations and computes their fact digests. */
 public interface RefundResultCodec {
     String encode(RefundObservation observation);
+
+    String encodeNotice(VerifiedChannelRefundNotification notice);
 
     String factsDigest(RefundObservation observation);
 }

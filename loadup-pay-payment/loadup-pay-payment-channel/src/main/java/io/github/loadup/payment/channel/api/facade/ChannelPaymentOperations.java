@@ -24,6 +24,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.function.Consumer;
 
 /** Account-bound channel operations. Financial results require verified provider evidence. */
 public interface ChannelPaymentOperations {
@@ -42,7 +43,10 @@ public interface ChannelPaymentOperations {
      */
     ChannelPaymentSubmission recover(ChannelExecutionContext context, ChannelPaymentRecovery request);
 
-    PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target);
+    /** Alipay must synchronously checkpoint the verified unpaid query before sending close.
+     * A checkpoint exception aborts the request. No remote IO inside the checkpoint transaction. */
+    PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose);
 
     /** Pure local metadata lookup, safe while the caller holds local locks. */
     boolean canRefund(PreparedChannelRefund refund);

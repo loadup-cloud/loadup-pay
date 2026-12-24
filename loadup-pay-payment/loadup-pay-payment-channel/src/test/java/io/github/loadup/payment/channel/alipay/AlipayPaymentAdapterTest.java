@@ -43,6 +43,7 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedExchange;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
@@ -56,14 +57,19 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 class AlipayPaymentAdapterTest {
+    private static final Consumer<PaymentObservation> BEFORE_CLOSE = ignored -> {};
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-23T10:11:12Z"), ZoneOffset.UTC);
     private static final Money AMOUNT = Money.ofMinor(125_000, "CNY");
     private static final String HASH = "a".repeat(64);
@@ -183,24 +189,66 @@ class AlipayPaymentAdapterTest {
     }
 
     @Test
-    void acceptsOmittedCurrencyOnlyForDomesticDirectH5() {
+    void omittedCurrencyFollowsTheFrozenDirectH5AttemptAcrossQueryRecoveryAndClose() {
         var account = new AlipayAccountIdentity("app", "seller", null, null, null);
         var h5 = context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5));
-        var mixed =
-                context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5, PaymentMethod.JSAPI));
+        var mixed = context(
+                "revision-1",
+                HASH,
+                AccessMode.DIRECT,
+                account,
+                Set.of(PaymentMethod.H5, PaymentMethod.JSAPI, PaymentMethod.PAYMENT_CODE));
+        var wap = ChannelPaymentTarget.forQuery(identity, AMOUNT, PaymentMethod.H5);
+        for (var binding : List.of(h5, mixed)) {
+            for (String status : List.of("TRADE_SUCCESS", "TRADE_FINISHED")) {
+                stubQuery(paid(status, "2026-10-23 18:11:12", null), binding);
+                var result = adapter.query(binding, wap);
+                assertEquals(ChannelPaymentOutcome.Kind.SUCCEEDED, result.kind());
+                assertEquals(AMOUNT, result.amount());
+                assertEquals(TRADE_NO, result.channelTransactionNo());
+                var recovered = adapter.recover(
+                        binding,
+                        recovery(PaymentMethod.H5, OffsetDateTime.now(CLOCK).plusHours(1)));
+                assertEquals(result, recovered.observation());
+                assertNull(recovered.action());
+                assertEquals(result, adapter.close(binding, wap, BEFORE_CLOSE));
+            }
+            stubQuery(paid("TRADE_SUCCESS", "2026-10-23 18:11:12", "USD"), binding);
+            assertThrows(CommonException.class, () -> adapter.query(binding, wap));
+        }
+        verify(client, never()).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
+    }
+
+    @Test
+    void omittedCurrencyRequiresKnownH5MethodAndConsistentDirectBinding() {
+        var account = new AlipayAccountIdentity("app", "seller", null, null, null);
+        var mixed = context(
+                "revision-1",
+                HASH,
+                AccessMode.DIRECT,
+                account,
+                Set.of(PaymentMethod.H5, PaymentMethod.JSAPI, PaymentMethod.PAYMENT_CODE));
+        var provider = context(
+                "revision-1",
+                HASH,
+                AccessMode.SERVICE_PROVIDER,
+                new AlipayAccountIdentity("app", "seller", "operator-app", "authorization-ref", "3"),
+                Set.of(PaymentMethod.H5));
         var withoutCurrency = paid("TRADE_SUCCESS", "2026-10-23 18:11:12", null);
-
-        stubQuery(withoutCurrency, h5);
-        var result = adapter.query(h5, target);
-        assertEquals(ChannelPaymentOutcome.Kind.SUCCEEDED, result.kind());
-        assertEquals(AMOUNT, result.amount());
-        assertEquals(TRADE_NO, result.channelTransactionNo());
-
+        var onlyH5 = context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5));
+        stubQuery(withoutCurrency, onlyH5);
+        assertThrows(CommonException.class, () -> adapter.query(onlyH5, target));
         stubQuery(withoutCurrency, mixed);
         assertThrows(CommonException.class, () -> adapter.query(mixed, target));
-
-        stubQuery(paid("TRADE_SUCCESS", "2026-10-23 18:11:12", "USD"), h5);
-        assertThrows(CommonException.class, () -> adapter.query(h5, target));
+        for (var method : List.of(PaymentMethod.JSAPI, PaymentMethod.PAYMENT_CODE)) {
+            var other = ChannelPaymentTarget.forQuery(identity, AMOUNT, method);
+            assertThrows(CommonException.class, () -> adapter.query(mixed, other));
+        }
+        var wap = ChannelPaymentTarget.forQuery(identity, AMOUNT, PaymentMethod.H5);
+        stubQuery(withoutCurrency, provider);
+        assertThrows(CommonException.class, () -> adapter.query(provider, wap));
+        stubQuery(withoutCurrency, direct);
+        assertThrows(CommonException.class, () -> adapter.query(direct, wap));
     }
 
     @Test
@@ -232,7 +280,7 @@ class AlipayPaymentAdapterTest {
         stubQuery(paid("TRADE_SUCCESS", "2026-10-23 18:11:12", "CNY"));
         assertEquals(
                 ChannelPaymentOutcome.Kind.SUCCEEDED,
-                adapter.close(direct, target).kind());
+                adapter.close(direct, target, BEFORE_CLOSE).kind());
         verify(client, times(1)).call(eq(direct.binding()), eq(AlipayMethod.QUERY), anyString(), eq(Map.of()));
         verify(client, never()).call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of()));
 
@@ -240,15 +288,82 @@ class AlipayPaymentAdapterTest {
         stubQuery(query("TRADE_CLOSED"));
         assertEquals(
                 ChannelPaymentOutcome.Kind.UNKNOWN,
-                adapter.close(direct, target).kind());
+                adapter.close(direct, target, BEFORE_CLOSE).kind());
         verify(client, never()).call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of()));
 
         clearInvocations(client);
         stubQuery("{\"code\":\"40004\"}");
         assertEquals(
                 ChannelPaymentOutcome.Kind.UNKNOWN,
-                adapter.close(direct, target).kind());
+                adapter.close(direct, target, BEFORE_CLOSE).kind());
         verify(client, never()).call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of()));
+    }
+
+    @Test
+    void expiredProductionH5MissingTradeIsEscalatedWithoutAReleaseOrSandboxProbe() {
+        var mixed = context(
+                "revision-1",
+                HASH,
+                AccessMode.DIRECT,
+                new AlipayAccountIdentity("app", "seller", null, null, null),
+                Set.of(PaymentMethod.H5, PaymentMethod.JSAPI));
+        var deadline = OffsetDateTime.now(CLOCK);
+        stubQuery("{\"code\":\"40004\",\"sub_code\":\"ACQ.TRADE_NOT_EXIST\"}", mixed);
+        var pending = adapter.close(
+                mixed,
+                new ChannelPaymentTarget(identity, AMOUNT, deadline.plusSeconds(1), PaymentMethod.H5),
+                BEFORE_CLOSE);
+        assertEquals(Optional.empty(), AlipayCloseReview.from(pending));
+        var expired = new ChannelPaymentTarget(identity, AMOUNT, deadline, PaymentMethod.H5);
+        var result = adapter.close(mixed, expired, BEFORE_CLOSE);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
+        assertEquals(
+                AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND,
+                AlipayCloseReview.from(result).orElseThrow());
+        assertEquals(Optional.empty(), AlipayCloseReview.from(adapter.query(mixed, expired)));
+        verify(client, never()).exchangeVerified(any(), any(), anyString(), any());
+        verify(client, never()).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
+    }
+
+    @Test
+    void checkpointFailurePreventsTheRemoteClose() {
+        stubQuery(query("WAIT_BUYER_PAY"));
+        assertThrows(
+                IllegalStateException.class,
+                () -> adapter.close(direct, target, before -> {
+                    assertEquals(TRADE_NO, before.channelTransactionNo());
+                    assertEquals(ChannelPaymentOutcome.Kind.ACCEPTED, before.kind());
+                    throw new IllegalStateException("rollback");
+                }));
+        verify(client, never()).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
+    }
+
+    @Test
+    void lostCloseReplyAndLaterClosedTradeCannotProveNoCollectionEvenWithAnUnpaidCheckpoint() {
+        when(client.call(eq(direct.binding()), eq(AlipayMethod.QUERY), anyString(), eq(Map.of())))
+                .thenReturn(
+                        verified(AlipayMethod.QUERY, query("WAIT_BUYER_PAY")),
+                        verified(AlipayMethod.QUERY, query("TRADE_CLOSED")),
+                        verified(AlipayMethod.QUERY, paid("TRADE_CLOSED", "2026-10-23 18:11:12", "CNY")));
+        var saved = new ArrayList<PaymentObservation>();
+        when(client.call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
+                .thenAnswer(call -> {
+                    assertEquals(1, saved.size());
+                    throw new IllegalStateException("lost response");
+                });
+        assertThrows(IllegalStateException.class, () -> adapter.close(direct, target, saved::add));
+        var restarted = new AlipayPaymentAdapter(client, json, CLOCK, false);
+        var closed = restarted.close(direct, target, saved::add);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, closed.kind());
+        assertEquals(
+                AlipayCloseReview.ALIPAY_CLOSED_UNCONFIRMED,
+                AlipayCloseReview.from(closed).orElseThrow());
+        var refunded = restarted.close(direct, target, saved::add);
+        assertEquals(
+                AlipayCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE,
+                AlipayCloseReview.from(refunded).orElseThrow());
+        assertEquals(1, saved.size());
+        verify(client, times(1)).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
     }
 
     @Test
@@ -257,21 +372,25 @@ class AlipayPaymentAdapterTest {
         var h5 = context("revision-1", HASH, AccessMode.DIRECT, account, Set.of(PaymentMethod.H5));
         var sandbox = new AlipayPaymentAdapter(client, json, CLOCK, true);
         var expired = new ChannelPaymentTarget(
-                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(60));
+                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(60), PaymentMethod.H5);
         var recent = new ChannelPaymentTarget(
-                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(59));
+                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(59), PaymentMethod.H5);
         String absent = "{\"code\":\"40004\",\"sub_code\":\"ACQ.TRADE_NOT_EXIST\"}";
         String matching = absent.substring(0, absent.length() - 1) + ",\"out_trade_no\":\"" + ORDER_NO + "\"}";
         stubQuery(matching, h5);
         assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN, adapter.close(h5, expired).kind());
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                adapter.close(h5, expired, BEFORE_CLOSE).kind());
         assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, recent).kind());
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                sandbox.close(h5, recent, BEFORE_CLOSE).kind());
         assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, target).kind());
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                sandbox.close(h5, target, BEFORE_CLOSE).kind());
         stubQuery(absent, h5);
         assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, expired).kind());
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                sandbox.close(h5, expired, BEFORE_CLOSE).kind());
         verify(client, never()).exchangeVerified(any(), any(), anyString(), any());
 
         var missing = verified(AlipayMethod.QUERY, matching);
@@ -284,10 +403,12 @@ class AlipayPaymentAdapterTest {
         when(client.exchangeVerified(eq(h5.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
                 .thenReturn(close, new AlipayVerifiedExchange(failed, HASH, new byte[] {2}), close);
         assertEquals(
-                ChannelPaymentOutcome.Kind.SUCCEEDED, sandbox.close(h5, expired).kind());
+                ChannelPaymentOutcome.Kind.SUCCEEDED,
+                sandbox.close(h5, expired, BEFORE_CLOSE).kind());
         assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN, sandbox.close(h5, expired).kind());
-        var result = sandbox.close(h5, expired);
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                sandbox.close(h5, expired, BEFORE_CLOSE).kind());
+        var result = sandbox.close(h5, expired, BEFORE_CLOSE);
         assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, result.kind());
         assertEquals(PaymentObservation.Source.CLOSE_RESPONSE, result.source());
         assertNull(result.channelTransactionNo());
@@ -302,7 +423,7 @@ class AlipayPaymentAdapterTest {
         when(client.call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
                 .thenReturn(verified(AlipayMethod.CLOSE, closePayload));
 
-        var result = adapter.close(direct, target);
+        var result = adapter.close(direct, target, BEFORE_CLOSE);
 
         assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, result.kind());
         assertEquals(PaymentObservation.Source.CLOSE_RESPONSE, result.source());
@@ -326,7 +447,7 @@ class AlipayPaymentAdapterTest {
         when(client.call(eq(direct.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
                 .thenReturn(verified(AlipayMethod.CLOSE, "{\"code\":\"40004\"}"));
 
-        var result = adapter.close(direct, target);
+        var result = adapter.close(direct, target, BEFORE_CLOSE);
 
         assertEquals(ChannelPaymentOutcome.Kind.SUCCEEDED, result.kind());
         assertEquals(TRADE_NO, result.channelTransactionNo());
@@ -335,6 +456,29 @@ class AlipayPaymentAdapterTest {
                 mockingDetails(client).getInvocations().stream()
                         .filter(invocation -> invocation.getMethod().getName().equals("call"))
                         .count());
+    }
+
+    @Test
+    void mixedH5RequeryAfterCloseRaceStillUsesTheFrozenMethod() {
+        var mixed = context(
+                "revision-1",
+                HASH,
+                AccessMode.DIRECT,
+                new AlipayAccountIdentity("app", "seller", null, null, null),
+                Set.of(PaymentMethod.H5, PaymentMethod.JSAPI));
+        var expired = new ChannelPaymentTarget(
+                identity, AMOUNT, OffsetDateTime.now(CLOCK).minusSeconds(1), PaymentMethod.H5);
+        when(client.call(eq(mixed.binding()), eq(AlipayMethod.QUERY), anyString(), eq(Map.of())))
+                .thenReturn(
+                        verified(AlipayMethod.QUERY, query("WAIT_BUYER_PAY")),
+                        verified(AlipayMethod.QUERY, paid("TRADE_SUCCESS", "2026-10-23 18:11:12", null)));
+        when(client.call(eq(mixed.binding()), eq(AlipayMethod.CLOSE), anyString(), eq(Map.of())))
+                .thenReturn(verified(AlipayMethod.CLOSE, "{\"code\":\"40004\"}"));
+
+        var result = adapter.close(mixed, expired, BEFORE_CLOSE);
+        assertEquals(ChannelPaymentOutcome.Kind.SUCCEEDED, result.kind());
+        assertEquals(TRADE_NO, result.channelTransactionNo());
+        verify(client, times(2)).call(eq(mixed.binding()), eq(AlipayMethod.QUERY), anyString(), eq(Map.of()));
     }
 
     @Test
@@ -347,7 +491,7 @@ class AlipayPaymentAdapterTest {
                                 + "\"trade_no\":\""
                                 + TRADE_NO
                                 + "\"}"));
-        assertThrows(CommonException.class, () -> adapter.close(direct, target));
+        assertThrows(CommonException.class, () -> adapter.close(direct, target, BEFORE_CLOSE));
     }
 
     @Test
@@ -357,7 +501,7 @@ class AlipayPaymentAdapterTest {
                 .thenReturn(verified(
                         AlipayMethod.CLOSE,
                         "{\"code\":\"10000\",\"out_trade_no\":\"other\",\"trade_no\":\"" + TRADE_NO + "\"}"));
-        assertThrows(CommonException.class, () -> adapter.close(direct, target));
+        assertThrows(CommonException.class, () -> adapter.close(direct, target, BEFORE_CLOSE));
 
         clearInvocations(client);
         stubQuery(query("WAIT_BUYER_PAY"));
@@ -365,7 +509,7 @@ class AlipayPaymentAdapterTest {
                 .thenReturn(verified(
                         AlipayMethod.CLOSE,
                         "{\"code\":\"10000\",\"out_trade_no\":\"" + ORDER_NO + "\",\"trade_no\":23}"));
-        assertThrows(CommonException.class, () -> adapter.close(direct, target));
+        assertThrows(CommonException.class, () -> adapter.close(direct, target, BEFORE_CLOSE));
 
         clearInvocations(client);
         var wrongRevision = context(
@@ -379,11 +523,11 @@ class AlipayPaymentAdapterTest {
                 "b".repeat(64),
                 AccessMode.DIRECT,
                 new AlipayAccountIdentity("app", "seller", null, null, null));
-        assertThrows(CommonException.class, () -> adapter.close(wrongHash, target));
+        assertThrows(CommonException.class, () -> adapter.close(wrongHash, target, BEFORE_CLOSE));
         TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             assertThrows(CommonException.class, () -> adapter.query(direct, target));
-            assertThrows(CommonException.class, () -> adapter.close(direct, target));
+            assertThrows(CommonException.class, () -> adapter.close(direct, target, BEFORE_CLOSE));
         } finally {
             TransactionSynchronizationManager.clear();
         }

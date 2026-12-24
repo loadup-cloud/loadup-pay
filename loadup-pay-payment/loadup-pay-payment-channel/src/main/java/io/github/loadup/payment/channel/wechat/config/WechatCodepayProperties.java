@@ -22,12 +22,15 @@ import com.google.common.net.InetAddresses;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Trusted API-calling machine IP by binding revision, never a browser forwarding header. */
 @ConfigurationProperties("loadup.payment.channel.wechat.codepay")
-public record WechatCodepayProperties(Map<String, String> serverIps) {
+public record WechatCodepayProperties(Map<String, String> serverIps, Set<String> reverseBindings) {
     public WechatCodepayProperties {
+        reverseBindings = reverseBindings == null ? Set.of() : Set.copyOf(reverseBindings);
+        reverseBindings.forEach(DomainChecks::id);
         serverIps = serverIps == null ? Map.of() : Map.copyOf(serverIps);
         for (var binding : serverIps.entrySet()) {
             DomainChecks.id(binding.getKey());

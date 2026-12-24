@@ -20,11 +20,15 @@ import io.github.loadup.payment.domain.model.RefundChannelReceipt;
 import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Persistence port for refund receipt, claim and outcome records. */
 public interface RefundResultGateway {
     Optional<RefundChannelReceipt> receipt(String refundId, RefundObservation.Source source, String key);
+
+    List<RefundChannelReceipt> evidence(String refundId, Set<String> keys);
 
     void insertReceipt(RefundChannelReceipt receipt);
 

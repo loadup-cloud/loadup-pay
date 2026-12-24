@@ -48,11 +48,13 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -274,13 +276,11 @@ class WechatPaymentAdapterTest {
                 ChannelPaymentOutcome.Kind.UNKNOWN,
                 adapter.close(context, new ChannelPaymentTarget(identity, AMOUNT))
                         .kind());
-        assertEquals(
-                ChannelPaymentOutcome.Kind.UNKNOWN,
-                adapter.close(
-                                context,
-                                new ChannelPaymentTarget(
-                                        identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE))
-                        .kind());
+        assertThrows(
+                CommonException.class,
+                () -> adapter.close(
+                        context,
+                        new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE)));
         verify(client, never()).call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString());
     }
 
@@ -313,6 +313,99 @@ class WechatPaymentAdapterTest {
                 ChannelPaymentOutcome.Kind.SUCCEEDED,
                 adapter.close(context, target).kind());
         verify(client, times(2)).call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString());
+    }
+
+    private ChannelExecutionContext codepay(boolean partner) {
+        var account =
+                partner ? context.binding().identity() : new WechatAccountIdentity("wx-app", "1900000001", null, null);
+        return new ChannelExecutionContext(new ChannelBindingRevision(
+                "binding",
+                "merchant",
+                PaymentBrand.WECHAT,
+                partner ? AccessMode.SERVICE_PROVIDER : AccessMode.DIRECT,
+                "a".repeat(64),
+                "credential",
+                "v1",
+                account,
+                Set.of(PaymentMethod.PAYMENT_CODE)));
+    }
+
+    @Test
+    void partnerReversalRequiresAnIntentAndDoesNotItselfProveNoCollection() {
+        var partner = codepay(true);
+        var code = new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE);
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(query(200, unpaid("USERPAYING").replace("JSAPI", "MICROPAY")));
+        var ack = """
+                {"sp_mchid":"1900000001","sub_mchid":"1900000002","out_trade_no":"original_01"}
+                """;
+        var intents = new ArrayList<PaymentObservation>();
+        when(client.call(
+                        eq(partner.binding()),
+                        eq(WechatMethod.PARTNER_REVERSE),
+                        eq(Map.of("out_trade_no", "original_01")),
+                        eq(Map.of()),
+                        anyString()))
+                .thenAnswer(call -> {
+                    assertEquals(1, intents.size());
+                    assertEquals(
+                            WechatCodepaySignal.WECHAT_REVERSE_INTENT.name(),
+                            intents.getFirst().receiptKey());
+                    return new WechatVerifiedResponse(WechatMethod.PARTNER_REVERSE, 200, ack, DigestUtils.sha256(ack));
+                });
+        var response = adapter.reverse(partner, code, intents::add, true);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, response.kind());
+        assertEquals(WechatCodepaySignal.WECHAT_REVERSE_ACK.name(), response.receiptKey());
+        verify(client, never()).call(any(), eq(WechatMethod.PARTNER_CLOSE), anyMap(), anyMap(), anyString());
+    }
+
+    @Test
+    void directMissingTradeCannotReleaseAndWrongReversalAccountIsRejected() {
+        var direct = codepay(false);
+        var code = new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE);
+        when(client.call(any(), eq(WechatMethod.DIRECT_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(new WechatVerifiedResponse(
+                        WechatMethod.DIRECT_QUERY, 404, "{\"code\":\"ORDER_NOT_EXIST\"}", "a".repeat(64)));
+        var bad = "{\"mchid\":\"wrong\",\"out_trade_no\":\"original_01\"}";
+        when(client.call(any(), eq(WechatMethod.DIRECT_REVERSE), anyMap(), anyMap(), anyString()))
+                .thenReturn(new WechatVerifiedResponse(WechatMethod.DIRECT_REVERSE, 200, bad, DigestUtils.sha256(bad)));
+        assertEquals(
+                WechatCodepaySignal.WECHAT_REVERSE_UNRESOLVED.name(),
+                adapter.reverse(
+                                direct,
+                                code,
+                                ignored -> {
+                                    throw new AssertionError();
+                                },
+                                false)
+                        .receiptKey());
+        assertThrows(CommonException.class, () -> adapter.reverse(direct, code, ignored -> {}, true));
+        verify(client, times(1)).call(any(), eq(WechatMethod.DIRECT_REVERSE), anyMap(), anyMap(), anyString());
+    }
+
+    @Test
+    void codepaySuccessAndReversalWithFundsAreDistinctAndNeitherCallsReverse() {
+        var partner = codepay(true);
+        var code = new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.PAYMENT_CODE);
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(
+                        query(200, body("SUCCESS").replace("JSAPI", "MICROPAY")),
+                        query(200, body("REVOKED").replace("JSAPI", "MICROPAY")),
+                        query(200, unpaid("REVOKED").replace("JSAPI", "MICROPAY")),
+                        query(200, unpaid("CLOSED").replace("JSAPI", "MICROPAY")));
+        assertEquals(
+                ChannelPaymentOutcome.Kind.SUCCEEDED,
+                adapter.reverse(partner, code, ignored -> {}, true).kind());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED,
+                adapter.reverse(partner, code, ignored -> {}, true).kind());
+        assertEquals(
+                WechatCodepaySignal.WECHAT_REVERSE_FUNDS_REVIEW.name(),
+                adapter.query(partner, code).receiptKey());
+        assertEquals(
+                WechatCodepaySignal.WECHAT_REVERSE_CLOSED_UNPAID.name(),
+                adapter.query(partner, code).receiptKey());
+        verify(client, never()).call(any(), eq(WechatMethod.PARTNER_REVERSE), anyMap(), anyMap(), anyString());
     }
 
     private String unpaid(String state) {

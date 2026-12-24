@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.service;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentExecutionGate;
@@ -40,6 +41,10 @@ final class AttemptFixtures {
     }
 
     static ChannelBindingRevision binding() {
+        return binding(command().choice().method());
+    }
+
+    private static ChannelBindingRevision binding(PaymentMethod method) {
         var value = command();
         var mode = value.admittedTerms().terms().capabilities().stream()
                 .filter(capability -> capability.channel() == value.choice().channel()
@@ -64,18 +69,22 @@ final class AttemptFixtures {
                 "credential",
                 "v1",
                 identity,
-                Set.of(value.choice().method()));
+                Set.of(method));
     }
 
     static StoredPaymentAttempt prepared() {
+        return prepared(command().choice().method());
+    }
+
+    static StoredPaymentAttempt prepared(PaymentMethod method) {
         var command = command();
         var attempt = PaymentAttempt.init(
                 "attempt",
                 command.paymentId(),
                 1,
                 PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
-                binding(),
-                command.choice().method(),
+                binding(method),
+                method,
                 "a".repeat(32));
         return new StoredPaymentAttempt(
                 attempt,
@@ -84,7 +93,7 @@ final class AttemptFixtures {
                 "initial",
                 "b".repeat(64),
                 command.requestDigest(),
-                command.preparedInputRef(),
+                method == PaymentMethod.PAYMENT_CODE ? "code-input" : command.preparedInputRef(),
                 null,
                 null,
                 NOW,

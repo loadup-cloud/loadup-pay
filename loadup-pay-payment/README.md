@@ -56,9 +56,67 @@ Payment 将完整付款证据投递给 Acquire 落账，额度确认和释放也
 | 渠道协议适配 | [README](loadup-pay-payment-channel/README.md) | [ARCHITECTURE](loadup-pay-payment-channel/ARCHITECTURE.md) |
 | 基础设施 | [README](loadup-pay-payment-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-payment-infrastructure/ARCHITECTURE.md) |
 
+### 支付宝生产关单核对
+
+已发布的直连 H5 链接到期后查无交易，或关单查到 `TRADE_CLOSED`，Payment 保留占用并记录异常。恢复任务在原代次重试，
+耗尽后进入 `COLLECTION` 失败任务列表。按付款 ID 和尝试 ID 关联 `payment_channel_receipt` 与 `payment_result_anomaly` 核对。
+
+| 原因码 | 核对重点 |
+| --- | --- |
+| `ALIPAY_CLOSE_INTENT` | 已验签的待付款状态、支付宝交易号、原请求号及关单上下文，仅说明已准备关单 |
+| `ALIPAY_CLOSE_TRADE_CONFLICT` | 同一关单上下文查到不同交易号，本次关单请求已阻止 |
+| `ALIPAY_EXPIRED_H5_NOT_FOUND` | 原收款账户、链接截止时间、交易及对账单，确认是否曾收款 |
+| `ALIPAY_CLOSED_UNCONFIRMED` | 核对关单回执、支付及退款流水，排除全额退款 |
+| `ALIPAY_CLOSED_WITH_PAYMENT_DATE` | 查询包含付款时间，优先排查已收款及退款情况 |
+
+通过只读查证和渠道账单核对后，在[失败恢复任务](#失败恢复任务)中填写核对依据并重试原任务。
+重试只重新查证，不能强制释放。仍缺少明确证据时保留占用并向渠道核实，禁止直接修改终态或换号收款。
+
+### 微信付款码接入与撤销
+
+新付款码扣款默认关闭。先核对原绑定的 V2 密钥、服务器 IP、V3 凭证及直连或服务商撤销权限，联调通过后再将绑定版本加入
+`loadup.payment.channel.wechat.codepay.reverse-bindings`。未启用的历史尝试仍能查单，无法证明结果时进入人工核对。
+
+```yaml
+loadup:
+  payment:
+    channel:
+      wechat:
+        codepay:
+          server-ips:
+            wx-revision-1: "203.0.113.10"
+          reverse-bindings: [wx-revision-1]
+```
+
+示例地址仅用于文档。实际接入替换为本机调用地址和已发布的绑定版本 ID。付款码只用于首次提交。
+首次提交满 30 秒仍未明确时，恢复任务查原单并按需撤销。已取得撤销回执则只复查原单。
+
+按尝试 ID 核对 `payment_channel_receipt` 和 `payment_result_anomaly`。遇到 `WECHAT_REVOKED_REQUIRES_COMPENSATION`、
+`WECHAT_REVERSE_FUNDS_REVIEW`、`WECHAT_CODEPAY_TRANSACTION_CONFLICT` 或 `WECHAT_SUCCESS_DURING_REVERSAL` 时，核对微信支付流水、资金退回记录和本地付款事实。
+此类冲突阻止自动结转，禁止重复退款或手工释放占用。遇到 `WECHAT_REVERSE_UNRESOLVED` 时排查原账户、接口权限和回执，
+核对后按[失败恢复任务](#失败恢复任务)重试。
+
+### 微信付款动作过期或丢失
+
+H5 链接或 JSAPI 凭证到期后，下一次付款恢复任务会查证并尝试关闭原交易。首次提交已开始但没有动作记录时，
+从提交开始计时，满 60 秒后按同一流程处理。付款到期和显式关单不受这段等待时间限制。
+
+查到已付款时按成功结转。原交易确认未收款且金额和额度释放后，订单仍允许付款时可重新发起付款。
+关单超时或查无交易时保留占用，按下节排查。
+
 ### 微信关单响应丢失
 
 从 `unknown/list` 定位长期 `CLOSING` 的付款，按原商户、渠道请求号和金额核对微信交易记录及本地关单证据。若 `COLLECTION` 恢复任务已失败，按下节流程记录核对依据并重试原任务。若仍无法取得[有效关单回执](loadup-pay-payment-channel/ARCHITECTURE.md#微信关单回执丢失)，保留金额和额度占用并向渠道核实，禁止手工改终态或重新下单。
+
+### 微信退款查证
+
+上线前核对原绑定版本的退款通知地址，可通过 `refund-notify-urls` 指定，也可在微信商户平台配置。确认通知能到达
+`/api/acquire/channel-callbacks/<endpointRef>/refund`。如果只有查单返回 `CLOSED`，Payment 会保留退款占用，
+直到验签通过的关闭通知和查单指向同一笔微信退款。通知缺失时占用可能长期保留。
+
+遇到冲突时按退款执行 ID 核对 `payment_refund_channel_receipt` 和 `payment_refund_result_anomaly`。
+成功通知与关闭查单冲突后，可通过原单再次查证成功。两种终态通知互相矛盾、关闭通知与成功查单冲突或微信退款号不一致时，
+需人工核对微信退款明细，重试不会解除隔离。不要换号重退或直接释放占用。
 
 ### 失败恢复任务
 

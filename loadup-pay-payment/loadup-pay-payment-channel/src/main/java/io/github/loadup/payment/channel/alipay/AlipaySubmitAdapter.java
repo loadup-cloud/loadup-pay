@@ -232,7 +232,8 @@ public final class AlipaySubmitAdapter {
             // Canonical success time comes from the same query path used during recovery.
             // Never compare a submit gmt_payment with a different query send_pay_date as duplicate
             // financial facts.
-            var observed = queries.query(context, new ChannelPaymentTarget(payment.identity(), payment.amount()));
+            var observed = queries.query(
+                    context, ChannelPaymentTarget.forQuery(payment.identity(), payment.amount(), payment.method()));
             if (observed.channelTransactionNo() != null && !tradeNo.equals(observed.channelTransactionNo())) {
                 throw new CommonException(CHANNEL_RESPONSE_INVALID);
             }

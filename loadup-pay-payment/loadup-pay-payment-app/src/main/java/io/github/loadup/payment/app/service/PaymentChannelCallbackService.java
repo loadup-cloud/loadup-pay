@@ -22,6 +22,8 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentCallbackObservationConverter;
 import io.github.loadup.payment.app.port.ChannelCallbackEndpointResolver;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
@@ -34,8 +36,10 @@ import io.github.loadup.payment.domain.gateway.PaymentChannelNotificationGateway
 import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
 import io.github.loadup.payment.execution.model.ChannelNotificationInput;
+import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -104,12 +108,28 @@ public class PaymentChannelCallbackService implements PaymentChannelCallbackFaca
                 var payment = payments.find(attempt.paymentId()).orElseThrow(() -> new CommonException(NOT_FOUND));
                 commands.decode(payment);
                 PaymentExecutionBindings.observable(payment, stored);
-                var target = new ChannelPaymentTarget(attempt.identity(), attempt.amount());
+                var target = ChannelPaymentTarget.forQuery(attempt.identity(), attempt.amount(), attempt.method());
                 var verified = notifications.verify(target, input);
                 // Nothing from the unverified hint reaches a channel query or a financial mutation.
                 if (!verified.identity().equals(target.identity())
                         || !verified.amount().equals(target.amount())) {
                     throw new CommonException(SNAPSHOT_INVALID);
+                }
+                boolean codepay =
+                        endpoint.channel() == PaymentBrand.WECHAT && attempt.method() == PaymentMethod.PAYMENT_CODE;
+                if (codepay) {
+                    if (!"SUCCESS".equals(verified.channelStatus())) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    var signal = WechatCodepaySignal.paidSignal(
+                            verified.identity(),
+                            verified.amount(),
+                            verified.channelTransactionNo(),
+                            PaymentObservation.Source.CALLBACK,
+                            verified.sourceDigest());
+                    if (results.record(signal).disposition() == PaymentReceiptDisposition.CONFLICT) {
+                        return false;
+                    }
                 }
                 var query = channels.query(target);
                 if (query.source() != PaymentObservation.Source.QUERY_RESPONSE
@@ -118,6 +138,11 @@ public class PaymentChannelCallbackService implements PaymentChannelCallbackFaca
                         || query.channelTransactionNo() != null
                                 && !verified.channelTransactionNo().equals(query.channelTransactionNo())) {
                     throw new CommonException(OUTCOME_UNKNOWN);
+                }
+                if (codepay && query.kind() != ChannelPaymentOutcome.Kind.SUCCEEDED) {
+                    // Preserve REVOKED review markers and require another delivery while unresolved.
+                    results.record(query);
+                    return false;
                 }
                 String notificationId = verified.notificationId();
                 String facts = observations.factsDigest(query);

@@ -33,7 +33,9 @@ import io.github.loadup.payment.infrastructure.dataobject.RefundChannelReceiptDO
 import io.github.loadup.payment.infrastructure.dataobject.RefundTransactionClaimDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -78,6 +80,20 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
                 .findFirst()
                 .orElse(null);
         return row == null ? Optional.empty() : Optional.of(read(() -> converter.toReceipt(row)));
+    }
+
+    @Override
+    public List<RefundChannelReceipt> evidence(String refundId, Set<String> keys) {
+        writable();
+        var args = new MapSqlParameterSource().addValue("refund", refundId).addValue("keys", keys);
+        return jdbc.query("""
+            SELECT id, created_at, updated_at, refund_id, source, receipt_key, facts_digest,
+                   source_digest, observation_payload, disposition, reason_code, received_at
+            FROM payment_refund_channel_receipt
+            WHERE refund_id = :refund AND source IN ('CALLBACK', 'QUERY_RESPONSE', 'SUBMIT_RESPONSE') AND receipt_key IN (:keys)
+            """, args, BeanPropertyRowMapper.newInstance(RefundChannelReceiptDO.class)).stream()
+                .map(row -> read(() -> converter.toReceipt(row)))
+                .toList();
     }
 
     @Override

@@ -18,6 +18,7 @@ package io.github.loadup.payment.app.service;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FOUND;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOME_UNKNOWN;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.APPLIED;
 import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.CONFLICT;
@@ -25,6 +26,8 @@ import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.IG
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
 import io.github.loadup.payment.app.converter.PaymentControlConverter;
@@ -44,6 +47,7 @@ import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
+import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentExecution;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
@@ -51,8 +55,11 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
@@ -124,6 +131,256 @@ public class PaymentResultService {
                     payments.find(observation.identity().paymentId()).orElseThrow(() -> new CommonException(NOT_FOUND));
             return transactions.writeLocal(() -> apply(original.callerServiceId(), observation, digest, payload));
         });
+    }
+
+    /** Checkpoint the first verified unpaid trade before Alipay close IO, without advancing money or attempt state. */
+    void rememberAlipayClose(StoredPaymentAttempt original, OffsetDateTime deadline, PaymentObservation before) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new CommonException(INVALID_STATE);
+        }
+        var attempt = original.attempt();
+        if (before == null
+                || deadline == null
+                || attempt.identity().channel() != PaymentBrand.ALIPAY
+                || !attempt.identity().equals(before.identity())
+                || !attempt.amount().equals(before.amount())
+                || before.source() != PaymentObservation.Source.QUERY_RESPONSE
+                || before.kind() != ChannelPaymentOutcome.Kind.ACCEPTED
+                || before.channelTransactionNo() == null) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        String key = "alipay-close-intent:" + attempt.executionEpoch() + ":"
+                + attempt.method().name() + ":" + deadline.toInstant();
+        var intent = new PaymentObservation(
+                before.identity(),
+                before.kind(),
+                before.amount(),
+                before.channelTransactionNo(),
+                null,
+                before.source(),
+                key,
+                before.sourceDigest());
+        var digest = codec.factsDigest(intent);
+        var payload = codec.encode(intent);
+        var saved = transactions.writeLocal(() -> {
+            var accepted = lockClosingAttempt(original).payment();
+            var prior = results.receipt(attempt.id(), intent.source(), key);
+            if (prior.isPresent()) {
+                var receipt = prior.get();
+                if (!receipt.factsDigest().equals(digest)) {
+                    anomaly(accepted, receipt.id(), intent, digest, payload, "ALIPAY_CLOSE_TRADE_CONFLICT");
+                    return false;
+                }
+                return true;
+            }
+            receipt(accepted, ids.generate(), intent, digest, payload, IGNORED, "ALIPAY_CLOSE_INTENT");
+            return true;
+        });
+        if (!saved) {
+            throw new CommonException(OUTCOME_UNKNOWN);
+        }
+    }
+
+    private LockedPayment lockClosingAttempt(StoredPaymentAttempt original) {
+        var attempt = original.attempt();
+        var locked = locks.lock(attempt.paymentId(), original.callerServiceId());
+        var current = attempts.lock(attempt.id()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        PaymentExecutionBindings.activeContext(locked, current);
+        if (!current.attempt().identity().equals(attempt.identity())
+                || !current.attempt().amount().equals(attempt.amount())
+                || current.attempt().method() != attempt.method()
+                || current.attempt().executionEpoch() != attempt.executionEpoch()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        if (locked.payment().payment().state() != PaymentState.CLOSING
+                || locked.gate().gate().state() != GateState.FENCED) {
+            throw new CommonException(INVALID_STATE);
+        }
+        return locked;
+    }
+
+    String reversalAck(StoredPaymentAttempt original) {
+        return transactions
+                .readSnapshot(() -> results.receipt(
+                        original.attempt().id(),
+                        PaymentObservation.Source.CLOSE_RESPONSE,
+                        WechatCodepaySignal.WECHAT_REVERSE_ACK.name()))
+                .map(receipt -> {
+                    if (!original.attempt().identity().equals(receipt.identity())) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    return receipt.sourceDigest();
+                })
+                .orElse(null);
+    }
+
+    /** The same payment lock serializes channel reversal with callbacks and late submit results. */
+    String checkpointReversal(StoredPaymentAttempt original, PaymentObservation value, WechatCodepaySignal signal) {
+        var attempt = original.attempt();
+        boolean ack = signal == WechatCodepaySignal.WECHAT_REVERSE_ACK;
+        if ((!ack && signal != WechatCodepaySignal.WECHAT_REVERSE_INTENT)
+                || !signal.matches(value)
+                || !attempt.identity().equals(value.identity())
+                || !attempt.amount().equals(value.amount())
+                || attempt.identity().channel() != PaymentBrand.WECHAT
+                || attempt.method() != PaymentMethod.PAYMENT_CODE
+                || value.source()
+                        != (ack
+                                ? PaymentObservation.Source.CLOSE_RESPONSE
+                                : PaymentObservation.Source.QUERY_RESPONSE)) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return transactions.writeLocal(() -> {
+            var locked = lockClosingAttempt(original);
+            if (ack
+                    ? !reversing(attempt.id())
+                    : reversalBlocked(attempt.id())
+                            || paidSignalRecorded(attempt.id())
+                            || results.receipt(
+                                            attempt.id(),
+                                            PaymentObservation.Source.CLOSE_RESPONSE,
+                                            WechatCodepaySignal.WECHAT_REVERSE_ACK.name())
+                                    .isPresent()) {
+                throw new CommonException(INVALID_STATE);
+            }
+            var prior = results.receipt(attempt.id(), value.source(), value.receiptKey());
+            if (ack && prior.isPresent()) {
+                return prior.get().sourceDigest();
+            }
+            var checkpoint =
+                    prior.isEmpty() ? value : retryIntent(value, prior.get().receivedAt());
+            receipt(
+                    locked.payment(),
+                    ids.generate(),
+                    checkpoint,
+                    codec.factsDigest(checkpoint),
+                    codec.encode(checkpoint),
+                    IGNORED,
+                    signal.name());
+            return value.sourceDigest();
+        });
+    }
+
+    // Serialize dispatch under the attempt lock. Check the preceding slot too so a time
+    // boundary cannot authorize another send while the first HTTP request is in flight.
+    private PaymentObservation retryIntent(PaymentObservation value, LocalDateTime first) {
+        var now = now();
+        var wait = PaymentCloseService.WECHAT_CODEPAY_WAIT;
+        long slot = Duration.between(first, now).dividedBy(wait);
+        var id = value.identity().attemptId();
+        String prefix = value.receiptKey() + ":";
+        if (slot < 1
+                || results.receipt(id, value.source(), prefix + slot).isPresent()
+                || results.receipt(id, value.source(), prefix + (slot - 1))
+                        .filter(last -> now.isBefore(last.receivedAt().plus(wait)))
+                        .isPresent()) {
+            throw new CommonException(OUTCOME_UNKNOWN);
+        }
+        return new PaymentObservation(
+                value.identity(),
+                value.kind(),
+                value.amount(),
+                value.channelTransactionNo(),
+                null,
+                value.source(),
+                prefix + slot,
+                value.sourceDigest());
+    }
+
+    private boolean paidSignalRecorded(String id) {
+        return results.receipt(
+                                id,
+                                PaymentObservation.Source.CALLBACK,
+                                WechatCodepaySignal.WECHAT_CODEPAY_SUCCESS_NOTICE.name())
+                        .isPresent()
+                || results.receipt(
+                                id,
+                                PaymentObservation.Source.SUBMIT_RESPONSE,
+                                WechatCodepaySignal.WECHAT_CODEPAY_SUCCESS_NOTICE.name())
+                        .isPresent()
+                || results.receipt(
+                                id,
+                                PaymentObservation.Source.SUBMIT_RESPONSE,
+                                WechatCodepaySignal.WECHAT_CODEPAY_ALREADY_PAID.name())
+                        .isPresent();
+    }
+
+    private boolean differentPaidTransaction(PaymentObservation observation) {
+        if (observation.channelTransactionNo() == null) {
+            return false;
+        }
+        for (var source : new PaymentObservation.Source[] {
+            PaymentObservation.Source.CALLBACK, PaymentObservation.Source.SUBMIT_RESPONSE
+        }) {
+            var saved = results.receipt(
+                    observation.identity().attemptId(),
+                    source,
+                    WechatCodepaySignal.WECHAT_CODEPAY_SUCCESS_NOTICE.name());
+            if (saved.isPresent()
+                    && !saved.get()
+                            .factsDigest()
+                            .equals(codec.factsDigest(WechatCodepaySignal.paidSignal(
+                                    observation.identity(),
+                                    observation.amount(),
+                                    observation.channelTransactionNo(),
+                                    source,
+                                    observation.sourceDigest())))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void blockCodepay(StoredPaymentAcceptance accepted, PaymentObservation observation) {
+        String id = observation.identity().attemptId();
+        if (!reversalBlocked(id)) {
+            var block = new PaymentObservation(
+                    observation.identity(),
+                    ChannelPaymentOutcome.Kind.UNKNOWN,
+                    observation.amount(),
+                    observation.channelTransactionNo(),
+                    null,
+                    PaymentObservation.Source.CLOSE_RESPONSE,
+                    WechatCodepaySignal.WECHAT_REVERSE_BLOCKED.name(),
+                    observation.sourceDigest());
+            receipt(
+                    accepted,
+                    ids.generate(),
+                    block,
+                    codec.factsDigest(block),
+                    codec.encode(block),
+                    CONFLICT,
+                    "WECHAT_REVERSE_FUNDS_REVIEW");
+        }
+    }
+
+    private boolean canReleaseCodepay(String id, PaymentObservation observation) {
+        if (reversalBlocked(id) || paidSignalRecorded(id)) {
+            return false;
+        }
+        if (observation.source() == PaymentObservation.Source.SUBMIT_RESPONSE) {
+            return WechatCodepaySignal.rejectedSubmission(observation) && !reversing(id);
+        }
+        return observation.source() == PaymentObservation.Source.CLOSE_RESPONSE
+                && observation.receiptKey().equals("wechat-reverse:" + observation.sourceDigest())
+                && reversing(id)
+                && results.receipt(
+                                id,
+                                PaymentObservation.Source.CLOSE_RESPONSE,
+                                WechatCodepaySignal.WECHAT_REVERSE_ACK.name())
+                        .isPresent();
+    }
+
+    private boolean reversing(String id) {
+        return results.receipt(
+                        id, PaymentObservation.Source.QUERY_RESPONSE, WechatCodepaySignal.WECHAT_REVERSE_INTENT.name())
+                .isPresent();
+    }
+
+    boolean reversalBlocked(String id) {
+        return results.receipt(
+                        id, PaymentObservation.Source.CLOSE_RESPONSE, WechatCodepaySignal.WECHAT_REVERSE_BLOCKED.name())
+                .isPresent();
     }
 
     public PaymentResultApplication recordSubmission(
@@ -201,6 +458,10 @@ public class PaymentResultService {
         if (prior.isPresent()) {
             var receipt = prior.get();
             if (!receipt.factsDigest().equals(digest)) {
+                if (WechatCodepaySignal.paidSignal(observation)
+                        && receipt.identity().equals(observation.identity())) {
+                    blockCodepay(accepted, observation);
+                }
                 return anomaly(accepted, receipt.id(), observation, digest, payload, "RECEIPT_FACTS_CONFLICT");
             }
             return present(receipt.disposition(), receipt.id(), accepted);
@@ -214,6 +475,50 @@ public class PaymentResultService {
             return reject(accepted, receiptId, observation, digest, payload, rejection.name());
         }
         PaymentExecutionBindings.observableContext(locked, attempt);
+        if (observation.identity().channel() == PaymentBrand.WECHAT
+                && attempt.attempt().method() == PaymentMethod.PAYMENT_CODE) {
+            var kind = observation.kind();
+            var id = attempt.attempt().id();
+            boolean returned = kind == ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED
+                    || WechatCodepaySignal.WECHAT_REVERSE_FUNDS_REVIEW.matches(observation);
+            boolean paidSignal = WechatCodepaySignal.paidSignal(observation);
+            boolean paid = paidSignal || kind == ChannelPaymentOutcome.Kind.SUCCEEDED;
+            boolean mismatch = paid && differentPaidTransaction(observation);
+            if (returned || mismatch || paid && (reversing(id) || reversalBlocked(id))) {
+                blockCodepay(accepted, observation);
+                return reject(
+                        accepted,
+                        receiptId,
+                        observation,
+                        digest,
+                        payload,
+                        mismatch
+                                ? "WECHAT_CODEPAY_TRANSACTION_CONFLICT"
+                                : kind == ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED
+                                        ? "WECHAT_REVOKED_REQUIRES_COMPENSATION"
+                                        : returned ? "WECHAT_REVERSE_FUNDS_REVIEW" : "WECHAT_SUCCESS_DURING_REVERSAL");
+            }
+            if (paidSignal) {
+                if (attempt.attempt().canSafelyReplace()) {
+                    return reject(accepted, receiptId, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
+                }
+                return receipt(accepted, receiptId, observation, digest, payload, IGNORED, observation.receiptKey());
+            }
+            if (WechatCodepaySignal.WECHAT_REVERSE_UNRESOLVED.matches(observation)
+                    || kind == ChannelPaymentOutcome.Kind.NO_COLLECTION && !canReleaseCodepay(id, observation)) {
+                return reject(accepted, receiptId, observation, digest, payload, "WECHAT_REVERSE_UNRESOLVED");
+            }
+        }
+        var review = AlipayCloseReview.from(observation);
+        if (review.isPresent()) {
+            return reject(
+                    accepted,
+                    receiptId,
+                    observation,
+                    digest,
+                    payload,
+                    review.get().name());
+        }
         if (observation.kind() == ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED) {
             return reject(accepted, receiptId, observation, digest, payload, "FUNDS_RETURNED_REQUIRES_COMPENSATION");
         }

@@ -99,18 +99,37 @@ public final class WechatRefundAdapter {
                 client.call(context.binding(), WechatMethod.REFUND, Map.of(), Map.of(), json.writeValueAsString(body));
         var data = responses.read(response, WechatMethod.REFUND);
         var kind = ChannelRefundOutcome.Kind.UNKNOWN;
+        String reference = null;
+        boolean successHint = false;
         LocalDateTime acceptedAt = null;
         if (response.status() == 200 && data.get("code") == null) {
             requireIdentity(data, refund, account);
             acceptedAt = acceptedAt(data);
             var status = responses.text(data, "status", 32);
-            if ("PROCESSING".equals(status) || "SUCCESS".equals(status)) {
+            reference = responses.text(data, "refund_id", 64);
+            successHint = "SUCCESS".equals(status);
+            if ("PROCESSING".equals(status) || successHint) {
                 kind = ChannelRefundOutcome.Kind.ACCEPTED;
             }
         }
         // Even a synchronous SUCCESS must converge through the same canonical query timestamp and
         // receipt path.
-        return observation(refund, response, kind, null, null, RefundObservation.Source.SUBMIT_RESPONSE, acceptedAt);
+        return new RefundObservation(
+                refund.refundId(),
+                refund.original(),
+                refund.channelRefundNo(),
+                refund.originalChannelTransactionNo(),
+                kind,
+                refund.amount(),
+                reference,
+                null,
+                RefundObservation.Source.SUBMIT_RESPONSE,
+                (successHint
+                                ? RefundObservation.WECHAT_SUBMIT_SUCCESS
+                                : response.method().operation() + ":")
+                        + response.sourceDigest(),
+                response.sourceDigest(),
+                acceptedAt);
     }
 
     public RefundObservation query(ChannelExecutionContext context, PreparedChannelRefund refund) {
@@ -138,10 +157,11 @@ public final class WechatRefundAdapter {
                 refund.originalChannelTransactionNo(),
                 submitted.kind(),
                 refund.amount(),
-                null,
+                submitted.channelRefundTransactionNo(),
                 null,
                 RefundObservation.Source.SUBMIT_RESPONSE,
-                "refund-recovery:" + digest,
+                (submitted.wechatSubmitSuccess() ? RefundObservation.WECHAT_SUBMIT_SUCCESS : "refund-recovery:")
+                        + digest,
                 digest,
                 submitted.acceptedAt());
     }
@@ -169,9 +189,9 @@ public final class WechatRefundAdapter {
         if (response.status() == 200 && data.get("code") == null) {
             requireIdentity(data, refund, account);
             acceptedAt = acceptedAt(data);
+            reference = responses.text(data, "refund_id", 64);
             switch (responses.text(data, "status", 32)) {
                 case "SUCCESS" -> {
-                    reference = responses.text(data, "refund_id", 64);
                     try {
                         succeededAt = OffsetDateTime.parse(responses.text(data, "success_time", 64))
                                 .atZoneSameInstant(clock.getZone())

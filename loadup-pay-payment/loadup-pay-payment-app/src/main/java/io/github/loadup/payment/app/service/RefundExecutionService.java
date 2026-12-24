@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPPORTED_CAPABILITY;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
@@ -72,12 +73,15 @@ public class RefundExecutionService {
         if (work.isEmpty()) {
             return;
         }
-        var execution = work.get();
+        var execution = work.get().execution();
         boolean first = execution.refund().state() == RefundState.INIT;
         final RefundObservation observation;
         try {
-            observation = transactions.guarded(() ->
-                    first ? channel.submitRefund(execution.prepared()) : channel.recoverRefund(execution.prepared()));
+            observation = transactions.guarded(() -> first
+                    ? channel.submitRefund(execution.prepared())
+                    : work.get().queryOnly()
+                            ? channel.queryRefund(execution.prepared())
+                            : channel.recoverRefund(execution.prepared()));
         } catch (RuntimeException unavailable) {
             results.uncertain(executionId);
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
@@ -86,7 +90,8 @@ public class RefundExecutionService {
                 && (first
                         ? observation.source() == RefundObservation.Source.SUBMIT_RESPONSE
                         : observation.source() == RefundObservation.Source.QUERY_RESPONSE
-                                || observation.source() == RefundObservation.Source.SUBMIT_RESPONSE
+                                || !work.get().queryOnly()
+                                        && observation.source() == RefundObservation.Source.SUBMIT_RESPONSE
                                         && (observation.kind() == ChannelRefundOutcome.Kind.ACCEPTED
                                                 || observation.kind() == ChannelRefundOutcome.Kind.UNKNOWN));
         if (!validSource || !observation.refundId().equals(executionId)) {
@@ -98,7 +103,14 @@ public class RefundExecutionService {
         }
     }
 
-    private Optional<ChannelRefundExecution> prepare(String id, PaymentChannelGateway channel) {
+    private record Work(ChannelRefundExecution execution, boolean queryOnly) {
+        @Override
+        public String toString() {
+            return ToStringAsJson.reflectionToString(this);
+        }
+    }
+
+    private Optional<Work> prepare(String id, PaymentChannelGateway channel) {
         var execution = executions.lock(id);
         var refund = execution.refund();
         if (refund.terminal()) {
@@ -112,6 +124,7 @@ public class RefundExecutionService {
             executions.update(execution, next, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), null, null);
             events.publish(execution.snapshot(next, null));
         }
-        return Optional.of(execution);
+        return Optional.of(
+                new Work(execution, refund.state() != RefundState.INIT && results.requiresQueryOnly(execution)));
     }
 }

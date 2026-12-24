@@ -21,6 +21,7 @@ import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.APP
 import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.CONFLICT;
 import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.IGNORED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.any;
@@ -48,6 +49,7 @@ import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -56,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -102,6 +105,14 @@ class RefundResultServiceTest {
             return facts.get();
         });
         when(codec.encode(any())).thenReturn("{}");
+        when(codec.encodeNotice(any())).thenReturn("{}");
+        when(results.evidence(eq("refund"), any())).thenAnswer(c -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            Set<String> keys = c.getArgument(1);
+            return receipts.values().stream()
+                    .filter(r -> keys.contains(r.receiptKey()))
+                    .toList();
+        });
         when(codec.factsDigest(any())).thenAnswer(c -> {
             RefundObservation o = c.getArgument(0);
             return "%064x"
@@ -196,9 +207,151 @@ class RefundResultServiceTest {
         assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
     }
 
+    private VerifiedChannelRefundNotification notice(String status) {
+        return new VerifiedChannelRefundNotification(
+                facts.get().prepared(), "event-" + status, "refund-transaction", status, "a".repeat(64));
+    }
+
+    private RefundObservation closed(String reference) {
+        var p = facts.get().prepared();
+        return new RefundObservation(
+                p.refundId(),
+                p.original(),
+                p.channelRefundNo(),
+                p.originalChannelTransactionNo(),
+                ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
+                p.amount(),
+                reference,
+                null,
+                RefundObservation.Source.QUERY_RESPONSE,
+                "closed-query-" + reference,
+                "b".repeat(64),
+                null);
+    }
+
+    @Test
+    void synchronousSuccessIsQueryOnlyAndCannotBeOverwrittenByClosedEvidence() {
+        var p = facts.get().prepared();
+        var digest = "e".repeat(64);
+        var hint = new RefundObservation(
+                p.refundId(),
+                p.original(),
+                p.channelRefundNo(),
+                p.originalChannelTransactionNo(),
+                ChannelRefundOutcome.Kind.ACCEPTED,
+                p.amount(),
+                "refund-transaction",
+                null,
+                RefundObservation.Source.SUBMIT_RESPONSE,
+                RefundObservation.WECHAT_SUBMIT_SUCCESS + digest,
+                digest,
+                null);
+        service.record(hint);
+        assertTrue(service.requiresQueryOnly(facts.get()));
+        assertFalse(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        verify(results, never()).insertClaim(any());
+    }
+
+    @Test
+    void successNoticeSurvivesLostQueryAndBlocksPollingFailureUntilSuccess() {
+        assertTrue(service.rememberWechatNotice(notice("SUCCESS")));
+        assertTrue(service.rememberWechatNotice(notice("SUCCESS")));
+        assertEquals(1, receipts.size());
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        assertEquals(1, anomalies.size());
+        verify(projections, times(1)).publish(any());
+        assertEquals(
+                APPLIED,
+                service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "later"))
+                        .disposition());
+        assertEquals(RefundState.SUCCEEDED, facts.get().refund().state());
+        verify(results, times(1)).insertClaim(any());
+    }
+
+    @Test
+    void queryFirstCannotReleaseBeforeLateSuccessNotice() {
+        var query = closed("refund-transaction");
+        assertEquals(IGNORED, service.record(query).disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        assertTrue(service.rememberWechatNotice(notice("SUCCESS")));
+        assertEquals(CONFLICT, service.record(query).disposition());
+        assertEquals(1, anomalies.size());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        verify(results, never()).insertClaim(any());
+    }
+
+    @Test
+    void exactClosedQueryCanBeReplayedAfterMatchingNoticeOnce() {
+        var query = closed("refund-transaction");
+        assertEquals(IGNORED, service.record(query).disposition());
+        assertTrue(service.rememberWechatNotice(notice("CLOSED")));
+        var applied = service.record(query);
+        assertEquals(APPLIED, applied.disposition());
+        assertEquals(applied, service.record(query));
+        assertEquals(CONFLICT, service.record(closed("other-refund")).disposition());
+        assertEquals(RefundState.FAILED, facts.get().refund().state());
+        verify(projections, times(2)).publish(any());
+    }
+
+    @Test
+    void vendorReferenceMismatchIsDurableAcrossLaterPolls() {
+        assertTrue(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(CONFLICT, service.record(closed("other-refund")).disposition());
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        assertEquals(1, anomalies.size());
+    }
+
+    @Test
+    void successQueryAgainstClosedNoticeCannotBeOverwrittenByAnotherClosedQuery() {
+        assertTrue(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(
+                CONFLICT,
+                service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "success"))
+                        .disposition());
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        verify(results, never()).insertClaim(any());
+    }
+
+    @Test
+    void oppositeVerifiedNoticesQuarantineTheRefundEvenWhenLaterPollsMatchOneSide() {
+        assertTrue(service.rememberWechatNotice(notice("SUCCESS")));
+        assertTrue(service.requiresQueryOnly(facts.get()));
+        assertFalse(service.rememberWechatNotice(notice("CLOSED")));
+        assertFalse(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
+        assertEquals(
+                CONFLICT,
+                service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "later"))
+                        .disposition());
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        assertEquals(1, anomalies.size());
+        verify(projections, times(1)).publish(any());
+        verify(results, never()).insertClaim(any());
+    }
+
+    @Test
+    void contradictoryNotificationsCannotReleaseOrRewriteSuccess() {
+        assertEquals(
+                APPLIED,
+                service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "first"))
+                        .disposition());
+        assertFalse(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(RefundState.SUCCEEDED, facts.get().refund().state());
+        assertEquals(1, anomalies.size());
+        verify(projections, times(1)).publish(any());
+    }
+
     @Test
     void definiteFailureReleasesTheHoldButDoesNotReallocateOrReopenTheFailedChild() {
-        service.record(observation(ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND, "failed"));
+        assertTrue(service.rememberWechatNotice(notice("CLOSED")));
+        assertEquals(APPLIED, service.record(closed("refund-transaction")).disposition());
+        assertEquals(RefundState.FAILED, facts.get().refund().state());
         assertEquals(
                 CONFLICT,
                 service.record(observation(ChannelRefundOutcome.Kind.SUCCEEDED, "late-success"))

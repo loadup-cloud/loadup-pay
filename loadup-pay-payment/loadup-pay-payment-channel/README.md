@@ -12,7 +12,7 @@ binder 持有厂商协议和凭证。跨服务调用通过 [Payment client](../l
 | `api` | 内部 Facade、Provider SPI 与厂商动作编解码 SPI | 不依赖 Spring、数据库或消费应用业务包 |
 | `core` | Facade 实现、Provider 注册表、结果核验、动作 codec 注册表 | 重复 Provider/kind/type 明确失败 |
 | `alipay` | 支付宝协议、验签、凭证及支付/退款/通知适配 | 服务商 H5 未支持；账单下载、解析与统一来源未完成 |
-| `wechat` | 微信协议、验签、凭证及支付/退款/通知适配 | 付款码撤销补偿未完成；账单来源和消费应用接线待验收 |
+| `wechat` | 微信协议、验签、凭证及支付/退款/通知适配 | [付款码撤销按绑定启用](../README.md#微信付款码接入与撤销)，资金退回需人工核对，账单接线待验收 |
 
 Payment 基础设施依赖内部渠道 JAR，bootstrap 由此加载公共逻辑和两个渠道的自动配置。
 

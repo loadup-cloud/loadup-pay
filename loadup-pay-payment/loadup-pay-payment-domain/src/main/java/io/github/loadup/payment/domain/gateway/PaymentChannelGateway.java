@@ -23,6 +23,7 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.function.Consumer;
 
 /**
  * Verified channel integration, invoked outside local payment transactions. Capability lookup is
@@ -42,7 +43,9 @@ public interface PaymentChannelGateway {
     /** Read-only channel recovery; an original attempt snapshot never grants another submission. */
     ChannelPaymentSubmission recover(ChannelPaymentRecovery request);
 
-    PaymentObservation close(ChannelPaymentTarget target);
+    /** Alipay must synchronously checkpoint the verified unpaid query before sending close.
+     * A checkpoint exception aborts the request. No remote IO inside the checkpoint transaction. */
+    PaymentObservation close(ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose);
 
     /** Pure local capability lookup; no network, credential loading or external side effects. */
     boolean canRefund(PreparedChannelRefund refund);

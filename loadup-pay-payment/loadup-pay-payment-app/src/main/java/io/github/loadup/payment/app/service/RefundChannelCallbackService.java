@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.RefundCallbackObservationConverter;
 import io.github.loadup.payment.app.port.ChannelCallbackEndpointResolver;
 import io.github.loadup.payment.app.port.RefundChannelCallbackFacade;
@@ -92,6 +93,10 @@ public class RefundChannelCallbackService implements RefundChannelCallbackFacade
                 if (!target.equals(verified.refund())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
+                // Commit the verified signal before IO. A timeout must not lose it to a concurrent poll.
+                if (target.original().channel() == PaymentBrand.WECHAT && !results.rememberWechatNotice(verified)) {
+                    return false;
+                }
                 var query = channels.queryRefund(target);
                 if (query == null
                         || query.source() != RefundObservation.Source.QUERY_RESPONSE
@@ -100,7 +105,8 @@ public class RefundChannelCallbackService implements RefundChannelCallbackFacade
                         || !target.channelRefundNo().equals(query.channelRefundNo())
                         || !target.originalChannelTransactionNo().equals(query.originalChannelTransactionNo())
                         || !target.amount().equals(query.amount())
-                        || query.channelRefundTransactionNo() != null
+                        || target.original().channel() != PaymentBrand.WECHAT
+                                && query.channelRefundTransactionNo() != null
                                 && !verified.channelRefundTransactionNo().equals(query.channelRefundTransactionNo())) {
                     throw new CommonException(OUTCOME_UNKNOWN);
                 }
@@ -112,9 +118,8 @@ public class RefundChannelCallbackService implements RefundChannelCallbackFacade
                                 + facts.factsDigest(query));
                 String source = DigestUtils.sha256(
                         "refund-notification-source:" + verified.sourceDigest() + ":" + query.sourceDigest());
-                return results.record(converter.toObservation(query, key, source))
-                                .disposition()
-                        != RefundReceiptDisposition.CONFLICT;
+                var applied = results.record(converter.toObservation(query, key, source));
+                return applied.disposition() != RefundReceiptDisposition.CONFLICT;
             });
         } catch (RuntimeException rejected) {
             accepted = false;

@@ -28,6 +28,7 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolTime;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayResponseReader;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
+import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
@@ -39,6 +40,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -92,7 +94,8 @@ public final class AlipayPaymentAdapter {
                 // Domestic direct WAP uses CNY and may omit the currency on query.
                 var binding = context.binding();
                 if (binding.accessMode() != AccessMode.DIRECT
-                        || !binding.capabilities().equals(Set.of(PaymentMethod.H5))) {
+                        || target.method() != PaymentMethod.H5
+                        || !binding.capabilities().contains(PaymentMethod.H5)) {
                     responses.requireMatch(response, "trans_currency", "CNY");
                 }
                 try {
@@ -125,7 +128,8 @@ public final class AlipayPaymentAdapter {
         if (request == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        var observed = query(context, new ChannelPaymentTarget(request.identity(), request.amount()));
+        var observed =
+                query(context, ChannelPaymentTarget.forQuery(request.identity(), request.amount(), request.method()));
         // Both the initial CREATE and recovery use the original second-truncated deadline, never a new
         // window.
         var expiry = request.payableUntil().withNano(0);
@@ -137,12 +141,14 @@ public final class AlipayPaymentAdapter {
         return new ChannelPaymentSubmission(request.identity(), request.amount(), observed, action);
     }
 
-    public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
+    public PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose) {
         // Establish an unpaid original transaction before invoking the provider's unpaid-only close.
         requireTarget(context, target);
         var first = lookup(context, target);
         var before = interpret(context, target, first);
         if (sandboxH5
+                && target.method() == PaymentMethod.H5
                 && target.payableUntil() != null
                 && !clock.instant().isBefore(target.payableUntil().toInstant().plusSeconds(60))
                 && context.binding().accessMode() == AccessMode.DIRECT
@@ -151,8 +157,10 @@ public final class AlipayPaymentAdapter {
             return closeExpiredSandboxH5(context, target, first);
         }
         if (before.kind() != ChannelPaymentOutcome.Kind.ACCEPTED) {
-            return before;
+            return classifyCloseQuery(context, target, first, before);
         }
+        // A failed checkpoint must prevent the irreversible request, including on a retry.
+        beforeClose.accept(before);
         var verified = client.call(
                 context.binding(),
                 AlipayMethod.CLOSE,
@@ -166,10 +174,9 @@ public final class AlipayPaymentAdapter {
         responses.matchIfPresent(response, "out_trade_no", target.identity().channelRequestNo());
         responses.matchIfPresent(response, "trade_no", before.channelTransactionNo());
         if (!"10000".equals(responses.text(response, "code"))) {
-            // Payment can win between query and close. Requery the same request instead of interpreting
-            // an error as
-            // proof.
-            return query(context, target);
+            // Payment can win between query and close. Only the original query can resolve that race.
+            var last = lookup(context, target);
+            return classifyCloseQuery(context, target, last, interpret(context, target, last));
         }
         responses.requireMatch(response, "out_trade_no", target.identity().channelRequestNo());
         responses.requireMatch(response, "trade_no", before.channelTransactionNo());
@@ -185,6 +192,36 @@ public final class AlipayPaymentAdapter {
                 PaymentObservation.Source.CLOSE_RESPONSE,
                 "trade-close:" + digest,
                 digest);
+    }
+
+    private PaymentObservation classifyCloseQuery(
+            ChannelExecutionContext context,
+            ChannelPaymentTarget target,
+            AlipayVerifiedResponse verified,
+            PaymentObservation observed) {
+        if (observed.kind() != ChannelPaymentOutcome.Kind.UNKNOWN) {
+            return observed;
+        }
+        var body = responses.read(verified, AlipayMethod.QUERY);
+        if ("10000".equals(responses.text(body, "code")) && "TRADE_CLOSED".equals(body.get("trade_status"))) {
+            // WAIT_BUYER_PAY is only a snapshot. Collection and refund may have won the race.
+            var review = body.get("send_pay_date") == null
+                    ? AlipayCloseReview.ALIPAY_CLOSED_UNCONFIRMED
+                    : AlipayCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE;
+            return review.observation(observed);
+        }
+        // Use the original deadline for escalation only. A missing trade never authorizes release.
+        if (!sandboxH5
+                && target.method() == PaymentMethod.H5
+                && target.payableUntil() != null
+                && !clock.instant().isBefore(target.payableUntil().toInstant())
+                && context.binding().accessMode() == AccessMode.DIRECT
+                && context.binding().capabilities().contains(PaymentMethod.H5)
+                && "40004".equals(responses.text(body, "code"))
+                && "ACQ.TRADE_NOT_EXIST".equals(responses.text(body, "sub_code"))) {
+            return AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND.observation(observed);
+        }
+        return observed;
     }
 
     // Sandbox WAP may never create a trade. A missing query alone cannot release a reservation.

@@ -102,8 +102,10 @@ public class PaymentVerificationTargetReaderImpl implements PaymentVerificationT
             }
             observable(stored);
             return new PaymentVerificationTarget(
-                    new ChannelPaymentTarget(
-                            stored.attempt().identity(), stored.attempt().amount()),
+                    ChannelPaymentTarget.forQuery(
+                            stored.attempt().identity(),
+                            stored.attempt().amount(),
+                            stored.attempt().method()),
                     null,
                     stored.rowVersion(),
                     stored.attempt().state().name(),

@@ -278,7 +278,7 @@ class PaymentResultPersistenceIT {
                         && request.executionEpoch() == 1L
                         && request.method() == fixture.attempt().attempt().method()
                         && request.payableUntil().equals(fixture.command().payableUntil())));
-        verify(remote.channels, never()).close(any());
+        verify(remote.channels, never()).close(any(), any());
     }
 
     @Test
@@ -393,6 +393,26 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
+    void missingWechatActionStillCollectsAnOriginalSuccessFoundDuringCloseExactlyOnce(FixtureSession db) {
+        var fixture = seedSubmitted();
+        clock.advance(Duration.ofMinutes(1));
+        execution.progress(fixture.command().paymentId());
+        execution.progress(fixture.command().paymentId());
+
+        assertSuccessfulState(fixture, 3L, 2L, db);
+        assertCounts(fixture, 1L, 1L, 1L, 0L, 5L);
+        assertTargetCounts(fixture, 2L);
+        verify(remote.channels)
+                .close(
+                        argThat(target -> target.identity()
+                                        .equals(fixture.attempt().attempt().identity())
+                                && target.payableUntil()
+                                        .equals(fixture.command().payableUntil())),
+                        any());
+        verify(remote.channels, never()).recover(any());
+    }
+
+    @Test
     void authoritativeCloseResponseCanCommitItsReceiptAndTerminalOutboxWithoutCreatingCapacity(FixtureSession db) {
         var fixture = seedSubmitted();
         transactions.writeLocal(() -> {
@@ -437,7 +457,7 @@ class PaymentResultPersistenceIT {
         assertCounts(fixture, 0L, 0L, 1L, 0L, 5L);
         assertTargetCounts(fixture, 2L);
         verify(remote.channels, times(1))
-                .close(argThat(target -> submitted.identity().equals(target.identity())));
+                .close(argThat(target -> submitted.identity().equals(target.identity())), any());
         verify(remote.channels, never()).recover(any());
     }
 
@@ -505,7 +525,7 @@ class PaymentResultPersistenceIT {
         });
         assertCounts(fixture, 0L, 0L, 1L, 0L, 5L);
         verify(remote.channels, times(1))
-                .close(argThat(target -> submitted.identity().equals(target.identity())));
+                .close(argThat(target -> submitted.identity().equals(target.identity())), any());
         verify(remote.channels, never()).recover(any());
     }
 
@@ -1300,7 +1320,7 @@ class PaymentResultPersistenceIT {
                 }
                 return new ChannelPaymentSubmission(request.identity(), request.amount(), observation, null);
             });
-            when(channels.close(any())).thenAnswer(call -> {
+            when(channels.close(any(), any())).thenAnswer(call -> {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
                 ChannelPaymentTarget target = call.getArgument(0);
                 var original = originals.get(target.identity().attemptId());

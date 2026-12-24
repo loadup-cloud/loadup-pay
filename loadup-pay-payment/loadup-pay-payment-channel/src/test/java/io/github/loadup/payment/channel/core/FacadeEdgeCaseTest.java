@@ -67,10 +67,12 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class FacadeEdgeCaseTest {
+    private static final Consumer<PaymentObservation> BEFORE_CLOSE = ignored -> {};
     private static final Money AMOUNT = Money.ofMinor(1250, "CNY");
     private static final String HASH = "a".repeat(64);
     private static final OffsetDateTime PAYABLE_UNTIL = OffsetDateTime.parse("2026-10-23T12:00:00Z");
@@ -109,7 +111,7 @@ class FacadeEdgeCaseTest {
         assertThrows(CommonException.class, () -> paymentFacade.submit(context, null));
         assertThrows(CommonException.class, () -> paymentFacade.query(context, null));
         assertThrows(CommonException.class, () -> paymentFacade.recover(context, null));
-        assertThrows(CommonException.class, () -> paymentFacade.close(context, null));
+        assertThrows(CommonException.class, () -> paymentFacade.close(context, null, BEFORE_CLOSE));
         assertThrows(CommonException.class, () -> paymentFacade.canRefund(null));
         assertThrows(CommonException.class, () -> paymentFacade.submitRefund(context, null));
         assertThrows(CommonException.class, () -> paymentFacade.queryRefund(context, null));
@@ -119,7 +121,7 @@ class FacadeEdgeCaseTest {
         assertThrows(CommonException.class, () -> paymentFacade.submit(null, request));
         assertThrows(CommonException.class, () -> paymentFacade.query(null, target));
         assertThrows(CommonException.class, () -> paymentFacade.recover(null, recovery));
-        assertThrows(CommonException.class, () -> paymentFacade.close(null, target));
+        assertThrows(CommonException.class, () -> paymentFacade.close(null, target, BEFORE_CLOSE));
         assertThrows(CommonException.class, () -> paymentFacade.submitRefund(null, refund));
         assertThrows(CommonException.class, () -> paymentFacade.queryRefund(null, refund));
         assertThrows(CommonException.class, () -> paymentFacade.recoverRefund(null, refund));
@@ -148,7 +150,7 @@ class FacadeEdgeCaseTest {
             assertThrows(CommonException.class, () -> paymentFacade.submit(context, request));
             assertThrows(CommonException.class, () -> paymentFacade.query(context, target));
             assertThrows(CommonException.class, () -> paymentFacade.recover(context, recovery));
-            assertThrows(CommonException.class, () -> paymentFacade.close(context, target));
+            assertThrows(CommonException.class, () -> paymentFacade.close(context, target, BEFORE_CLOSE));
             assertThrows(CommonException.class, () -> paymentFacade.submitRefund(context, refund));
             assertThrows(CommonException.class, () -> paymentFacade.queryRefund(context, refund));
             assertThrows(CommonException.class, () -> paymentFacade.recoverRefund(context, refund));
@@ -160,7 +162,7 @@ class FacadeEdgeCaseTest {
             assertThrows(CommonException.class, () -> paymentFacade.submit(invalid, request));
             assertThrows(CommonException.class, () -> paymentFacade.query(invalid, target));
             assertThrows(CommonException.class, () -> paymentFacade.recover(invalid, recovery));
-            assertThrows(CommonException.class, () -> paymentFacade.close(invalid, target));
+            assertThrows(CommonException.class, () -> paymentFacade.close(invalid, target, BEFORE_CLOSE));
             assertThrows(CommonException.class, () -> paymentFacade.submitRefund(invalid, refund));
             assertThrows(CommonException.class, () -> paymentFacade.queryRefund(invalid, refund));
             assertThrows(CommonException.class, () -> paymentFacade.recoverRefund(invalid, refund));
@@ -179,8 +181,8 @@ class FacadeEdgeCaseTest {
         var target = new ChannelPaymentTarget(IDENTITY, AMOUNT);
         when(paymentProvider.query(context, target)).thenReturn(null);
         assertThrows(CommonException.class, () -> paymentFacade.query(context, target));
-        when(paymentProvider.close(context, target)).thenReturn(null);
-        assertThrows(CommonException.class, () -> paymentFacade.close(context, target));
+        when(paymentProvider.close(context, target, BEFORE_CLOSE)).thenReturn(null);
+        assertThrows(CommonException.class, () -> paymentFacade.close(context, target, BEFORE_CLOSE));
         var recovery = new ChannelPaymentRecovery(IDENTITY, AMOUNT, PaymentMethod.PAYMENT_CODE, 1, PAYABLE_UNTIL);
         when(paymentProvider.recover(context, recovery)).thenReturn(null);
         assertThrows(CommonException.class, () -> paymentFacade.recover(context, recovery));

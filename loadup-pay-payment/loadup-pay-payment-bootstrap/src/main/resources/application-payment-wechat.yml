@@ -5,6 +5,7 @@ loadup:
       wechat:
         enabled: true
         # PAYMENT_CODE additionally requires a frozen apiV2Key and codepay.server-ips.<binding-revision>.
+        # codepay.reverse-bindings: verified binding revision IDs enabled for V3 codepay reversal (default empty)
         # credentials: reference -> version -> absolute descriptor Path
         # notifications.notify-urls: immutable binding revision -> payment HTTPS callback URI without query
         # notifications.refund-notify-urls: immutable binding revision -> /{endpointRef}/refund HTTPS callback URI
@@ -40,6 +41,12 @@ loadup:
           partner-query:
             method: GET
             path: /v3/pay/partner/transactions/out-trade-no/{out_trade_no}
+          direct-reverse:
+            method: POST
+            path: /v3/pay/transactions/out-trade-no/{out_trade_no}/reverse
+          partner-reverse:
+            method: POST
+            path: /v3/pay/partner/transactions/out-trade-no/{out_trade_no}/reverse
           direct-close:
             method: POST
             path: /v3/pay/transactions/out-trade-no/{out_trade_no}/close

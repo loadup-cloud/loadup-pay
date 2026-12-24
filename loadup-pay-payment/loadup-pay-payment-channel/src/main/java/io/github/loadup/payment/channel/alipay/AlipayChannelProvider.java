@@ -26,6 +26,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.function.Consumer;
 
 /** Alipay collection and refund strategy, independent of payment application orchestration. */
 public final class AlipayChannelProvider implements ChannelProvider {
@@ -66,8 +67,9 @@ public final class AlipayChannelProvider implements ChannelProvider {
     }
 
     @Override
-    public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
-        return payments.close(context, target);
+    public PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose) {
+        return payments.close(context, target, beforeClose);
     }
 
     @Override

@@ -127,7 +127,7 @@ class PaymentVerificationServiceTest {
         assertEquals(PaymentVerificationOutcome.SUCCEEDED, result.outcome());
         assertNotEquals(query.channelTransactionNo(), result.observedChannelTransactionNo());
         verify(channels, never()).submit(any());
-        verify(channels, never()).close(any());
+        verify(channels, never()).close(any(), any());
         verify(channels, never()).submitRefund(any());
     }
 
@@ -179,7 +179,7 @@ class PaymentVerificationServiceTest {
         assertNull(result.succeededAt());
         verify(channels, never()).submitRefund(any());
         verify(channels, never()).recoverRefund(any());
-        verify(channels, never()).close(any());
+        verify(channels, never()).close(any(), any());
     }
 
     @Test

@@ -41,6 +41,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentCloseEvidenceConverter;
 import io.github.loadup.payment.app.model.PaymentResultApplication;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
@@ -56,7 +57,9 @@ import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -132,7 +135,7 @@ class PaymentCloseServiceTest {
                 })
                 .when(evidence)
                 .insert(any());
-        when(channels.close(any())).thenAnswer(call -> {
+        when(channels.close(any(), any())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(
                     new ChannelPaymentTarget(
@@ -157,6 +160,57 @@ class PaymentCloseServiceTest {
     }
 
     @Test
+    void lostPostReversalLookupReplaysDurableAckAndRequiresCleanClosedEvidence() {
+        var code = AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "d".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+        var later = new PaymentCloseService(
+                payments,
+                attempts,
+                locks,
+                evidence,
+                channels,
+                results,
+                transactions,
+                spring.getBean(PaymentCloseEvidenceConverter.class),
+                Clock.offset(clock, Duration.ofSeconds(30)));
+        doReturn(Optional.of(code)).when(attempts).find("attempt");
+        doReturn(Optional.of(code)).when(attempts).lock("attempt");
+        var ack = new PaymentObservation(
+                code.attempt().identity(),
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                code.attempt().amount(),
+                null,
+                null,
+                PaymentObservation.Source.CLOSE_RESPONSE,
+                WechatCodepaySignal.WECHAT_REVERSE_ACK.name(),
+                "a".repeat(64));
+        var closed = new PaymentObservation(
+                code.attempt().identity(),
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                code.attempt().amount(),
+                null,
+                null,
+                PaymentObservation.Source.QUERY_RESPONSE,
+                WechatCodepaySignal.WECHAT_REVERSE_CLOSED_UNPAID.name(),
+                "b".repeat(64));
+        var until = AttemptFixtures.command().payableUntil();
+        doReturn(ack).when(channels).close(any(), any());
+        when(results.reversalAck(code)).thenReturn(null, ack.sourceDigest());
+        when(results.checkpointReversal(code, ack, WechatCodepaySignal.WECHAT_REVERSE_ACK))
+                .thenReturn(ack.sourceDigest());
+        when(channels.query(any()))
+                .thenThrow(new CommonException(DEPENDENCY_UNAVAILABLE))
+                .thenReturn(closed);
+        assertThrows(CommonException.class, () -> later.close(code, until));
+        assertNull(saved.get());
+        assertEquals(applied, later.close(code, until));
+        assertNotNull(saved.get());
+        assertTrue(saved.get().receiptKey().startsWith("wechat-reverse:"));
+        verify(channels, times(1)).close(any(), any());
+        verify(channels, times(2)).query(any());
+    }
+
+    @Test
     void acknowledgedCloseIsCommittedBeforeY3AndReplaysTheSameSourceWithoutAnotherChannelCall() {
         assertEquals(applied, service.close(original, AttemptFixtures.command().payableUntil()));
         var proof = saved.get();
@@ -165,11 +219,11 @@ class PaymentCloseServiceTest {
         assertEquals(AttemptFixtures.NOW, proof.recordedAt());
         assertEquals(original.attempt().identity(), proof.identity());
         var ordered = inOrder(channels, evidence, results);
-        ordered.verify(channels).close(any());
+        ordered.verify(channels).close(any(), any());
         ordered.verify(evidence).insert(proof);
         ordered.verify(results).record(any());
         service.close(original, AttemptFixtures.command().payableUntil());
-        verify(channels, times(1)).close(any());
+        verify(channels, times(1)).close(any(), any());
         verify(evidence, times(1)).insert(any());
         verify(results, times(2))
                 .record(argThat(value -> value.source() == PaymentObservation.Source.CLOSE_RESPONSE
@@ -195,7 +249,7 @@ class PaymentCloseServiceTest {
         assertEquals(applied, service.close(original, until));
         assertNotNull(saved.get());
         assertEquals(applied, service.close(original, until));
-        verify(channels, times(2)).close(any());
+        verify(channels, times(2)).close(any(), any());
         verify(evidence, times(2)).insert(any());
         verify(results, times(2)).record(any());
     }
@@ -215,7 +269,7 @@ class PaymentCloseServiceTest {
         doReturn(applied).when(results).record(any());
         assertEquals(applied, service.close(original, AttemptFixtures.command().payableUntil()));
         assertEquals(first, saved.get());
-        verify(channels, times(1)).close(any());
+        verify(channels, times(1)).close(any(), any());
     }
 
     @Test
@@ -224,7 +278,7 @@ class PaymentCloseServiceTest {
             ChannelPaymentOutcome.Kind.UNKNOWN, ChannelPaymentOutcome.Kind.SUCCEEDED
         }) {
             var observed = observation(kind, PaymentObservation.Source.QUERY_RESPONSE, "b".repeat(64));
-            doReturn(observed).when(channels).close(any());
+            doReturn(observed).when(channels).close(any(), any());
             assertEquals(
                     applied, service.close(original, AttemptFixtures.command().payableUntil()));
             verify(results).record(observed);
@@ -240,7 +294,7 @@ class PaymentCloseServiceTest {
         }) {
             doReturn(observation(ChannelPaymentOutcome.Kind.NO_COLLECTION, source, "b".repeat(64)))
                     .when(channels)
-                    .close(any());
+                    .close(any(), any());
             assertEquals(
                     SNAPSHOT_INVALID,
                     assertThrows(
@@ -255,7 +309,7 @@ class PaymentCloseServiceTest {
 
     @Test
     void lostNetworkResponseLeavesNoEvidenceAndDoesNotReleaseAnyFinancialState() {
-        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(channels).close(any());
+        doThrow(new CommonException(DEPENDENCY_UNAVAILABLE)).when(channels).close(any(), any());
         assertThrows(
                 CommonException.class,
                 () -> service.close(original, AttemptFixtures.command().payableUntil()));
@@ -302,7 +356,7 @@ class PaymentCloseServiceTest {
                             "f".repeat(64));
                 })
                 .when(channels)
-                .close(any());
+                .close(any(), any());
         service.close(original, AttemptFixtures.command().payableUntil());
         verify(evidence, never()).insert(any());
         assertEquals(winner, saved.get());
@@ -375,7 +429,7 @@ class PaymentCloseServiceTest {
                         observed.receiptKey(),
                         observed.sourceDigest()))
                 .when(channels)
-                .close(any());
+                .close(any(), any());
         assertEquals(
                 SNAPSHOT_INVALID,
                 assertThrows(

@@ -16,7 +16,9 @@
 package io.github.loadup.payment.app.service;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
+import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOME_UNKNOWN;
 import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.APPLIED;
+import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.CONFLICT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -57,6 +59,7 @@ import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
 import io.github.loadup.payment.domain.model.NoCollectionEvidence;
+import io.github.loadup.payment.domain.model.PaymentActionSource;
 import io.github.loadup.payment.domain.model.PaymentAttempt;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.RiskDecision;
@@ -73,7 +76,10 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
+import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -106,24 +112,29 @@ class PaymentExecutionServiceTest {
     final IdGenerator ids = mock(IdGenerator.class);
     final Clock clock =
             Clock.fixed(AttemptFixtures.NOW.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone());
-    final PaymentExecutionService service = new PaymentExecutionService(
-            payments,
-            attempts,
-            actions,
-            changes,
-            locks,
-            initial,
-            submission,
-            channels,
-            results,
-            closing,
-            codec,
-            context.getBean(PaymentControlConverter.class),
-            events,
-            transactions,
-            ids,
-            clock,
-            context.getBean(PaymentSubmissionConverter.class));
+    final PaymentExecutionService service = serviceAt(0);
+
+    private PaymentExecutionService serviceAt(long elapsedSeconds) {
+        return new PaymentExecutionService(
+                payments,
+                attempts,
+                actions,
+                changes,
+                locks,
+                initial,
+                submission,
+                channels,
+                results,
+                closing,
+                codec,
+                context.getBean(PaymentControlConverter.class),
+                events,
+                transactions,
+                ids,
+                Clock.offset(clock, Duration.ofSeconds(elapsedSeconds)),
+                context.getBean(PaymentSubmissionConverter.class));
+    }
+
     final PaymentSubmissionConverter conversions = context.getBean(PaymentSubmissionConverter.class);
     final PreparedChannelPayment prepared = new PreparedChannelPayment(
             stored.get().attempt().identity(),
@@ -148,6 +159,41 @@ class PaymentExecutionServiceTest {
     @AfterEach
     void close() {
         context.close();
+    }
+
+    @Test
+    void synchronousCodepaySuccessIsRecordedBeforeCanonicalQuery() {
+        stored.set(AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE));
+        var attempt = stored.get().attempt();
+        var code = new PreparedChannelPayment(
+                attempt.identity(),
+                attempt.amount(),
+                attempt.method(),
+                1,
+                stored.get().preparedInputRef());
+        when(submission.prepare("payment", "attempt"))
+                .thenReturn(Optional.of(new PaymentSubmissionTicket("payment", "attempt", code)));
+        var signal = WechatCodepaySignal.paidSignal(
+                code.identity(), code.amount(), "txn", PaymentObservation.Source.SUBMIT_RESPONSE, "e".repeat(64));
+        var response = new ChannelPaymentSubmission(code.identity(), code.amount(), signal, null);
+        when(channels.submit(code)).thenReturn(response);
+        when(results.recordSubmission(code, response)).thenReturn(result());
+        var success = new PaymentObservation(
+                code.identity(),
+                ChannelPaymentOutcome.Kind.SUCCEEDED,
+                code.amount(),
+                "txn",
+                AttemptFixtures.NOW,
+                PaymentObservation.Source.QUERY_RESPONSE,
+                "query",
+                "d".repeat(64));
+        when(channels.query(any())).thenReturn(success);
+        when(results.record(success)).thenReturn(result());
+        service.progress("payment");
+        var order = inOrder(results, channels);
+        order.verify(results).recordSubmission(code, response);
+        order.verify(channels).query(any());
+        order.verify(results).record(success);
     }
 
     @Test
@@ -231,9 +277,119 @@ class PaymentExecutionServiceTest {
         }
     }
 
+    private StoredPaymentAction wechatAction(long epoch) {
+        var attempt = stored.get().attempt();
+        return new StoredPaymentAction(
+                attempt.identity(),
+                attempt.amount(),
+                epoch,
+                new WechatH5ChannelAction(
+                        "https://wx.tenpay.com/cgi-bin/mmpayweb-bin/checkmweb?token=test",
+                        OffsetDateTime.now(clock).plusMinutes(5)),
+                PaymentActionSource.CHANNEL_RECEIPT,
+                "receipt",
+                "b".repeat(64),
+                AttemptFixtures.NOW);
+    }
+
+    @Test
+    void wechatH5QueriesWhileUsableThenFencesAndClosesAtActionExpiry() {
+        stored.set(started(PaymentAttemptState.PENDING));
+        when(actions.find("attempt")).thenReturn(Optional.of(wechatAction(1)));
+        var deadline = AttemptFixtures.command().payableUntil();
+        var recovery = conversions.toRecovery(stored.get(), deadline);
+        var response = recovered(recovery);
+        when(channels.recover(recovery)).thenReturn(response);
+        when(results.recordRecovery(recovery, response)).thenReturn(result());
+        serviceAt(299).progress("payment");
+        verify(channels).recover(recovery);
+        verifyNoInteractions(changes, closing);
+
+        when(closing.close(stored.get(), deadline)).thenAnswer(call -> {
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            verify(changes).updateGate(any(), anyLong());
+            verify(changes)
+                    .updatePayment(
+                            argThat(value -> value.payment().state() == PaymentState.CLOSING
+                                    && value.terminalEvidenceId() == null),
+                            anyLong());
+            return result();
+        });
+        serviceAt(300).progress("payment");
+        verify(closing).close(stored.get(), deadline);
+        verifyNoMoreInteractions(channels);
+        verifyNoInteractions(submission, ids);
+        verify(attempts, never()).update(any(), anyLong());
+    }
+
+    @Test
+    void lostWechatSubmissionWaitsForPublicationThenKeepsTheHoldOnCloseTimeout() {
+        stored.set(started(PaymentAttemptState.SUBMITTING));
+        var deadline = AttemptFixtures.command().payableUntil();
+        var recovery = conversions.toRecovery(stored.get(), deadline);
+        var response = recovered(recovery);
+        when(channels.recover(recovery)).thenReturn(response);
+        when(results.recordRecovery(recovery, response)).thenReturn(result());
+        serviceAt(59).progress("payment");
+        verify(channels).recover(recovery);
+        verifyNoInteractions(changes, closing);
+
+        when(closing.close(stored.get(), deadline)).thenThrow(new CommonException(DEPENDENCY_UNAVAILABLE));
+        assertEquals(
+                DEPENDENCY_UNAVAILABLE,
+                assertThrows(CommonException.class, () -> serviceAt(60).progress("payment"))
+                        .getResultCode());
+        verify(changes)
+                .updatePayment(
+                        argThat(value ->
+                                value.payment().state() == PaymentState.CLOSING && value.terminalEvidenceId() == null),
+                        anyLong());
+        verify(events, never()).publish(any(), eq(true), any());
+        verifyNoInteractions(submission, ids);
+        verifyNoMoreInteractions(channels);
+    }
+
+    @Test
+    void actionFromAnotherExecutionEpochCannotAuthorizeClose() {
+        stored.set(started(PaymentAttemptState.PENDING));
+        when(actions.find("attempt")).thenReturn(Optional.of(wechatAction(2)));
+        assertThrows(CommonException.class, () -> serviceAt(301).progress("payment"));
+        verifyNoInteractions(changes, closing, channels, submission);
+    }
+
+    @Test
+    void missingJsapiActionClosesTheOriginalAttempt() {
+        stored.set(interruptedWechat(PaymentMethod.JSAPI));
+        var deadline = AttemptFixtures.command().payableUntil();
+        when(closing.close(stored.get(), deadline)).thenReturn(result());
+        serviceAt(60).progress("payment");
+        verify(closing).close(stored.get(), deadline);
+        verifyNoInteractions(channels, submission, ids);
+    }
+
+    @Test
+    void wechatPaymentCodeDoesNotRequireAnAction() {
+        stored.set(interruptedWechat(PaymentMethod.PAYMENT_CODE));
+        var recovery =
+                conversions.toRecovery(stored.get(), AttemptFixtures.command().payableUntil());
+        var response = recovered(recovery);
+        when(channels.recover(recovery)).thenReturn(response);
+        when(results.recordRecovery(recovery, response)).thenReturn(result());
+        serviceAt(29).progress("payment");
+        verify(channels).recover(recovery);
+        verifyNoInteractions(actions, closing, changes, submission);
+        when(closing.close(stored.get(), recovery.payableUntil())).thenReturn(result());
+        serviceAt(30).progress("payment");
+        verify(closing).close(stored.get(), recovery.payableUntil());
+        verifyNoInteractions(actions, submission, ids);
+    }
+
+    private StoredPaymentAttempt interruptedWechat(PaymentMethod method) {
+        return AttemptFixtures.prepared(method)
+                .beginSubmission(1, "d".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+    }
+
     private StoredPaymentAttempt interruptedLocalH5() {
-        var previous = started(PaymentAttemptState.SUBMITTING);
-        var original = previous.attempt();
         var route = new ChannelBindingRevision(
                 "binding-revision",
                 "merchant",
@@ -244,13 +400,19 @@ class PaymentExecutionServiceTest {
                 "v1",
                 new AlipayAccountIdentity("app", "seller", null, null, null),
                 Set.of(PaymentMethod.H5));
+        return interrupted(route, PaymentMethod.H5);
+    }
+
+    private StoredPaymentAttempt interrupted(ChannelBindingRevision route, PaymentMethod method) {
+        var previous = started(PaymentAttemptState.SUBMITTING);
+        var original = previous.attempt();
         var attempt = new PaymentAttempt(
                 original.id(),
                 original.paymentId(),
                 original.attemptNo(),
                 original.amount(),
                 route,
-                PaymentMethod.H5,
+                method,
                 original.channelRequestNo(),
                 original.state(),
                 original.executionEpoch(),
@@ -320,6 +482,27 @@ class PaymentExecutionServiceTest {
         service.progress("payment");
         verify(events).publish(argThat(value -> "unexposed-h5".equals(value.terminalEvidenceId())), eq(true), any());
         verifyNoInteractions(channels, closing, submission);
+    }
+
+    @Test
+    void ambiguousPublishedAlipayH5ClosePropagatesForNativeRetryWithoutReleasing() {
+        stored.set(interruptedLocalH5());
+        var expired = new PaymentFixturesCommandWithExpiredDeadline().command();
+        when(codec.decode(any())).thenReturn(expired);
+        when(actions.find("attempt")).thenReturn(Optional.of(mock(StoredPaymentAction.class)));
+        when(closing.close(stored.get(), expired.payableUntil()))
+                .thenReturn(new PaymentResultApplication(CONFLICT, "review", null));
+        assertEquals(
+                OUTCOME_UNKNOWN,
+                assertThrows(CommonException.class, () -> service.progress("payment"))
+                        .getResultCode());
+        verify(changes)
+                .updatePayment(
+                        argThat(value ->
+                                value.payment().state() == PaymentState.CLOSING && value.terminalEvidenceId() == null),
+                        anyLong());
+        verify(events, never()).publish(any(), eq(true), any());
+        verifyNoInteractions(submission, ids, channels);
     }
 
     @Test

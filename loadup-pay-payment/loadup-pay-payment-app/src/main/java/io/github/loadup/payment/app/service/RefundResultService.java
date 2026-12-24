@@ -25,6 +25,7 @@ import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.IGN
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.payment.RefundState;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.model.RefundResultApplication;
 import io.github.loadup.payment.app.port.RefundResultCodec;
@@ -37,10 +38,12 @@ import io.github.loadup.payment.domain.model.RefundResultAnomaly;
 import io.github.loadup.payment.domain.model.RefundTransactionClaim;
 import io.github.loadup.payment.execution.model.ChannelRefundOutcome;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -48,6 +51,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class RefundResultService {
     private final RefundResultGateway results;
+    private final WechatRefundEvidence wechat;
     private final ChannelRefundExecutionGateway executions;
     private final PaymentAcceptanceTransactions transactions;
     private final RefundResultCodec codec;
@@ -68,6 +72,7 @@ public class RefundResultService {
             RefundExecutionEvents events,
             RefundAcceptanceGateway acceptances) {
         this.results = results;
+        this.wechat = new WechatRefundEvidence(results, ids);
         this.executions = executions;
         this.transactions = transactions;
         this.codec = codec;
@@ -76,6 +81,34 @@ public class RefundResultService {
         this.clock = clock;
         this.events = events;
         this.acceptances = acceptances;
+    }
+
+    boolean requiresQueryOnly(ChannelRefundExecution execution) {
+        return execution.prepared().original().channel() == PaymentBrand.WECHAT
+                && wechat.hasEvidence(execution.refund().id());
+    }
+
+    /** Persist only an authenticated WeChat notice before querying the original refund. */
+    public boolean rememberWechatNotice(VerifiedChannelRefundNotification notice) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new CommonException(INVALID_STATE);
+        }
+        if (notice.refund().original().channel() != PaymentBrand.WECHAT
+                || !Set.of("SUCCESS", "CLOSED", "ABNORMAL").contains(notice.channelStatus())) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
+        String payload = codec.encodeNotice(notice);
+        return transactions.writeLocal(() -> {
+            var execution = executions.lock(notice.refund().refundId());
+            if (!execution.prepared().equals(notice.refund()) || execution.submissionStartedAt() == null) {
+                throw new CommonException(SNAPSHOT_INVALID);
+            }
+            boolean accepted = wechat.remember(execution, notice, payload, now());
+            if (!accepted) {
+                hold(execution);
+            }
+            return accepted;
+        });
     }
 
     public RefundResultApplication record(RefundObservation observation) {
@@ -108,6 +141,19 @@ public class RefundResultService {
         String mismatch = mismatch(execution, observation);
         if (mismatch != null) {
             return reject(execution, id, observation, digest, payload, mismatch);
+        }
+        if (observation.wechatSubmitSuccess() && current.state() == RefundState.FAILED) {
+            return reject(execution, id, observation, digest, payload, "TERMINAL_FACT_CONFLICT");
+        }
+        if (observation.original().channel() == PaymentBrand.WECHAT
+                && (!current.terminal()
+                        || current.state() == RefundState.FAILED
+                                && observation.kind() == ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND)) {
+            var deferred = wechat.check(observation, payload, now());
+            if (deferred.isPresent()) {
+                hold(execution);
+                return deferred.get();
+            }
         }
         if (observation.kind() == ChannelRefundOutcome.Kind.SUCCEEDED) {
             if (current.state() == RefundState.FAILED) {
@@ -163,19 +209,22 @@ public class RefundResultService {
      */
     public void uncertain(String refundId) {
         transactions.writeLocal(() -> {
-            var execution = executions.lock(refundId);
-            var current = execution.refund();
-            if (!current.terminal() && current.state() != RefundState.UNKNOWN) {
-                if (execution.submissionStartedAt() == null) {
-                    throw new CommonException(INVALID_STATE);
-                }
-                var next = current.recordOutcome(
-                        new ChannelRefundOutcome(refundId, ChannelRefundOutcome.Kind.UNKNOWN, current.amount(), null));
-                executions.update(execution, next, execution.submissionStartedAt(), null, null);
-                events.publish(execution.snapshot(next, null));
-            }
+            hold(executions.lock(refundId));
             return true;
         });
+    }
+
+    private void hold(ChannelRefundExecution execution) {
+        var current = execution.refund();
+        if (!current.terminal() && current.state() != RefundState.UNKNOWN) {
+            if (execution.submissionStartedAt() == null) {
+                throw new CommonException(INVALID_STATE);
+            }
+            var next = current.recordOutcome(
+                    new ChannelRefundOutcome(current.id(), ChannelRefundOutcome.Kind.UNKNOWN, current.amount(), null));
+            executions.update(execution, next, execution.submissionStartedAt(), null, null);
+            events.publish(execution.snapshot(next, null));
+        }
     }
 
     private String mismatch(ChannelRefundExecution execution, RefundObservation observation) {

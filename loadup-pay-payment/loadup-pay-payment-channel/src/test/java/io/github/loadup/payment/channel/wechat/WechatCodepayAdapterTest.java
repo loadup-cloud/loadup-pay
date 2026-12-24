@@ -49,9 +49,9 @@ import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -65,11 +65,12 @@ class WechatCodepayAdapterTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-27T03:00:00Z"), ZoneId.of("Asia/Shanghai"));
     private final WechatV2Client client = mock(WechatV2Client.class);
     private final WechatPaymentAdapter queries = mock(WechatPaymentAdapter.class);
-    private final WechatCodepayProperties properties = new WechatCodepayProperties(Map.of("binding", "203.0.113.10"));
+    private final WechatCodepayProperties properties =
+            new WechatCodepayProperties(Map.of("binding", "203.0.113.10"), Set.of("binding"));
     private final WechatCodepayAdapter adapter = new WechatCodepayAdapter(client, queries, properties, CLOCK);
 
     @Test
-    void directAndPartnerUseFrozenV2IdentitiesAndOriginalGrossAmountThenCanonicalQuery() {
+    void directAndPartnerKeepVerifiedV2SuccessForCheckpointBeforeQuery() {
         for (boolean partner : List.of(false, true)) {
             var context = context(partner);
             var request = request(
@@ -87,25 +88,13 @@ class WechatCodepayAdapterTest {
             var verified = new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "a".repeat(64));
             when(client.call(eq(context.binding()), eq(WechatV2Method.MICROPAY), anyMap()))
                     .thenReturn(verified);
-            var observed = new PaymentObservation(
-                    request.payment().identity(),
-                    ChannelPaymentOutcome.Kind.SUCCEEDED,
-                    request.payment().amount(),
-                    "4200000000001",
-                    LocalDateTime.of(2026, 10, 27, 11, 0),
-                    PaymentObservation.Source.QUERY_RESPONSE,
-                    "query",
-                    "b".repeat(64));
-            when(queries.query(
-                            context,
-                            new ChannelPaymentTarget(
-                                    request.payment().identity(),
-                                    request.payment().amount())))
-                    .thenReturn(observed);
-
             adapter.validate(context, validation(request));
             var result = adapter.submit(context, request);
-            assertSame(observed, result.observation());
+            assertEquals(
+                    WechatCodepaySignal.WECHAT_CODEPAY_SUCCESS_NOTICE.name(),
+                    result.observation().receiptKey());
+            assertEquals("4200000000001", result.observation().channelTransactionNo());
+            verifyNoInteractions(queries);
             assertNull(result.action());
             var body = ArgumentCaptor.forClass(Map.class);
             verify(client).call(eq(context.binding()), eq(WechatV2Method.MICROPAY), body.capture());
@@ -133,7 +122,7 @@ class WechatCodepayAdapterTest {
                 1250,
                 "Meal",
                 OffsetDateTime.now(CLOCK).plusHours(1));
-        for (String error : List.of("USERPAYING", "SYSTEMERROR", "AUTHCODEEXPIRE", "ORDERPAID")) {
+        for (String error : List.of("USERPAYING", "SYSTEMERROR", "BANKERROR", "OUT_TRADE_NO_USED", "UNRECOGNIZED")) {
             var fields = response(context, "FAIL");
             fields.put("err_code", error);
             when(client.call(any(), any(), anyMap()))
@@ -154,6 +143,83 @@ class WechatCodepayAdapterTest {
     }
 
     @Test
+    void rejectionWithoutOrderNeedsSignedOriginalLookupAndPaidErrorOnlyQueries() {
+        var context = context(false);
+        var request = request(
+                context,
+                "123456789012345678",
+                1250,
+                "Meal",
+                OffsetDateTime.now(CLOCK).plusHours(1));
+        var original = request.payment();
+        var fields = response(context, "FAIL");
+        fields.put("err_code", "AUTHCODEEXPIRE");
+        var expired = new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "a".repeat(64));
+        fields.put("err_code", "ORDERPAID");
+        var paid = new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "b".repeat(64));
+        when(client.call(any(), any(), anyMap())).thenReturn(expired, expired, paid);
+        var unknown = new PaymentObservation(
+                original.identity(),
+                ChannelPaymentOutcome.Kind.UNKNOWN,
+                original.amount(),
+                null,
+                null,
+                PaymentObservation.Source.QUERY_RESPONSE,
+                "query",
+                "c".repeat(64));
+        var missing = WechatCodepaySignal.WECHAT_CODEPAY_NOT_FOUND.mark(unknown);
+        when(queries.query(
+                        context,
+                        ChannelPaymentTarget.forQuery(original.identity(), original.amount(), original.method())))
+                .thenReturn(unknown, missing, missing);
+        assertSame(unknown, adapter.submit(context, request).observation());
+        assertEquals(
+                ChannelPaymentOutcome.Kind.NO_COLLECTION,
+                adapter.submit(context, request).observation().kind());
+        assertEquals(
+                WechatCodepaySignal.WECHAT_CODEPAY_ALREADY_PAID.name(),
+                adapter.submit(context, request).observation().receiptKey());
+    }
+
+    @Test
+    void signedOrderBoundRejectionIsFinalButCannotContainCollectionFields() {
+        var context = context(true);
+        var request = request(
+                context,
+                "123456789012345678",
+                1250,
+                "Meal",
+                OffsetDateTime.now(CLOCK).plusHours(1));
+        var fields = response(context, "FAIL");
+        fields.put("err_code", "AUTHCODEEXPIRE");
+        fields.put("out_trade_no", "original_01");
+        var rejection = new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "a".repeat(64));
+        fields.put("transaction_id", "123");
+        when(client.call(any(), any(), anyMap()))
+                .thenReturn(rejection, new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "b".repeat(64)));
+        var result = adapter.submit(context, request).observation();
+        assertEquals(ChannelPaymentOutcome.Kind.NO_COLLECTION, result.kind());
+        assertEquals(PaymentObservation.Source.SUBMIT_RESPONSE, result.source());
+        assertThrows(CommonException.class, () -> adapter.submit(context, request));
+        verifyNoInteractions(queries);
+    }
+
+    @Test
+    void bindingWithoutExplicitReversalCapabilityCannotDebit() {
+        var disabled = new WechatCodepayAdapter(
+                client, queries, new WechatCodepayProperties(properties.serverIps(), null), CLOCK);
+        var context = context(false);
+        var request = request(
+                context,
+                "123456789012345678",
+                1250,
+                "Meal",
+                OffsetDateTime.now(CLOCK).plusHours(1));
+        assertThrows(CommonException.class, () -> disabled.validate(context, validation(request)));
+        verifyNoInteractions(client, queries);
+    }
+
+    @Test
     void validationRejectsInvalidCodeV2TextAmountAndMissingServerIpBeforeAnyIo() {
         var context = context(false);
         var until = OffsetDateTime.now(CLOCK).plusHours(1);
@@ -170,7 +236,8 @@ class WechatCodepayAdapterTest {
                         OffsetDateTime.now(CLOCK).plusSeconds(59)))) {
             assertThrows(CommonException.class, () -> adapter.validate(context, validation(invalid)));
         }
-        var missing = new WechatCodepayAdapter(client, queries, new WechatCodepayProperties(Map.of()), CLOCK);
+        var missing = new WechatCodepayAdapter(
+                client, queries, new WechatCodepayProperties(Map.of(), Set.of("binding")), CLOCK);
         assertThrows(
                 CommonException.class,
                 () -> missing.validate(
@@ -179,7 +246,7 @@ class WechatCodepayAdapterTest {
     }
 
     @Test
-    void wrongSubMerchantAndSuccessfulSubmitQueryTransactionMismatchAreRejected() {
+    void wrongSubMerchantAndInvalidTransactionNumberAreRejected() {
         var context = context(true);
         var request = request(
                 context,
@@ -195,21 +262,11 @@ class WechatCodepayAdapterTest {
         verifyNoInteractions(queries);
         fields = response(context, "SUCCESS");
         fields.put("out_trade_no", "original_01");
-        fields.put("transaction_id", "4200000000001");
+        fields.put("transaction_id", "incorrect-id");
         fields.put("total_fee", "1250");
         fields.put("trade_type", "MICROPAY");
         when(client.call(any(), any(), anyMap()))
                 .thenReturn(new WechatV2VerifiedResponse(WechatV2Method.MICROPAY, fields, "a".repeat(64)));
-        when(queries.query(any(), any()))
-                .thenReturn(new PaymentObservation(
-                        request.payment().identity(),
-                        ChannelPaymentOutcome.Kind.ACCEPTED,
-                        request.payment().amount(),
-                        "another-transaction",
-                        null,
-                        PaymentObservation.Source.QUERY_RESPONSE,
-                        "query",
-                        "b".repeat(64)));
         assertThrows(CommonException.class, () -> adapter.submit(context, request));
     }
 

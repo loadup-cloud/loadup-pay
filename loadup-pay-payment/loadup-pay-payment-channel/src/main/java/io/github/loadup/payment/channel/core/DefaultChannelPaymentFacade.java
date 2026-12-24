@@ -38,6 +38,7 @@ import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Immutable strategy registry; routing does not contain provider-specific branches. */
@@ -125,12 +126,15 @@ public final class DefaultChannelPaymentFacade implements ChannelPaymentFacade {
     }
 
     @Override
-    public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
-        if (target == null) {
+    public PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose) {
+        if (target == null || beforeClose == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var provider = route(context, target.identity());
-        return checked(target, recovery.execute(target.identity().channel(), () -> provider.close(context, target)));
+        return checked(
+                target,
+                recovery.execute(target.identity().channel(), () -> provider.close(context, target, beforeClose)));
     }
 
     @Override

@@ -17,7 +17,6 @@ package io.github.loadup.payment.channel.wechat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -141,7 +140,8 @@ class WechatRefundAdapterTest {
         var result = adapter.submit(direct, refund);
 
         assertEquals(ChannelRefundOutcome.Kind.ACCEPTED, result.kind());
-        assertNull(result.channelRefundTransactionNo());
+        assertEquals("wechat-refund-88", result.channelRefundTransactionNo());
+        assertTrue(result.wechatSubmitSuccess());
         var body = json.readValue(capturedBody(WechatMethod.REFUND), Map.class);
         assertEquals(
                 Map.of(
@@ -236,9 +236,9 @@ class WechatRefundAdapterTest {
         }
         when(client.call(eq(direct.binding()), eq(WechatMethod.REFUND_QUERY), anyMap(), anyMap(), isNull()))
                 .thenReturn(verified(WechatMethod.REFUND_QUERY, 200, queryPayload("CLOSED")));
-        assertEquals(
-                ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND,
-                adapter.query(direct, refund).kind());
+        var closed = adapter.query(direct, refund);
+        assertEquals(ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND, closed.kind());
+        assertEquals("wechat-refund-88", closed.channelRefundTransactionNo());
         when(client.call(eq(direct.binding()), eq(WechatMethod.REFUND_QUERY), anyMap(), anyMap(), isNull()))
                 .thenReturn(verified(WechatMethod.REFUND_QUERY, 404, "{\"code\":\"RESOURCE_NOT_EXISTS\"}"));
         assertEquals(
@@ -268,6 +268,7 @@ class WechatRefundAdapterTest {
         var directResult = configured.recover(direct, refund);
 
         assertEquals(ChannelRefundOutcome.Kind.ACCEPTED, directResult.kind());
+        assertEquals("wechat-refund-88", directResult.channelRefundTransactionNo());
         assertEquals(RefundObservation.Source.SUBMIT_RESPONSE, directResult.source());
         assertEquals(
                 "refund-recovery:"

@@ -27,6 +27,9 @@ public enum WechatMethod {
     PARTNER_H5("partner-h5", HttpMethod.POST, "/v3/pay/partner/transactions/h5"),
     DIRECT_QUERY("direct-query", HttpMethod.GET, "/v3/pay/transactions/out-trade-no/{out_trade_no}"),
     PARTNER_QUERY("partner-query", HttpMethod.GET, "/v3/pay/partner/transactions/out-trade-no/{out_trade_no}"),
+    DIRECT_REVERSE("direct-reverse", HttpMethod.POST, "/v3/pay/transactions/out-trade-no/{out_trade_no}/reverse"),
+    PARTNER_REVERSE(
+            "partner-reverse", HttpMethod.POST, "/v3/pay/partner/transactions/out-trade-no/{out_trade_no}/reverse"),
     DIRECT_CLOSE("direct-close", HttpMethod.POST, "/v3/pay/transactions/out-trade-no/{out_trade_no}/close"),
     PARTNER_CLOSE("partner-close", HttpMethod.POST, "/v3/pay/partner/transactions/out-trade-no/{out_trade_no}/close"),
     REFUND("refund-create", HttpMethod.POST, "/v3/refund/domestic/refunds"),

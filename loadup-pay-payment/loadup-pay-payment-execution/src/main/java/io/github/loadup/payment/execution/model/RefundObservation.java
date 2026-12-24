@@ -22,6 +22,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -46,6 +47,15 @@ public record RefundObservation(
         String receiptKey,
         String sourceDigest,
         LocalDateTime acceptedAt) {
+    public static final String WECHAT_SUBMIT_SUCCESS = "wechat-refund-submit-success:";
+
+    public boolean wechatSubmitSuccess() {
+        return original.channel() == PaymentBrand.WECHAT
+                && source == Source.SUBMIT_RESPONSE
+                && kind == ChannelRefundOutcome.Kind.ACCEPTED
+                && receiptKey.equals(WECHAT_SUBMIT_SUCCESS + sourceDigest);
+    }
+
     public RefundObservation {
         DomainChecks.id(refundId);
         Objects.requireNonNull(original);
@@ -62,7 +72,16 @@ public record RefundObservation(
             Objects.requireNonNull(succeededAt);
             succeededAt = succeededAt.truncatedTo(ChronoUnit.MICROS);
         } else {
-            require(channelRefundTransactionNo == null && succeededAt == null, INVALID_ARGUMENT);
+            require(succeededAt == null, INVALID_ARGUMENT);
+            if (channelRefundTransactionNo != null) {
+                // A verified WeChat refund_id identifies an execution even before final settlement.
+                require(
+                        original.channel() == PaymentBrand.WECHAT
+                                && (kind != ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND
+                                        || source != Source.SUBMIT_RESPONSE),
+                        INVALID_ARGUMENT);
+                DomainChecks.text(channelRefundTransactionNo, 64);
+            }
         }
         if (acceptedAt != null) {
             acceptedAt = acceptedAt.truncatedTo(ChronoUnit.MICROS);

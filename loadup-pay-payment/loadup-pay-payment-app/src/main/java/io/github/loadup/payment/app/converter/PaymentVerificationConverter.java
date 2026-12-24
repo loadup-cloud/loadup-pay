@@ -72,7 +72,9 @@ public interface PaymentVerificationConverter {
     @Mapping(target = "attemptId", source = "observation.original.attemptId")
     @Mapping(target = "refundId", source = "observation.refundId")
     @Mapping(target = "observedChannelTransactionNo", source = "observation.originalChannelTransactionNo")
-    @Mapping(target = "observedRefundTransactionNo", source = "observation.channelRefundTransactionNo")
+    @Mapping(
+            target = "observedRefundTransactionNo",
+            expression = "java(observation.succeededAt() == null ? null : observation.channelRefundTransactionNo())")
     @Mapping(target = "succeededAt", source = "observation.succeededAt", qualifiedByName = "verificationOffset")
     @Mapping(target = "acceptedAt", source = "observation.acceptedAt", qualifiedByName = "verificationOffset")
     PaymentVerificationDTO refund(

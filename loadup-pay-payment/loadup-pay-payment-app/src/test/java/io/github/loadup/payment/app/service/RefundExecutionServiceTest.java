@@ -40,6 +40,7 @@ import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -95,10 +96,14 @@ class RefundExecutionServiceTest {
         service.progress("refund");
         service.progress("refund");
 
+        when(results.requiresQueryOnly(state.get())).thenReturn(true);
+        when(channel.queryRefund(prepared)).thenReturn(query);
+        service.progress("refund");
+        verify(channel).queryRefund(prepared);
         verify(channel).submitRefund(prepared);
         verify(channel).recoverRefund(prepared);
         verify(results).record(first);
-        verify(results).record(query);
+        verify(results, Mockito.times(2)).record(query);
         verify(events).publish(state.get().snapshot());
     }
 

@@ -57,10 +57,12 @@ import io.github.loadup.payment.execution.model.RefundObservation;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class PaymentChannelGatewayImplTest {
+    private static final Consumer<PaymentObservation> BEFORE_CLOSE = ignored -> {};
     private static final Money AMOUNT = Money.ofMinor(2500, "CNY");
     private static final String HASH = "a".repeat(64);
 
@@ -136,7 +138,7 @@ class PaymentChannelGatewayImplTest {
         when(channels.submit(expectedContext, paymentRequest)).thenReturn(paymentResult);
         when(channels.query(expectedContext, target)).thenReturn(queryResult);
         when(channels.recover(expectedContext, recovery)).thenReturn(recoveryResult);
-        when(channels.close(expectedContext, target)).thenReturn(queryResult);
+        when(channels.close(expectedContext, target, BEFORE_CLOSE)).thenReturn(queryResult);
         when(channels.submitRefund(expectedContext, refund)).thenReturn(refundResult);
         when(channels.queryRefund(expectedContext, refund)).thenReturn(refundResult);
         when(channels.recoverRefund(expectedContext, refund)).thenReturn(refundResult);
@@ -144,7 +146,7 @@ class PaymentChannelGatewayImplTest {
         assertSame(paymentResult, gateway.submit(payment));
         assertSame(queryResult, gateway.query(target));
         assertSame(recoveryResult, gateway.recover(recovery));
-        assertSame(queryResult, gateway.close(target));
+        assertSame(queryResult, gateway.close(target, BEFORE_CLOSE));
         assertSame(refundResult, gateway.submitRefund(refund));
         assertSame(refundResult, gateway.queryRefund(refund));
         assertSame(refundResult, gateway.recoverRefund(refund));
@@ -154,7 +156,7 @@ class PaymentChannelGatewayImplTest {
         verify(channels).submit(expectedContext, paymentRequest);
         verify(channels).query(expectedContext, target);
         verify(channels).recover(expectedContext, recovery);
-        verify(channels).close(expectedContext, target);
+        verify(channels).close(expectedContext, target, BEFORE_CLOSE);
         verify(channels).submitRefund(expectedContext, refund);
         verify(channels).queryRefund(expectedContext, refund);
         verify(channels).recoverRefund(expectedContext, refund);
@@ -205,7 +207,7 @@ class PaymentChannelGatewayImplTest {
         try {
             assertThrows(CommonException.class, () -> gateway.query(target));
             assertThrows(CommonException.class, () -> gateway.recover(recovery));
-            assertThrows(CommonException.class, () -> gateway.close(target));
+            assertThrows(CommonException.class, () -> gateway.close(target, BEFORE_CLOSE));
         } finally {
             TransactionSynchronizationManager.clear();
         }

@@ -57,7 +57,12 @@ import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
@@ -68,6 +73,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Durable state decides query versus first submit; a task claim never grants a debit retry. */
 @Service
 public class PaymentExecutionService {
+    // Allow the original network call and its action transaction to finish after Y2.
+    private static final Duration WECHAT_ACTION_GRACE = Duration.ofMinutes(1);
+
     private final PaymentAcceptanceGateway payments;
     private final PaymentAttemptGateway attempts;
     private final PaymentActionGateway actions;
@@ -183,6 +191,20 @@ public class PaymentExecutionService {
                 if (applied.disposition() == PaymentReceiptDisposition.CONFLICT) {
                     throw new CommonException(OUTCOME_UNKNOWN);
                 }
+                if (WechatCodepaySignal.paidSignal(response.observation())) {
+                    var target =
+                            ChannelPaymentTarget.forQuery(prepared.identity(), prepared.amount(), prepared.method());
+                    var checked = channels.query(target);
+                    if (checked == null
+                            || checked.source() != PaymentObservation.Source.QUERY_RESPONSE
+                            || !target.identity().equals(checked.identity())
+                            || !target.amount().equals(checked.amount())) {
+                        throw new CommonException(SNAPSHOT_INVALID);
+                    }
+                    if (results.record(checked).disposition() == PaymentReceiptDisposition.CONFLICT) {
+                        throw new CommonException(OUTCOME_UNKNOWN);
+                    }
+                }
             } else if (work.restoreLocalH5()) {
                 var prepared = conversions.toPrepared(work.attempt());
                 var restored = channels.restoreAlipayH5Action(prepared);
@@ -253,10 +275,12 @@ public class PaymentExecutionService {
                 return Optional.empty();
             }
             var payableUntil = codec.decode(accepted).payableUntil();
+            var instant = clock.instant();
             boolean closing = order.state() == PaymentState.CLOSING
                     || locked.parent().gate().state() == GateState.FENCED
                     || locked.gate().gate().state() == GateState.FENCED
-                    || !clock.instant().isBefore(payableUntil.toInstant());
+                    || !instant.isBefore(payableUntil.toInstant())
+                    || (!rejectUnsubmitted && needsWechatClose(stored, payableUntil, instant));
             // Alipay H5 only signs a URL locally. Under the payment lock, a missing action
             // proves the URL never became visible to a payer, even after the submission marker.
             boolean unexposedH5 = stored != null
@@ -329,6 +353,30 @@ public class PaymentExecutionService {
             }
             return Optional.of(new Work(stored, false, payableUntil, unexposedH5));
         });
+    }
+
+    private boolean needsWechatClose(StoredPaymentAttempt stored, OffsetDateTime payableUntil, Instant now) {
+        if (stored == null || stored.submissionStartedAt() == null) {
+            return false;
+        }
+        var attempt = stored.attempt();
+        if (attempt.binding().channel() != PaymentBrand.WECHAT) {
+            return false;
+        }
+        var submitted = stored.submissionStartedAt().atZone(clock.getZone()).toInstant();
+        if (attempt.method() == PaymentMethod.PAYMENT_CODE) {
+            return !now.isBefore(submitted.plus(PaymentCloseService.WECHAT_CODEPAY_WAIT));
+        }
+        if (attempt.method() != PaymentMethod.H5 && attempt.method() != PaymentMethod.JSAPI) {
+            return false;
+        }
+        // The execution lock serializes this check and fencing with action publication.
+        // A missing or expired action authorizes a query/close only, never a local release.
+        var action = actions.find(attempt.id());
+        if (action.isPresent()) {
+            return !PaymentExecutionBindings.actionAvailable(stored, action.get(), payableUntil, now);
+        }
+        return !now.isBefore(submitted.plus(WECHAT_ACTION_GRACE));
     }
 
     private boolean initialRejection(CommonException rejected) {

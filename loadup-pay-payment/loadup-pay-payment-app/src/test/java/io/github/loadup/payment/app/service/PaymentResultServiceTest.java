@@ -72,6 +72,7 @@ import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
+import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
@@ -81,6 +82,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -659,6 +661,206 @@ class PaymentResultServiceTest {
         assertEquals(PaymentAttemptState.UNKNOWN, attempt.get().attempt().state());
         verify(events, Mockito.times(1)).publishSnapshot(eq(accepted.get()), any());
         verify(events, never()).publish(any(), anyBoolean(), any());
+    }
+
+    @Test
+    void verifiedCodepayNoticeBlocksReversalButAllowsCanonicalSuccess() {
+        var code = AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+        attempt.set(code);
+        var hint = WechatCodepaySignal.paidSignal(
+                code.attempt().identity(),
+                code.attempt().amount(),
+                "channel-transaction",
+                PaymentObservation.Source.CALLBACK,
+                "e".repeat(64));
+        service.record(hint);
+        verifyNoInteractions(events);
+        accepted.set(context.getBean(PaymentControlConverter.class)
+                .withPayment(accepted.get(), accepted.get().payment().requestClose(), null));
+        gate.set(context.getBean(PaymentControlConverter.class)
+                .withGate(gate.get(), gate.get().gate().fence(1)));
+        var intent = WechatCodepaySignal.WECHAT_REVERSE_INTENT.mark(
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "pre", PaymentObservation.Source.QUERY_RESPONSE));
+        assertThrows(
+                CommonException.class,
+                () -> service.checkpointReversal(code, intent, WechatCodepaySignal.WECHAT_REVERSE_INTENT));
+        assertEquals(APPLIED, service.record(success()).disposition());
+    }
+
+    @Test
+    void codepaySubmitSignalRejectsDifferentCanonicalTrade() {
+        var code = AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+        attempt.set(code);
+        service.record(WechatCodepaySignal.paidSignal(
+                code.attempt().identity(),
+                code.attempt().amount(),
+                "other-trade",
+                PaymentObservation.Source.SUBMIT_RESPONSE,
+                "e".repeat(64)));
+        assertEquals(CONFLICT, service.record(success()).disposition());
+        assertEquals("WECHAT_CODEPAY_TRANSACTION_CONFLICT", anomalies.getFirst().reasonCode());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void codepayReversalNeedsBothCheckpointsForOneRelease() {
+        var code = AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+        attempt.set(code);
+        accepted.set(context.getBean(PaymentControlConverter.class)
+                .withPayment(accepted.get(), accepted.get().payment().requestClose(), null));
+        gate.set(context.getBean(PaymentControlConverter.class)
+                .withGate(gate.get(), gate.get().gate().fence(1)));
+        var intent = WechatCodepaySignal.WECHAT_REVERSE_INTENT.mark(
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "pre", PaymentObservation.Source.QUERY_RESPONSE));
+        var ack = WechatCodepaySignal.WECHAT_REVERSE_ACK.mark(
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "ack", PaymentObservation.Source.CLOSE_RESPONSE));
+        assertThrows(
+                CommonException.class,
+                () -> service.checkpointReversal(code, ack, WechatCodepaySignal.WECHAT_REVERSE_ACK));
+        service.checkpointReversal(code, intent, WechatCodepaySignal.WECHAT_REVERSE_INTENT);
+        assertThrows(
+                CommonException.class,
+                () -> service.checkpointReversal(code, intent, WechatCodepaySignal.WECHAT_REVERSE_INTENT));
+        service.checkpointReversal(code, ack, WechatCodepaySignal.WECHAT_REVERSE_ACK);
+        assertEquals(PaymentState.CLOSING, accepted.get().payment().state());
+        verifyNoInteractions(events);
+        var proof = observation(
+                ChannelPaymentOutcome.Kind.NO_COLLECTION,
+                "wechat-reverse:" + "f".repeat(64),
+                PaymentObservation.Source.CLOSE_RESPONSE);
+        var applied = service.record(proof);
+        assertEquals(APPLIED, applied.disposition());
+        assertEquals(applied.receiptId(), service.record(proof).receiptId());
+        assertEquals(PaymentState.CLOSED, accepted.get().payment().state());
+        verify(events).publish(any(), eq(true), any());
+    }
+
+    @Test
+    void codepayReversalFencesLateSuccessAndPreventsAutomaticReleaseAfterAConflict() {
+        var code = AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW);
+        attempt.set(code);
+        var intent = WechatCodepaySignal.WECHAT_REVERSE_INTENT.mark(
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "pre", PaymentObservation.Source.QUERY_RESPONSE));
+        assertThrows(
+                CommonException.class,
+                () -> service.checkpointReversal(code, intent, WechatCodepaySignal.WECHAT_REVERSE_INTENT));
+        accepted.set(context.getBean(PaymentControlConverter.class)
+                .withPayment(accepted.get(), accepted.get().payment().requestClose(), null));
+        gate.set(context.getBean(PaymentControlConverter.class)
+                .withGate(gate.get(), gate.get().gate().fence(1)));
+        service.checkpointReversal(code, intent, WechatCodepaySignal.WECHAT_REVERSE_INTENT);
+        assertEquals(CONFLICT, service.record(success()).disposition());
+        assertEquals("WECHAT_SUCCESS_DURING_REVERSAL", anomalies.getFirst().reasonCode());
+        var ack = WechatCodepaySignal.WECHAT_REVERSE_ACK.mark(
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "ack", PaymentObservation.Source.CLOSE_RESPONSE));
+        service.checkpointReversal(code, ack, WechatCodepaySignal.WECHAT_REVERSE_ACK);
+        assertEquals(ack.sourceDigest(), service.reversalAck(code));
+        var closed = observation(
+                ChannelPaymentOutcome.Kind.NO_COLLECTION,
+                "wechat-reverse:" + "f".repeat(64),
+                PaymentObservation.Source.CLOSE_RESPONSE);
+        assertEquals(CONFLICT, service.record(closed).disposition());
+        assertEquals(PaymentState.CLOSING, accepted.get().payment().state());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void codepayFundsReturnedRequiresCompensationAndCannotCreateRefundCapacity() {
+        attempt.set(AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW));
+        var returned = observation(
+                ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED,
+                "returned",
+                PaymentObservation.Source.QUERY_RESPONSE);
+        assertEquals(CONFLICT, service.record(returned).disposition());
+        assertEquals(CONFLICT, service.record(returned).disposition());
+        assertEquals(1, anomalies.size());
+        assertEquals(
+                "WECHAT_REVOKED_REQUIRES_COMPENSATION", anomalies.getFirst().reasonCode());
+        assertEquals(CONFLICT, service.record(success()).disposition());
+        assertNull(claim.get());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void verifiedCodepayRejectionReleasesOnceAndPreservesTheChannelReceipt() {
+        attempt.set(AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "e".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW));
+        var rejected = observation(
+                ChannelPaymentOutcome.Kind.NO_COLLECTION,
+                "wechat-v2-micropay:AUTHCODEEXPIRE:" + "f".repeat(64),
+                PaymentObservation.Source.SUBMIT_RESPONSE);
+        var result = service.record(rejected);
+        assertEquals(APPLIED, result.disposition());
+        assertEquals(result.receiptId(), service.record(rejected).receiptId());
+        assertEquals(PaymentState.FAILED, accepted.get().payment().state());
+        assertEquals(result.receiptId(), accepted.get().terminalEvidenceId());
+        verify(events).publish(any(), eq(true), any());
+    }
+
+    @Test
+    void alipayCloseIntentSurvivesReplayAndRejectsAnotherTradeOnTheSameAttempt() {
+        var channel = channelPayment(accepted.get().payment().amount(), PaymentMethod.H5);
+        accepted.set(context.getBean(PaymentControlConverter.class)
+                .withPayment(accepted.get(), accepted.get().payment().requestClose(), null));
+        gate.set(context.getBean(PaymentControlConverter.class)
+                .withGate(gate.get(), gate.get().gate().fence(1)));
+        var deadline = AttemptFixtures.command().payableUntil();
+        var unpaid = new PaymentObservation(
+                channel.identity(),
+                ChannelPaymentOutcome.Kind.ACCEPTED,
+                channel.amount(),
+                "trade-1",
+                null,
+                PaymentObservation.Source.QUERY_RESPONSE,
+                "query-1",
+                "a".repeat(64));
+        service.rememberAlipayClose(attempt.get(), deadline, unpaid);
+        service.rememberAlipayClose(attempt.get(), deadline, unpaid);
+        assertEquals(1, receipts.size());
+        var receipt = receipts.values().iterator().next();
+        assertEquals("ALIPAY_CLOSE_INTENT", receipt.reasonCode());
+        assertEquals(unpaid.sourceDigest(), receipt.sourceDigest());
+        var other = new PaymentObservation(
+                channel.identity(),
+                ChannelPaymentOutcome.Kind.ACCEPTED,
+                channel.amount(),
+                "trade-2",
+                null,
+                PaymentObservation.Source.QUERY_RESPONSE,
+                "query-2",
+                "b".repeat(64));
+        assertThrows(CommonException.class, () -> service.rememberAlipayClose(attempt.get(), deadline, other));
+        assertEquals("ALIPAY_CLOSE_TRADE_CONFLICT", anomalies.getFirst().reasonCode());
+        assertEquals(PaymentState.CLOSING, accepted.get().payment().state());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void ambiguousAlipayCloseIsAuditedOnceAndCannotBlockALaterVerifiedSuccess() {
+        channelPayment(accepted.get().payment().amount(), PaymentMethod.H5);
+        accepted.set(context.getBean(PaymentControlConverter.class)
+                .withPayment(accepted.get(), accepted.get().payment().requestClose(), null));
+        gate.set(context.getBean(PaymentControlConverter.class)
+                .withGate(gate.get(), gate.get().gate().fence(1)));
+        var unknown =
+                observation(ChannelPaymentOutcome.Kind.UNKNOWN, "query", PaymentObservation.Source.QUERY_RESPONSE);
+        var review = AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND.observation(unknown);
+        var first = service.record(review);
+        assertEquals(CONFLICT, first.disposition());
+        assertEquals(first.receiptId(), service.record(review).receiptId());
+        assertEquals(1, anomalies.size());
+        assertEquals("ALIPAY_EXPIRED_H5_NOT_FOUND", anomalies.getFirst().reasonCode());
+        assertEquals(PaymentState.CLOSING, accepted.get().payment().state());
+        assertNull(accepted.get().terminalEvidenceId());
+        verifyNoInteractions(events);
+        service.record(success());
+        assertEquals(PaymentState.SUCCEEDED, accepted.get().payment().state());
+        verify(events).publish(any(), eq(true), any());
     }
 
     @Test

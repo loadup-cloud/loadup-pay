@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentCallbackObservationConverter;
 import io.github.loadup.payment.app.model.ChannelCallbackEndpoint;
 import io.github.loadup.payment.app.model.PaymentResultApplication;
@@ -55,6 +56,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.VerifiedChannelNotification;
+import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
@@ -107,7 +109,8 @@ class PaymentChannelCallbackServiceTest {
     }
 
     private ChannelPaymentTarget target() {
-        return new ChannelPaymentTarget(identity(), stored.get().attempt().amount());
+        var attempt = stored.get().attempt();
+        return ChannelPaymentTarget.forQuery(identity(), attempt.amount(), attempt.method());
     }
 
     private PaymentObservation query() {
@@ -178,6 +181,26 @@ class PaymentChannelCallbackServiceTest {
     @AfterEach
     void close() {
         context.close();
+    }
+
+    @Test
+    void codepaySuccessIsCommittedBeforeAQueryTimeoutAndReturnsNegativeAck() {
+        stored.set(AttemptFixtures.prepared(PaymentMethod.PAYMENT_CODE)
+                .beginSubmission(1, "d".repeat(64), RiskDecision.notConnected(), AttemptFixtures.NOW));
+        var verified = new VerifiedChannelNotification(
+                identity(), target().amount(), "notice", "txn", "SUCCESS", "b".repeat(64));
+        when(notifications.verify(target(), input)).thenReturn(verified);
+        when(channels.query(target())).thenThrow(new IllegalStateException("timeout"));
+        assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
+        var order = inOrder(results, channels);
+        order.verify(results)
+                .record(WechatCodepaySignal.paidSignal(
+                        identity(),
+                        target().amount(),
+                        "txn",
+                        PaymentObservation.Source.CALLBACK,
+                        verified.sourceDigest()));
+        order.verify(channels).query(target());
     }
 
     @Test

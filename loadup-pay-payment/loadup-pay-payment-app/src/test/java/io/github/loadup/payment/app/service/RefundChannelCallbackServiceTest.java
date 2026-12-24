@@ -102,8 +102,7 @@ class RefundChannelCallbackServiceTest {
     }
 
     private VerifiedChannelRefundNotification verified(String notificationId, String sourceDigest, String vendorRef) {
-        return new VerifiedChannelRefundNotification(
-                target(), notificationId, vendorRef, "REFUND_SUCCESS", sourceDigest);
+        return new VerifiedChannelRefundNotification(target(), notificationId, vendorRef, "SUCCESS", sourceDigest);
     }
 
     private ChannelNotificationAcknowledgement acknowledgement(boolean success) {
@@ -130,6 +129,7 @@ class RefundChannelCallbackServiceTest {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return verified("notification-1", "b".repeat(64), "vendor-refund-ref");
         });
+        when(results.rememberWechatNotice(any())).thenReturn(true);
         when(channels.queryRefund(target())).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return query();
@@ -172,9 +172,20 @@ class RefundChannelCallbackServiceTest {
                 .find(endpoint.bindingRevisionId(), prepared.original().channelRequestNo(), prepared.channelRefundNo());
         calls.verify(notifications).identifyRefund(endpoint.channel(), endpoint.bindingRevisionId(), input);
         calls.verify(notifications).verifyRefund(prepared, input);
+        calls.verify(results).rememberWechatNotice(any());
         calls.verify(channels).queryRefund(prepared);
         calls.verify(results).record(any(RefundObservation.class));
         calls.verify(notifications).acknowledgement(endpoint.channel(), true);
+    }
+
+    @Test
+    void conflictBeforeQueryOrFailureToCommitNoticeCannotBeAcknowledged() {
+        setup();
+        when(results.rememberWechatNotice(any())).thenReturn(false).thenThrow(new IllegalStateException("rollback"));
+        assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
+        assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
+        verify(channels, never()).queryRefund(any());
+        verify(results, never()).record(any());
     }
 
     @Test
@@ -301,7 +312,7 @@ class RefundChannelCallbackServiceTest {
                 target().originalChannelTransactionNo());
         when(notifications.verifyRefund(target(), input))
                 .thenReturn(new VerifiedChannelRefundNotification(
-                        wrongTarget, "notification-1", "vendor-refund-ref", "REFUND_SUCCESS", "b".repeat(64)));
+                        wrongTarget, "notification-1", "vendor-refund-ref", "SUCCESS", "b".repeat(64)));
 
         assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
         verify(channels, never()).queryRefund(any());
@@ -309,15 +320,17 @@ class RefundChannelCallbackServiceTest {
     }
 
     @Test
-    void verifiedVendorRefundReferenceMismatchStopsAfterQueryAndBeforeRecord() {
+    void verifiedVendorRefundReferenceMismatchIsRecordedUnderTheRefundLock() {
         setup();
         when(notifications.verifyRefund(target(), input))
                 .thenReturn(verified("notification-1", "b".repeat(64), "another-vendor-ref"));
+        when(results.record(any()))
+                .thenReturn(new RefundResultApplication(RefundReceiptDisposition.CONFLICT, "conflict"));
 
         assertEquals(acknowledgement(false), service.receive(ENDPOINT_REF, input));
 
         verify(channels).queryRefund(target());
-        verify(results, never()).record(any());
+        verify(results).record(any());
         verify(notifications).acknowledgement(target().original().channel(), false);
     }
 

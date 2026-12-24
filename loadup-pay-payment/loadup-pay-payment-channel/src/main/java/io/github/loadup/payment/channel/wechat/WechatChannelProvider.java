@@ -27,6 +27,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
+import java.util.function.Consumer;
 
 /** Independent WeChat strategy; unsupported capabilities never fall back to another channel. */
 public final class WechatChannelProvider implements ChannelProvider {
@@ -78,7 +79,11 @@ public final class WechatChannelProvider implements ChannelProvider {
     }
 
     @Override
-    public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
+    public PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose) {
+        if (target != null && target.method() == PaymentMethod.PAYMENT_CODE) {
+            return payments.reverse(context, target, beforeClose, codepay.canReverse(context));
+        }
         return payments.close(context, target);
     }
 

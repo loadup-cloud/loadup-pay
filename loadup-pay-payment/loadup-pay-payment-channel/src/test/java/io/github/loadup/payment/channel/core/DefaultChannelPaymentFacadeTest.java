@@ -72,10 +72,12 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class DefaultChannelPaymentFacadeTest {
+    private static final Consumer<PaymentObservation> BEFORE_CLOSE = ignored -> {};
     private static final Money AMOUNT = Money.ofMinor(1250, "CNY");
     private static final String HASH = "a".repeat(64);
     private static final OffsetDateTime PAYABLE_UNTIL = OffsetDateTime.parse("2026-10-23T12:00:00Z");
@@ -268,8 +270,10 @@ class DefaultChannelPaymentFacadeTest {
         when(wechat.submit(wechatContext, wxRequest)).thenReturn(submission(wxPayment.identity(), AMOUNT));
         when(alipay.query(alipayContext, aliTarget)).thenReturn(paymentObservation(aliPayment.identity(), AMOUNT));
         when(wechat.query(wechatContext, wxTarget)).thenReturn(paymentObservation(wxPayment.identity(), AMOUNT));
-        when(alipay.close(alipayContext, aliTarget)).thenReturn(paymentObservation(aliPayment.identity(), AMOUNT));
-        when(wechat.close(wechatContext, wxTarget)).thenReturn(paymentObservation(wxPayment.identity(), AMOUNT));
+        when(alipay.close(alipayContext, aliTarget, BEFORE_CLOSE))
+                .thenReturn(paymentObservation(aliPayment.identity(), AMOUNT));
+        when(wechat.close(wechatContext, wxTarget, BEFORE_CLOSE))
+                .thenReturn(paymentObservation(wxPayment.identity(), AMOUNT));
 
         var aliRefund = refund(aliPayment.identity());
         var wxRefund = refund(wxPayment.identity());
@@ -288,8 +292,8 @@ class DefaultChannelPaymentFacadeTest {
                 wxPayment.identity(), facade.submit(wechatContext, wxRequest).identity());
         facade.query(alipayContext, aliTarget);
         facade.query(wechatContext, wxTarget);
-        facade.close(alipayContext, aliTarget);
-        facade.close(wechatContext, wxTarget);
+        facade.close(alipayContext, aliTarget, BEFORE_CLOSE);
+        facade.close(wechatContext, wxTarget, BEFORE_CLOSE);
         assertTrue(facade.canRefund(aliRefund));
         assertTrue(facade.canRefund(wxRefund));
         facade.submitRefund(alipayContext, aliRefund);
@@ -301,8 +305,8 @@ class DefaultChannelPaymentFacadeTest {
         verify(wechat).submit(wechatContext, wxRequest);
         verify(alipay).query(alipayContext, aliTarget);
         verify(wechat).query(wechatContext, wxTarget);
-        verify(alipay).close(alipayContext, aliTarget);
-        verify(wechat).close(wechatContext, wxTarget);
+        verify(alipay).close(alipayContext, aliTarget, BEFORE_CLOSE);
+        verify(wechat).close(wechatContext, wxTarget, BEFORE_CLOSE);
         verify(alipay).submitRefund(alipayContext, aliRefund);
         verify(wechat).submitRefund(wechatContext, wxRefund);
         verify(alipay).queryRefund(alipayContext, aliRefund);
@@ -454,7 +458,7 @@ class DefaultChannelPaymentFacadeTest {
         try {
             assertThrows(CommonException.class, () -> facade.submit(context, request(payment)));
             assertThrows(CommonException.class, () -> facade.query(context, target));
-            assertThrows(CommonException.class, () -> facade.close(context, target));
+            assertThrows(CommonException.class, () -> facade.close(context, target, BEFORE_CLOSE));
             assertThrows(CommonException.class, () -> facade.submitRefund(context, refund));
             assertThrows(CommonException.class, () -> facade.queryRefund(context, refund));
             assertTrue(facade.canRefund(refund));
@@ -481,11 +485,11 @@ class DefaultChannelPaymentFacadeTest {
                 .thenReturn(submission(payment.identity(), Money.ofMinor(2000, "CNY")));
         var target = new ChannelPaymentTarget(payment.identity(), AMOUNT);
         when(alipay.query(context, target)).thenReturn(paymentObservation(wrongIdentity, AMOUNT));
-        when(alipay.close(context, target))
+        when(alipay.close(context, target, BEFORE_CLOSE))
                 .thenReturn(paymentObservation(payment.identity(), Money.ofMinor(2000, "CNY")));
         assertThrows(CommonException.class, () -> facade.submit(context, paymentRequest));
         assertThrows(CommonException.class, () -> facade.query(context, target));
-        assertThrows(CommonException.class, () -> facade.close(context, target));
+        assertThrows(CommonException.class, () -> facade.close(context, target, BEFORE_CLOSE));
         when(alipay.query(context, target))
                 .thenReturn(paymentObservation(payment.identity(), Money.ofMinor(2000, "CNY")));
         assertThrows(CommonException.class, () -> facade.query(context, target));
@@ -636,7 +640,7 @@ class DefaultChannelPaymentFacadeTest {
         try {
             assertBusy(() -> limited.query(context, target));
             assertBusy(() -> limited.recover(context, recovery(identity)));
-            assertBusy(() -> limited.close(context, target));
+            assertBusy(() -> limited.close(context, target, BEFORE_CLOSE));
             assertBusy(() -> limited.queryRefund(context, refund));
             assertBusy(() -> limited.recoverRefund(context, refund));
             assertEquals(
@@ -645,7 +649,7 @@ class DefaultChannelPaymentFacadeTest {
                             .getResultCode());
             verify(wechat, never()).query(any(), any());
             verify(wechat, never()).recover(any(), any());
-            verify(wechat, never()).close(any(), any());
+            verify(wechat, never()).close(any(), any(), any());
             verify(wechat, never()).queryRefund(any(), any());
             verify(wechat, never()).recoverRefund(any(), any());
         } finally {
@@ -711,7 +715,7 @@ class DefaultChannelPaymentFacadeTest {
             try {
                 assertTrue(entered.await(10, TimeUnit.SECONDS));
                 assertBusy(() -> limited.recover(wx, recovery(wxTarget.identity())));
-                assertBusy(() -> limited.close(wx, wxTarget));
+                assertBusy(() -> limited.close(wx, wxTarget, BEFORE_CLOSE));
                 assertEquals(aliTarget.identity(), limited.query(ali, aliTarget).identity());
             } finally {
                 release.countDown();
@@ -720,7 +724,7 @@ class DefaultChannelPaymentFacadeTest {
             assertEquals(wxTarget.identity(), limited.query(wx, wxTarget).identity());
             verify(wechat, times(2)).query(wx, wxTarget);
             verify(wechat, never()).recover(any(), any());
-            verify(wechat, never()).close(any(), any());
+            verify(wechat, never()).close(any(), any(), any());
         } finally {
             release.countDown();
         }

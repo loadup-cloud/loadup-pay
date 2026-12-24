@@ -30,9 +30,12 @@ import io.github.loadup.payment.domain.model.PaymentAttemptBinding;
 import io.github.loadup.payment.domain.model.PaymentExecutionContext;
 import io.github.loadup.payment.domain.model.PaymentGateBinding;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
+import io.github.loadup.payment.domain.model.StoredPaymentAction;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.function.Supplier;
 
 /**
@@ -41,6 +44,18 @@ import java.util.function.Supplier;
  */
 public final class PaymentExecutionBindings {
     private PaymentExecutionBindings() {}
+
+    static boolean actionAvailable(
+            StoredPaymentAttempt current, StoredPaymentAction action, OffsetDateTime payableUntil, Instant now) {
+        if (!action.identity().equals(current.attempt().identity())
+                || !action.amount().equals(current.attempt().amount())
+                || action.executionEpoch() != current.attempt().executionEpoch()
+                || action.action().method() != current.attempt().method()
+                || action.action().expiresAt().isAfter(payableUntil)) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return now.isBefore(action.action().expiresAt().toInstant());
+    }
 
     public static LockedPayment locked(
             StoredPaymentAcceptance accepted, StoredPaymentGate parent, StoredPaymentGate gate) {
