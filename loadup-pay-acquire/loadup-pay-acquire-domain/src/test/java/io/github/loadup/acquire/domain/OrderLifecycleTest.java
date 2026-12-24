@@ -88,7 +88,7 @@ class OrderLifecycleTest {
     @Test
     void actionReplayChecksOriginalDigestEvenWhenOrderIsNoLongerPayable() {
         var intent = new PaymentIntent("allocation", "payment", "scope", "key", "digest", Money.ofMinor(1000, "CNY"));
-        var change = order(UnpaidOrderAction.CLOSE).reservePayment(intent, DUE.minusSeconds(1));
+        var change = order(UnpaidOrderAction.CLOSE).reservePayment(intent, DUE.minusMinutes(2));
         assertDoesNotThrow(() -> change.allocation().requireSameAction("order", intent));
         assertThrows(
                 DomainViolation.class,
