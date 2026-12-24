@@ -36,8 +36,12 @@ import io.github.loadup.acquire.app.converter.CheckoutConverter;
 import io.github.loadup.acquire.app.security.CashierActor;
 import io.github.loadup.acquire.client.enums.CheckoutSessionState;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
+import io.github.loadup.acquire.domain.model.AcquireOrder;
+import io.github.loadup.acquire.domain.model.OrderPaymentPolicy;
+import io.github.loadup.acquire.domain.model.PaymentIntent;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
+import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
@@ -97,6 +101,27 @@ class CashierSummaryServiceTest {
         assertFalse(json.contains("contract"));
         assertFalse(json.contains("snapshot"));
         assertFalse(json.contains("merchantOrderNo"));
+    }
+
+    @Test
+    void bothSummariesHideTheSmallRemainderWhileAnotherPaymentIsPending() {
+        var initial = AcquireOrder.init(
+                "order",
+                "merchant",
+                Money.ofMinor(10000, "CNY"),
+                NOW.plusMinutes(10),
+                UnpaidOrderAction.CLOSE,
+                new OrderPaymentPolicy(3000, 10000, null, true));
+        var intent = new PaymentIntent("a1", "p1", "merchant", "key", "digest", Money.ofMinor(9900, "CNY"));
+        var stored = order(initial.reservePayment(intent, NOW).order());
+        when(orders.findOrder("order")).thenReturn(Optional.of(stored));
+        var merchant = context.getBean(AcquireOrderConverter.class).toDTO(stored, NOW);
+        assertFalse(merchant.canAcceptNewPayment());
+        assertEquals(0, merchant.availableToPayMinor());
+        var cashier = service(NOW.plusMinutes(5)).summary(new IdQuery("order"));
+        assertEquals(9900, cashier.paymentReservedMinor());
+        assertEquals(0, cashier.availableToPayMinor());
+        assertTrue(cashier.allowExactRemainderBelowMin());
     }
 
     @Test

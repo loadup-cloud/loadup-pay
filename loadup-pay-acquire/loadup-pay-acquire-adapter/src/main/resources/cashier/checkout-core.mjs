@@ -107,7 +107,8 @@ export function validateAmount(text, current) {
     const value = parseAmount(text);
     require(current.state === "INIT" || current.state === "PENDING", "ORDER_NOT_PAYABLE");
     require(current.remainingPaymentCount !== 0n && value <= current.availableToPayMinor && value <= current.maximumPaymentMinor, "AMOUNT_UNAVAILABLE");
-    require(value >= current.minimumPaymentMinor || current.allowExactRemainderBelowMin && value === current.availableToPayMinor, "AMOUNT_BELOW_MINIMUM");
+    const exactRemainder = current.paymentReservedMinor === 0n && value === current.amountMinor - current.paidAmountMinor;
+    require(value >= current.minimumPaymentMinor || current.allowExactRemainderBelowMin && exactRemainder, "AMOUNT_BELOW_MINIMUM");
     const remaining = current.availableToPayMinor - value;
     if (remaining > 0n) {
         const fewest = 1n + (remaining - 1n) / current.maximumPaymentMinor;

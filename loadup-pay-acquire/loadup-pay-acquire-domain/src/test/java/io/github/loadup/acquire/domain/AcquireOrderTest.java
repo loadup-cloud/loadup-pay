@@ -77,6 +77,45 @@ class AcquireOrderTest {
     }
 
     @Test
+    void smallRemainderRequiresConfirmedCollectionEvenAfterReleaseAndRetry() {
+        var order = constrained(10000, new OrderPaymentPolicy(3000, 10000, null, true));
+        var pending = hold(order, "first", 9900);
+        var now = DUE.minusMinutes(2);
+        assertEquals(100, pending.order().unallocatedAmountMinor());
+        assertEquals(0, pending.order().availableToPayMinor(now, 600));
+        var rejected = assertThrows(DomainViolation.class, () -> hold(pending.order(), "early", 100));
+        assertEquals(DomainViolation.Reason.INVALID_ARGUMENT, rejected.reason());
+
+        var released = pending.order()
+                .applyPaymentOutcome(
+                        pending.allocation(),
+                        new VerifiedPaymentOutcome(
+                                "order",
+                                "first",
+                                Money.ofMinor(9900, "CNY"),
+                                VerifiedPaymentOutcome.Kind.NO_COLLECTION,
+                                1,
+                                "fenced",
+                                true))
+                .order();
+        assertEquals(10000, released.availableToPayMinor(now, 600));
+        assertThrows(DomainViolation.class, () -> hold(released, "small", 100));
+        var confirmed = pay(released, "retry", 9900).order();
+        assertEquals(100, confirmed.availableToPayMinor(now, 600));
+        assertEquals(AcquireOrderState.PAID, pay(confirmed, "tail", 100).order().state());
+    }
+
+    @Test
+    void parallelPaymentsAtTheMinimumMayLeaveAFutureSmallRemainder() {
+        var order = constrained(6100, new OrderPaymentPolicy(3000, 6000, 3, true));
+        var pending = hold(order, "first", 3000).order();
+        assertEquals(3100, pending.availableToPayMinor(DUE.minusMinutes(2), 600));
+        var partial = pay(pending, "second", 3000).order();
+        assertThrows(DomainViolation.class, () -> hold(partial, "early", 100));
+        assertEquals(0, partial.availableToPayMinor(DUE.minusMinutes(2), 600));
+    }
+
+    @Test
     void heldPaymentConsumesASlotUntilFencedRelease() {
         var first = hold(constrained(100, new OrderPaymentPolicy(30, 60, 2, false)), "first", 40);
         assertThrows(DomainViolation.class, () -> hold(first.order(), "short", 30));

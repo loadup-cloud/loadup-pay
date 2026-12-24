@@ -41,14 +41,16 @@ public record OrderPaymentPolicy(
                 INVALID_ARGUMENT);
     }
 
-    public void validate(Money payment, long available, long occupiedCount) {
+    boolean meetsMinimum(long amount, long available, boolean hasReservations) {
+        return amount >= minAmountMinor || allowExactRemainderBelowMin && !hasReservations && amount == available;
+    }
+
+    void validate(Money payment, long available, long occupiedCount, boolean hasReservations) {
         PaymentAmounts.cnyAmount(payment);
         require(
                 payment.getCent() > 0 && payment.getCent() <= available && payment.getCent() <= maxAmountMinor,
                 AMOUNT_EXCEEDED);
-        require(
-                payment.getCent() >= minAmountMinor || allowExactRemainderBelowMin && payment.getCent() == available,
-                INVALID_ARGUMENT);
+        require(meetsMinimum(payment.getCent(), available, hasReservations), INVALID_ARGUMENT);
         require(occupiedCount >= 0 && occupiedCount < Integer.MAX_VALUE, AMOUNT_EXCEEDED);
         require(canSettle(available - payment.getCent(), occupiedCount + 1), AMOUNT_EXCEEDED);
     }

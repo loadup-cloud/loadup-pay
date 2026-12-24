@@ -90,7 +90,7 @@ public interface AcquireOrderConverter {
     @Mapping(target = "progress", expression = "java(progress(value.order()))")
     @Mapping(
             target = "canAcceptNewPayment",
-            expression = "java(value.order().canAcceptNewPayment(now, value.admission().waitSeconds()))")
+            expression = "java(value.order().availableToPayMinor(now, value.admission().waitSeconds()) > 0)")
     @Mapping(target = "orderDueAt", source = "value.order.orderDueAt")
     @Mapping(target = "version", source = "value.order.version")
     AcquireOrderDTO toDTO(StoredAcquireOrder value, LocalDateTime now);

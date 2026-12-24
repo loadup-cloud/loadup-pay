@@ -248,10 +248,8 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             try {
                 order = AcquireOrder.init(locked.orderId(), locked.payeeMerchantId(), amount, due, action, policy);
                 if (directPay != null) {
-                    policy.validate(
-                            PaymentAmounts.cnyAmount(directPay.firstPaymentAmountMinor(), command.currency()),
-                            amount.getCent(),
-                            0);
+                    order.validatePayment(
+                            PaymentAmounts.cnyAmount(directPay.firstPaymentAmountMinor(), command.currency()));
                 }
             } catch (DomainViolation impossible) {
                 if (impossible.reason() != DomainViolation.Reason.AMOUNT_EXCEEDED

@@ -135,20 +135,32 @@ public record AcquireOrder(
         return unpaidAction == UnpaidOrderAction.KEEP_PENDING ? initiatedAt.plusSeconds(waitSeconds) : orderDueAt;
     }
 
+    private boolean hasReservations() {
+        return paymentReservedMinor > 0 || reservedPaymentCount > 0;
+    }
+
     public long availableToPayMinor(LocalDateTime now, long waitSeconds) {
         long available = unallocatedAmountMinor();
         return canAcceptNewPayment(now, waitSeconds)
+                        && paymentPolicy.meetsMinimum(available, available, hasReservations())
                         && paymentPolicy.canSettle(available, (long) successfulPaymentCount + reservedPaymentCount)
                 ? available
                 : 0;
     }
 
+    public void validatePayment(Money payment) {
+        require(amount.getCurrencyValue().equals(payment.getCurrencyValue()), CURRENCY_MISMATCH);
+        paymentPolicy.validate(
+                payment,
+                unallocatedAmountMinor(),
+                (long) successfulPaymentCount + reservedPaymentCount,
+                hasReservations());
+    }
+
     public OrderPaymentChange reservePayment(PaymentIntent intent, LocalDateTime now) {
         Objects.requireNonNull(intent);
         require(canAcceptNewPayment(now), INVALID_STATE);
-        require(amount.getCurrencyValue().equals(intent.amount().getCurrencyValue()), CURRENCY_MISMATCH);
-        paymentPolicy.validate(
-                intent.amount(), unallocatedAmountMinor(), (long) successfulPaymentCount + reservedPaymentCount);
+        validatePayment(intent.amount());
         var allocation = OrderPaymentAllocation.init(id, intent).hold();
         var next = new AcquireOrder(
                 id,

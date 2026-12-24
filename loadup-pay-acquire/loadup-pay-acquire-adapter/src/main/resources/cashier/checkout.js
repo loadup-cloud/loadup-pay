@@ -62,7 +62,7 @@ function paintOrder(value) {
         ["held", "paymentReservedMinor"], ["available", "availableToPayMinor"]]) node(element).textContent = `¥${formatAmount(summary[field])}`;
     node("state").textContent = states[summary.state];
     node("amount-rules").textContent = `单笔 ¥${formatAmount(summary.minimumPaymentMinor)}—¥${formatAmount(summary.maximumPaymentMinor)}`
-        + (summary.allowExactRemainderBelowMin ? "；准确尾款可低于最低金额。" : "。")
+        + (summary.allowExactRemainderBelowMin ? "；无在途付款时，一次付清剩余金额可低于单笔最低金额。" : "。")
         + (summary.remainingPaymentCount == null ? "" : ` 还可发起 ${summary.remainingPaymentCount} 笔付款。`);
     panel.hidden = false;
     paintControls();

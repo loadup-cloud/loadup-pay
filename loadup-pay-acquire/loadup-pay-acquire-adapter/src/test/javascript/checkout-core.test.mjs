@@ -81,13 +81,21 @@ test("JSON decoding never silently rounds monetary integers or versions", () => 
 test("manual partial payments and exact remainder use frozen limits without floating point", () => {
     const current = order(summary(), "order");
     assert.equal(validateAmount("30.00", current), 3000n);
-    const remainder = order(summary({availableToPayMinor: 50n}), "order");
+    const remainder = order(summary({paidAmountMinor: 9950n, availableToPayMinor: 50n}), "order");
     assert.equal(validateAmount("0.50", remainder), 50n);
     assert.throws(() => validateAmount("0.49", remainder));
     assert.throws(() => validateAmount("0.50", {...remainder, allowExactRemainderBelowMin: false}));
     assert.throws(() => validateAmount("80.01", current));
     assert.throws(() => validateAmount("30", {...current, remainingPaymentCount: 0n}));
     assert.throws(() => validateAmount("30", {...current, state: "CLOSED"}));
+});
+
+test("a reservation cannot turn a small payment into the final balance", () => {
+    const held = order(summary({paymentReservedMinor: 7950n, availableToPayMinor: 50n}), "order");
+    assert.throws(() => validateAmount("0.50", held), {code: "AMOUNT_BELOW_MINIMUM"});
+    assert.throws(() => validateAmount("0.50", summary()), {code: "AMOUNT_BELOW_MINIMUM"});
+    const parallel = order(summary({paymentReservedMinor: 7850n, availableToPayMinor: 150n}), "order");
+    assert.equal(validateAmount("1.00", parallel), 100n);
 });
 
 test("payment must leave a balance payable within the remaining slots and amount limits", () => {
