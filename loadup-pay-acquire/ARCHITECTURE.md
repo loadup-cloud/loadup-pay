@@ -172,6 +172,8 @@ targets/signing-identities 是受控不可变版本且绑定商户，首次解�
 
 通知 Task 的业务键为 `deliveryId:rowVersion`。首次窗口内每次发送许可都同时递增行版本和尝试次数，沿用原有任务键。耗尽和补发继续递增版本，旧任务不再领取新窗口的许可。对同一投递，行版本减去本轮尝试次数标识所在窗口，迟到的旧窗口结果不能确认或耗尽新窗口。
 
+微信 H5 直付在写入新建单意图前校验 H5_SCENE，付款在创建新分配前校验场景输入。提供场景时两个入口均先校验终端 IP。缺少场景时先识别原请求，避免阻断历史幂等回放。支付宝 H5 仍允许无交互输入。
+
 ## 后台任务与人工重试
 
 | 任务 | 绑定与作用 |
@@ -179,6 +181,8 @@ targets/signing-identities 是受控不可变版本且绑定商户，首次解�
 | `pay.acquire.payment.intent.progress` | paymentId.generation；恢复原已提交付款意图 |
 | `pay.acquire.order.deadline` | orderId.deadlineVersion；CLOSE 登记关单，KEEP_PENDING 保持可续付 |
 | `pay.acquire.order.close.progress` | orderId.closeIntentRowVersion；续办原父门禁及子付款游标 |
+
+[退款任务恢复](README.md#退款任务恢复)按原生任务 ID 定位。详情在只读快照内校验，重试先锁订单再读原任务，核对路由、业务键、商户和观察值。派发核对原指令和前序子单，已终态不再派发。额度恢复校验成功证据与原收款，允许后续退款已推进累计值。投影沿用原信封和版本，由 Realtime 判定重复及过期。
 
 handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。游标与唯一后继同事务提交，旧代/已完成幂等跳过。任务 FAILED、租约到期或 INPUT_REQUIRED 均不提供未收款证明，也不释放占用。
 

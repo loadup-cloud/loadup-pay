@@ -30,10 +30,6 @@ import io.github.loadup.acquire.client.facade.DirectPaymentFacade;
 import io.github.loadup.acquire.client.facade.PaymentInitiationFacade;
 import io.github.loadup.acquire.client.facade.PaymentRecoveryFacade;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
-import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
-import io.github.loadup.contracts.payment.NoInteractionDTO;
-import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
 import jakarta.validation.Validator;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -86,18 +82,7 @@ public class DirectPaymentService implements DirectPaymentFacade {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
-        boolean valid = switch (command.choice().method()) {
-            case H5 ->
-                command.interaction() instanceof NoInteractionDTO
-                        || command.interaction() instanceof H5SceneInteractionDTO;
-            case PAYMENT_CODE -> command.interaction() instanceof PaymentCodeInteractionDTO;
-            case JSAPI ->
-                command.interaction() instanceof ChannelIdentityInteractionDTO identity
-                        && identity.channel() == command.choice().channel();
-        };
-        if (!valid) {
-            throw new CommonException(INVALID_ARGUMENT);
-        }
+        PaymentInitiationOperations.validateInteraction(command.choice(), command.interaction());
         var metadata = converter.toRecovery(command);
         var created = orders.createDirectPay(metadata);
         var original = converter.toPaymentRecovery(metadata, created.orderId());

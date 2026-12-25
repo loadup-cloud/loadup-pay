@@ -63,11 +63,21 @@ public record AcquireRecoveryRetryReceipt(
                 INVALID_ARGUMENT);
         require(
                 kind != null
-                        && Set.of("PAYMENT_ALLOCATION", "ORDER_DEADLINE", "ORDER_CLOSURE")
+                        && Set.of(
+                                        "PAYMENT_ALLOCATION",
+                                        "ORDER_DEADLINE",
+                                        "ORDER_CLOSURE",
+                                        "REFUND_DISPATCH",
+                                        "REFUND_LIMIT_RESTORE",
+                                        "REFUND_PROJECTION")
                                 .contains(kind)
                         && (!"ORDER_DEADLINE".equals(kind) || generation > 0),
                 INVALID_ARGUMENT);
-        require("PAYMENT_ALLOCATION".equals(kind) || subjectId.equals(orderId), INVALID_ARGUMENT);
+        require(
+                kind.startsWith("REFUND_")
+                        ? generation == 0 && subjectId.equals(nativeTaskId)
+                        : "PAYMENT_ALLOCATION".equals(kind) || subjectId.equals(orderId),
+                INVALID_ARGUMENT);
         require(result != null && Set.of("RETRIED", "NO_LONGER_NEEDED").contains(result), INVALID_ARGUMENT);
         for (var time : List.of(expectedNextExecuteAt, acceptedAt)) {
             require(time.getNano() % 1000 == 0 && time.getYear() >= 1970 && time.getYear() <= 9998, INVALID_ARGUMENT);

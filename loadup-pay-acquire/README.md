@@ -130,3 +130,27 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 | 应用编排 | [README](loadup-pay-acquire-app/README.md) | [ARCHITECTURE](loadup-pay-acquire-app/ARCHITECTURE.md) |
 | 领域模型 | [README](loadup-pay-acquire-domain/README.md) | [ARCHITECTURE](loadup-pay-acquire-domain/ARCHITECTURE.md) |
 | 基础设施 | [README](loadup-pay-acquire-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-acquire-infrastructure/ARCHITECTURE.md) |
+
+## 退款任务恢复
+
+收到 `LoadUpAcquireRefundTaskFailed` 后，在 Acquire 库只读查询原任务。以下示例使用默认表前缀。
+
+```sql
+SELECT id, task_type, biz_id, attempts, next_execute_at
+FROM loadup_task
+WHERE status = 'FAILED' AND task_type IN (
+    'pay.acquire.refund.dispatch.v1', 'pay.acquire.refund.limit.v1',
+    'pay.acquire.refund.project.request.v1', 'pay.acquire.refund.project.allocation.v1',
+    'pay.acquire.refund.project.summary.v1')
+ORDER BY updated_at, id;
+```
+
+| 任务 | kind | 重试前查证 |
+|---|---|---|
+| dispatch | REFUND_DISPATCH | Payment 可用，前序子单已完成。若回调已使原分配终结，重排仅确认原任务，不再请求 Payment |
+| limit | REFUND_LIMIT_RESTORE | 原付款额度确认已完成，LimitCenter 可用 |
+| project 下的三类快照 | REFUND_PROJECTION | Realtime 已恢复，保留原投递 ID 和版本 |
+
+由授权运维服务 POST `/api/acquire/operations/recovery/tasks/detail`，传入表中 kind、`subjectId=id` 和 `generation=0`。仅当返回 `retryable=true` 时调用同路径下的 `retry`，保留上述参数，用详情的 nativeTaskId、attempts、nextExecuteAt 填写 expectedTaskId、expectedAttempts、expectedNextExecuteAt，提供 requestKey 和查证原因 reason。响应丢失时复用相同参数和请求键。RETRIED 只确认重排，须继续核对业务结果。
+
+Payment 已取得退款结果但未送达 Acquire 时，按 [Payment 失败恢复任务](../loadup-pay-payment/README.md#失败恢复任务) 重试 FINANCIAL_DELIVERY。不要重新创建退款。

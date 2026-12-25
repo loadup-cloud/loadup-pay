@@ -90,7 +90,7 @@ final class AcquiringPersistenceFixtures {
                     null,
                     "original-first",
                     10000L,
-                    new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                    new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5),
                     PaymentInteractionKind.NONE);
             payload = codec.encodeDirectPay(direct);
             digest = codec.directPayDigest(OWNER, direct);
@@ -170,7 +170,7 @@ final class AcquiringPersistenceFixtures {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                List.of(new ChannelCapabilityDTO(PaymentBrand.ALIPAY, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1");
     }

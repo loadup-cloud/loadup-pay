@@ -136,6 +136,8 @@ public interface RefundBusinessStore {
 
     boolean hasCompensation(String requestId);
 
+    Optional<Capacity> findCapacity(String paymentId);
+
     List<Capacity> capacities(String orderId);
 
     OrderRefundSummaryEventDTO summary(RefundRequestSnapshotDTO request);

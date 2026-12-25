@@ -24,7 +24,7 @@ import java.time.OffsetDateTime;
  * Operational snapshot of one acquiring-owned native recovery task.
  *
  * @param kind acquiring recovery task kind
- * @param subjectId original payment or order id
+ * @param subjectId original payment or order id, or native task id for refunds
  * @param generation original business generation
  * @param nativeTaskId native task id
  * @param nativeStatus native task state
@@ -38,7 +38,7 @@ public record AcquireRecoveryTaskDTO(
         @Schema(description = "Acquiring recovery task kind")
         AcquireRecoveryKind kind,
 
-        @Schema(description = "Original payment or order id")
+        @Schema(description = "Original payment or order id, or native task id for refunds")
         String subjectId,
 
         @Schema(description = "Original business generation")

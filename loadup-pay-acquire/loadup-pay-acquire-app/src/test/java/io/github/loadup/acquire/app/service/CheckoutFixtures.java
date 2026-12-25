@@ -124,6 +124,11 @@ final class CheckoutFixtures {
     }
 
     static OrderAdmissionDTO admission(boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds) {
+        return admission(partialAllowed, action, refundWindowSeconds, List.of(PaymentBrand.WECHAT));
+    }
+
+    static OrderAdmissionDTO admission(
+            boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds, List<PaymentBrand> channels) {
         return new OrderAdmissionDTO(
                 "admission",
                 "order",
@@ -138,7 +143,7 @@ final class CheckoutFixtures {
                 "b".repeat(64),
                 BusinessTime.external(NOW.minusMinutes(1)),
                 BusinessTime.external(NOW.plusMinutes(5)),
-                terms(partialAllowed, action, refundWindowSeconds));
+                terms(partialAllowed, action, refundWindowSeconds, channels));
     }
 
     static StoredCheckoutSession session(CheckoutSessionState state, LocalDateTime expiry) {
@@ -159,10 +164,11 @@ final class CheckoutFixtures {
     }
 
     static AcquiringTermsDTO terms() {
-        return terms(true, UnpaidOrderAction.CLOSE, 86400);
+        return terms(true, UnpaidOrderAction.CLOSE, 86400, List.of(PaymentBrand.WECHAT));
     }
 
-    private static AcquiringTermsDTO terms(boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds) {
+    private static AcquiringTermsDTO terms(
+            boolean partialAllowed, UnpaidOrderAction action, long refundWindowSeconds, List<PaymentBrand> channels) {
         return new AcquiringTermsDTO(
                 1,
                 new OrderTermsDTO(600, 3600, action, false, 0, 300),
@@ -178,7 +184,9 @@ final class CheckoutFixtures {
                         null,
                         RefundAmountRestorePolicy.NO_RESTORE,
                         RefundCountRestorePolicy.NO_RESTORE),
-                List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
+                channels.stream()
+                        .map(channel -> new ChannelCapabilityDTO(channel, AccessMode.DIRECT, Set.of(PaymentMethod.H5)))
+                        .toList(),
                 "routing-v1",
                 "return-v1");
     }

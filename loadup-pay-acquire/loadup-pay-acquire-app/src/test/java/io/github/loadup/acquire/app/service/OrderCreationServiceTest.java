@@ -161,6 +161,10 @@ class OrderCreationServiceTest {
             new CheckoutCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null, null);
 
     DirectPayRecoverCommand direct() {
+        return direct(PaymentInteractionKind.H5_SCENE);
+    }
+
+    DirectPayRecoverCommand direct(PaymentInteractionKind kind) {
         return new DirectPayRecoverCommand(
                 "merchant",
                 "M001",
@@ -172,7 +176,7 @@ class OrderCreationServiceTest {
                 "first-action",
                 4000L,
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
-                PaymentInteractionKind.H5_SCENE);
+                kind);
     }
 
     @Test
@@ -298,6 +302,17 @@ class OrderCreationServiceTest {
         verify(store, times(1)).insertIntent(any());
         verify(store, times(1)).insertOrder(any(), any(), anyString());
         verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void missingWechatSceneDoesNotConsumeTheMerchantOrderNumber() {
+        assertSame(
+                AcquireResultCodeEnum.INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> service.createDirectPay(direct(PaymentInteractionKind.NONE)))
+                        .getResultCode());
+        assertEquals(0, sequence.get());
+        verify(store, never()).insertIntent(any());
+        verifyNoInteractions(product, sessions);
     }
 
     @Test

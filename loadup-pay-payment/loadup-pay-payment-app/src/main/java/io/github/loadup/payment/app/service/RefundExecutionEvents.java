@@ -19,11 +19,12 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
+import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import org.springframework.stereotype.Component;
 
 @Component
 public class RefundExecutionEvents {
-    public static final String TYPE = "pay.payment.refund.execution.acquire.v1";
+    public static final String TYPE = PaymentDeliveryRoutes.REFUND_ACQUIRE;
     private final TaskTemplate tasks;
 
     public RefundExecutionEvents(TaskTemplate tasks) {

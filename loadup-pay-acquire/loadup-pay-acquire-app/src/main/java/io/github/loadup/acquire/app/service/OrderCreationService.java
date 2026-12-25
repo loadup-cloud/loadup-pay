@@ -35,6 +35,7 @@ import io.github.loadup.acquire.client.command.CheckoutCreateCommand;
 import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
 import io.github.loadup.acquire.client.dto.CheckoutDTO;
+import io.github.loadup.acquire.client.enums.PaymentInteractionKind;
 import io.github.loadup.acquire.client.error.AcquireResultCodeEnum;
 import io.github.loadup.acquire.client.facade.AcquireOrderCreationFacade;
 import io.github.loadup.acquire.client.facade.CheckoutOrderFacade;
@@ -187,6 +188,11 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             }
             if (!allowCreate) {
                 throw new CommonException(NOT_FOUND);
+            }
+            if (directPay != null
+                    && directPay.choice().requiresH5Scene()
+                    && directPay.interactionKind() != PaymentInteractionKind.H5_SCENE) {
+                throw new CommonException(INVALID_ARGUMENT);
             }
             var created = new OrderCreateIntent(
                     ids.generate(),

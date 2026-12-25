@@ -89,6 +89,7 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
             SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
             FROM %s WHERE status = 'FAILED' AND task_type IN (
                 'pay.payment.outcome.acquire.v1',
+                'pay.payment.refund.execution.acquire.v1',
                 'pay.payment.outcome.limit.v1',
                 'pay.payment.snapshot.realtime.v1',
                 'pay.payment.outcome.risk.v1')

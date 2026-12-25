@@ -44,6 +44,7 @@ import io.github.loadup.acquire.app.port.RefundBusinessStore.Request;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.app.security.MerchantNotificationActor;
 import io.github.loadup.acquire.client.command.AcquireRefundCommand;
+import io.github.loadup.acquire.client.enums.AcquireRecoveryKind;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.gateway.OrderFeeGateway;
 import io.github.loadup.acquire.domain.model.ParentCloseEvidence;
@@ -51,6 +52,8 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
@@ -599,6 +602,61 @@ class RefundBusinessServiceTest {
         verify(events, never()).publish(any(), any(), any());
         verify(events, never()).restoreLimit(any());
         verifyNoInteractions(fees, notifications);
+    }
+
+    @Test
+    void refundDispatchRecoveryRespectsFifoAndTerminalState() {
+        var pending = allocation(RefundState.INIT, 0, 0, null, null, null);
+        givenCurrent(pending, requestSnapshot());
+        var command = RefundBusinessService.instruction(requestSnapshot(), pending);
+        var task = new TaskExecution(
+                "native-task",
+                RefundBusinessService.DISPATCH_TASK,
+                ALLOCATION_ID,
+                CheckoutFixtures.NOW,
+                TaskStatus.FAILED,
+                5,
+                5,
+                null,
+                null,
+                JsonUtil.toJson(command),
+                null,
+                null);
+        var target = RefundTaskRecovery.parse(AcquireRecoveryKind.REFUND_DISPATCH, task);
+        when(refunds.blocked(ALLOCATION_ID)).thenReturn(true, false);
+        assertEquals(false, target.current().test(refunds));
+        assertEquals(true, target.current().test(refunds));
+        givenCurrent(allocation(RefundState.FAILED, 1, 1, "execution", "proof", null), requestSnapshot());
+        assertEquals(true, target.current().test(refunds));
+        when(tx.readSnapshot(any()))
+                .thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+        assertEquals(true, service.skipDispatch(command));
+        verifyNoWriteSideEffects();
+    }
+
+    @Test
+    void restoreRecoveryAcceptsLaterBalanceButRejectsMissingEvidence() {
+        var at = BusinessTime.external(CheckoutFixtures.NOW);
+        givenCurrent(allocation(RefundState.SUCCEEDED, 1, 1, "execution", "proof", at), requestSnapshot());
+        var evidence = new RefundFinancialEvidence(1, ALLOCATION_ID, REQUEST_ID, 1, "proof", 3000, 3000, 2, at, paid);
+        var task = new TaskExecution(
+                "native-task",
+                RefundBusinessEvents.LIMIT_TASK,
+                ALLOCATION_ID,
+                CheckoutFixtures.NOW,
+                TaskStatus.FAILED,
+                5,
+                5,
+                null,
+                null,
+                JsonUtil.toJson(evidence),
+                null,
+                null);
+        var target = RefundTaskRecovery.parse(AcquireRecoveryKind.REFUND_LIMIT_RESTORE, task);
+        when(refunds.findCapacity("payment")).thenReturn(Optional.of(new Capacity(paid, 4000, 0, 4)));
+        assertEquals(true, target.current().test(refunds));
+        when(refunds.findCapacity("payment")).thenReturn(Optional.empty());
+        assertThrows(CommonException.class, () -> target.current().test(refunds));
     }
 
     private static RefundRequestSnapshotDTO requestSnapshot() {

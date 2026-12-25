@@ -207,6 +207,27 @@ class DirectPaymentServiceTest {
     }
 
     @Test
+    void invalidSceneAddressIsRejectedBeforeOrderCreation() {
+        var invalid = new DirectPayCommand(
+                "merchant",
+                "M001",
+                "scope",
+                10000,
+                "CNY",
+                "subject",
+                null,
+                "action",
+                4000,
+                choice,
+                new H5SceneInteractionDTO("127.0.0.1", H5SceneType.WAP));
+        assertSame(
+                INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> service.directPay(invalid))
+                        .getResultCode());
+        verifyNoInteractions(orders, payments, recovery);
+    }
+
+    @Test
     void permissionsAndFirstAmountAreCheckedBeforeCreation() {
         actor.set(
                 new AcquireActor(OWNER, Set.of("pay:acquire:create", "pay:acquire:read", "pay:acquire:payment:start")));

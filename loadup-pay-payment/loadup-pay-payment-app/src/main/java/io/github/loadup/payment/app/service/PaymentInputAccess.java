@@ -72,6 +72,9 @@ public class PaymentInputAccess {
     /** Called only after holding the original parent and single-payment gates. */
     public void requireNewAcceptance(String service, PaymentExecuteCommand command, LocalDateTime now) {
         requireTransaction();
+        if (command.choice().requiresH5Scene() && command.preparedInputRef() == null) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
         if (!requiresInput(command)) {
             return;
         }

@@ -26,7 +26,9 @@ public final class PaymentDeliveryRoutes {
     public static final String REALTIME = "pay.payment.snapshot.realtime.v1";
     public static final String RISK = "pay.payment.outcome.risk.v1";
 
-    private static final Set<String> FINANCIAL_REPLAY_ROUTES = Set.of(ACQUIRE, LIMIT, RISK);
+    public static final String REFUND_ACQUIRE = "pay.payment.refund.execution.acquire.v1";
+
+    private static final Set<String> FINANCIAL_REPLAY_ROUTES = Set.of(ACQUIRE, LIMIT, RISK, REFUND_ACQUIRE);
 
     private PaymentDeliveryRoutes() {}
 

@@ -92,14 +92,11 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     private boolean matchesCollection(PaymentFinancialEvidence payment) {
-        var rows = jdbc.query("""
-                SELECT payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, refunded_minor, reserved_minor, row_version
-                FROM acquire_payment_refund_capacity WHERE payment_id = :payment
-                """, Map.of("payment", payment.paymentId()), this::capacityRow);
-        if (rows.isEmpty()) {
+        var existing = findCapacity(payment.paymentId());
+        if (existing.isEmpty()) {
             return false;
         }
-        if (!rows.getFirst().payment().sameCollection(payment)) {
+        if (!existing.get().payment().sameCollection(payment)) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         return true;
@@ -168,6 +165,15 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM acquire_refund_request WHERE compensates_request_id = :id)
                 """, Map.of("id", requestId), Boolean.class));
+    }
+
+    @Override
+    public Optional<Capacity> findCapacity(String paymentId) {
+        return jdbc.query("""
+                SELECT payment_id, order_id, payment_amount_minor, paid_at, payment_evidence, refunded_minor, reserved_minor, row_version
+                FROM acquire_payment_refund_capacity WHERE payment_id = :payment
+                """, Map.of("payment", paymentId), this::capacityRow).stream()
+                .findFirst();
     }
 
     @Override

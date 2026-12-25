@@ -824,7 +824,7 @@ class AcquiringFinancialPersistenceIT {
                 orderId,
                 AcquiringPersistenceFixtures.id("action"),
                 amount,
-                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5),
                 new NoInteractionDTO());
         String paymentId = starts.startPayment(start).paymentId();
         remote.successful.add(paymentId);
@@ -1004,7 +1004,7 @@ class AcquiringFinancialPersistenceIT {
                 fixture.stored().order().id(),
                 "original-action",
                 minor,
-                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
+                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5),
                 new NoInteractionDTO());
     }
 

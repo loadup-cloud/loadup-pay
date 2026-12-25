@@ -26,6 +26,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.VERSIO
 
 import io.github.loadup.acquire.app.converter.AcquireRecoveryConverter;
 import io.github.loadup.acquire.app.model.AcquireRecoveryInspection;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.app.security.AcquireServiceActorProvider;
 import io.github.loadup.acquire.client.command.AcquireRecoveryRetryCommand;
@@ -82,6 +83,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
     private final AllocationRecoveryGateway cursors;
     private final AllocationRecoveryService paymentRecovery;
     private final OrderClosureOperations closure;
+    private final RefundBusinessStore refunds;
     private final TaskTemplate tasks;
     private final AcquireRecoveryConverter converter;
     private final OrderCreationTransactions transactions;
@@ -100,6 +102,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
             AllocationRecoveryGateway cursors,
             AllocationRecoveryService paymentRecovery,
             OrderClosureOperations closure,
+            RefundBusinessStore refunds,
             TaskTemplate tasks,
             AcquireRecoveryConverter converter,
             OrderCreationTransactions transactions,
@@ -116,6 +119,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
         this.cursors = cursors;
         this.paymentRecovery = paymentRecovery;
         this.closure = closure;
+        this.refunds = refunds;
         this.tasks = tasks;
         this.converter = converter;
         this.transactions = transactions;
@@ -218,6 +222,9 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
     }
 
     private AcquireRecoveryInspection readInspection(AcquireRecoveryKind kind, String subject, long generation) {
+        if (kind.refundTask()) {
+            return refundInspection(kind, subject, false);
+        }
         var located = kind == AcquireRecoveryKind.PAYMENT_ALLOCATION
                 ? cursors.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND))
                 : null;
@@ -240,11 +247,15 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
                         task);
             case ORDER_DEADLINE -> deadlineCurrent(order, generation, task);
             case ORDER_CLOSURE -> closureCurrent(order, generation, task);
+            default -> throw new CommonException(INVALID_ARGUMENT);
         };
         return inspection(kind, subject, generation, orderId, task, current);
     }
 
     private AcquireRecoveryInspection lockForRetry(AcquireRecoveryKind kind, String subject, long generation) {
+        if (kind.refundTask()) {
+            return refundInspection(kind, subject, true);
+        }
         String orderId = kind == AcquireRecoveryKind.PAYMENT_ALLOCATION
                 ? cursors.find(subject)
                         .orElseThrow(() -> new CommonException(NOT_FOUND))
@@ -268,8 +279,32 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
                         task);
             case ORDER_DEADLINE -> deadlineCurrent(order, generation, task);
             case ORDER_CLOSURE -> closureCurrent(order, generation, task);
+            default -> throw new CommonException(INVALID_ARGUMENT);
         };
         return inspection(kind, subject, generation, orderId, task, current);
+    }
+
+    private AcquireRecoveryInspection refundInspection(AcquireRecoveryKind kind, String subject, boolean lock) {
+        var original = tasks.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND));
+        var target = RefundTaskRecovery.parse(kind, original);
+        var order = lock
+                ? orders.lockOrder(target.orderId())
+                : orders.findOrder(target.orderId()).orElseThrow(() -> new CommonException(NOT_FOUND));
+        var task = lock ? tasks.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND)) : original;
+        if (!subject.equals(task.id())
+                || task.nextExecuteAt() == null
+                || task.status() == null
+                || !original.taskType().equals(task.taskType())
+                || !original.bizId().equals(task.bizId())
+                || !original.payload().equals(task.payload())
+                || !target.orderId().equals(order.order().id())
+                || !target.merchantId().equals(order.order().payeeMerchantId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        boolean current = task.status() != TaskStatus.SUCCEEDED
+                && task.status() != TaskStatus.CANCELLED
+                && target.current().test(refunds);
+        return inspection(kind, subject, 0, target.orderId(), task, current);
     }
 
     private TaskExecution findTask(AcquireRecoveryKind kind, String subject, long generation) {
@@ -277,6 +312,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
             case PAYMENT_ALLOCATION -> AllocationRecoveryQueue.TYPE;
             case ORDER_DEADLINE -> OrderDeadlineTasks.TYPE;
             case ORDER_CLOSURE -> OrderClosureTasks.TYPE;
+            default -> throw new CommonException(INVALID_ARGUMENT);
         };
         String bizId = kind == AcquireRecoveryKind.PAYMENT_ALLOCATION
                 ? new AllocationRecoveryKey(subject, generation).bizId()
@@ -382,7 +418,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
         } catch (DomainViolation invalid) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1) {
+        if ((kind.refundTask() && generation != 0) || (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
     }

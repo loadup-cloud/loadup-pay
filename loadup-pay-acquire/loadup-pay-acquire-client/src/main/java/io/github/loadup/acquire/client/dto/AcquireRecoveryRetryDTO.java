@@ -29,7 +29,7 @@ public record AcquireRecoveryRetryDTO(
         @Schema(description = "Original operation key") String requestKey,
         @Schema(description = "Recovery task kind") AcquireRecoveryKind kind,
 
-        @Schema(description = "Original payment or order id")
+        @Schema(description = "Original payment or order id, or native task id for refunds")
         String subjectId,
 
         @Schema(description = "Original task generation") long generation,

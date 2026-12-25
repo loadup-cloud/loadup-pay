@@ -45,6 +45,7 @@ import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentInputCipher;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
+import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentInputGateway;
 import io.github.loadup.payment.domain.model.PaymentInput;
@@ -189,6 +190,18 @@ class PaymentInputAccessTest {
                 assertThrows(CommonException.class, () -> access.openForAttempt(command.paymentId(), ATTEMPT))
                         .getResultCode());
         verifyNoInteractions(cipher);
+    }
+
+    @Test
+    void newWechatH5AcceptanceRejectsMissingSceneReference() {
+        var failure = assertThrows(
+                CommonException.class,
+                () -> transactions.writeLocal(() -> {
+                    access.requireNewAcceptance("acquire", command(null), NOW);
+                    return Boolean.TRUE;
+                }));
+        assertEquals(PaymentResultCodeEnum.INVALID_ARGUMENT, failure.getResultCode());
+        verifyNoInteractions(inputs, cipher);
     }
 
     @Test

@@ -32,9 +32,11 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskResultCodeEnum;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
+import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.payment.app.converter.PaymentRecoveryOperationsConverter;
 import io.github.loadup.payment.app.dispatch.PaymentDeliveryRoutes;
 import io.github.loadup.payment.app.model.PaymentRecoveryInspection;
@@ -333,6 +335,43 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         return inspection(kind, subject, generation, view);
     }
 
+    private PaymentRecoveryInspection refundDelivery(TaskExecution task, PaymentRecoveryKind kind) {
+        final ChannelRefundExecutionDTO event;
+        try {
+            event = JsonUtil.fromJson(task.payload(), ChannelRefundExecutionDTO.class);
+        } catch (RuntimeException invalid) {
+            throw new CommonException(SNAPSHOT_INVALID, invalid);
+        }
+        if (event == null || !(event.executionId() + "." + event.version()).equals(task.bizId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        var latest = refunds.find(event.executionId())
+                .orElseThrow(() -> new CommonException(SNAPSHOT_INVALID))
+                .snapshot();
+        if (event.version() > latest.version()
+                || !latest.executionId().equals(event.executionId())
+                || !latest.refundAllocationId().equals(event.refundAllocationId())
+                || !latest.refundRequestId().equals(event.refundRequestId())
+                || !latest.paymentId().equals(event.paymentId())
+                || !latest.orderId().equals(event.orderId())
+                || !latest.payeeMerchantId().equals(event.payeeMerchantId())
+                || latest.amountMinor() != event.amountMinor()
+                || !latest.currency().equals(event.currency())
+                || event.version() == latest.version() && !latest.equals(event)
+                || event.version() < latest.version() && event.evidenceId() != null) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        boolean current = task.status() != TaskStatus.SUCCEEDED && task.status() != TaskStatus.CANCELLED;
+        return new PaymentRecoveryInspection(
+                kind,
+                task.id(),
+                0,
+                latest.orderId(),
+                task,
+                current,
+                task.status() == TaskStatus.FAILED && !LocalDateTime.now(clock).isBefore(task.nextExecuteAt()));
+    }
+
     private PaymentRecoveryInspection delivery(PaymentRecoveryKind kind, String nativeTaskId, long generation) {
         if (generation != 0) {
             throw new CommonException(INVALID_ARGUMENT);
@@ -340,8 +379,14 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         var task = tasks.find(nativeTaskId)
                 .filter(row -> PaymentDeliveryRoutes.replayRoutes(kind).contains(row.taskType()))
                 .orElseThrow(() -> new CommonException(NOT_FOUND));
-        if (!nativeTaskId.equals(task.id()) || task.payload() == null || task.nextExecuteAt() == null) {
+        if (!nativeTaskId.equals(task.id())
+                || task.payload() == null
+                || task.status() == null
+                || task.nextExecuteAt() == null) {
             throw new CommonException(SNAPSHOT_INVALID);
+        }
+        if (PaymentDeliveryRoutes.REFUND_ACQUIRE.equals(task.taskType())) {
+            return refundDelivery(task, kind);
         }
         String orderId;
         try {
@@ -353,7 +398,7 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
             }
             orderId = DomainChecks.id(envelope.path("data").path("orderId").asString());
         } catch (RuntimeException invalid) {
-            throw new CommonException(SNAPSHOT_INVALID);
+            throw new CommonException(SNAPSHOT_INVALID, invalid);
         }
         boolean current = task.status() != TaskStatus.SUCCEEDED && task.status() != TaskStatus.CANCELLED;
         return new PaymentRecoveryInspection(

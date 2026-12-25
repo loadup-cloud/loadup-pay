@@ -176,7 +176,8 @@ class PaymentInitiationServiceTest {
                 .when(snapshots)
                 .publish(eq("order"), anyLong());
         when(orders.lockOrder("order")).thenAnswer(c -> order.get());
-        when(hashes.decodeAdmission(anyString(), anyString())).thenReturn(admission());
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(true, UnpaidOrderAction.CLOSE, 86400, H5_CHANNELS));
         when(hashes.checksum(anyString()))
                 .thenAnswer(c -> HexFormat.of()
                         .formatHex(MessageDigest.getInstance("SHA-256")
@@ -644,7 +645,7 @@ class PaymentInitiationServiceTest {
     void legacyFullOnlyPendingOrderCannotAddToAnUnprotectedCollection() {
         order.set(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, NOW.minusDays(2)));
         when(hashes.decodeAdmission(anyString(), anyString()))
-                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING));
+                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING, 86400, H5_CHANNELS));
         assertSame(
                 ORDER_NOT_PAYABLE,
                 assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("balance", 8000)))
@@ -659,7 +660,7 @@ class PaymentInitiationServiceTest {
     void legacyUnsafeTermsPermitOnlyOneFullChargeAndItsReplay() {
         order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.KEEP_PENDING, NOW.plusMinutes(5)));
         when(hashes.decodeAdmission(anyString(), anyString()))
-                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING));
+                .thenReturn(admission(false, UnpaidOrderAction.KEEP_PENDING, 86400, H5_CHANNELS));
         assertSame(
                 ORDER_NOT_PAYABLE,
                 assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("split", 4000)))
@@ -675,7 +676,7 @@ class PaymentInitiationServiceTest {
     @Test
     void legacyCloseOrderRejectsSplitWhenRefundWindowEqualsMaximumWait() {
         when(hashes.decodeAdmission(anyString(), anyString()))
-                .thenReturn(admission(false, UnpaidOrderAction.CLOSE, 3600));
+                .thenReturn(admission(false, UnpaidOrderAction.CLOSE, 3600, H5_CHANNELS));
         assertSame(
                 ORDER_NOT_PAYABLE,
                 assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(command("split", 4000)))
@@ -686,7 +687,8 @@ class PaymentInitiationServiceTest {
 
     @Test
     void boundedCollectionStillAllowsSplitPaymentsWithFullOnlyRefunds() {
-        when(hashes.decodeAdmission(anyString(), anyString())).thenReturn(admission(false));
+        when(hashes.decodeAdmission(anyString(), anyString()))
+                .thenReturn(admission(false, UnpaidOrderAction.CLOSE, 86400, H5_CHANNELS));
         service(clock(NOW)).startPayment(command("split", 4000));
         assertEquals(4000L, order.get().order().paymentReservedMinor());
     }
@@ -711,7 +713,7 @@ class PaymentInitiationServiceTest {
         var originalDue = NOW.minusSeconds(1);
         order.set(order(AcquireOrderState.PENDING, UnpaidOrderAction.KEEP_PENDING, originalDue));
         when(hashes.decodeAdmission(anyString(), anyString()))
-                .thenReturn(admission(true, UnpaidOrderAction.KEEP_PENDING));
+                .thenReturn(admission(true, UnpaidOrderAction.KEEP_PENDING, 86400, H5_CHANNELS));
         var first = command("continued", 3000);
         var paymentId = service(clock(NOW)).startPayment(first).paymentId();
         var original = commands.get(paymentId);
@@ -892,7 +894,7 @@ class PaymentInitiationServiceTest {
                                                 "order",
                                                 "original",
                                                 4000,
-                                                new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5)))
+                                                new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5)))
                         .getResultCode());
         var other = new PaymentInitiationPrincipal(OWNER, "checkout/other", (stored, creating) -> {});
         assertSame(
@@ -961,9 +963,11 @@ class PaymentInitiationServiceTest {
                 assertThrows(
                                 CommonException.class,
                                 () -> service(clock(NOW))
-                                        .startPayment(h5Command(
+                                        .startPayment(new PaymentStartCommand(
+                                                "order",
                                                 "one",
                                                 4000,
+                                                command("one", 4000).choice(),
                                                 new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP))))
                         .getResultCode());
 
@@ -974,14 +978,34 @@ class PaymentInitiationServiceTest {
         assertEquals(1, saved.size());
     }
 
+    private static final List<PaymentBrand> H5_CHANNELS = List.of(PaymentBrand.WECHAT, PaymentBrand.ALIPAY);
+
+    @Test
+    void wechatH5RequiresSceneBeforeReservation() {
+        var missing = new PaymentStartCommand(
+                "order", "missing", 4000, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), null);
+        assertSame(
+                INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(missing))
+                        .getResultCode());
+        var invalid = h5Command("invalid", 4000, new H5SceneInteractionDTO("invalid", H5SceneType.WAP));
+        assertSame(
+                INVALID_ARGUMENT,
+                assertThrows(CommonException.class, () -> service(clock(NOW)).startPayment(invalid))
+                        .getResultCode());
+        verify(allocations, never()).reserve(any(), any(), anyLong());
+        verifyNoInteractions(payment);
+    }
+
     PaymentStartCommand command(String key, long amount) {
         return new PaymentStartCommand(
-                "order", key, amount, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), null);
+                "order", key, amount, new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5), null);
     }
 
     PaymentStartCommand h5Command(String key, long amount, PaymentInteractionDTO interaction) {
+        var channel = interaction instanceof NoInteractionDTO ? PaymentBrand.ALIPAY : PaymentBrand.WECHAT;
         return new PaymentStartCommand(
-                "order", key, amount, new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5), interaction);
+                "order", key, amount, new PaymentChoiceDTO(channel, PaymentMethod.H5), interaction);
     }
 
     PaymentExecutionDTO response(PaymentAcceptanceRequest value) {
@@ -1016,7 +1040,9 @@ class PaymentInitiationServiceTest {
         assertEquals(AllocationState.HELD, allocation.allocation().state());
         assertEquals(allocation.allocation().paymentId(), result.paymentId());
         var frozen = commands.get(result.paymentId());
-        assertEquals(admission().terms(), frozen.admittedTerms().terms());
+        assertEquals(
+                admission(true, UnpaidOrderAction.CLOSE, 86400, H5_CHANNELS).terms(),
+                frozen.admittedTerms().terms());
         assertEquals(10000, frozen.admittedTerms().orderAmountMinor());
         assertNull(frozen.preparedInputRef());
         verify(snapshots).publish("order", order.get().order().version());
@@ -1173,6 +1199,7 @@ class PaymentInitiationServiceTest {
 
     @Test
     void channelOutsideTheOriginalCapabilitiesCannotCreateAnAllocation() {
+        when(hashes.decodeAdmission(anyString(), anyString())).thenReturn(admission());
         var unsupported = new PaymentStartCommand(
                 "order", "one", 1000, new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5), null);
         assertSame(

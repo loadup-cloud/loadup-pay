@@ -47,6 +47,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.acquire.app.converter.AcquireRecoveryConverter;
+import io.github.loadup.acquire.app.port.RefundBusinessStore;
 import io.github.loadup.acquire.app.security.AcquireServiceActor;
 import io.github.loadup.acquire.client.command.AcquireRecoveryRetryCommand;
 import io.github.loadup.acquire.client.enums.AcquireRecoveryKind;
@@ -76,7 +77,9 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
+import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.LocalDateTime;
@@ -140,6 +143,7 @@ class AcquireRecoveryOperationsServiceTest {
             cursors,
             paymentRecovery,
             closure,
+            mock(RefundBusinessStore.class),
             tasks,
             context.getBean(AcquireRecoveryConverter.class),
             transactions,
@@ -232,6 +236,40 @@ class AcquireRecoveryOperationsServiceTest {
                 .when(receipts)
                 .insert(any());
         put(AllocationRecoveryQueue.TYPE, "payment.0", NOW, TaskStatus.FAILED);
+    }
+
+    @Test
+    void projectionRecoveryReusesDeliveryAndRejectsWrongKind() {
+        var kind = AcquireRecoveryKind.REFUND_PROJECTION;
+        var type = RefundBusinessEvents.SUMMARY_TASK;
+        var summary = new OrderRefundSummaryEventDTO("order", "merchant", "CNY", 0, 10000, 1);
+        var event = new RefundBusinessEvents(tasks, () -> "delivery", clock(NOW))
+                .envelope(BusinessEventTypes.ORDER_REFUND_SUMMARY, "order", 1, summary);
+        var task = new TaskExecution(
+                "native-task",
+                type,
+                event.deliveryId(),
+                NOW,
+                TaskStatus.FAILED,
+                5,
+                5,
+                null,
+                null,
+                JsonUtil.toJson(event),
+                null,
+                null);
+        nativeTasks.put(type + "/delivery", task);
+        when(tasks.find("native-task")).thenReturn(Optional.of(task));
+        assertThrows(
+                CommonException.class,
+                () -> service.detail(
+                        new AcquireRecoveryTaskQuery(AcquireRecoveryKind.REFUND_DISPATCH, "native-task", 0L)));
+        assertTrue(service.detail(new AcquireRecoveryTaskQuery(kind, "native-task", 0L))
+                .retryable());
+        var retry = command(kind, "native-task", 0, "native-task", 5, NOW, "project", "Realtime available");
+        assertEquals("RETRIED", service.retry(retry).result());
+        assertEquals("RETRIED", service.retry(retry).result());
+        verify(tasks).retryFailed("native-task", "pay-ops", "Realtime available");
     }
 
     @AfterEach

@@ -49,11 +49,13 @@ import io.github.loadup.contracts.payment.ChannelPaymentSubject;
 import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
+import io.github.loadup.contracts.payment.PayerClientIp;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentInputDTO;
 import io.github.loadup.contracts.payment.PaymentInputExpiryDisposition;
+import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
 import jakarta.validation.Validator;
@@ -119,7 +121,7 @@ public class PaymentInitiationOperations {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
-        validateInteraction(command);
+        validateInteraction(command.choice(), command.interaction());
         return transactions.guarded(() -> {
             DomainChecks.id(command.orderId());
             DomainChecks.text(command.actionKey(), 128);
@@ -162,6 +164,9 @@ public class PaymentInitiationOperations {
                     return value;
                 }
                 actor.authorize(order, true);
+                if (command.choice().requiresH5Scene() && !(command.interaction() instanceof H5SceneInteractionDTO)) {
+                    throw new CommonException(INVALID_ARGUMENT);
+                }
                 var initiated = now();
                 var admission = ordersCodec.decodeAdmission(order.admissionPayload(), order.payloadHash());
                 if (!order.order()
@@ -481,15 +486,15 @@ public class PaymentInitiationOperations {
         DomainChecks.id(prepared.inputRef());
     }
 
-    private void validateInteraction(PaymentStartCommand command) {
-        boolean valid = switch (command.choice().method()) {
+    static void validateInteraction(PaymentChoiceDTO choice, PaymentInteractionDTO interaction) {
+        boolean valid = switch (choice.method()) {
             case H5 ->
-                command.interaction() instanceof NoInteractionDTO
-                        || command.interaction() instanceof H5SceneInteractionDTO;
-            case PAYMENT_CODE -> command.interaction() instanceof PaymentCodeInteractionDTO;
+                interaction instanceof NoInteractionDTO
+                        || (interaction instanceof H5SceneInteractionDTO scene
+                                && PayerClientIp.isValid(scene.payerClientIp()));
+            case PAYMENT_CODE -> interaction instanceof PaymentCodeInteractionDTO;
             case JSAPI ->
-                command.interaction() instanceof ChannelIdentityInteractionDTO identity
-                        && identity.channel() == command.choice().channel();
+                interaction instanceof ChannelIdentityInteractionDTO identity && identity.channel() == choice.channel();
         };
         if (!valid) {
             throw new CommonException(INVALID_ARGUMENT);

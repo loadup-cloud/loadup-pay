@@ -120,7 +120,7 @@ Acquire 按 FIFO 预占并发送退款分配。Payment 按分配 ID 受理一笔
 - FAILED 表示任务处理失败，不等于付款未收款或退款未发生；运营重试原任务仍须复核原身份/attempts/nextExecuteAt，并与审计同事务。
 - 终态依原付款/退款权威证据完成游标；退避策略不能调用 submit、创建 attempt、解封门禁、释放额度或改写金融终态。
 
-付款资金投递使用 `FINANCIAL_DELIVERY`，发往 Realtime 的付款快照使用 `PROJECTION_DELIVERY`。退款执行状态独立投递给 Acquire。
+付款资金投递使用 `FINANCIAL_DELIVERY`，发往 Realtime 的付款快照使用 `PROJECTION_DELIVERY`。退款执行状态向 Acquire 投递时也归入 `FINANCIAL_DELIVERY`，使用原始 ChannelRefundExecutionDTO 和执行 ID、版本组成的业务键。新受理微信 H5 时必须提供已准备的场景输入引用，历史受理按原摘要回放。
 两类投递均以原生任务 ID 查看和重试。Payment 按类别锁定原任务并校验观察值，重排原任务与审计回执同事务提交。
 Realtime 重放使用原始载荷和 delivery ID，接收端按来源版本及投递回执处理重复和过时事件。付款快照、结果投递、渠道退款结果投递及额度结算确认/释放的 outbox 调用预算均取剩余任务租约扣除 250ms 本地提交预留；剩余租约不足时不发起 HTTP，任务按依赖不可用退避重投。付款与退款恢复的进度查证、对账采集的渠道源读取以及风控结果的查证与确认同样受剩余任务租约预算约束，其中对账采集再取政策读取超时上限，风控查证与确认共享一个总截止时间。
 

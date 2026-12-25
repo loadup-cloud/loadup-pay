@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
--- SHA-256: d2931d83b2be2fc70b46862721c11119deaf6dbe006de495ea217936e200e9bd
+-- SHA-256: a14c2043d0560bf31d629ac25843fa0e81d251e9c416416657a0fabf6fb578b0
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE acquire_order_create_intent
@@ -535,7 +535,7 @@ CREATE TABLE acquire_recovery_retry_receipt
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6)             NOT NULL,
     CONSTRAINT ck_acquire_recovery_retry_receipt_generation CHECK (generation >= 0 AND expected_attempts > 0),
-    CONSTRAINT ck_acquire_recovery_retry_receipt_kind CHECK (kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE')),
+    CONSTRAINT ck_acquire_recovery_retry_receipt_kind CHECK (kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE', 'REFUND_DISPATCH', 'REFUND_LIMIT_RESTORE', 'REFUND_PROJECTION')),
     CONSTRAINT ck_acquire_recovery_retry_receipt_deadline_generation CHECK (kind <> 'ORDER_DEADLINE' OR generation > 0),
     CONSTRAINT ck_acquire_recovery_retry_receipt_result CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 );

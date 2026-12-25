@@ -392,6 +392,41 @@ class PaymentRecoveryOperationsServiceTest {
     }
 
     @Test
+    void refundDeliveryUsesRawSnapshotAndRequeuesOnlyOriginalTask() {
+        var event = refund.get().snapshot();
+        doAnswer(call -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    return Optional.of(refund.get());
+                })
+                .when(refunds)
+                .find(event.executionId());
+        var kind = PaymentRecoveryKind.FINANCIAL_DELIVERY;
+        var route = PaymentDeliveryRoutes.REFUND_ACQUIRE;
+        var key = event.executionId() + "." + event.version();
+        var task = new TaskExecution(
+                "native-task",
+                route,
+                key,
+                NOW,
+                TaskStatus.FAILED,
+                5,
+                5,
+                null,
+                null,
+                JsonUtil.toJson(event),
+                null,
+                null);
+        nativeTasks.put(route + "/" + key, task);
+        when(tasks.find("native-task")).thenReturn(Optional.of(task));
+        when(failedTasks.lockDelivery(kind, "native-task")).thenReturn(true);
+        assertEquals(
+                "RETRIED",
+                retry(command(kind, "native-task", "refund-delivery", NOW)).result());
+        verify(tasks).retryFailed("native-task", "pay-ops", RETRY_REASON);
+        verifyNoInteractions(paymentLocks, refundCursors);
+    }
+
+    @Test
     void refundRetryOnlyWakesItsOriginalFixedRequestAndDoesNotEnterCollectionLocks() {
         put(RefundRecoveryService.TYPE, "refund.0", NOW, TaskStatus.FAILED);
         var result = retry(command(PaymentRecoveryKind.REFUND_CHILD, "refund", "refund-operation", NOW));

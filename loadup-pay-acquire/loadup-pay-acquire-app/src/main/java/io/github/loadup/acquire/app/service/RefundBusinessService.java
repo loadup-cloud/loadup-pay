@@ -296,7 +296,7 @@ public class RefundBusinessService {
         return plan;
     }
 
-    private static RefundExecutionCommand instruction(RefundRequestSnapshotDTO request, Allocation allocation) {
+    static RefundExecutionCommand instruction(RefundRequestSnapshotDTO request, Allocation allocation) {
         return new RefundExecutionCommand(
                 allocation.id(),
                 request.refundRequestId(),

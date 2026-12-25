@@ -72,6 +72,19 @@ groups:
           and on (cluster, namespace, job, instance)
           loadup_payment_recovery_inventory:fresh
 
+      - alert: LoadUpAcquireRefundTaskFailed
+        expr: |
+          max by (cluster, namespace, job, application, task_type) (
+            loadup_task_type_failed{job="loadup-pay",application="acquire",task_type=~"pay[.]acquire[.]refund[.](dispatch|limit|project[.](request|allocation|summary))[.]v1"}
+          ) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Acquire refund task exhausted retries ({{ $labels.task_type }})"
+          description: "Inspect the original task and dependency before requesting an audited retry. Do not submit a new refund."
+          runbook: "loadup-pay-acquire/README.md#退款任务恢复"
+
       - alert: LoadUpPaymentRecoveryTaskFailed
         expr: |
           max by (cluster, namespace, job, application, kind)(loadup_payment_recovery_failed:active)

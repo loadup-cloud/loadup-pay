@@ -34,8 +34,8 @@ import java.time.OffsetDateTime;
  * original financial or business attempt identities.
  *
  * @param kind allow-listed acquiring recovery task kind
- * @param subjectId original payment id for {@code PAYMENT_ALLOCATION}, otherwise the order id
- * @param generation observed business generation; deadline versions begin at one
+ * @param subjectId original payment id for {@code PAYMENT_ALLOCATION}, native task id for refund tasks, otherwise order id
+ * @param generation observed business generation; zero for refund tasks, deadline versions begin at one
  * @param expectedTaskId observed native task id; replacement ids are rejected
  * @param expectedAttempts observed native failed-task attempts
  * @param expectedNextExecuteAt observed next execution time in the business zone
@@ -45,10 +45,13 @@ import java.time.OffsetDateTime;
 public record AcquireRecoveryRetryCommand(
         @Schema(description = "Allow-listed acquiring recovery task kind") @NotNull AcquireRecoveryKind kind,
 
-        @Schema(description = "Original payment id for PAYMENT_ALLOCATION, otherwise original order id")
+        @Schema(
+                description =
+                        "Original payment id for PAYMENT_ALLOCATION, native task id for refund tasks, otherwise order id")
         @NotBlank @Size(max = 64) String subjectId,
 
-        @Schema(description = "Observed business generation; deadline versions begin at one") @NotNull @PositiveOrZero Long generation,
+        @Schema(description = "Observed business generation; zero for refund tasks, deadline versions begin at one")
+        @NotNull @PositiveOrZero Long generation,
 
         @Schema(description = "Observed native task id; replacement task ids are not accepted")
         @NotBlank @Size(max = 64) String expectedTaskId,

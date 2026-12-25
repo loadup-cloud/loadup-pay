@@ -478,7 +478,7 @@ CREATE TABLE acquire_recovery_retry_receipt
     result                   VARCHAR(32) COLLATE "C"  NOT NULL,
     accepted_at              TIMESTAMP(6)             NOT NULL,
     CONSTRAINT ck_acquire_recovery_retry_receipt_generation CHECK (generation >= 0 AND expected_attempts > 0),
-    CONSTRAINT ck_acquire_recovery_retry_receipt_kind CHECK (kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE')),
+    CONSTRAINT ck_acquire_recovery_retry_receipt_kind CHECK (kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE', 'REFUND_DISPATCH', 'REFUND_LIMIT_RESTORE', 'REFUND_PROJECTION')),
     CONSTRAINT ck_acquire_recovery_retry_receipt_deadline_generation CHECK (kind <> 'ORDER_DEADLINE' OR generation > 0),
     CONSTRAINT ck_acquire_recovery_retry_receipt_result CHECK (result IN ('RETRIED', 'NO_LONGER_NEEDED'))
 );

@@ -28,6 +28,10 @@ import jakarta.validation.constraints.NotNull;
 public record PaymentChoiceDTO(
         @Schema(description = "Channel") @NotNull PaymentBrand channel,
         @Schema(description = "Method") @NotNull PaymentMethod method) {
+    public boolean requiresH5Scene() {
+        return channel == PaymentBrand.WECHAT && method == PaymentMethod.H5;
+    }
+
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);
