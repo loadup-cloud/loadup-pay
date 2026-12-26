@@ -129,6 +129,14 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
             final PaymentOutcomeDTO observed;
             if (data.financialEvidence() != null) {
                 observed = converter.toObserved(data.financialEvidence());
+            } else if (data.state() == PaymentState.SUCCEEDED) {
+                // A legacy settlement snapshot lacks the authoritative collection time.
+                observed = payment.outcome(data.paymentId());
+                if (observed == null
+                        || !data.operationId().equals(observed.operationId())
+                        || !data.payeeMerchantId().equals(observed.payeeMerchantId())) {
+                    throw new CommonException(SNAPSHOT_INVALID);
+                }
             } else {
                 var facts =
                         payment.facts(data.paymentId()); // Frozen legacy payloads still require source verification.
@@ -147,6 +155,9 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
                     || data.executionFenced() && !observed.executionFenced()) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
+            var proof = data.state() == PaymentState.SUCCEEDED && data.financialEvidence() == null
+                    ? outcomes.collection(command, observed)
+                    : data.financialEvidence();
             return transactions.writeLocal(() -> {
                 var existing = receipts.find(event.deliveryId());
                 if (existing.isPresent()) {
@@ -156,7 +167,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
                         owner,
                         command,
                         verified,
-                        data.state() == PaymentState.SUCCEEDED ? data.financialEvidence() : null);
+                        data.state() == PaymentState.SUCCEEDED ? proof : null);
                 var accepted = converter.toReceipt(
                         ids.generate(),
                         event,

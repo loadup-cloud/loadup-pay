@@ -154,6 +154,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
             "loadup.task.lease=PT5S",
             "loadup.task.batch-size=1",
             "loadup.task.task-type=pay.payment.collection.progress",
+            "loadup.modules.payment.separate-initial=false",
             "loadup.modules.payment.recovery-polling.jitter-percent=0"
         })
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)

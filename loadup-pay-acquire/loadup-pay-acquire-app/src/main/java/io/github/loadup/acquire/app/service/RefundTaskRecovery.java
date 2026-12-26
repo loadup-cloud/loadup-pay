@@ -23,6 +23,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.components.task.TaskExecution;
+import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
@@ -37,6 +38,12 @@ record RefundTaskRecovery(String orderId, String merchantId, Predicate<RefundBus
     static RefundTaskRecovery parse(AcquireRecoveryKind kind, TaskExecution task) {
         try {
             return switch (kind) {
+                case ORDER_PROJECTION -> {
+                    check(OrderSnapshotEvents.DELIVERY_TYPE.equals(task.taskType()));
+                    var event = envelope(task, new TypeReference<EventEnvelope<OrderSnapshotEventDTO>>() {});
+                    event.data().requireEnvelope(event);
+                    yield new RefundTaskRecovery(event.data().orderId(), event.data().payeeMerchantId(), store -> true);
+                }
                 case REFUND_DISPATCH -> dispatch(task);
                 case REFUND_LIMIT_RESTORE -> restore(task);
                 case REFUND_PROJECTION -> projection(task);

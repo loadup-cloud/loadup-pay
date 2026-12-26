@@ -79,7 +79,7 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
         var mapper = BeanPropertyRowMapper.newInstance(RecoveryTaskFailureAggregate.class);
         var collection = jdbc.query("""
             SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
-            FROM %s WHERE status = 'FAILED' AND task_type = 'pay.payment.collection.progress'
+            FROM %s WHERE status = 'FAILED' AND task_type IN ('pay.payment.collection.progress', 'pay.payment.collection.initial')
             """.formatted(taskTable), args, mapper);
         var refund = jdbc.query("""
             SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at

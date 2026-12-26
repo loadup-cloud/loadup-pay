@@ -123,3 +123,10 @@ H5 链接或 JSAPI 凭证到期后，下一次付款恢复任务会查证并尝�
 UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查询，提交 `kind`（`COLLECTION`、`REFUND_CHILD`、`FINANCIAL_DELIVERY` 或 `PROJECTION_DELIVERY`）、`limit`（1–100）和可选的 `afterTaskId`。下一页使用响应中的 `nextTaskId`。付款和子退款返回当前代、业务仍未终结的 `FAILED` 任务。资金投递和投影投递返回允许重放的 `FAILED` 任务，即使付款或退款已经终结。
 
 `/detail` 查看单个任务。`REFUND_CHILD` 使用 Payment 的渠道退款执行 ID 作为 `subjectId`。这两类投递使用原生任务 ID 作为 `subjectId`，`generation` 固定为 0，`businessKey` 为原投递 ID。`FINANCIAL_DELIVERY` 可重排付款落账、额度结算、风控结果及渠道退款执行结果投递。退款结果的业务键为 `executionId.version`，重排前核对原退款执行及版本，不重新发起渠道退款。`PROJECTION_DELIVERY` 可重放付款快照投递。重试保留原始任务载荷及接收端幂等键。`/retry` 提交原 `kind`、`subjectId`、`generation`，将列表中的 `nativeTaskId`、`attempts` 和 `nextExecuteAt` 分别填入 `expectedTaskId`、`expectedAttempts` 和 `expectedNextExecuteAt`，并提供稳定的 `requestKey` 和 `reason`。查看和重试分别要求 `pay:payment:recovery:read` 和 `pay:payment:recovery:retry`。Payment 重新核对原任务及业务状态后重排同一任务，重复请求返回已有回执，金融结果仍由原恢复处理器判定。经 Admin 提交重试时，Payment 将已认证的 UPMS 操作员 ID 与原任务、请求键及决定同事务保存。同一操作员可重放原请求，其他操作员复用该请求键会收到幂等冲突。
+
+## 首次提交调度
+
+默认新付款的第零代任务为 `pay.payment.collection.initial`，每实例两个专用执行线程。后继仍走
+`pay.payment.collection.progress`。默认轮询与空闲间隔均为 1 秒。两种任务共用同一游标、执行许可和运营恢复入口。
+分阶段部署时可先设置 PAYMENT_SEPARATE_INITIAL=false，待消费者全部就绪后启用。若按 task-type 分进程运行，
+需同时部署 initial 和 progress 消费者。回滚应先关闭新任务生成，处理完存量 initial 任务再移除消费者。

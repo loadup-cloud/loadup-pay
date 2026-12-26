@@ -651,3 +651,12 @@ CREATE TABLE acquire_order_refund_summary
         CONSTRAINT ck_acquire_order_refund_summary_row_version CHECK (row_version >= 0)
 );
 -- END loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
+
+-- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261226000001__order_projection_retry.sql
+-- SHA-256: f54b6ed59aac28a5c57432a0d66620f8c5c85731257592030d9ba43ecdb7c358
+ALTER TABLE acquire_recovery_retry_receipt
+    DROP CONSTRAINT ck_acquire_recovery_retry_receipt_kind,
+    ADD CONSTRAINT ck_acquire_recovery_retry_receipt_kind CHECK (
+        kind IN ('PAYMENT_ALLOCATION', 'ORDER_DEADLINE', 'ORDER_CLOSURE', 'ORDER_PROJECTION',
+                 'REFUND_DISPATCH', 'REFUND_LIMIT_RESTORE', 'REFUND_PROJECTION'));
+-- END loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261226000001__order_projection_retry.sql

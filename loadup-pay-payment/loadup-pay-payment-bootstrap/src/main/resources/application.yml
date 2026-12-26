@@ -85,12 +85,14 @@ loadup:
     enabled: true
     worker-threads: ${PAYMENT_TASK_WORKER_THREADS:4}
     types:
+      "[pay.payment.collection.initial]":
+        dedicated-threads: 2
       "[pay.payment.collection.progress]":
         dedicated-threads: 1
       "[pay.payment.refund.progress]":
         dedicated-threads: 1
-    poll-interval: ${PAYMENT_TASK_POLL_INTERVAL:2s}
-    idle-poll-interval: ${PAYMENT_TASK_IDLE_POLL_INTERVAL:5s}
+    poll-interval: ${PAYMENT_TASK_POLL_INTERVAL:1s}
+    idle-poll-interval: ${PAYMENT_TASK_IDLE_POLL_INTERVAL:1s}
     max-batches-per-poll: ${PAYMENT_TASK_MAX_BATCHES_PER_POLL:3}
     batch-size: ${PAYMENT_TASK_BATCH_SIZE:100}
     max-attempts: ${PAYMENT_TASK_MAX_ATTEMPTS:5}
@@ -107,6 +109,7 @@ loadup:
     binder-type: core
   modules:
     payment:
+      separate-initial: ${PAYMENT_SEPARATE_INITIAL:true}
       evidence:
         consumer-service-id: ${PAYMENT_EVIDENCE_CONSUMER_SERVICE_ID:}
         max-records: ${PAYMENT_EVIDENCE_MAX_RECORDS:10000}

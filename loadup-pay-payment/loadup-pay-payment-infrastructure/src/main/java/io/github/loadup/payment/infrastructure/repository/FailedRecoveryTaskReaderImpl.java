@@ -39,11 +39,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Repository
 public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
     private static final String QUERY = """
-        SELECT c.id AS subject_id, c.generation, c.due_at, b.order_id, t.id AS task_id, t.biz_id,
+        SELECT c.id AS subject_id, c.generation, c.due_at, b.order_id, t.id AS task_id, t.biz_id, t.task_type,
                t.attempts, t.max_attempts, t.next_execute_at
         FROM %s t
         %s
-        WHERE t.task_type = :type AND t.status = 'FAILED' AND c.completed = FALSE
+        WHERE t.task_type IN (:types) AND t.status = 'FAILED' AND c.completed = FALSE
         """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -79,8 +79,10 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
             case REFUND_CHILD -> " AND b.state NOT IN ('SUCCEEDED', 'FAILED')";
             default -> throw new CommonException(INVALID_STATE);
         };
-        var type = kind == PaymentRecoveryKind.COLLECTION ? PaymentRecoveryService.TYPE : RefundRecoveryService.TYPE;
-        var params = new MapSqlParameterSource().addValue("type", type).addValue("limit", limit);
+        var types = kind == PaymentRecoveryKind.COLLECTION
+                ? List.of(PaymentRecoveryService.TYPE, PaymentRecoveryService.INITIAL_TYPE)
+                : List.of(RefundRecoveryService.TYPE);
+        var params = new MapSqlParameterSource().addValue("types", types).addValue("limit", limit);
         String cursor = "";
         if (afterTaskId != null) {
             cursor = " AND t.id > :afterTaskId";
@@ -97,7 +99,7 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
                     }
                     var task = new TaskExecution(
                             rs.getString("task_id"),
-                            type,
+                            rs.getString("task_type"),
                             rs.getString("biz_id"),
                             next,
                             TaskStatus.FAILED,

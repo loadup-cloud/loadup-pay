@@ -646,8 +646,21 @@ class PaymentOutcomeEventServiceTest {
     }
 
     @Test
+    void legacySuccessUsesOriginalDeliveryAndVerifiedCollectionOnce() {
+        var legacy = legacyEvent("legacy-delivery");
+        var ack = service.accept(legacy);
+        assertEquals(ack, service.accept(legacy));
+        verify(payment, times(1)).outcome("payment");
+        verify(refunds, times(1)).registerCollection(any());
+        verify(allocations, times(1)).apply(any(), any(), any(), anyLong());
+    }
+
+    @Test
     void successfulOutcomeWithoutCollectionEvidenceCannotCreateRefundableBalance() {
         var original = legacyEvent("incomplete-delivery");
+        var f = facts.get();
+        when(payment.outcome("payment"))
+                .thenReturn(new PaymentOutcomeDTO(f.payment(), false, f.limitOperationId(), f.payeeMerchantId(), null));
         assertSame(
                 SNAPSHOT_INVALID,
                 assertThrows(CommonException.class, () -> service.accept(original))

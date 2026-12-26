@@ -220,7 +220,8 @@ class AcquireOrderTest {
     void shortWindowHidesNewPaymentsButKeepsAnOpenOrderExtendable() {
         var order = order(UnpaidOrderAction.CLOSE);
         var now = DUE.minusSeconds(60);
-        assertTrue(order.canAcceptNewPayment(DUE.minusSeconds(61)));
+        assertFalse(order.canAcceptNewPayment(DUE.minusSeconds(61)));
+        assertTrue(order.canAcceptNewPayment(DUE.minusSeconds(65)));
         assertFalse(order.canAcceptNewPayment(now));
         assertEquals(0L, order.availableToPayMinor(now, 600));
         var extended = order.extend(DUE.plusMinutes(2), DUE, true, 120, now);
@@ -231,7 +232,8 @@ class AcquireOrderTest {
     void dueTimeBlocksClosePolicyButKeepPendingCanContinue() {
         assertFalse(order(UnpaidOrderAction.CLOSE).canAcceptNewPayment(DUE));
         assertFalse(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 30));
-        assertTrue(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 61));
+        assertFalse(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 61));
+        assertTrue(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE, 65));
         assertTrue(order(UnpaidOrderAction.KEEP_PENDING).canAcceptNewPayment(DUE.plusDays(10)));
     }
 }

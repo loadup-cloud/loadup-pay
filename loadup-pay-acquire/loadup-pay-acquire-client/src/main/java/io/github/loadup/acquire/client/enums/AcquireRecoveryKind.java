@@ -20,9 +20,14 @@ public enum AcquireRecoveryKind {
     PAYMENT_ALLOCATION,
     ORDER_DEADLINE,
     ORDER_CLOSURE,
+    ORDER_PROJECTION,
     REFUND_DISPATCH,
     REFUND_LIMIT_RESTORE,
     REFUND_PROJECTION;
+
+    public boolean byNativeTaskId() {
+        return this == ORDER_PROJECTION || refundTask();
+    }
 
     public boolean refundTask() {
         return this == REFUND_DISPATCH || this == REFUND_LIMIT_RESTORE || this == REFUND_PROJECTION;

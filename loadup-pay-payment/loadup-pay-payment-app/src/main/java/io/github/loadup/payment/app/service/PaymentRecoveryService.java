@@ -38,6 +38,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -45,6 +46,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class PaymentRecoveryService {
     public static final String TYPE = "pay.payment.collection.progress";
+    public static final String INITIAL_TYPE = "pay.payment.collection.initial";
+    private boolean separateInitial;
+
+    @Value("${loadup.modules.payment.separate-initial:false}")
+    void separateInitial(boolean enabled) {
+        this.separateInitial = enabled;
+    }
+
     private static final Duration LEASE_COMMIT_RESERVE = Duration.ofMillis(250);
     private final PaymentRecoveryGateway cursors;
     private final TaskTemplate tasks;
@@ -89,14 +98,20 @@ public class PaymentRecoveryService {
                 stored.payment().id(), stored.payment().initiatedAt());
         cursors.insert(cursor);
         tasks.submit(TaskSubmission.scheduled(
-                TYPE, new PaymentRecoveryKey(cursor.paymentId(), cursor.generation()).bizId(), cursor.dueAt()));
+                separateInitial ? INITIAL_TYPE : TYPE,
+                new PaymentRecoveryKey(cursor.paymentId(), cursor.generation()).bizId(),
+                cursor.dueAt()));
     }
 
     public RecoveryHandlingOutcome handle(TaskExecution task, TaskLeaseGuard guard) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
-        var identity = RecoveryTaskProtocol.receive(TYPE, task);
+        boolean initial = task != null && INITIAL_TYPE.equals(task.taskType());
+        var identity = RecoveryTaskProtocol.receive(initial ? INITIAL_TYPE : TYPE, task);
+        if (initial && identity.generation() != 0) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
         var key = new PaymentRecoveryKey(identity.subjectId(), identity.generation());
         var leaseUntil = requireCurrentClaim(task);
         boolean active = transactions.writeLocal(() -> {
@@ -154,8 +169,8 @@ public class PaymentRecoveryService {
     }
 
     private LocalDateTime requireCurrentClaim(TaskExecution task) {
-        var registered = tasks.find(TYPE, task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-        RecoveryTaskProtocol.requireClaim(TYPE, task, registered, LocalDateTime.now(clock));
+        var registered = tasks.find(task.taskType(), task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        RecoveryTaskProtocol.requireClaim(task.taskType(), task, registered, LocalDateTime.now(clock));
         return registered.leaseUntil();
     }
 

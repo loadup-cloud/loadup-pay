@@ -229,7 +229,7 @@ public class PaymentOutcomeOperations {
         return transactions.writeLocal(() -> convergeLocked(actor, command, outcome, proof));
     }
 
-    private PaymentFinancialEvidence collection(PaymentAcceptanceRequest command, PaymentOutcomeDTO observed) {
+    PaymentFinancialEvidence collection(PaymentAcceptanceRequest command, PaymentOutcomeDTO observed) {
         if (observed == null
                 || observed.succeededAt() == null
                 || observed.operationId() == null

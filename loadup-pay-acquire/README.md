@@ -52,7 +52,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 `CLOSE` 订单的付款截止时间为预占时的订单截止时间。`KEEP_PENDING` 订单到期后仍可续付，每笔新付款从首次预占起按创单时冻结的 `order.waitSeconds` 计时。支付宝单笔期限最多 15 天。重放同一 `actionKey` 不延长付款期限，也不改变订单截止时间。
 
-新付款预占时至少还需 61 秒。剩余时间不足时返回 `ACQUIRE_ORDER_NOT_PAYABLE`，不占用金额或次数。CLOSE 订单在这段时间内不再提供新的收银台付款选项，原条款允许时仍可在订单到期前申请延期。存量 KEEP_PENDING 订单若冻结的等待时长不足 61 秒，不能靠换动作键延长原条款。
+新付款预占时至少还需 65 秒。剩余时间不足时返回 `ACQUIRE_ORDER_NOT_PAYABLE`，不占用金额或次数。CLOSE 订单在这段时间内不再提供新的收银台付款选项，原条款允许时仍可在订单到期前申请延期。存量 KEEP_PENDING 订单若冻结的等待时长不足 65 秒，不能靠换动作键延长原条款。
 
 收到 `ACQUIRE_PAYMENT_EXPIRED` 后，使用原 `actionKey` 恢复付款，核对结果与可付余额。过期本身不会释放金额或次数。确认原付款未收款且订单仍可付时，使用新的 `actionKey` 续付。
 
@@ -154,3 +154,13 @@ ORDER BY updated_at, id;
 由授权运维服务 POST `/api/acquire/operations/recovery/tasks/detail`，传入表中 kind、`subjectId=id` 和 `generation=0`。仅当返回 `retryable=true` 时调用同路径下的 `retry`，保留上述参数，用详情的 nativeTaskId、attempts、nextExecuteAt 填写 expectedTaskId、expectedAttempts、expectedNextExecuteAt，提供 requestKey 和查证原因 reason。响应丢失时复用相同参数和请求键。RETRIED 只确认重排，须继续核对业务结果。
 
 Payment 已取得退款结果但未送达 Acquire 时，按 [Payment 失败恢复任务](../loadup-pay-payment/README.md#失败恢复任务) 重试 FINANCIAL_DELIVERY。不要重新创建退款。
+
+## 订单快照重投
+
+已有数据库先由迁移账号执行 V20261226000001，生产运行账号不执行 DDL。
+在 Acquire 任务表按 task_type 为 `pay.acquire.snapshot.realtime.v1`、status 为 FAILED 查询原生任务 ID。
+使用退款恢复相同的 detail 和 retry 入口，kind 传 ORDER_PROJECTION，subjectId 传原生任务 ID，generation 固定为 0。
+核对订单、商户、源版本和原投递 ID。重试保留原始载荷。核对 Realtime 返回的版本至少达到该次源版本。
+
+旧版成功通知缺少资金凭证时，Acquire 在事务外读取 Payment outcome，要求真实收款时间、原操作号和终态证据匹配。
+重试沿用原事件和投递 ID，无需重新发起付款。

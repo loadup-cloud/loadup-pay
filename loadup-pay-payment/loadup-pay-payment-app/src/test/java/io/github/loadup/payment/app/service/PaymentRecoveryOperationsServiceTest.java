@@ -236,6 +236,14 @@ class PaymentRecoveryOperationsServiceTest {
     }
 
     @Test
+    void initialTaskCanBeInspectedThroughTheExistingCollectionApi() {
+        nativeTasks.clear();
+        put(PaymentRecoveryService.INITIAL_TYPE, "payment.0", NOW, TaskStatus.FAILED);
+        assertTrue(service.detail(new PaymentRecoveryTaskQuery(PaymentRecoveryKind.COLLECTION, "payment", 0L))
+                .retryable());
+    }
+
+    @Test
     void collectionInspectionUsesReadSnapshotAndHidesNativeErrors() {
         var dto = service.detail(new PaymentRecoveryTaskQuery(PaymentRecoveryKind.COLLECTION, "payment", 0L));
         assertTrue(dto.retryable());

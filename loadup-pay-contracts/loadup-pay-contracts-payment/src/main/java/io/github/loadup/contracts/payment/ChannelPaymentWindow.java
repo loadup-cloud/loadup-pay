@@ -25,8 +25,8 @@ public final class ChannelPaymentWindow {
     public static final long MIN_SUBMIT_SECONDS = 60;
     // Includes sub-second truncation and an initial scheduling allowance, not a delivery guarantee.
     public static final long MIN_WAIT_SECONDS = MIN_SUBMIT_SECONDS + 5;
-    // A CLOSE order can lose time between admission and the first reservation.
-    public static final long MIN_START_SECONDS = MIN_SUBMIT_SECONDS + 1;
+    // Allow four full seconds for dispatch and preflight even after whole-second truncation.
+    public static final long MIN_START_SECONDS = MIN_WAIT_SECONDS;
     private static final long ALIPAY_MAX_SECONDS = 15 * 86400L;
 
     private ChannelPaymentWindow() {}

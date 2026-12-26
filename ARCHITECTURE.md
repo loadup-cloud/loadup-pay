@@ -112,8 +112,8 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 | --- | --- | --- |
 | acquire → productcenter | 6s | 准入网络失败保留 INIT，调用方沿原 orderId 和命令恢复 |
 | acquire → payment | 8s | 超时为结果未知，保留占用；由 acquire 付款恢复任务按原 paymentId 查证，耗尽后经 acquire 恢复重试接口重投；退款由原派发任务恢复 |
-| acquire → realtime | 5s | 订单快照 outbox 任务重试；FAILED 后无公开重投接口，需人工排查 |
-| acquire → limitcenter | 4s | 退款额度恢复任务重试；FAILED 后无公开重投接口，需人工排查 |
+| acquire → realtime | 5s | 订单快照 outbox 任务重试；FAILED 后经 Acquire 运营接口审计重投 |
+| acquire → limitcenter | 4s | 退款额度恢复任务重试；FAILED 后经 Acquire 运营接口审计重投 |
 | productcenter → merchantcenter | 3s | 准入和合约事实请求同步失败，由调用方重试；不创建任务 |
 | productcenter → limitcenter | 4s | 策略激活 outbox 任务重试；FAILED 后由操作员通过 replay 重新入队 |
 | payment → limitcenter | 4s | Payment 后台恢复任务在事务外取得额度许可，未取得许可不得首次提交渠道。确认与释放由结算任务恢复 |
@@ -136,7 +136,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 | acquire → payment（同步受理/查询/关闭） | Acquire / Payment | 8s；后台恢复任务内同时受剩余租约总预算约束 | 250ms / 750ms / 8s | Payment 幂等处理位于总预算内；Acquire 调用后本地落库不在该预算内；超时保留占用 | 20 / 20 | Acquire 付款与关单恢复按原 paymentId 和退款任务查证，耗尽后 ops 重投 |
 | payment → limitcenter（许可/确认/释放） | Payment / LimitCenter | 剩余任务租约 - 250ms；读取超时 4s 为传输上限 | 250ms / 750ms / 4s | 无许可不得首次提交；事务外调用；本地提交预留 250ms | 20 / 20 | Payment 恢复与结算任务按原任务恢复，确认/释放 outbox 重试，耗尽后 pay-ops 重投 |
 | payment → channel（首提/恢复/退款/对账） | Payment / 渠道适配器 | 恢复任务剩余租约 - 250ms；首提位于 Y2 唯一提交权内；对账读取再取政策超时上限 | alipay/wechat/wechat-v2：3s / 3s / 20s；账单下载：3s / 3s / 30s | 渠道超时结果未知，不构成未收款证明；查询与关闭沿原请求 | 渠道客户端 50 / 20（账单 8 / 4）；恢复每渠道 Bulkhead 16、等待 0ms；首提不占恢复名额 | Payment 原恢复任务按原请求查询/关闭；渠道退款按原退款号查证；运营重试原任务 |
-| acquire → realtime（订单和退款快照投递） | Acquire / Realtime | 每个快照独享剩余任务租约减 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响查询投影 | 20 / 20 | 按单个快照任务重试，FAILED 后人工排查，无公开重投接口 |
+| acquire → realtime（订单和退款快照投递） | Acquire / Realtime | 每个快照独享剩余任务租约减 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响查询投影 | 20 / 20 | 按单个快照任务重试，FAILED 后经 Acquire 运营接口审计重投 |
 | acquire → limitcenter（退款额度恢复） | Acquire / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms；携带已提交累计退款证据 | 20 / 20 | Acquire 退款额度恢复任务重试；FAILED 后人工排查 |
 | productcenter → limitcenter（策略激活） | ProductCenter / LimitCenter | 剩余任务租约 - 250ms | 250ms / 750ms / 4s | 本地提交预留 250ms | 20 / 20 | ProductCenter 策略激活 outbox 任务重试；FAILED 后操作员 replay |
 | payment → acquire（结果投递） | Payment / Acquire | 剩余任务租约 - 250ms | 250ms / 750ms / 5s | 本地提交预留 250ms；仅交付既有资金结果 | 20 / 20 | Payment 结果投递 outbox 任务重试，耗尽后 pay-ops 重投；Acquire 付款恢复按原 paymentId 查证 |

@@ -222,8 +222,8 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
     }
 
     private AcquireRecoveryInspection readInspection(AcquireRecoveryKind kind, String subject, long generation) {
-        if (kind.refundTask()) {
-            return refundInspection(kind, subject, false);
+        if (kind.byNativeTaskId()) {
+            return nativeInspection(kind, subject, false);
         }
         var located = kind == AcquireRecoveryKind.PAYMENT_ALLOCATION
                 ? cursors.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND))
@@ -253,8 +253,8 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
     }
 
     private AcquireRecoveryInspection lockForRetry(AcquireRecoveryKind kind, String subject, long generation) {
-        if (kind.refundTask()) {
-            return refundInspection(kind, subject, true);
+        if (kind.byNativeTaskId()) {
+            return nativeInspection(kind, subject, true);
         }
         String orderId = kind == AcquireRecoveryKind.PAYMENT_ALLOCATION
                 ? cursors.find(subject)
@@ -284,7 +284,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
         return inspection(kind, subject, generation, orderId, task, current);
     }
 
-    private AcquireRecoveryInspection refundInspection(AcquireRecoveryKind kind, String subject, boolean lock) {
+    private AcquireRecoveryInspection nativeInspection(AcquireRecoveryKind kind, String subject, boolean lock) {
         var original = tasks.find(subject).orElseThrow(() -> new CommonException(NOT_FOUND));
         var target = RefundTaskRecovery.parse(kind, original);
         var order = lock
@@ -418,7 +418,7 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
         } catch (DomainViolation invalid) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if ((kind.refundTask() && generation != 0) || (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1)) {
+        if ((kind.byNativeTaskId() && generation != 0) || (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
     }

@@ -67,6 +67,7 @@ public record AcquireRecoveryRetryReceipt(
                                         "PAYMENT_ALLOCATION",
                                         "ORDER_DEADLINE",
                                         "ORDER_CLOSURE",
+                                        "ORDER_PROJECTION",
                                         "REFUND_DISPATCH",
                                         "REFUND_LIMIT_RESTORE",
                                         "REFUND_PROJECTION")
@@ -74,7 +75,7 @@ public record AcquireRecoveryRetryReceipt(
                         && (!"ORDER_DEADLINE".equals(kind) || generation > 0),
                 INVALID_ARGUMENT);
         require(
-                kind.startsWith("REFUND_")
+                kind.startsWith("REFUND_") || "ORDER_PROJECTION".equals(kind)
                         ? generation == 0 && subjectId.equals(nativeTaskId)
                         : "PAYMENT_ALLOCATION".equals(kind) || subjectId.equals(orderId),
                 INVALID_ARGUMENT);

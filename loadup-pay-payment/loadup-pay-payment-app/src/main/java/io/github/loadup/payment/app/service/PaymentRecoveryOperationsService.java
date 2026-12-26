@@ -420,7 +420,12 @@ public class PaymentRecoveryOperationsService implements PaymentRecoveryOperatio
         String bizId = kind == PaymentRecoveryKind.COLLECTION
                 ? new PaymentRecoveryKey(subject, generation).bizId()
                 : new RefundRecoveryKey(subject, generation).bizId();
-        var task = tasks.find(type, bizId).orElseThrow(() -> new CommonException(NOT_FOUND));
+        var registered = tasks.find(type, bizId);
+        if (registered.isEmpty() && kind == PaymentRecoveryKind.COLLECTION && generation == 0) {
+            type = PaymentRecoveryService.INITIAL_TYPE;
+            registered = tasks.find(type, bizId);
+        }
+        var task = registered.orElseThrow(() -> new CommonException(NOT_FOUND));
         if (!type.equals(task.taskType())
                 || !bizId.equals(task.bizId())
                 || task.status() == null
