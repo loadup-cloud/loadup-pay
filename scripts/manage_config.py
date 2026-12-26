@@ -123,6 +123,10 @@ def local_resources(app, directory):
         if login.lower() in {"admin", "postgres"} or login.lower().endswith(("_owner", "_migrator")):
             fail(f"Production {app} requires a dedicated runtime login.")
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
+    if app == "acquire":
+        required_secret.append("ACQUIRE_CHECKOUT_SECRET")
+        if len(secret.get("ACQUIRE_CHECKOUT_SECRET", "").strip().encode()) < 32:
+            fail("Acquire requires an external checkout secret of at least 32 bytes.")
     if app == "limitcenter":
         required_secret.append("LIMITCENTER_PERMIT_SECRET")
     if app == "payment":

@@ -73,9 +73,12 @@ public class UnknownRecoveryReaderImpl implements UnknownRecoveryReader {
                         SELECT p.id AS record_id, p.id AS subject_id, p.order_id, p.payee_merchant_id,
                                p.amount_minor, p.currency, p.state, p.first_unknown_at, p.row_version,
                                c.generation AS recovery_generation, c.completed AS recovery_completed
-                        FROM payment_refund_order p LEFT JOIN payment_refund_recovery_cursor c
+                        FROM (SELECT id, order_id, payee_merchant_id, amount_minor, currency, state, row_version,
+                                     submission_started_at AS first_unknown_at
+                              FROM payment_refund_order) p
+                        LEFT JOIN payment_refund_recovery_cursor c
                           ON c.id = p.id
-                        WHERE p.state = 'UNKNOWN'
+                        WHERE p.state IN ('UNKNOWN', 'PROCESSING')
                         """;
             case FINANCIAL_DELIVERY, PROJECTION_DELIVERY -> throw new CommonException(INVALID_ARGUMENT);
         };

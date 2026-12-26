@@ -123,7 +123,7 @@ class PaymentUnknownRecoveryServiceTest {
 
     @Test
     void childRefundsExposeTheirOwnTaskIdentity() {
-        var one = entry(REFUND_CHILD, "refund-a", "refund-a", at.minusDays(2));
+        var one = entry(REFUND_CHILD, "refund-a", "refund-a", at.minusDays(3));
         var two = new UnknownRecoveryEntry(
                 REFUND_CHILD,
                 "refund-b",
@@ -131,7 +131,7 @@ class PaymentUnknownRecoveryServiceTest {
                 "order",
                 "merchant",
                 one.amount(),
-                "UNKNOWN",
+                "PROCESSING",
                 one.firstUnknownAt(),
                 2L,
                 null,
@@ -144,6 +144,9 @@ class PaymentUnknownRecoveryServiceTest {
         assertEquals("refund-a", page.items().getFirst().subjectId());
         assertEquals(3L, page.items().getFirst().recoveryGeneration());
         assertFalse(page.items().getFirst().recoveryCompleted());
+        assertEquals(URGENT, page.items().getLast().attentionLevel());
+        assertEquals(259200L, page.items().getLast().ageSeconds());
+        assertEquals("PROCESSING", page.items().getLast().state());
         assertNull(page.items().getLast().recoveryGeneration());
         assertNull(page.items().getLast().recoveryCompleted());
     }

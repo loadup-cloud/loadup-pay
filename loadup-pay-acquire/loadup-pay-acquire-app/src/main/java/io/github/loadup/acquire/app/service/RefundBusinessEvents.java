@@ -66,6 +66,10 @@ public class RefundBusinessEvents {
                             allocation.version(),
                             allocation.snapshot(request)));
         }
+        publishSummary(summary);
+    }
+
+    void publishSummary(OrderRefundSummaryEventDTO summary) {
         if (summary != null) {
             project(
                     SUMMARY_TASK,

@@ -134,7 +134,7 @@ public interface TradeProjectionConverter {
             Long refundedMinor,
             Long netReceivedMinor,
             Long refundSourceVersion,
-            boolean amountsConsistent);
+            TradeOrderDTO.AmountStatus amountStatus);
 
     @Mapping(target = "accepted", constant = "true")
     ProjectionAckDTO toAck(ProjectionReceipt receipt);

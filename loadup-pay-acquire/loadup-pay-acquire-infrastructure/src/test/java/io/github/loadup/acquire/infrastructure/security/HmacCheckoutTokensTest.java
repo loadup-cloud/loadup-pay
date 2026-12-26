@@ -75,6 +75,12 @@ class HmacCheckoutTokensTest {
     }
 
     @Test
+    void missingOrBlankSigningMaterialFailsConfiguration() {
+        assertThrows(IllegalStateException.class, () -> properties("v1", Map.of()));
+        assertThrows(IllegalStateException.class, () -> properties("v1", Map.of("v1", "")));
+    }
+
+    @Test
     void protocolMatchesIndependentJcaHmacWithExactLfAndEpochFields() throws Exception {
         var tokens = issuer("v1", Map.of("v1", oldSecret));
         String data = "pay-checkout-v1\nsession\norder\n"

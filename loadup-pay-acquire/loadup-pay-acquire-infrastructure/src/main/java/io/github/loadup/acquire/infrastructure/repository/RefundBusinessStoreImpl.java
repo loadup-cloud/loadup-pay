@@ -55,6 +55,19 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
     }
 
     @Override
+    public boolean initializeSummary(String orderId) {
+        return JdbcInsert.ifAbsent(
+                        jdbc,
+                        "pk_acquire_order_refund_summary",
+                        """
+                INSERT INTO acquire_order_refund_summary (order_id, created_at, updated_at)
+                VALUES (:order, :now, :now)
+                """,
+                        new MapSqlParameterSource("order", orderId).addValue("now", LocalDateTime.now(clock)))
+                == 1;
+    }
+
+    @Override
     public void registerCollection(PaymentFinancialEvidence payment) {
         if (payment.state() != PaymentState.SUCCEEDED) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -273,10 +286,7 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                 """, params) != 1) {
             throw new AcquireWriteConflictException("Refund number already registered");
         }
-        JdbcInsert.ifAbsent(jdbc, "pk_acquire_order_refund_summary", """
-                INSERT INTO acquire_order_refund_summary (order_id, created_at, updated_at)
-                VALUES (:order, :now, :now)
-                """, params);
+        initializeSummary(snapshot.orderId());
         int sequence = 0;
         for (var allocation : allocations) {
             var args = new MapSqlParameterSource()

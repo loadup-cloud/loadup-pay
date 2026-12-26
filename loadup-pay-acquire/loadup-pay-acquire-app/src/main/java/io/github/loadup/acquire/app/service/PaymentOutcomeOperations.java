@@ -42,6 +42,7 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
+import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
@@ -72,6 +73,7 @@ public class PaymentOutcomeOperations {
     private final Validator validator;
     private final Clock clock;
     private final OrderSnapshotEvents snapshots;
+    private final RefundBusinessEvents refundEvents;
     private final MerchantNotificationEvents notifications;
 
     public PaymentOutcomeOperations(
@@ -90,7 +92,9 @@ public class PaymentOutcomeOperations {
             Validator validator,
             Clock clock,
             OrderSnapshotEvents snapshots,
+            RefundBusinessEvents refundEvents,
             MerchantNotificationEvents notifications) {
+        this.refundEvents = refundEvents;
         this.orders = orders;
         this.allocations = allocations;
         this.refunds = refunds;
@@ -312,6 +316,10 @@ public class PaymentOutcomeOperations {
         allocations.apply(change, current, accepted, currentOrder.order().version());
         if (proof != null) {
             refunds.registerCollection(proof);
+            if (refunds.initializeSummary(proof.orderId())) {
+                refundEvents.publishSummary(new OrderRefundSummaryEventDTO(
+                        proof.orderId(), proof.payeeMerchantId(), proof.currency(), 0, 0, 0));
+            }
         }
         if (change.order().state() == AcquireOrderState.PAID) {
             var admission = orderCodec.decodeAdmission(currentOrder.admissionPayload(), currentOrder.payloadHash());

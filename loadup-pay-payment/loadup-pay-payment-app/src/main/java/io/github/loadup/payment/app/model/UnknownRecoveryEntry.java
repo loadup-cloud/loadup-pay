@@ -61,7 +61,9 @@ public record UnknownRecoveryEntry(
                 INVALID_ARGUMENT);
         require(!kind.isDelivery() && recordId.equals(subjectId), INVALID_ARGUMENT);
         require(
-                "UNKNOWN".equals(state) || kind == PaymentRecoveryKind.COLLECTION && "CLOSING".equals(state),
+                "UNKNOWN".equals(state)
+                        || kind == PaymentRecoveryKind.COLLECTION && "CLOSING".equals(state)
+                        || kind == PaymentRecoveryKind.REFUND_CHILD && "PROCESSING".equals(state),
                 INVALID_ARGUMENT);
     }
 

@@ -47,13 +47,16 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.config.RecoveryPollingConfiguration;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.model.RefundResultApplication;
+import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.app.port.OutboundCallDeadline;
+import io.github.loadup.payment.app.port.UnknownRecoveryReader;
 import io.github.loadup.payment.app.service.PaymentAcceptanceTransactions;
 import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
 import io.github.loadup.payment.app.service.RefundExecutionEvents;
 import io.github.loadup.payment.app.service.RefundExecutionService;
 import io.github.loadup.payment.app.service.RefundRecoveryService;
 import io.github.loadup.payment.app.service.RefundResultService;
+import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
 import io.github.loadup.payment.domain.gateway.RefundRecoveryGateway;
@@ -118,6 +121,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class RefundRecoveryHandlerPersistenceIT {
     private static final String SOURCE_DIGEST = "c".repeat(64);
 
+    private final UnknownRecoveryReader unknowns;
     private final PaymentAcceptanceTransactions transactions;
     private final ChannelRefundExecutionGateway executions;
     private final RefundResultGateway results;
@@ -134,6 +138,7 @@ class RefundRecoveryHandlerPersistenceIT {
 
     @Autowired
     RefundRecoveryHandlerPersistenceIT(
+            UnknownRecoveryReader unknowns,
             PaymentAcceptanceTransactions transactions,
             ChannelRefundExecutionGateway executions,
             RefundResultGateway results,
@@ -147,6 +152,7 @@ class RefundRecoveryHandlerPersistenceIT {
             JdbcTemplate jdbc,
             Clock clock,
             RemoteChannel remote) {
+        this.unknowns = unknowns;
         this.transactions = transactions;
         this.executions = executions;
         this.results = results;
@@ -284,6 +290,20 @@ class RefundRecoveryHandlerPersistenceIT {
         verify(remote.channels, never()).queryRefund(any());
 
         assertStoredExecution(fixture, RefundState.PROCESSING, 1L, null, null, null);
+        transactions.readSnapshot(() -> {
+            var kind = PaymentRecoveryKind.REFUND_CHILD;
+            var at = fixture.now();
+            var rows = unknowns.list(kind, new UnknownRecoveryWindow(at, null, null, 1));
+            assertEquals(1, rows.size());
+            assertEquals(fixture.refundId(), rows.getFirst().recordId());
+            assertEquals("PROCESSING", rows.getFirst().state());
+            assertEquals(0L, rows.getFirst().recoveryGeneration());
+            assertTrue(unknowns.list(kind, new UnknownRecoveryWindow(at.minusSeconds(1), null, null, 1))
+                    .isEmpty());
+            assertTrue(unknowns.list(kind, new UnknownRecoveryWindow(at, at, fixture.refundId(), 1))
+                    .isEmpty());
+            return true;
+        });
         assertTableCounts(fixture, 0L, 0L, 0L, 0L);
         assertCursor(fixture, false);
         assertTaskStillRunning(fixture, oldClaim);
@@ -772,6 +792,7 @@ class RefundRecoveryHandlerPersistenceIT {
     @EnableAutoConfiguration(exclude = PersistenceExceptionTranslationAutoConfiguration.class)
     @ComponentScan(basePackageClasses = {RefundResultStorageConverter.class, RefundExecutionConverter.class})
     @Import({
+        UnknownRecoveryReaderImpl.class,
         ChannelRefundExecutionGatewayImpl.class,
         FaultInjectingRefundResultGateway.class,
         RefundRecoveryGatewayImpl.class,

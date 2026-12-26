@@ -10,7 +10,7 @@ Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事�
 
 - 内部 HTTP：安全输入、付款受理/查证/关闭、父订单围栏、attempt 启动、付款结果；主路径为 `/api/internal/v1/payment/operations/`，另有 captures/statements/verifications。见 client 架构。
 - 渠道退款执行使用 `POST /api/internal/v1/payment/refund-executions/{accept,detail}`。Acquire 以已冻结的退款分配 ID 幂等提交和读取执行结果，专用权限为 `pay:payment:refund-execution`。
-- 运维 HTTP：POST `/api/payment/operations/recovery/tasks/detail` 检查原任务，`tasks/retry` 在准确观察前提下审计并重试 FAILED 任务；POST `/api/payment/operations/recovery/unknown/list` 查询 UNKNOWN 付款、待查证的 CLOSING 付款和 UNKNOWN 子退款。需要受信运维 SERVICE 及对应权限。
+- 运维 HTTP：POST `/api/payment/operations/recovery/tasks/detail` 检查原任务，`tasks/retry` 在准确观察前提下审计并重试 FAILED 任务；POST `/api/payment/operations/recovery/unknown/list` 查询 UNKNOWN 付款、待查证的 CLOSING 付款和 UNKNOWN 和 PROCESSING 子退款。需要受信运维 SERVICE 及对应权限。
 - `ChannelBindingController`、`RoutingProfileController` 提供绑定/路由管理；`PaymentChannelCallbackController` 接收 Acquire 经内部地址转交的通知，并按原付款绑定验签。
 - 后置对账通过独立 `PaymentCaptureHttpService`、`PaymentStatementHttpService`、`PaymentVerificationHttpService` 提供封存快照、账单下载及只读查证，不直接执行差错资金处置。
 
@@ -130,3 +130,5 @@ UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查�
 `pay.payment.collection.progress`。默认轮询与空闲间隔均为 1 秒。两种任务共用同一游标、执行许可和运营恢复入口。
 分阶段部署时可先设置 PAYMENT_SEPARATE_INITIAL=false，待消费者全部就绪后启用。若按 task-type 分进程运行，
 需同时部署 initial 和 progress 消费者。回滚应先关闭新任务生成，处理完存量 initial 任务再移除消费者。
+
+子退款查询和 refund 库存以首次提交时间为计时起点，沿用 firstUnknownAt 游标。正常轮询不重置等待时间。升级仅提示核对，资金占用仍由终态证据决定。失败任务仅统计当前未完成代次及非终态业务，缺失订单或游标、非终态业务游标异常完成单独计入 integrity。

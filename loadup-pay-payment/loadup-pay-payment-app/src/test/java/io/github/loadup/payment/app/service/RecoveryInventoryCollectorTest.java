@@ -60,6 +60,7 @@ class RecoveryInventoryCollectorTest {
         return List.of(
                 RecoveryTaskFailureCell.empty(COLLECTION),
                 RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.INTEGRITY),
                 RecoveryTaskFailureCell.empty(DELIVERY));
     }
 
@@ -92,6 +93,7 @@ class RecoveryInventoryCollectorTest {
                 .thenReturn(List.of(
                         new RecoveryTaskFailureCell(COLLECTION, 2L, AT.minusMinutes(45)),
                         RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                        RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.INTEGRITY),
                         new RecoveryTaskFailureCell(DELIVERY, 1L, AT.minusMinutes(5))));
         when(reader.read()).thenAnswer(call -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
@@ -163,6 +165,7 @@ class RecoveryInventoryCollectorTest {
                     .thenReturn(List.of(
                             new RecoveryTaskFailureCell(COLLECTION, 1L, AT),
                             RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.REFUND),
+                            RecoveryTaskFailureCell.empty(RecoveryTaskFailureCell.Kind.INTEGRITY),
                             RecoveryTaskFailureCell.empty(DELIVERY)));
             fail.set(true);
             assertSame(original, assertThrows(CommonException.class, collector::execute));

@@ -65,11 +65,13 @@ public class FailedRecoveryTaskReaderImpl implements FailedRecoveryTaskReader {
         }
         var source = switch (kind) {
             case COLLECTION -> """
-                JOIN payment_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
+                JOIN payment_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                    AND t.biz_id = CONCAT(c.id, '.', c.generation)
                 JOIN payment_order b ON b.id = c.id
                 """;
             case REFUND_CHILD -> """
-                JOIN payment_refund_recovery_cursor c ON t.biz_id = CONCAT(c.id, '.', c.generation)
+                JOIN payment_refund_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                    AND t.biz_id = CONCAT(c.id, '.', c.generation)
                 JOIN payment_refund_order b ON b.id = c.id
                 """;
             default -> throw new CommonException(INVALID_STATE);

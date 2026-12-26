@@ -460,7 +460,7 @@ class AcquiringFinancialPersistenceIT {
                         RefundBusinessEvents.ALLOCATION_TASK,
                         refund.allocation().id()));
         assertEquals(
-                summaries,
+                summaries + 1, // Initial zero summary is published once per order.
                 projectionCount(
                         RefundBusinessEvents.SUMMARY_TASK, refund.request().orderId()));
     }

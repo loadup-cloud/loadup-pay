@@ -43,6 +43,7 @@ public record RecoveryTaskFailureCell(Kind kind, long failedCount, LocalDateTime
     public enum Kind {
         COLLECTION,
         REFUND,
-        DELIVERY
+        DELIVERY,
+        INTEGRITY
     }
 }

@@ -154,11 +154,11 @@ loadup:
       recovery-operations-service-id: ${ACQUIRE_RECOVERY_OPERATIONS_SERVICE_ID:pay-ops}
       notification-operations-service-id: ${ACQUIRE_NOTIFICATION_OPERATIONS_SERVICE_ID:pay-ops}
       checkout:
-        page-url: ${ACQUIRE_CHECKOUT_PAGE_URL:https://example.com/checkout }
+        page-url: ${ACQUIRE_CHECKOUT_PAGE_URL:https://example.com/checkout}
         key-ref: acquire-checkout
         active-key-version: ${ACQUIRE_CHECKOUT_ACTIVE_KEY_VERSION:v1}
         keys:
-          v1: ${ACQUIRE_CHECKOUT_SECRET:59b4837096b6c2d9ae214058f4d8b7c22be6db20378a72261d5449f12b948383}
+          v1: ${ACQUIRE_CHECKOUT_SECRET:}
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
   security:

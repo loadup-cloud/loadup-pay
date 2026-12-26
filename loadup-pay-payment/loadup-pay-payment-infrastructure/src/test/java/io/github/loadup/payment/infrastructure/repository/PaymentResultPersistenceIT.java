@@ -709,6 +709,31 @@ class PaymentResultPersistenceIT {
     }
 
     @Test
+    void lateSuccessRemovesExhaustedRecoveryFromActionableInventory() {
+        var fixture = seedSubmitted(true);
+        var task = nativeTask(fixture, 0);
+        transactions.writeLocal(() -> {
+            assertEquals(1, jdbc.update("""
+                    UPDATE loadup_task SET status = 'FAILED', attempts = max_attempts, updated_at = ?
+                    WHERE id = ? AND status = 'PENDING'
+                    """, AT, task.id()));
+            return true;
+        });
+        assertEquals(1L, failedCollections());
+        resultService.record(remote.observations.get(fixture.attempt().attempt().id()));
+        assertEquals(0L, failedCollections());
+        assertEquals(TaskStatus.FAILED, nativeTask(fixture, 0).status());
+    }
+
+    private long failedCollections() {
+        return transactions.readSnapshot(() -> inventory.readTaskFailures().stream()
+                .filter(cell -> cell.kind().name().equals("COLLECTION"))
+                .findFirst()
+                .orElseThrow()
+                .failedCount());
+    }
+
+    @Test
     void inventoryUsesTheFirstCommittedUnknownTime() {
         var first = seedSubmitted();
         var original = remote.observations.get(first.attempt().attempt().id());

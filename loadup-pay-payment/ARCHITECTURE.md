@@ -165,7 +165,7 @@ RecoveryExecutionMetrics 使用共享 MeterRegistry，不建立私有 SimpleMete
 
 ## 存量观测与升级查证
 
-库存分为 UNKNOWN 付款、UNKNOWN 子退款和待查证的 CLOSING 付款。进入 CLOSING 保留首次未知时间，此前没有 UNKNOWN 记录时从关单开始计时。运营列表返回当前状态，指标以 `payment_closing` 标识关单库存。金额为名义金额。采样由后台定期执行，不在 Prometheus scrape 时查库。当前适配通过参数化 Spring JDBC 聚合；以首次 UNKNOWN 时间判断 REVIEW/URGENT，缺失、过期或未初始化库存不能伪装为零。
+库存分为 UNKNOWN 付款、UNKNOWN 和 PROCESSING 子退款和待查证的 CLOSING 付款。进入 CLOSING 保留首次未知时间，此前没有 UNKNOWN 记录时从关单开始计时。运营列表返回当前状态，指标以 `payment_closing` 标识关单库存。金额为名义金额。采样由后台定期执行，不在 Prometheus scrape 时查库。当前适配通过参数化 Spring JDBC 聚合；退款按首次提交时间、付款按首次未知或关单时间判断 REVIEW/URGENT，缺失、过期或未初始化库存不能伪装为零。
 
 采样同时统计 `FAILED` 的付款恢复、退款恢复及结果/投影交付任务，分别映射固定类别 `COLLECTION`、`REFUND`、`DELIVERY`，导出 `loadup.payment.recovery.inventory.failed.count` 与 `failed.oldest.age`（最老 `updated_at` 年龄）。FAILED 只表示原生任务技术重试耗尽，不等于付款未收款或退款发生；告警只提供只读 FAILED 列表、原任务详情与审计重试入口，不自动改单、释放额度或伪造资金结论。
 

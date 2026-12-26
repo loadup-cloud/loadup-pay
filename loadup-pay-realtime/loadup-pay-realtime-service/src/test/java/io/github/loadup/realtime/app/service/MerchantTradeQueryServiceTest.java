@@ -18,7 +18,6 @@ package io.github.loadup.realtime.app.service;
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.NOT_FOUND;
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.QUERY_FORBIDDEN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -105,7 +104,7 @@ class MerchantTradeQueryServiceTest {
         assertNull(value.order().refundedMinor());
         assertNull(value.order().netReceivedMinor());
         assertNull(value.order().refundSourceVersion());
-        assertFalse(value.order().amountsConsistent());
+        assertEquals("UNAVAILABLE", value.order().amountStatus().name());
     }
 
     @Test
@@ -122,7 +121,7 @@ class MerchantTradeQueryServiceTest {
         var value = service.detail(new TradeDetailQuery("merchant", "order")).order();
         assertEquals(-100, value.netReceivedMinor());
         assertEquals(100, value.refundedMinor());
-        assertFalse(value.amountsConsistent());
+        assertEquals("OUT_OF_SYNC", value.amountStatus().name());
         assertEquals(2, value.orderSourceVersion());
         assertEquals(5, value.refundSourceVersion());
     }

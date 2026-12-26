@@ -165,7 +165,7 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
 
     private TradeOrderDTO orderDTO(TradeOrderProjection order, TradeRefundSummary summary) {
         if (summary == null) {
-            return converter.toOrderDTO(order, null, null, null, false);
+            return converter.toOrderDTO(order, null, null, null, TradeOrderDTO.AmountStatus.UNAVAILABLE);
         }
         if (!summary.payeeMerchantId().equals(order.payeeMerchantId())
                 || !summary.currency().equals(order.amount().getCurrencyValue())) {
@@ -176,7 +176,9 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                 summary.refundedMinor(),
                 order.paidMinor() - summary.refundedMinor(),
                 summary.source().number(),
-                summary.refundedMinor() <= order.paidMinor());
+                summary.refundedMinor() <= order.paidMinor()
+                        ? TradeOrderDTO.AmountStatus.CONSISTENT
+                        : TradeOrderDTO.AmountStatus.OUT_OF_SYNC);
     }
 
     private RealtimeActor actor(String payee) {

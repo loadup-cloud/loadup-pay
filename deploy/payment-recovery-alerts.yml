@@ -85,9 +85,18 @@ groups:
           description: "Inspect the original task and dependency before requesting an audited retry. Do not submit a new refund."
           runbook: "loadup-pay-acquire/README.md#退款任务恢复"
 
+      - alert: LoadUpPaymentRecoveryIntegrity
+        expr: max by (cluster, namespace, job, application) (loadup_payment_recovery_failed:active{kind="integrity"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Failed recovery task has missing or inconsistent business records"
+          description: "Check payment and refund recovery cursors and orders before any retry."
+
       - alert: LoadUpPaymentRecoveryTaskFailed
         expr: |
-          max by (cluster, namespace, job, application, kind)(loadup_payment_recovery_failed:active)
+          max by (cluster, namespace, job, application, kind)(loadup_payment_recovery_failed:active{kind!="integrity"})
         for: 1m
         labels:
           severity: warning
@@ -171,6 +180,8 @@ groups:
             loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="refund"}
             and on (cluster, namespace, job, instance)
             loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="delivery"}
+            and on (cluster, namespace, job, instance)
+            loadup_payment_recovery_inventory_failed_count{job="loadup-pay",application="payment",kind="integrity"}
           )
         for: 5m
         labels:

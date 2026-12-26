@@ -43,3 +43,5 @@
 - 客户端契约的[接入](loadup-pay-realtime-client/README.md)与[设计](loadup-pay-realtime-client/ARCHITECTURE.md)。
 - 服务实现的[接入](loadup-pay-realtime-service/README.md)与[设计](loadup-pay-realtime-service/ARCHITECTURE.md)。
 - 启动装配的[接入](loadup-pay-realtime-bootstrap/README.md)与[设计](loadup-pay-realtime-bootstrap/ARCHITECTURE.md)。
+
+订单金额状态改用 amountStatus。UNAVAILABLE 表示未取得退款汇总，OUT_OF_SYNC 表示退款金额领先已付金额，CONSISTENT 表示当前快照金额可相容。状态不代表已完成对账。

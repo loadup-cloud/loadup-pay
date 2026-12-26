@@ -37,7 +37,7 @@ import java.time.OffsetDateTime;
  * @param netReceivedMinor observed net amount; {@code null} without the refund summary
  * @param orderSourceVersion order source version
  * @param refundSourceVersion refund source version; {@code null} when unavailable
- * @param amountsConsistent whether the independent source amounts currently agree
+ * @param amountStatus observed agreement between independent projections
  * @param snapshotAt snapshot time in the business zone
  */
 public record TradeOrderDTO(
@@ -64,10 +64,16 @@ public record TradeOrderDTO(
         @Schema(description = "Refund source version; null when unavailable")
         Long refundSourceVersion,
 
-        @Schema(description = "Independent source amounts currently agree")
-        boolean amountsConsistent,
+        @Schema(description = "Observed consistency of the two snapshots")
+        AmountStatus amountStatus,
 
         @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
+    public enum AmountStatus {
+        UNAVAILABLE,
+        CONSISTENT,
+        OUT_OF_SYNC
+    }
+
     public TradeOrderDTO {
         if (orderCreatedAt != null) {
             orderCreatedAt =

@@ -31,8 +31,8 @@ import java.time.OffsetDateTime;
  * @param orderId order id
  * @param payeeMerchantId collecting merchant id
  * @param amount payment or refund amount in CNY
- * @param state {@code UNKNOWN} or {@code CLOSING}
- * @param firstUnknownAt first unknown observation or start of unresolved closing
+ * @param state {@code UNKNOWN}, {@code PROCESSING} or {@code CLOSING}
+ * @param firstUnknownAt first unknown or closing time for payments, submission time for refunds
  * @param ageSeconds seconds elapsed since {@code firstUnknownAt}
  * @param attentionLevel operational age band
  * @param rowVersion row version observed in the local snapshot
@@ -52,9 +52,11 @@ public record PaymentUnknownRecoveryDTO(
         String orderId,
         String payeeMerchantId,
         Money amount,
-        @Schema(description = "UNKNOWN or CLOSING") String state,
 
-        @Schema(description = "First unknown observation or start of unresolved closing")
+        @Schema(description = "UNKNOWN, PROCESSING or CLOSING")
+        String state,
+
+        @Schema(description = "Payment unknown/closing time or refund submission time")
         OffsetDateTime firstUnknownAt,
 
         long ageSeconds,

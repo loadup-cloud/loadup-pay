@@ -124,6 +124,8 @@ docker run --rm --entrypoint promtool -v "$PWD/deploy:/rules:ro" -w /rules \
 
 `LoadUpPaymentUnknownNeedsReview` 和 `LoadUpPaymentUnknownUrgent` 先按实例计算：`fresh` 与各自动态阈值只在 `cluster`、`namespace`、`job`、`instance` 完全一致时匹配，复核区间的上下限按实例并对齐 `kind` 求交，避免同实例 `payment` 与 `refund` 串级；再按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合该等级新鲜副本的最大年龄。两副本同时进入同一等级时只产生一条组告警，副本交替成为最大值时 `for: 2m` 不会因 `instance` 变化重置；任一新鲜副本进入 URGENT 会抑制同组 REVIEW。过期、未初始化、禁用或抓取失败的副本不参与业务分组，仍由保留 `instance` 的采样健康告警定位。用例覆盖双副本去重与最大值、副本交替、过期高值排除、跨副本升级互斥、同实例跨 `kind` 隔离、恢复和分组隔离。
 
+`LoadUpPaymentRecoveryIntegrity` 单独告警缺失订单、游标或非终态业务的异常完成游标。先核对原任务与业务记录，禁止直接补发。退款库存包含 PROCESSING 与 UNKNOWN，等待时长从首次提交开始计算。
+
 `LoadUpPaymentRecoveryTaskFailed` 在同样 `fresh` 前提下，按 `cluster`、`namespace`、`job`、`application`、`kind` 聚合各实例 `loadup_payment_recovery_inventory_failed_count` 的最大值；任一固定类别（`collection`、`refund`、`delivery`）大于 0 持续 `for: 1m` 触发 warning。`failed_count` 与 `failed_oldest_age_seconds` 由后台库存采样按只读快照统计原生 `FAILED` 任务的 `COUNT` 与 `MIN(updated_at)`；`FAILED` 仅表示任务技术重试耗尽，不代表资金失败或未收款，不得据此改单、补成功或释放额度。告警查证使用 `POST /api/payment/operations/recovery/tasks/failed` 与 `/detail`，恢复下游后通过 `/retry` 审计重试原任务。无新鲜样本时不参与业务告警，仍由采样健康与输入缺失告警覆盖。
 
 分组假设同一 `cluster`、`namespace`、`job`、`application` 只对应一个部署组。规则中的 `job="loadup-pay"` 与 `application="payment"` 已硬编码，不能靠改名隔离；若同一命名空间并存两个使用相同 `job`、`application` 标签的独立部署，业务告警会合并，此时须改用不同命名空间，或为各部署维护独立的规则实例（独立规则文件与评估）来隔离。`cluster`、`namespace` 等参与聚合和匹配的标签必须实际写入样本：external labels 只在对外通信（remote write、federation、Alertmanager）时附加，不进入本地存储，也不参与本地查询和规则评估，因此需在 Alloy 抓取 relabel 中把 `cluster`、`namespace` 附加到 `up` 和全部恢复指标，否则会破坏组内匹配与跨组隔离。本地 `alloy.alloy` 已在应用 Pod 与 kube-state-metrics 抓取 relabel 固定写入 `cluster="local"`；多集群部署须替换为实际集群标识。滚动期间新旧配置副本可短暂并存，阈值仍按各自实例判定。

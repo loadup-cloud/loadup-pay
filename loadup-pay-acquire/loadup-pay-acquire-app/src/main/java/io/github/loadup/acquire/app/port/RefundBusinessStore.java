@@ -117,6 +117,8 @@ public interface RefundBusinessStore {
         }
     }
 
+    boolean initializeSummary(String orderId);
+
     void registerCollection(PaymentFinancialEvidence payment);
 
     /** Called under the order lock for an already consumed allocation. */

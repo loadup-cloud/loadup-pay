@@ -63,8 +63,8 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
             FROM payment_order WHERE state = 'CLOSING'
             """, args, mapper);
         var refund = jdbc.query("""
-            SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(first_unknown_at) AS oldest_at
-            FROM payment_refund_order WHERE state = 'UNKNOWN'
+            SELECT COUNT(id) AS row_count, SUM(amount_minor) AS amount_minor, MIN(submission_started_at) AS oldest_at
+            FROM payment_refund_order WHERE state IN ('UNKNOWN', 'PROCESSING')
             """, args, mapper);
         return List.of(
                 cell(RecoveryInventoryCell.Kind.PAYMENT, collection),
@@ -78,12 +78,37 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
         var args = new MapSqlParameterSource();
         var mapper = BeanPropertyRowMapper.newInstance(RecoveryTaskFailureAggregate.class);
         var collection = jdbc.query("""
-            SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
-            FROM %s WHERE status = 'FAILED' AND task_type IN ('pay.payment.collection.progress', 'pay.payment.collection.initial')
+            SELECT COUNT(t.id) AS failed_count, MIN(t.updated_at) AS oldest_at
+            FROM %s t
+            JOIN payment_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                    AND t.biz_id = CONCAT(c.id, '.', c.generation)
+            JOIN payment_order b ON b.id = c.id
+            WHERE t.status = 'FAILED' AND t.task_type IN ('pay.payment.collection.progress', 'pay.payment.collection.initial')
+              AND c.completed = FALSE AND b.state NOT IN ('SUCCEEDED', 'FAILED', 'CLOSED')
             """.formatted(taskTable), args, mapper);
         var refund = jdbc.query("""
-            SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
-            FROM %s WHERE status = 'FAILED' AND task_type = 'pay.payment.refund.progress'
+            SELECT COUNT(t.id) AS failed_count, MIN(t.updated_at) AS oldest_at
+            FROM %s t
+            JOIN payment_refund_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                    AND t.biz_id = CONCAT(c.id, '.', c.generation)
+            JOIN payment_refund_order b ON b.id = c.id
+            WHERE t.status = 'FAILED' AND t.task_type = 'pay.payment.refund.progress'
+              AND c.completed = FALSE AND b.state NOT IN ('SUCCEEDED', 'FAILED')
+            """.formatted(taskTable), args, mapper);
+        var integrity = jdbc.query("""
+            SELECT COUNT(*) AS failed_count, MIN(updated_at) AS oldest_at FROM (
+                SELECT t.updated_at FROM %1$s t
+                LEFT JOIN payment_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                LEFT JOIN payment_order b ON b.id = c.id
+                WHERE t.status = 'FAILED' AND t.task_type IN ('pay.payment.collection.progress', 'pay.payment.collection.initial')
+                  AND (b.id IS NULL OR c.completed AND b.state NOT IN ('SUCCEEDED', 'FAILED', 'CLOSED'))
+                UNION ALL
+                SELECT t.updated_at FROM %1$s t
+                LEFT JOIN payment_refund_recovery_cursor c ON c.id = regexp_replace(t.biz_id, '[.][^.]*$', '')
+                LEFT JOIN payment_refund_order b ON b.id = c.id
+                WHERE t.status = 'FAILED' AND t.task_type = 'pay.payment.refund.progress'
+                  AND (b.id IS NULL OR c.completed AND b.state NOT IN ('SUCCEEDED', 'FAILED'))
+            ) invalid_tasks
             """.formatted(taskTable), args, mapper);
         var delivery = jdbc.query("""
             SELECT COUNT(id) AS failed_count, MIN(updated_at) AS oldest_at
@@ -97,7 +122,8 @@ public class RecoveryInventoryReaderImpl implements RecoveryInventoryReader {
         return List.of(
                 failureCell(RecoveryTaskFailureCell.Kind.COLLECTION, collection),
                 failureCell(RecoveryTaskFailureCell.Kind.REFUND, refund),
-                failureCell(RecoveryTaskFailureCell.Kind.DELIVERY, delivery));
+                failureCell(RecoveryTaskFailureCell.Kind.DELIVERY, delivery),
+                failureCell(RecoveryTaskFailureCell.Kind.INTEGRITY, integrity));
     }
 
     private void requireSnapshot() {

@@ -144,6 +144,7 @@ class PaymentOutcomeEventServiceTest {
             validation.getValidator(),
             clock(NOW),
             snapshots,
+            mock(RefundBusinessEvents.class),
             mock(MerchantNotificationEvents.class));
     final PaymentOutcomeEventService service = new PaymentOutcomeEventService(
             actor::get,
