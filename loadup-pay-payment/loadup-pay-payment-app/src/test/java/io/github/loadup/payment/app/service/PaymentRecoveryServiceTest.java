@@ -215,7 +215,9 @@ class PaymentRecoveryServiceTest {
             recovery.register(accepted.get());
             return true;
         });
-        verify(tasks).submit(TaskSubmission.scheduled(PaymentRecoveryService.INITIAL_TYPE, "payment.0", AttemptFixtures.NOW));
+        verify(tasks)
+                .submit(TaskSubmission.scheduled(
+                        PaymentRecoveryService.INITIAL_TYPE, "payment.0", AttemptFixtures.NOW));
         verifyNoInteractions(execution);
     }
 
@@ -288,13 +290,21 @@ class PaymentRecoveryServiceTest {
     @Test
     void initialClaimHandsOffToRegularRecoveryAfterOneExecution() {
         var first = new TaskExecution(
-                task.id(), PaymentRecoveryService.INITIAL_TYPE, task.bizId(), task.nextExecuteAt(),
-                TaskStatus.RUNNING, task.attempts(), task.maxAttempts(), task.leaseUntil(), null);
+                task.id(),
+                PaymentRecoveryService.INITIAL_TYPE,
+                task.bizId(),
+                task.nextExecuteAt(),
+                TaskStatus.RUNNING,
+                task.attempts(),
+                task.maxAttempts(),
+                task.leaseUntil(),
+                null);
         when(tasks.find(first.taskType(), first.bizId())).thenReturn(Optional.of(first));
         assertEquals(RecoveryHandlingOutcome.CONTINUED, recovery.handle(first, guard));
         verify(execution).progress("payment");
-        verify(tasks).submit(TaskSubmission.scheduled(
-                PaymentRecoveryService.TYPE, "payment.1", AttemptFixtures.NOW.plusSeconds(30)));
+        verify(tasks)
+                .submit(TaskSubmission.scheduled(
+                        PaymentRecoveryService.TYPE, "payment.1", AttemptFixtures.NOW.plusSeconds(30)));
     }
 
     @Test

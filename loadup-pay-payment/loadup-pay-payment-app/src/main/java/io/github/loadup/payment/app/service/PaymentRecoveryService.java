@@ -169,7 +169,8 @@ public class PaymentRecoveryService {
     }
 
     private LocalDateTime requireCurrentClaim(TaskExecution task) {
-        var registered = tasks.find(task.taskType(), task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        var registered =
+                tasks.find(task.taskType(), task.bizId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
         RecoveryTaskProtocol.requireClaim(task.taskType(), task, registered, LocalDateTime.now(clock));
         return registered.leaseUntil();
     }
