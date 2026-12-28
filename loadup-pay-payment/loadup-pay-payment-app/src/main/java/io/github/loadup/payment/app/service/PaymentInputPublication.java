@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.payment.app.security.PaymentActor;
 import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
@@ -30,7 +31,6 @@ import io.github.loadup.payment.domain.model.PaymentExecutionGate;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Serializes publication with acceptance and close using their original parent lock, never a new
@@ -109,9 +109,6 @@ public class PaymentInputPublication {
         if (actor == null) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
     }
 }

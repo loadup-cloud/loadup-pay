@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskSubmission;
@@ -75,7 +76,7 @@ public class RefundRecoveryService {
 
     /** Registers recovery in the same transaction as the channel execution. */
     public void register(ChannelRefundExecution execution) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         var cursor = RefundRecoveryCursor.init(execution.refund().id(), execution.createdAt());
         cursors.insert(cursor);
         tasks.submit(TaskSubmission.scheduled(
@@ -108,7 +109,8 @@ public class RefundRecoveryService {
         }
         // Existing durable first-submit winner and original-request query logic own all channel side
         // effects.
-        deadline.within(leaseBudget(leaseUntil), () -> {
+        var budget = TaskExecution.requireLeaseBudget(now(), leaseUntil, LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+        deadline.within(budget, () -> {
             execution.progress(key.refundId());
             return null;
         });
@@ -148,26 +150,11 @@ public class RefundRecoveryService {
         return registered.leaseUntil();
     }
 
-    private Duration leaseBudget(LocalDateTime leaseUntil) {
-        var remainingLease = Duration.between(now(), leaseUntil);
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        return remainingLease.minus(LEASE_COMMIT_RESERVE);
-    }
-
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
 
     private RefundRecoveryCursor cursor(RefundRecoveryKey key) {
         return cursors.lock(key.refundId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
     }
 }

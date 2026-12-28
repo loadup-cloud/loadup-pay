@@ -60,11 +60,9 @@ public class RefundExecutionOutcomeTaskHandler implements TaskHandler {
             throw new CommonException(INVALID_STATE);
         }
         var now = LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
-        var remainingLease = Duration.between(now, task.leaseUntil());
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        http.withDeadline(remainingLease.minus(LEASE_COMMIT_RESERVE), () -> {
+        var budget =
+                TaskExecution.requireLeaseBudget(now, task.leaseUntil(), LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+        http.withDeadline(budget, () -> {
             deliver(task);
             return null;
         });

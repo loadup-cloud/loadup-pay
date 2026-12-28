@@ -179,11 +179,9 @@ class RefundBusinessTaskConfiguration {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
             var now = LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
-            var remainingLease = Duration.between(now, event.leaseUntil());
-            if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-                throw new CommonException(DEPENDENCY_UNAVAILABLE);
-            }
-            http.withDeadline(remainingLease.minus(LEASE_COMMIT_RESERVE), () -> {
+            var budget = TaskExecution.requireLeaseBudget(
+                    now, event.leaseUntil(), LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+            http.withDeadline(budget, () -> {
                 action.accept(event);
                 return null;
             });

@@ -132,7 +132,9 @@ public class AllocationRecoveryService implements TaskHandler {
                 owner,
                 orders.findOrder(original.orderId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID)),
                 stored);
-        deadline.within(leaseBudget(claim.leaseUntil()), () -> {
+        var budget = TaskExecution.requireLeaseBudget(
+                now(), claim.leaseUntil(), LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+        deadline.within(budget, () -> {
             recover(owner, principal, stored, command);
             return null;
         });
@@ -175,14 +177,6 @@ public class AllocationRecoveryService implements TaskHandler {
                 outcomes.applyInputExpiry(owner, original.orderId(), original.paymentId(), recovered.closed());
             }
         }
-    }
-
-    private Duration leaseBudget(LocalDateTime leaseUntil) {
-        var remainingLease = Duration.between(now(), leaseUntil);
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        return remainingLease.minus(LEASE_COMMIT_RESERVE);
     }
 
     private LocalDateTime now() {

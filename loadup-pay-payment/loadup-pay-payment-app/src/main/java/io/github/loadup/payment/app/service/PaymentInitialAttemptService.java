@@ -19,6 +19,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.PAYMENT_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAttemptConverter;
@@ -33,7 +34,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Shared first-attempt creation; caller owns the original parent/payment gates. No submission
@@ -76,10 +76,7 @@ public class PaymentInitialAttemptService {
     }
 
     public StoredPaymentAcceptance create(StoredPaymentAcceptance accepted, String requestKey, String digest) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (accepted.payment().activeAttemptId() != null || accepted.payment().state() != PaymentState.INIT) {
             throw new CommonException(INVALID_STATE);
         }

@@ -25,13 +25,13 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Publishes order snapshot events after committed order changes. */
 @Component
@@ -57,10 +57,7 @@ public class OrderSnapshotEvents {
     }
 
     public void publish(String orderId, long expectedVersion) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         DomainChecks.id(orderId);
         var header = headers.lockCurrent(orderId);
         if (header == null || !orderId.equals(header.orderId()) || header.sourceVersion() != expectedVersion) {

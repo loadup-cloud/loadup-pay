@@ -20,11 +20,11 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 import io.github.loadup.acquire.domain.model.AcquireOrder;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** The existing order header owns deadlineVersion; native tasks only wake its due check. */
 @Component
@@ -37,10 +37,7 @@ public class OrderDeadlineTasks {
     }
 
     public void register(AcquireOrder order, long deadlineVersion) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (deadlineVersion < 1
                 || order.state() != AcquireOrderState.INIT && order.state() != AcquireOrderState.PENDING) {
             throw new CommonException(INVALID_STATE);

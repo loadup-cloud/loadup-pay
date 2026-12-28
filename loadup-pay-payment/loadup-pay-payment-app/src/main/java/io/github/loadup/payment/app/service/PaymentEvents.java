@@ -29,7 +29,6 @@ import io.github.loadup.payment.app.converter.PaymentRealtimeConverter;
 import io.github.loadup.payment.app.converter.PaymentResultConverter;
 import io.github.loadup.payment.app.dispatch.PaymentFactPublisher;
 import io.github.loadup.payment.app.dispatch.PaymentFactRoutes;
-import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.PaymentAttemptGateway;
 import io.github.loadup.payment.domain.gateway.PaymentResultGateway;
 import io.github.loadup.payment.domain.model.PaymentAttemptState;
@@ -37,7 +36,6 @@ import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Complete lifecycle snapshots and terminal-only financial deliveries share the original local
@@ -178,12 +176,5 @@ public class PaymentEvents {
                 payment.payment().version(),
                 BusinessTime.external(occurredAt),
                 snapshot);
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(PaymentResultCodeEnum.INVALID_STATE);
-        }
     }
 }

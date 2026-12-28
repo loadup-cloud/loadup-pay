@@ -63,11 +63,8 @@ public class PaymentAcquireOutcomeDelivery {
         if (event.leaseUntil() == null) {
             throw new CommonException(INVALID_STATE);
         }
-        var remainingLease = Duration.between(now(), event.leaseUntil());
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        return remainingLease.minus(LEASE_COMMIT_RESERVE);
+        return TaskExecution.requireLeaseBudget(
+                now(), event.leaseUntil(), LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
     }
 
     private LocalDateTime now() {

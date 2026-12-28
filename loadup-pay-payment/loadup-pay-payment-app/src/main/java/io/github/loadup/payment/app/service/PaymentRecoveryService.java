@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskLeaseGuard;
 import io.github.loadup.components.task.TaskSubmission;
@@ -88,7 +89,7 @@ public class PaymentRecoveryService {
 
     /** The original acceptance and its first wake-up commit atomically. */
     public void register(StoredPaymentAcceptance stored) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (stored.payment().state() != PaymentState.INIT
                 || stored.payment().version() != 0
                 || stored.payment().activeAttemptId() != null) {
@@ -134,7 +135,8 @@ public class PaymentRecoveryService {
         // The durable Y2 winner owns first submit; recovery of a started attempt only queries or closes
         // its original
         // request.
-        deadline.within(leaseBudget(leaseUntil), () -> {
+        var budget = TaskExecution.requireLeaseBudget(now(), leaseUntil, LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+        deadline.within(budget, () -> {
             execution.progress(key.paymentId());
             return null;
         });
@@ -175,14 +177,6 @@ public class PaymentRecoveryService {
         return registered.leaseUntil();
     }
 
-    private Duration leaseBudget(LocalDateTime leaseUntil) {
-        var remainingLease = Duration.between(now(), leaseUntil);
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        return remainingLease.minus(LEASE_COMMIT_RESERVE);
-    }
-
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
     }
@@ -199,12 +193,5 @@ public class PaymentRecoveryService {
 
     private boolean terminal(StoredPaymentAcceptance payment) {
         return PaymentExecutionService.terminal(payment.payment().state());
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
     }
 }

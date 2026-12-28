@@ -23,6 +23,7 @@ import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.SOUR
 
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.realtime.app.port.TradeProjectionCodec;
@@ -57,7 +58,6 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** JDBC-backed implementation of the trade projection and query gateways. */
 @Repository
@@ -146,7 +146,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public ProjectionAdvance applyOrderIfNewer(TradeOrderProjection value, String factsHash) {
-        writableJdbc();
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         String payload = codec.encode(value);
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -251,7 +251,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public ProjectionAdvance applyPaymentIfNewer(TradePaymentProjection value, String factsHash) {
-        writableJdbc();
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         String payload = codec.encode(value);
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -357,7 +357,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public ProjectionAdvance applyRefundIfNewer(TradeRefundProjection value, String factsHash) {
-        writableJdbc();
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         String payload = codec.encode(value);
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -521,7 +521,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public ProjectionAdvance applyRefundRequestIfNewer(TradeRefundRequestProjection value, String factsHash) {
-        writableJdbc();
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         String payload = codec.encode(value);
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -608,7 +608,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public ProjectionAdvance applyRefundSummaryIfNewer(TradeRefundSummary value, String factsHash) {
-        writableJdbc();
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         String payload = codec.encode(value);
         if (!codec.hash(payload).equals(factsHash)) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -800,21 +800,5 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     private long count(String from, MapSqlParameterSource args) {
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         return total == null ? 0 : total;
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
-    }
-
-    private void writableJdbc() {
-        writable();
-        if (jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
     }
 }

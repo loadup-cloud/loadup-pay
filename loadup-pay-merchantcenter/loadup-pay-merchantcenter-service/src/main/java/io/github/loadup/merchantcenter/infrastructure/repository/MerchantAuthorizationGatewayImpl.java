@@ -16,6 +16,7 @@
 package io.github.loadup.merchantcenter.infrastructure.repository;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.merchantcenter.client.enums.GrantState;
 import io.github.loadup.merchantcenter.client.enums.MerchantAction;
@@ -324,10 +325,7 @@ public class MerchantAuthorizationGatewayImpl implements MerchantAuthorizationGa
     }
 
     private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(CustomerResultCodeEnum.INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(CustomerResultCodeEnum.INVALID_STATE);
         var source = jdbc.getDataSource();
         if (source == null || !TransactionSynchronizationManager.hasResource(source)) {
             throw new CommonException(CustomerResultCodeEnum.INVALID_STATE);

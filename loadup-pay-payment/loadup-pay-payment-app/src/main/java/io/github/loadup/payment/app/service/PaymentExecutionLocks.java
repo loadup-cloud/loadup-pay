@@ -21,12 +21,12 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.model.LockedPayment;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
 import io.github.loadup.payment.domain.gateway.PaymentControlGateway;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Locks payments for exclusive execution. */
 @Component
@@ -43,10 +43,7 @@ public class PaymentExecutionLocks {
     }
 
     public LockedPayment lock(String paymentId, String originalService) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         var initial = gates.find(paymentId).orElseThrow(() -> new CommonException(NOT_FOUND));
         if (!initial.callerServiceId().equals(originalService)) {
             throw new CommonException(ACTION_FORBIDDEN);

@@ -33,6 +33,7 @@ import io.github.loadup.acquire.domain.model.OrderCloseIntent;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
@@ -108,10 +109,7 @@ public class OrderClosureOperations {
 
     /** Caller holds the order lock; C0 and its first native continuation commit atomically. */
     OrderCloseIntent startLocked(OrderPaymentScope actor, StoredAcquireOrder order, AcquireOrderCloseCommand command) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (command == null || !validator.validate(command).isEmpty()) {
             throw new CommonException(INVALID_ARGUMENT);
         }

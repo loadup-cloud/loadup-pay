@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
@@ -84,7 +85,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public List<RefundChannelReceipt> evidence(String refundId, Set<String> keys) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         var args = new MapSqlParameterSource().addValue("refund", refundId).addValue("keys", keys);
         return jdbc.query("""
             SELECT id, created_at, updated_at, refund_id, source, receipt_key, facts_digest,
@@ -98,7 +99,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public void insertReceipt(RefundChannelReceipt receipt) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (jdbc.getJdbcTemplate().getDataSource() == null
                 || !TransactionSynchronizationManager.hasResource(
                         jdbc.getJdbcTemplate().getDataSource())) {
@@ -125,7 +126,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public void recordAnomaly(RefundResultAnomaly value) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (jdbc.getJdbcTemplate().getDataSource() == null
                 || !TransactionSynchronizationManager.hasResource(
                         jdbc.getJdbcTemplate().getDataSource())) {
@@ -152,7 +153,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public Optional<RefundTransactionClaim> transaction(PaymentBrand channel, String scope, String number) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         // One exact immutable financial key must see aliases across tenants. Never expose this lookup
         // as an API.
         var row = queries.sql("""
@@ -187,7 +188,7 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
 
     @Override
     public void insertClaim(RefundTransactionClaim value) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (jdbc.getJdbcTemplate().getDataSource() == null
                 || !TransactionSynchronizationManager.hasResource(
                         jdbc.getJdbcTemplate().getDataSource())) {
@@ -207,13 +208,6 @@ public class RefundResultGatewayImpl implements RefundResultGateway {
             """, new BeanPropertySqlParameterSource(row));
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
-        }
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
         }
     }
 

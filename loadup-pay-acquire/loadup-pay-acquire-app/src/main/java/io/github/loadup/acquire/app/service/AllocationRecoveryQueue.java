@@ -24,13 +24,13 @@ import io.github.loadup.acquire.domain.model.AllocationState;
 import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Business cursor and native wake-ups always join the acquiring transaction, never the payment RPC.
@@ -54,7 +54,7 @@ public class AllocationRecoveryQueue {
     }
 
     public void register(StoredPaymentAllocation allocation, LocalDateTime initiatedAt) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (allocation.allocation().state() != AllocationState.HELD
                 || allocation.allocation().paymentSourceVersion() != 0L
                 || allocation.rowVersion() != 0L) {
@@ -81,13 +81,6 @@ public class AllocationRecoveryQueue {
     void finish(AllocationRecoveryCursor before) {
         if (!before.completed()) {
             cursors.update(before, before.finish());
-        }
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
         }
     }
 }

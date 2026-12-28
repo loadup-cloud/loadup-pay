@@ -20,11 +20,11 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.contracts.event.BusinessFact;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Fan-out stays inside the aggregate's original local transaction; every target retains its own
@@ -42,10 +42,7 @@ public final class PaymentFactPublisher {
     }
 
     public void publish(BusinessFact<?> fact) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         var destinations = routes.forFact(fact.eventType());
         if (!"payment".equals(fact.producer()) || fact.schemaVersion() != 1 || destinations.isEmpty()) {
             throw new CommonException(SNAPSHOT_INVALID);

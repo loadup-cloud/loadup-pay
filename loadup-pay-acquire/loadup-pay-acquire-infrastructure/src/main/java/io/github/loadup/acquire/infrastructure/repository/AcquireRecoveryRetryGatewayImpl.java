@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.model.AcquireRecoveryRetryReceipt;
 import io.github.loadup.acquire.infrastructure.converter.AcquireRecoveryRetryStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.AcquireRecoveryRetryReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -69,10 +70,7 @@ public class AcquireRecoveryRetryGatewayImpl implements AcquireRecoveryRetryGate
 
     @Override
     public void insert(AcquireRecoveryRetryReceipt receipt) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (jdbc.getJdbcTemplate().getDataSource() == null
                 || !TransactionSynchronizationManager.hasResource(
                         jdbc.getJdbcTemplate().getDataSource())) {

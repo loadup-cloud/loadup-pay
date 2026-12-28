@@ -21,13 +21,13 @@ import io.github.loadup.acquire.domain.model.OrderCloseIntent;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** The immutable close request and its scan rowVersion own all continuation identities. */
 @Component
@@ -46,7 +46,7 @@ public class OrderClosureTasks {
     }
 
     public void register(OrderCloseIntent intent) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (intent.rowVersion() != 0L || !intent.cursorPaymentId().isEmpty()) {
             throw new CommonException(INVALID_STATE);
         }
@@ -55,7 +55,7 @@ public class OrderClosureTasks {
     }
 
     void schedule(OrderCloseIntent advanced, LocalDateTime at) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (advanced.rowVersion() < 1) {
             throw new CommonException(INVALID_STATE);
         }
@@ -63,12 +63,5 @@ public class OrderClosureTasks {
                 TYPE,
                 new OrderTaskKey(advanced.orderId(), advanced.rowVersion()).bizId(),
                 at.truncatedTo(ChronoUnit.MICROS).plusSeconds(pollDelaySeconds)));
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
     }
 }

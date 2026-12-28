@@ -37,6 +37,7 @@ import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskSubmission;
 import io.github.loadup.components.task.TaskTemplate;
@@ -46,7 +47,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Frozen merchant events and their first native wake-up join the source financial transaction. */
 @Component
@@ -77,7 +77,7 @@ public class MerchantNotificationEvents {
     }
 
     public void order(OrderSnapshotFacts header) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         String type = switch (header.state()) {
             case "PAID" -> "OrderFullyPaid";
             case "CLOSED" -> "OrderClosed";
@@ -96,7 +96,7 @@ public class MerchantNotificationEvents {
     }
 
     public void payment(String orderId, VerifiedPaymentOutcome payment) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         if (payment.kind() != VerifiedPaymentOutcome.Kind.SUCCEEDED) {
             return;
         }
@@ -118,7 +118,7 @@ public class MerchantNotificationEvents {
 
     public MerchantNotificationRegistration refund(
             EventEnvelope<RefundMerchantEventDTO> source, LocalDateTime receivedAt) {
-        writable();
+        TransactionGuard.requireWritable(INVALID_STATE);
         source.data().requireEnvelope(source);
         var data = source.data();
         var stored = orders.lockOrder(data.orderId());
@@ -260,12 +260,5 @@ public class MerchantNotificationEvents {
                 MerchantNotificationService.TYPE,
                 new MerchantNotificationKey(delivery.id(), 0).bizId(),
                 delivery.nextAttemptAt()));
-    }
-
-    private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
-            throw new CommonException(INVALID_STATE);
-        }
     }
 }

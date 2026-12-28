@@ -148,11 +148,8 @@ public class PaymentCaptureExecutionService {
     }
 
     private Duration callBudget(LocalDateTime leaseUntil) {
-        var remainingLease = Duration.between(now(), leaseUntil);
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        var leaseBudget = remainingLease.minus(LEASE_COMMIT_RESERVE);
+        var leaseBudget =
+                TaskExecution.requireLeaseBudget(now(), leaseUntil, LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
         var policyBudget = Duration.ofSeconds(timeoutSeconds);
         return leaseBudget.compareTo(policyBudget) < 0 ? leaseBudget : policyBudget;
     }

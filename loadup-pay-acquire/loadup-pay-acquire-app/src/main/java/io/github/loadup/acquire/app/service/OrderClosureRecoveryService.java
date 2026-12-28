@@ -94,19 +94,13 @@ public class OrderClosureRecoveryService implements TaskHandler {
         });
         if (pending.isPresent()) {
             var intent = pending.get();
-            deadline.within(leaseBudget(claim.leaseUntil()), () -> {
+            var budget = TaskExecution.requireLeaseBudget(
+                    now(), claim.leaseUntil(), LEASE_COMMIT_RESERVE, DEPENDENCY_UNAVAILABLE);
+            deadline.within(budget, () -> {
                 operations.resume(new OrderPaymentScope(intent.callerScopeHash()), intent);
                 return null;
             });
         }
-    }
-
-    private Duration leaseBudget(LocalDateTime leaseUntil) {
-        var remainingLease = Duration.between(now(), leaseUntil);
-        if (remainingLease.compareTo(LEASE_COMMIT_RESERVE) <= 0) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
-        }
-        return remainingLease.minus(LEASE_COMMIT_RESERVE);
     }
 
     private LocalDateTime now() {
