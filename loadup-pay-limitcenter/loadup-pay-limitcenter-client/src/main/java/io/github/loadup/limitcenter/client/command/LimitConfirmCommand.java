@@ -58,9 +58,7 @@ public record LimitConfirmCommand(
         @Schema(description = "Succeeded at") @NotNull OffsetDateTime succeededAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) PaymentFinancialEvidence financialEvidence) {
     public LimitConfirmCommand {
-        if (succeededAt != null) {
-            succeededAt = succeededAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        succeededAt = BusinessTime.normalize(succeededAt);
     }
 
     @Override

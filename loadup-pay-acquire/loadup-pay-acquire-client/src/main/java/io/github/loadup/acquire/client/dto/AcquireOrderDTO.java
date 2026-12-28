@@ -62,9 +62,7 @@ public record AcquireOrderDTO(
         @Schema(description = "Order due at") OffsetDateTime orderDueAt,
         @Schema(description = "Version") long version) {
     public AcquireOrderDTO {
-        if (orderDueAt != null) {
-            orderDueAt = orderDueAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        orderDueAt = BusinessTime.normalize(orderDueAt);
     }
 
     @Override

@@ -85,15 +85,11 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
         return exchange(budget, () -> limitCenterHttp.release(command));
     }
 
-    private <R> R exchange(Supplier<ServiceResult<R>> call) {
-        return invoke(call);
-    }
-
     private <R> R exchange(Duration budget, Supplier<ServiceResult<R>> call) {
-        return invoke(() -> http.withDeadline(budget, call));
+        return exchange(() -> http.withDeadline(budget, call));
     }
 
-    private <R> R invoke(Supplier<ServiceResult<R>> call) {
+    private <R> R exchange(Supplier<ServiceResult<R>> call) {
         TransactionGuard.requireAbsent(INVALID_STATE);
         return ServiceInvoker.invokeLocal(call, LIMIT_ERRORS, DEPENDENCY_UNAVAILABLE);
     }

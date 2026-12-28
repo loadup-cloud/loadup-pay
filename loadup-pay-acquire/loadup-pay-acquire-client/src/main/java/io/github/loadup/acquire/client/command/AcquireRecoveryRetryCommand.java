@@ -72,10 +72,7 @@ public record AcquireRecoveryRetryCommand(
         @Schema(description = "Audited operational reason") @NotBlank @Size(max = 500) @DiagnosticHidden
         String reason) {
     public AcquireRecoveryRetryCommand {
-        if (expectedNextExecuteAt != null) {
-            expectedNextExecuteAt =
-                    expectedNextExecuteAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        expectedNextExecuteAt = BusinessTime.normalize(expectedNextExecuteAt);
     }
 
     @Override

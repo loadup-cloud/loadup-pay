@@ -76,9 +76,7 @@ public record PaymentExecuteCommand(
 
         @Schema(description = "Frozen deadline for this payment allocation") @NotNull OffsetDateTime payableUntil) {
     public PaymentExecuteCommand {
-        if (payableUntil != null) {
-            payableUntil = payableUntil.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        payableUntil = BusinessTime.normalize(payableUntil);
     }
 
     @Override

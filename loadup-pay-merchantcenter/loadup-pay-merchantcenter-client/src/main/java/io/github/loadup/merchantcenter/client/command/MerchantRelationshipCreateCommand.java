@@ -42,12 +42,8 @@ public record MerchantRelationshipCreateCommand(
 
         @Schema(description = "Request key") @NotBlank @Size(max = 128) String requestKey) {
     public MerchantRelationshipCreateCommand {
-        if (validFrom != null) {
-            validFrom = validFrom.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (validTo != null) {
-            validTo = validTo.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        validFrom = BusinessTime.normalize(validFrom);
+        validTo = BusinessTime.normalize(validTo);
     }
 
     @Override

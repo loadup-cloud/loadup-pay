@@ -74,12 +74,8 @@ public record PaymentSnapshotEventDTO(
                     channel != null && PaymentTimes.successWithinAcceptance(initiatedAt, succeededAt),
                     INVALID_ARGUMENT);
         }
-        if (initiatedAt != null) {
-            initiatedAt = initiatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (succeededAt != null) {
-            succeededAt = succeededAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        initiatedAt = BusinessTime.normalize(initiatedAt);
+        succeededAt = BusinessTime.normalize(succeededAt);
     }
 
     public void requireEnvelope(EventEnvelope<?> envelope) {

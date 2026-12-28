@@ -58,10 +58,7 @@ public record DirectPayRecoverCommand(
         @Schema(description = "Original interaction kind; contains no payer code, identity or IP") @NotNull PaymentInteractionKind interactionKind) {
     public DirectPayRecoverCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
-        if (requestedDueAt != null) {
-            requestedDueAt =
-                    requestedDueAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        requestedDueAt = BusinessTime.normalize(requestedDueAt);
     }
 
     @Override

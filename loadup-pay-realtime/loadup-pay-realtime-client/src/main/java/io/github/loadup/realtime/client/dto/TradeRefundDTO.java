@@ -62,16 +62,9 @@ public record TradeRefundDTO(
         @Schema(description = "Source version") long sourceVersion,
         @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
     public TradeRefundDTO {
-        if (refundCreatedAt != null) {
-            refundCreatedAt =
-                    refundCreatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (succeededAt != null) {
-            succeededAt = succeededAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (snapshotAt != null) {
-            snapshotAt = snapshotAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        refundCreatedAt = BusinessTime.normalize(refundCreatedAt);
+        succeededAt = BusinessTime.normalize(succeededAt);
+        snapshotAt = BusinessTime.normalize(snapshotAt);
     }
 
     @Override

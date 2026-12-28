@@ -36,9 +36,7 @@ public record TradeDetailDTO(
 
         @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
     public TradeDetailDTO {
-        if (snapshotAt != null) {
-            snapshotAt = snapshotAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        snapshotAt = BusinessTime.normalize(snapshotAt);
     }
 
     @Override

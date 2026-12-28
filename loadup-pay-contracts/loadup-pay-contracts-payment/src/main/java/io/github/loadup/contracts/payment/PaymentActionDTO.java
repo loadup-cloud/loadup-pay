@@ -36,9 +36,7 @@ public record PaymentActionDTO(
         @Schema(description = "Data") @Valid @DiagnosticHidden
         PaymentActionDataDTO data) {
     public PaymentActionDTO {
-        if (expiresAt != null) {
-            expiresAt = expiresAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        expiresAt = BusinessTime.normalize(expiresAt);
     }
 
     @Override

@@ -41,10 +41,7 @@ public record CheckoutDTO(
 
         @Schema(description = "Session expires at") OffsetDateTime sessionExpiresAt) {
     public CheckoutDTO {
-        if (sessionExpiresAt != null) {
-            sessionExpiresAt =
-                    sessionExpiresAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        sessionExpiresAt = BusinessTime.normalize(sessionExpiresAt);
     }
 
     @Override

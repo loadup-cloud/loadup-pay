@@ -75,13 +75,8 @@ public record TradeOrderDTO(
     }
 
     public TradeOrderDTO {
-        if (orderCreatedAt != null) {
-            orderCreatedAt =
-                    orderCreatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (snapshotAt != null) {
-            snapshotAt = snapshotAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        orderCreatedAt = BusinessTime.normalize(orderCreatedAt);
+        snapshotAt = BusinessTime.normalize(snapshotAt);
     }
 
     @Override

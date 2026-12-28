@@ -77,9 +77,7 @@ public record PaymentFinancialEvidence(
                         : executionFenced && succeededAt == null,
                 INVALID_ARGUMENT);
         initiatedAt = initiatedAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        if (succeededAt != null) {
-            succeededAt = succeededAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        succeededAt = BusinessTime.normalize(succeededAt);
     }
 
     /** Compare immutable collection facts only. A later close may change the current execution gate. */

@@ -56,8 +56,6 @@ public record ChannelRefundExecutionDTO(
             require(evidenceId == null, INVALID_ARGUMENT);
         }
         require((state == RefundState.SUCCEEDED) == (succeededAt != null), INVALID_ARGUMENT);
-        if (succeededAt != null) {
-            succeededAt = succeededAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        succeededAt = BusinessTime.normalize(succeededAt);
     }
 }

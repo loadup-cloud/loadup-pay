@@ -53,10 +53,7 @@ public record AcquireOrderCreateCommand(
         OffsetDateTime requestedDueAt) {
     public AcquireOrderCreateCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
-        if (requestedDueAt != null) {
-            requestedDueAt =
-                    requestedDueAt.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        requestedDueAt = BusinessTime.normalize(requestedDueAt);
     }
 
     @Override

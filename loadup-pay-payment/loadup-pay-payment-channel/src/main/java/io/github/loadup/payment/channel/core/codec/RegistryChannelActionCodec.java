@@ -94,7 +94,7 @@ public final class RegistryChannelActionCodec implements ChannelActionCodec {
             throw new CommonException(ACTION_SNAPSHOT_INVALID);
         }
         try {
-            var result = decodeTyped(codec, payload);
+            var result = codec.decode(payload);
             if (result == null || !codec.actionType().isInstance(result)) {
                 throw new CommonException(ACTION_SNAPSHOT_INVALID);
             }
@@ -115,21 +115,8 @@ public final class RegistryChannelActionCodec implements ChannelActionCodec {
         return codec;
     }
 
-    private static String encodeTyped(ChannelActionTypeCodec<?> codec, ChannelPaymentAction action) {
-        return encodeCaptured(codec, action);
-    }
-
-    private static <A extends ChannelPaymentAction> String encodeCaptured(
+    private static <A extends ChannelPaymentAction> String encodeTyped(
             ChannelActionTypeCodec<A> codec, ChannelPaymentAction action) {
         return codec.encode(codec.actionType().cast(action));
-    }
-
-    private static ChannelPaymentAction decodeTyped(ChannelActionTypeCodec<?> codec, String payload) {
-        return decodeCaptured(codec, payload);
-    }
-
-    private static <A extends ChannelPaymentAction> ChannelPaymentAction decodeCaptured(
-            ChannelActionTypeCodec<A> codec, String payload) {
-        return codec.decode(payload);
     }
 }

@@ -56,9 +56,7 @@ public record PaymentAcceptanceRequest(
 
         @NotNull OffsetDateTime payableUntil) {
     public PaymentAcceptanceRequest {
-        if (payableUntil != null) {
-            payableUntil = payableUntil.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        payableUntil = BusinessTime.normalize(payableUntil);
     }
 
     @Override
