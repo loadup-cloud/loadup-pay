@@ -15,6 +15,7 @@
  */
 package io.github.loadup.realtime.app.service;
 
+import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.INVALID_ARGUMENT;
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.NOT_FOUND;
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.QUERY_FORBIDDEN;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,8 +38,10 @@ import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.realtime.app.converter.TradeProjectionConverter;
 import io.github.loadup.realtime.app.security.RealtimeActor;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
+import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
+import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
 import io.github.loadup.realtime.domain.model.SourceVersion;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
@@ -46,7 +49,9 @@ import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -138,10 +143,97 @@ class MerchantTradeQueryServiceTest {
     }
 
     @Test
-    void serviceCredentialsCannotBeUsedForUnscopedMerchantQueries() {
-        actor.set(new RealtimeActor("payment", null, Set.of("pay:realtime:trade:read")));
-        assertThrows(CommonException.class, () -> service.detail(new TradeDetailQuery("merchant", "order")));
+    void merchantQueriesMayOmitPayeeButStayScopedToTokenMerchant() {
+        var value = service.detail(new TradeDetailQuery(null, "order"));
+        assertEquals("order", value.order().orderId());
+        verify(queries).findOrder("merchant", "order");
+        verify(queries).findRefundSummary("merchant", "order");
+    }
+
+    @Test
+    void serviceCredentialsReadGloballyAndMayNarrowByMerchant() {
+        actor.set(new RealtimeActor("admin", null, Set.of("pay:realtime:trade:read")));
+        when(queries.findOrder(null, "order")).thenReturn(Optional.of(order()));
+        when(queries.findRefundSummary(null, "order")).thenReturn(Optional.empty());
+        when(queries.findOrder("other", "order")).thenReturn(Optional.empty());
+        when(queries.findRefundSummary("other", "order")).thenReturn(Optional.empty());
+
+        var global = service.detail(new TradeDetailQuery(null, "order"));
+        assertEquals("order", global.order().orderId());
+        assertSame(
+                NOT_FOUND,
+                assertThrows(CommonException.class, () -> service.detail(new TradeDetailQuery("other", "order")))
+                        .getResultCode());
+        verify(queries).findOrder(null, "order");
+        verify(queries).findOrder("other", "order");
+    }
+
+    @Test
+    void serviceCredentialsNeedTradeReadPermission() {
+        actor.set(new RealtimeActor("admin", null, Set.of()));
+        assertSame(
+                QUERY_FORBIDDEN,
+                assertThrows(CommonException.class, () -> service.detail(new TradeDetailQuery(null, "order")))
+                        .getResultCode());
         verifyNoInteractions(queries);
+    }
+
+    @Test
+    void serviceCredentialPagesCanUseGlobalScopeAndOptionalMerchantFilter() {
+        actor.set(new RealtimeActor("admin", null, Set.of("pay:realtime:trade:read")));
+        var filters = new ArrayList<TradePageFilter>();
+        when(queries.payments(any())).thenAnswer(call -> {
+            filters.add(call.getArgument(0));
+            return new PageResult<>(List.of(), 0, 1, 20);
+        });
+
+        service.payments(new TradePaymentPageQuery(null, null, null, null, null, 1, 20));
+        service.payments(new TradePaymentPageQuery("merchant", null, null, null, null, 1, 20));
+
+        assertEquals(2, filters.size());
+        assertNull(filters.get(0).payeeMerchantId());
+        assertEquals("merchant", filters.get(1).payeeMerchantId());
+    }
+
+    @Test
+    void globalOrderPageUsesUnscopedOrderAndSummaryQueries() {
+        actor.set(new RealtimeActor("admin", null, Set.of("pay:realtime:trade:read")));
+        when(queries.orders(any())).thenAnswer(call -> {
+            TradePageFilter filter = call.getArgument(0);
+            assertNull(filter.payeeMerchantId());
+            return new PageResult<>(List.of(order()), 1, 1, 20);
+        });
+        when(queries.refundSummaries(null, Set.of("order"))).thenReturn(Map.of());
+
+        var page = service.page(new TradeOrderPageQuery(null, null, null, null, null, 1, 20));
+
+        assertEquals(1L, page.getPageInfo().totalCount());
+        verify(queries).refundSummaries(null, Set.of("order"));
+    }
+
+    @Test
+    void globalRefundRequestRejectsMerchantRefundNumberWithoutMerchantFilter() {
+        actor.set(new RealtimeActor("admin", null, Set.of("pay:realtime:trade:read")));
+        assertSame(
+                INVALID_ARGUMENT,
+                assertThrows(
+                                CommonException.class,
+                                () -> service.refundRequest(new TradeRefundRequestDetailQuery(null, null, "mr-1")))
+                        .getResultCode());
+        verifyNoInteractions(queries);
+    }
+
+    @Test
+    void globalRefundRequestByIdQueriesWithoutMerchantFilter() {
+        actor.set(new RealtimeActor("admin", null, Set.of("pay:realtime:trade:read")));
+        when(queries.findRefundRequest(null, "request", null)).thenReturn(Optional.empty());
+        assertSame(
+                NOT_FOUND,
+                assertThrows(
+                                CommonException.class,
+                                () -> service.refundRequest(new TradeRefundRequestDetailQuery(null, "request", null)))
+                        .getResultCode());
+        verify(queries).findRefundRequest(null, "request", null);
     }
 
     @Test

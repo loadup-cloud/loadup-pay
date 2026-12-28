@@ -15,7 +15,7 @@ Pay Admin 是单模块可执行应用，Maven 工件 `loadup-pay-admin` 同时�
 
 Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目标受众的 Admin SERVICE 令牌。各管理服务验证服务令牌和动作 scope。Admin 审计记录 UPMS 用户 ID，各服务使用独立数据库。
 
-`TradeQueryManagementController` 复用同一模式，但 realtime 要求商户身份：Admin 以 `loadup.admin.trade.merchant-id` 覆盖查询中的收款商户，并用 `trade-query.default.realtime` 的 MERCHANT_APP 令牌调用 Gateway 的 `/api/realtime/trades`，请求的商户范围由 Admin 注入，网关转发到 Realtime。退款主单查询支持退款主单 ID 或商户退款号。
+`TradeQueryManagementController` 复用同一模式，以 `admin.default.realtime` 的 SERVICE 令牌调用 Gateway 的 `/api/realtime/trades`，不绑定固定商户。UPMS 角色授予 `pay:realtime:trade:read` 后，操作员可按可选 `payeeMerchantId` 过滤或跨商户查询交易投影；Realtime 按认证主体区分后端全局服务和商户范围。退款主单查询支持退款主单 ID 或商户退款号，未指定商户时需使用全局唯一的退款主单 ID。
 
 ## UPMS 和数据库
 

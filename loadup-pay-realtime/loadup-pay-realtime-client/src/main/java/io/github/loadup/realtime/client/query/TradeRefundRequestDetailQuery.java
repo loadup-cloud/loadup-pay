@@ -21,18 +21,20 @@ import static io.github.loadup.commons.error.DomainViolation.require;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-/** Identifies one refund request in the authenticated merchant scope. */
+/** Identifies one refund request in the caller's query scope. */
 public record TradeRefundRequestDetailQuery(
-        @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
+        @Schema(description = "Optional payee merchant id filter") @Size(max = 64) String payeeMerchantId,
 
         @Schema(description = "Refund request id") @Size(max = 64) String refundRequestId,
 
         @Schema(description = "Merchant refund number") @Size(max = 64) String merchantRefundNo) {
     public TradeRefundRequestDetailQuery {
         require((refundRequestId == null) != (merchantRefundNo == null), INVALID_ARGUMENT);
+        if (payeeMerchantId != null) {
+            DomainChecks.id(payeeMerchantId);
+        }
         if (refundRequestId != null) {
             DomainChecks.id(refundRequestId);
         }

@@ -6,7 +6,7 @@
 
 - `TradeProjectionController` 接收五类投影快照，并委托 `TradeProjectionFacade`。
 - `MerchantTradeQueryController` 提供订单详情及订单、付款、退款分页查询。
-- Resource Server 校验 JWT 签名、issuer、audience 和有效期。投影服务身份按真实认证主体校验，不能仅信任事件 envelope 的 producer 标签；商户查询由认证主体中的 merchant_id 限定范围。
+- Resource Server 校验 JWT 签名、issuer、audience 和有效期。投影服务身份按真实认证主体校验，不能仅信任事件 envelope 的 producer 标签；交易查询依据认证主体授权：商户令牌限定到 merchant_id，具备读取权限的 SERVICE 令牌可全局查询并用可选商户过滤。
 
 内部投影请求体上限由配置设为 32 MiB，投影消息 DTO 自身另有大小和字段校验。业务接口使用 JSON 请求及标准响应，Actuator 对外仅暴露 health、prometheus。
 

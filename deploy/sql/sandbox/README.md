@@ -4,7 +4,7 @@
 
 | 数据库 | SQL | 内容 |
 | --- | --- | --- |
-| `loadup_authserver` | `oauth-clients.sql` | 调用方 OAuth 注册、沙箱商户客户端和 Admin 查询客户端。脚本从各应用配置读取 scope、从本地 Secret 文件读取调用凭证并即时做 BCrypt 散列 |
+| `loadup_authserver` | `oauth-clients.sql` | 各调用方 OAuth 注册和沙箱商户客户端。脚本从各应用配置读取 scope、从本地 Secret 文件读取调用凭证并即时做 BCrypt 散列 |
 | `loadup_admin` | `admin.sql` | 开发用 `pay-sandbox-admin` 账号、组织、角色及交易查询权限 |
 | `loadup_merchantcenter` | `merchantcenter.sql` | 商户 `PAY-ALIPAY-SANDBOX`、建单授权及防重记录 |
 | `loadup_productcenter` | `productcenter.sql` | 已发布产品、组合、销售方案、商户合约及额度发布回执 |
@@ -29,7 +29,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 
 ## 运行配置
 
-- Admin 设置 `REALTIME_MERCHANT_ID=20261209010000000000000000000001`，并配置到交易网关的 TLS 信任和 `PAY_GATEWAY_BASE_URL`。这是种子中 `trade-query.default.realtime` 的商户范围。
+- Admin 配置到交易网关的 TLS 信任和 `PAY_GATEWAY_BASE_URL`。交易查询使用 `admin.default.realtime` SERVICE 注册，受 UPMS 的 `pay:realtime:trade:read` 权限控制，不绑定固定商户。
 - Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`。收银台启用 `ALIPAY` H5。
 - Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置本次可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../config/README.md#退款与渠道回调授权)
 - 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productScopeKey=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。
@@ -38,7 +38,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 
 - 导入后确认商户、合约、额度策略、渠道绑定、Admin 账号及 OAuth 客户端齐备。再次导入可核对重复执行是否保留原凭证和已有记录。
 - 发起新的沙箱订单，确认通知经 Acquire 转发，Payment 验签并返回渠道原生成功 ACK，订单更新为 `PAID`。在 Admin 交易查询中按订单号核对状态和付款金额。
-- 验证退款时使用独立商户退款号，检查退款主单、累计已退、预占以及可退余额。可用同一请求重放验证幂等，再分别核对金额冲突、超额退款和越商户查询。 [Acquire 退款接入](../../../loadup-pay-acquire/README.md#退款接入) · [Realtime 退款查询](../../../loadup-pay-realtime/README.md#退款查询)
+- 验证退款时使用独立商户退款号，检查退款主单、累计已退、预占以及可退余额。可用同一请求重放验证幂等，再分别核对金额冲突、超额退款和商户令牌越商户查询。 [Acquire 退款接入](../../../loadup-pay-acquire/README.md#退款接入) · [Realtime 退款查询](../../../loadup-pay-realtime/README.md#退款查询)
 
 ### 未付款到期验收
 

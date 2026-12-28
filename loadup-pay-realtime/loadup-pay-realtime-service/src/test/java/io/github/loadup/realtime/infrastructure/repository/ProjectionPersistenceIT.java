@@ -44,7 +44,9 @@ import io.github.loadup.realtime.app.service.RealtimeTransactions;
 import io.github.loadup.realtime.app.service.TradeProjectionService;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.domain.gateway.TradeProjectionGateway;
+import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
+import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.infrastructure.codec.TradeProjectionCodecImpl;
 import io.github.loadup.realtime.infrastructure.converter.TradeStorageConverter;
 import io.github.loadup.testify.fixture.FixtureSession;
@@ -89,6 +91,7 @@ class ProjectionPersistenceIT {
     private final Actors actors;
     private final FaultingReceipts receipts;
     private final TradeProjectionGateway projections;
+    private final TradeQueryGateway queries;
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
 
@@ -99,6 +102,7 @@ class ProjectionPersistenceIT {
             Actors actors,
             FaultingReceipts receipts,
             TradeProjectionGateway projections,
+            TradeQueryGateway queries,
             JdbcTemplate jdbc,
             JsonMapper json) {
         this.service = service;
@@ -106,6 +110,7 @@ class ProjectionPersistenceIT {
         this.actors = actors;
         this.receipts = receipts;
         this.projections = projections;
+        this.queries = queries;
         this.jdbc = jdbc;
         this.json = json;
     }
@@ -291,6 +296,29 @@ class ProjectionPersistenceIT {
                     .isPresent());
             assertTrue(projections
                     .findRefundRequest("another-merchant", fixture.aggregate, null)
+                    .isEmpty());
+            assertTrue(
+                    projections.findRefundRequest(null, fixture.aggregate, null).isPresent());
+            return true;
+        });
+    }
+
+    @Test
+    void globalProjectionQueriesOmitPayeeAndOptionalMerchantFilterStillNarrows() {
+        var order = new Fixture(Kind.ORDER);
+        var summary = new Fixture(Kind.SUMMARY, order.aggregate, "merchant");
+        apply(order, "order-original", 1L, false);
+        apply(summary, "summary-original", 1L, false);
+
+        transactions.readSnapshot(() -> {
+            var allOrders = queries.orders(new TradePageFilter(null, null, null, null, null, null, null, 1, 20));
+            assertEquals(1L, allOrders.total());
+            assertEquals(order.aggregate, allOrders.records().getFirst().orderId());
+            var filteredOrders =
+                    queries.orders(new TradePageFilter("other-merchant", null, null, null, null, null, null, 1, 20));
+            assertTrue(filteredOrders.records().isEmpty());
+            assertTrue(queries.refundSummaries(null, Set.of(order.aggregate)).containsKey(order.aggregate));
+            assertTrue(queries.refundSummaries("other-merchant", Set.of(order.aggregate))
                     .isEmpty());
             return true;
         });

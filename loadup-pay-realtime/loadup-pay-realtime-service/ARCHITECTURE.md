@@ -4,7 +4,7 @@
 
 ## 应用职责
 
-`TradeProjectionService` 接收 Acquire 的订单、退款分配、退款主单和退款汇总快照，以及 Payment 的付款快照；`MerchantTradeQueryService` 在认证商户范围内读取交易投影。`RealtimeActorProvider` 为应用服务提供认证主体，来源服务身份仍由安全适配器验证，消息中的 producer 字段不能代替认证身份。
+`TradeProjectionService` 接收 Acquire 的订单、退款分配、退款主单和退款汇总快照，以及 Payment 的付款快照；`MerchantTradeQueryService` 按认证主体范围读取交易投影：商户主体限定到自身 merchant_id，具备读取权限的 SERVICE 主体可全局查询或按可选商户过滤。`RealtimeActorProvider` 为应用服务提供认证主体，来源服务身份仍由安全适配器验证，消息中的 producer 字段不能代替认证身份。
 
 ## 领域与持久化
 
@@ -14,7 +14,7 @@ Infrastructure 使用数据对象、Mapper、转换器和 `TradeProjectionCodec`
 
 ## 不变量与边界
 
-Realtime 是读模型，不写回 acquire/payment，也不裁定支付或退款资金事实。读取按认证 `merchant_id` 隔离；缺订单返回 NOT_FOUND，尚无退款汇总可返回 null。金额和状态以源快照为准，跨来源暂不同步时保留各自版本并表达不一致，不以消费者时钟或到达顺序改写源事实。
+Realtime 是读模型，不写回 acquire/payment，也不裁定支付或退款资金事实。读取按认证主体隔离：商户主体仅能读取自身 `merchant_id`，SERVICE 主体需具备授权 scope 才可跨商户查询；缺订单返回 NOT_FOUND，尚无退款汇总可返回 null。金额和状态以源快照为准，跨来源暂不同步时保留各自版本并表达不一致，不以消费者时钟或到达顺序改写源事实。
 
 消息认证、HTTP 路由与部署参数见 [bootstrap](../loadup-pay-realtime-bootstrap/ARCHITECTURE.md)；客户端投影和商户查询请求见 [client](../loadup-pay-realtime-client/ARCHITECTURE.md)。跨服务数据所有权见[Pay 总体架构](../../ARCHITECTURE.md)。
 

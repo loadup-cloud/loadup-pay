@@ -7,7 +7,7 @@ Gateway、Codec、MapStruct、事务管理器与
 
 ## 测试入口
 
-五组参数化用例覆盖订单、付款、退款、订单退款汇总、退款主单五类投影，共 25 个输入；另有一例付款完整生命周期、一例退款主单全局身份回归和一例商户退款号冲突回归，共 28 个测试输入。
+五组参数化用例覆盖订单、付款、退款、订单退款汇总、退款主单五类投影，共 25 个输入；另有一例付款完整生命周期、一例退款主单全局身份回归、一例全局投影查询与可选商户过滤和一例商户退款号冲突回归，共 29 个测试输入。
 
 | 用例                              | 预期数据库边界                                                                                                                                 |
 |-----------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -18,6 +18,7 @@ Gateway、Codec、MapStruct、事务管理器与
 | receipt 插入后故障与 ACK 丢失重放 | 实际 receipt 插入后抛错，投影和 receipt 一起回滚；重试可正常提交，原 delivery 保留原 ACK，新 delivery 返回 DUPLICATE，同 delivery 改内容被拒绝 |
 | 退款主单全局身份与商户隔离        | 同一 refund_request_id 换商户的新 delivery 返回 SOURCE_CONFLICT，不改原行且不写 receipt；按商户查询只返回该商户自己的退款主单                |
 | 商户退款号被其他主单占用          | 不同主单 ID 在同一商户复用已占用的商户退款号返回 SOURCE_CONFLICT，不写新行或 receipt；另一商户复用相同商户退款号可成功，按商户退款号与主单 ID 隔离 |
+| 全局投影查询与可选商户过滤        | 省略 payee_merchant_id 时订单、汇总与退款主单可全局读取；传入其他商户过滤时对应结果收窄为空                                                                 |
 
 故障注入继承实际 receipt Gateway，先执行实际 receipt 插入，再抛一次测试异常。
 测试中的 SQL 只读取固定枚举限定的投影表及 receipt 表。
@@ -25,17 +26,17 @@ ACK 丢失用调用方丢弃返回值建模，不声称已验证实际 HTTP 网�
 
 退款主单的 refund_request_id 全局唯一。写入按 refund_request_id 加行锁后复用读取完整性校验和
 `ProjectionFacts.compatible`；同一 ID 换商户的新 delivery 返回 SOURCE_CONFLICT，不进入首次插入重试。
-并发首次插入仍由业务键唯一约束触发既有本地重试。商户查询路径继续强制 payee_merchant_id 过滤，不提供可选商户绕过。
+并发首次插入仍由业务键唯一约束触发既有本地重试。查询按调用主体裁剪范围：商户主体总以令牌商户作为 payee_merchant_id，可信 SERVICE 主体可省略 payee_merchant_id 做全局查询，也可传入商户号收窄结果。
 
 ## 运行与当前状态
 
-父 POM 的 Failsafe 在 verify 阶段执行 IT；普通 test 阶段不运行这些 IT。需要 Docker 和当前依赖，以下命令尚未执行：
+父 POM 的 Failsafe 在 verify 阶段执行 IT；普通 test 阶段不运行这些 IT。需要 Docker 和当前依赖，运行前先安装当前 Realtime Client 快照：
 
 ```bash
 mvnd clean verify -pl loadup-pay-realtime/loadup-pay-realtime-service -Dit.test=ProjectionPersistenceIT -Dspotless.skip=true -Dspotbugs.skip=true
 ```
 
-待记录当前版本的编译及真实 PostgreSQL 运行结果；源码存在不代表通过。
+2026-12-28 已在本机 OrbStack Docker 上执行该命令，29 个测试输入通过。该记录只证明当前投影持久化与查询路径，不代表 HTTP/JWT/TLS 或上游投递已验收。
 这些用例不证明真实 HTTP/JWT/TLS、上游 Task 投递、查询负载或投影重建/检查点已经验收。
 
 ## 2026-10-27 付款生命周期用例源码
@@ -54,4 +55,4 @@ F06：重放新旧原始 delivery，断言各自返回原 ACK，投影行与 rec
 receipt；另一商户复用相同商户退款号可成功。断言按商户退款号与主单 ID 校验隔离，查询在 `readSnapshot` 内完成；
 fixture 的 payee 与 merchantRefundNo 改为构造期固定字段，避免测试内可变状态。
 
-以上用例复用实际 PostgreSQL、迁移、投影和 receipt，尚未实际构建或执行；未演练真实 Task 乱序投递、多副本并发和 HTTP 故障。
+以上用例复用实际 PostgreSQL、迁移、投影和 receipt；未演练真实 Task 乱序投递、多副本并发和 HTTP 故障。

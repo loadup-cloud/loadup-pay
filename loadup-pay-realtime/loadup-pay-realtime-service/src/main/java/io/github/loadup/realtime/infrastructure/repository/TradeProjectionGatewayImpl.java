@@ -465,16 +465,20 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private Optional<TradeRefundRequestDO> refundRequest(String payee, String requestId, String merchantRefundNo) {
-        var sql = "SELECT * FROM realtime_trade_refund_request_projection WHERE payee_merchant_id = :payee AND ";
-        var args = new MapSqlParameterSource().addValue("payee", payee);
+        var sql = new StringBuilder("SELECT * FROM realtime_trade_refund_request_projection WHERE ");
+        var args = new MapSqlParameterSource();
+        if (payee != null) {
+            sql.append("payee_merchant_id = :payee AND ");
+            args.addValue("payee", payee);
+        }
         if (requestId != null) {
-            sql += "refund_request_id = :requestId";
+            sql.append("refund_request_id = :requestId");
             args.addValue("requestId", requestId);
         } else {
-            sql += "merchant_refund_no = :merchantRefundNo";
+            sql.append("merchant_refund_no = :merchantRefundNo");
             args.addValue("merchantRefundNo", merchantRefundNo);
         }
-        return queries.sql(sql)
+        return queries.sql(sql.toString())
                 .params(args.getValues())
                 .query(TradeRefundRequestDO.class)
                 .optional();
@@ -688,12 +692,17 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         if (orderIds.size() > 100) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        var args = new MapSqlParameterSource().addValue("payee", payee).addValue("orders", orderIds);
-        var values = jdbc.query("""
+        var args = new MapSqlParameterSource().addValue("orders", orderIds);
+        var sql = new StringBuilder("""
             SELECT id, created_at, updated_at, order_id, payee_merchant_id, source_version,
                    content_hash, payload, snapshot_at FROM realtime_trade_refund_summary
-            WHERE payee_merchant_id = :payee AND order_id IN (:orders)
-            """, args, BeanPropertyRowMapper.newInstance(TradeSummaryDO.class));
+            WHERE order_id IN (:orders)
+            """);
+        if (payee != null) {
+            sql.append(" AND payee_merchant_id = :payee");
+            args.addValue("payee", payee);
+        }
+        var values = jdbc.query(sql.toString(), args, BeanPropertyRowMapper.newInstance(TradeSummaryDO.class));
         var result = new HashMap<String, TradeRefundSummary>();
         for (var row : values) {
             var value = read(row);
@@ -705,10 +714,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     @Override
     public PageResult<TradeOrderProjection> orders(TradePageFilter filter) {
         var args = new MapSqlParameterSource()
-                .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
+        var where = new StringBuilder(" WHERE 1 = 1");
+        if (filter.payeeMerchantId() != null) {
+            where.append(" AND payee_merchant_id = :payee");
+            args.addValue("payee", filter.payeeMerchantId());
+        }
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());
@@ -741,10 +753,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     @Override
     public PageResult<TradePaymentProjection> payments(TradePageFilter filter) {
         var args = new MapSqlParameterSource()
-                .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
+        var where = new StringBuilder(" WHERE 1 = 1");
+        if (filter.payeeMerchantId() != null) {
+            where.append(" AND payee_merchant_id = :payee");
+            args.addValue("payee", filter.payeeMerchantId());
+        }
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());
@@ -777,10 +792,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     @Override
     public PageResult<TradeRefundProjection> refunds(TradePageFilter filter) {
         var args = new MapSqlParameterSource()
-                .addValue("payee", filter.payeeMerchantId())
                 .addValue("size", filter.size())
                 .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE payee_merchant_id = :payee");
+        var where = new StringBuilder(" WHERE 1 = 1");
+        if (filter.payeeMerchantId() != null) {
+            where.append(" AND payee_merchant_id = :payee");
+            args.addValue("payee", filter.payeeMerchantId());
+        }
         if (filter.state() != null) {
             where.append(" AND state = :state");
             args.addValue("state", filter.state());

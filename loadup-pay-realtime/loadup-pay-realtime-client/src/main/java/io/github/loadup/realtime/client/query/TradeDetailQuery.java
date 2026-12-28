@@ -16,20 +16,27 @@
 package io.github.loadup.realtime.client.query;
 
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.commons.validation.DomainChecks;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Identifies one trade detail within a merchant's query scope.
+ * Identifies one trade detail within the caller's query scope.
  *
- * @param payeeMerchantId payee merchant id
+ * @param payeeMerchantId optional payee merchant id filter
  * @param orderId order id
  */
 public record TradeDetailQuery(
-        @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
+        @Schema(description = "Optional payee merchant id filter") @Size(max = 64) String payeeMerchantId,
 
         @Schema(description = "Order id") @NotBlank @Size(max = 64) String orderId) {
+    public TradeDetailQuery {
+        if (payeeMerchantId != null) {
+            DomainChecks.id(payeeMerchantId);
+        }
+    }
+
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

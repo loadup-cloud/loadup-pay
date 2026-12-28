@@ -59,8 +59,6 @@ def bootstrap(container, config):
         service_auth = yaml.safe_load(source.read_text())["loadup"]["security"]["service-auth"]
         digest = bcrypt(manage_config.env_file(config / caller / "secret.env")["SERVICE_AUTH_CLIENT_SECRET"])
         for audience, options in service_auth["registrations"].items():
-            if caller == "admin" and audience == "realtime":
-                continue
             identity = options.get("service-id", caller)
             rows.append(registration(f"{identity}.default.{audience}", digest, options["scopes"], audience, identity))
     sql(container, "loadup_authserver", "oauth-clients.sql", client_seeds=json.dumps(rows))
@@ -70,12 +68,9 @@ def bootstrap(container, config):
 
 def seed_merchant_clients(container, config, client_id, merchant_id):
     merchant_password = secret_file(config / "oauth2-server/sandbox-merchant-secret", generate=True)
-    admin_secret = manage_config.env_file(config / "admin/secret.env")["SERVICE_AUTH_CLIENT_SECRET"]
     rows = [
         registration(client_id, bcrypt(merchant_password),
                      ["pay:acquire:checkout", "pay:product:admit", "pay:acquire:refund:create"], "acquire", client_id, merchant_id),
-        registration("trade-query.default.realtime", bcrypt(admin_secret),
-                     ["pay:realtime:trade:read"], "realtime", "trade-query", merchant_id),
     ]
     sql(container, "loadup_authserver", "oauth-clients.sql", client_seeds=json.dumps(rows))
 

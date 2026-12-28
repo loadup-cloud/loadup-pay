@@ -30,91 +30,62 @@ import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Operator trade queries scoped to the configured merchant identity. */
+/** Operator trade queries authorized by UPMS permissions. */
 @RestController
 @RequestMapping("/api/trades")
 @Tag(name = "Trade query management")
 public class TradeQueryManagementController {
     private final MerchantTradeQueryHttpService realtime;
     private final ManagementResponses responses;
-    private final String merchantId;
 
-    public TradeQueryManagementController(
-            MerchantTradeQueryHttpService realtime,
-            ManagementResponses responses,
-            @Value("${loadup.admin.trade.merchant-id}") String merchantId) {
+    public TradeQueryManagementController(MerchantTradeQueryHttpService realtime, ManagementResponses responses) {
         this.realtime = realtime;
         this.responses = responses;
-        this.merchantId = merchantId;
     }
 
     @PostMapping("/detail")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Read one projected trade with its refund summary")
     public SuccessResponse<TradeDetailDTO> detail(@RequestBody TradeDetailQuery query) {
-        var result = responses.webRequired(() -> realtime.detail(new TradeDetailQuery(merchantId, query.orderId())));
+        var result = responses.webRequired(() -> realtime.detail(query));
         return SuccessResponse.of(result);
     }
 
     @PostMapping("/orders")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
-    @Operation(summary = "Page projected orders for the configured merchant")
+    @Operation(summary = "Page projected orders")
     public PageResponse<TradeOrderDTO> orders(@RequestBody TradeOrderPageQuery query) {
-        var result = realtime.orders(new TradeOrderPageQuery(
-                merchantId,
-                query.merchantOrderNo(),
-                query.createdFrom(),
-                query.createdTo(),
-                query.state(),
-                query.page(),
-                query.size()));
+        var result = realtime.orders(query);
         return responses.tradePage(result);
     }
 
     @PostMapping("/payments")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
-    @Operation(summary = "Page projected payments for the configured merchant")
+    @Operation(summary = "Page projected payments")
     public PageResponse<TradePaymentDTO> payments(@RequestBody TradePaymentPageQuery query) {
-        var result = realtime.payments(new TradePaymentPageQuery(
-                merchantId,
-                query.orderId(),
-                query.state(),
-                query.createdFrom(),
-                query.createdTo(),
-                query.page(),
-                query.size()));
+        var result = realtime.payments(query);
         return responses.tradePage(result);
     }
 
     @PostMapping("/refunds")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
-    @Operation(summary = "Page projected refunds for the configured merchant")
+    @Operation(summary = "Page projected refunds")
     public PageResponse<TradeRefundDTO> refunds(@RequestBody TradeRefundPageQuery query) {
-        var result = realtime.refunds(new TradeRefundPageQuery(
-                merchantId,
-                query.orderId(),
-                query.refundRequestId(),
-                query.state(),
-                query.createdFrom(),
-                query.createdTo(),
-                query.page(),
-                query.size()));
+        var result = realtime.refunds(query);
         return responses.tradePage(result);
     }
 
     @PostMapping("/refund-requests/detail")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
-    @Operation(summary = "Read one projected refund request for the configured merchant")
+    @Operation(summary = "Read one projected refund request")
     public SuccessResponse<TradeRefundRequestDTO> refundRequest(@RequestBody TradeRefundRequestDetailQuery query) {
-        var result = responses.webRequired(() -> realtime.refundRequest(
-                new TradeRefundRequestDetailQuery(merchantId, query.refundRequestId(), query.merchantRefundNo())));
+        var result = responses.webRequired(() -> realtime.refundRequest(query));
         return SuccessResponse.of(result);
     }
 }

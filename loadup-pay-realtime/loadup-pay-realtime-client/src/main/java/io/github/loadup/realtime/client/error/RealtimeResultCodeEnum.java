@@ -28,7 +28,7 @@ public enum RealtimeResultCodeEnum implements ResultCode {
     IDEMPOTENCY_CONFLICT("REALTIME_IDEMPOTENCY_CONFLICT", "Delivery payload changed"),
     SNAPSHOT_INVALID("REALTIME_SNAPSHOT_INVALID", "Stored projection is invalid"),
     CONCURRENT_UPDATE("REALTIME_CONCURRENT_UPDATE", "Concurrent projection update"),
-    QUERY_FORBIDDEN("REALTIME_QUERY_FORBIDDEN", "Merchant query scope is not authorized");
+    QUERY_FORBIDDEN("REALTIME_QUERY_FORBIDDEN", "Trade query is not authorized");
 
     private final String code;
     private final String message;

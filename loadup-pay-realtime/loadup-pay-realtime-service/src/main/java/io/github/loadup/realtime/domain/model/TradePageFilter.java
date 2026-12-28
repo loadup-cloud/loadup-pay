@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 /**
  * Filter for paged trade projection queries.
  *
- * @param payeeMerchantId payee merchant id
+ * @param payeeMerchantId optional payee merchant id filter
  * @param orderId order id filter
  * @param merchantOrderNo merchant order number filter
  * @param refundRequestId refund request id filter
@@ -44,7 +44,9 @@ public record TradePageFilter(
         int page,
         int size) {
     public TradePageFilter {
-        DomainChecks.id(payeeMerchantId);
+        if (payeeMerchantId != null) {
+            DomainChecks.id(payeeMerchantId);
+        }
         if (orderId != null) {
             DomainChecks.id(orderId);
         }

@@ -56,6 +56,6 @@ public class ManagementHttpConfiguration {
     @Bean
     public MerchantTradeQueryHttpService realtimeTradeQueryHttp(HttpTemplate http, ServiceAccessTokens tokens) {
         return http.authenticatedServiceClient(
-                "realtime", MerchantTradeQueryHttpService.class, () -> tokens.token("trade-query", "realtime"));
+                "realtime", MerchantTradeQueryHttpService.class, () -> tokens.token("admin", "realtime"));
     }
 }

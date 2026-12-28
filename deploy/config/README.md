@@ -46,8 +46,9 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 | `admin.default.productcenter` | productcenter |
 | `admin.default.oauth2-server` | oauth2-server |
 | `admin.default.payment` | payment |
+| `admin.default.realtime` | realtime |
 
-realtime 交易查询要求商户身份，因此不用 `admin.default.realtime`，而是预置商户应用注册 `trade-query.default.realtime`：`pay.service.principal-type=MERCHANT_APP`、`pay.service.merchant-id` 等于 Admin 的 `REALTIME_MERCHANT_ID`、scope 为 `pay:realtime:trade:read`。Admin 的 `registrations.realtime.service-id` 固定为 `trade-query`。
+Admin 通过 `admin.default.realtime` 的 SERVICE 令牌查询交易投影，scope `pay:realtime:trade:read` 由 Admin application.yml 的 registrations 声明。Realtime 对商户主体限定 merchant_id，对具备权限的 SERVICE 主体允许跨商户查询和可选 `payeeMerchantId` 过滤；Admin 不绑定固定商户。UPMS 角色需授予 `pay:realtime:trade:read` 才能访问 Admin 的交易查询接口。
 
 Admin 不直连 realtime，而是以 `PAY_GATEWAY_BASE_URL`（默认 `https://cashier.k8s.orb.local`）经 Gateway 的 `/api/realtime/trades` 调用。OrbStack 的 dev 配置使用 `https://cashier.k8s.orb.local`。将收银台的网关证书保存为 `deploy/config/dev/admin/gateway-ca.crt`，`configmap.py create admin` 会把它放入 `admin-files` Secret，`SPRING_APPLICATION_JSON` 的 `loadup-gateway` trust bundle 从该文件读取证书。集群 DNS 需把收银台域名指向网关地址。test/prod 使用公共证书和环境 DNS，不需要该文件。
 
@@ -90,6 +91,6 @@ keytool -genseckey -alias payment-input -keyalg AES -keysize 256 \
 | Acquire SERVICE | realtime | `pay:realtime:projection:refund`、`pay:realtime:projection:refund-summary`、`pay:realtime:projection:refund-request` |
 | Acquire SERVICE | limitcenter | `pay:limit:refund:restore` |
 | 具有退款权限的商户 | acquire | `pay:acquire:refund:create` |
-| 商户查询 | realtime | `pay:realtime:trade:read` |
+| 商户与 Admin SERVICE 查询 | realtime | `pay:realtime:trade:read` |
 
 Payment 的 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 需要设置 `channel` 和已发布的 `binding-revision-id`。渠道通知地址指向网关的 `/api/acquire/channel-callbacks/<endpointRef>`，使用独立退款通知的渠道加上 `/refund`。如果环境配置覆盖 Acquire 的部署头排除列表，保留 `/api/acquire/channel-callbacks/**`。回调转发客户端使用 Acquire 的部署标识及 SERVICE 凭证。

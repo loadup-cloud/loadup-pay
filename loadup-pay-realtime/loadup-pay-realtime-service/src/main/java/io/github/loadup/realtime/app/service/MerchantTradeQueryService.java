@@ -24,7 +24,6 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.realtime.app.converter.TradeProjectionConverter;
-import io.github.loadup.realtime.app.security.RealtimeActor;
 import io.github.loadup.realtime.app.security.RealtimeActorProvider;
 import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
@@ -47,9 +46,11 @@ import java.time.OffsetDateTime;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
-/** Implements merchant-scoped trade queries over the projections. */
+/** Implements trade queries over the projections within the caller's verified scope. */
 @Service
 public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
+    private static final String TRADE_READ_PERMISSION = "pay:realtime:trade:read";
+
     private final RealtimeActorProvider actors;
     private final TradeQueryGateway queries;
     private final TradeProjectionConverter converter;
@@ -72,11 +73,11 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     @Override
     public TradeDetailDTO detail(TradeDetailQuery query) {
         validate(query);
-        var actor = actor(query.payeeMerchantId());
+        var scope = scope(query.payeeMerchantId());
         return transactions.readSnapshot(() -> {
-            var order = queries.findOrder(actor.merchantId(), query.orderId())
+            var order = queries.findOrder(scope.payeeMerchantId(), query.orderId())
                     .orElseThrow(() -> new CommonException(NOT_FOUND));
-            var summary = queries.findRefundSummary(actor.merchantId(), query.orderId())
+            var summary = queries.findRefundSummary(scope.payeeMerchantId(), query.orderId())
                     .orElse(null);
             return new TradeDetailDTO(
                     orderDTO(order, summary),
@@ -88,10 +89,10 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     @Override
     public PageDTO<TradeOrderDTO> page(TradeOrderPageQuery query) {
         validate(query);
-        var actor = actor(query.payeeMerchantId());
+        var scope = scope(query.payeeMerchantId());
         return transactions.readSnapshot(() -> {
             var page = queries.orders(new TradePageFilter(
-                    actor.merchantId(),
+                    scope.payeeMerchantId(),
                     null,
                     query.merchantOrderNo(),
                     null,
@@ -101,7 +102,7 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                     query.page(),
                     query.size()));
             var summaries = queries.refundSummaries(
-                    actor.merchantId(),
+                    scope.payeeMerchantId(),
                     page.records().stream().map(TradeOrderProjection::orderId).collect(Collectors.toUnmodifiableSet()));
             return PageDTO.of(
                     page.records().stream()
@@ -116,10 +117,10 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     @Override
     public PageDTO<TradePaymentDTO> payments(TradePaymentPageQuery query) {
         validate(query);
-        var actor = actor(query.payeeMerchantId());
+        var scope = scope(query.payeeMerchantId());
         return transactions.readSnapshot(() -> {
             var page = queries.payments(new TradePageFilter(
-                    actor.merchantId(),
+                    scope.payeeMerchantId(),
                     query.orderId(),
                     null,
                     null,
@@ -136,10 +137,10 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     @Override
     public PageDTO<TradeRefundDTO> refunds(TradeRefundPageQuery query) {
         validate(query);
-        var actor = actor(query.payeeMerchantId());
+        var scope = scope(query.payeeMerchantId());
         return transactions.readSnapshot(() -> {
             var page = queries.refunds(new TradePageFilter(
-                    actor.merchantId(),
+                    scope.payeeMerchantId(),
                     query.orderId(),
                     null,
                     query.refundRequestId(),
@@ -156,11 +157,14 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
     @Override
     public TradeRefundRequestDTO refundRequest(TradeRefundRequestDetailQuery query) {
         validate(query);
-        var actor = actor(query.payeeMerchantId());
-        return transactions.readSnapshot(
-                () -> queries.findRefundRequest(actor.merchantId(), query.refundRequestId(), query.merchantRefundNo())
-                        .map(converter::toRequestDTO)
-                        .orElseThrow(() -> new CommonException(NOT_FOUND)));
+        var scope = scope(query.payeeMerchantId());
+        if (scope.payeeMerchantId() == null && query.merchantRefundNo() != null) {
+            throw new CommonException(INVALID_ARGUMENT);
+        }
+        return transactions.readSnapshot(() -> queries.findRefundRequest(
+                        scope.payeeMerchantId(), query.refundRequestId(), query.merchantRefundNo())
+                .map(converter::toRequestDTO)
+                .orElseThrow(() -> new CommonException(NOT_FOUND)));
     }
 
     private TradeOrderDTO orderDTO(TradeOrderProjection order, TradeRefundSummary summary) {
@@ -181,15 +185,24 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                         : TradeOrderDTO.AmountStatus.OUT_OF_SYNC);
     }
 
-    private RealtimeActor actor(String payee) {
+    private QueryScope scope(String requestedPayee) {
         var actor = actors.current();
-        if (actor.merchantId() == null
-                || !actor.merchantId().equals(payee)
-                || !actor.permissions().contains("pay:realtime:trade:read")) {
+        if (!actor.permissions().contains(TRADE_READ_PERMISSION)) {
             throw new CommonException(QUERY_FORBIDDEN);
         }
-        return actor;
+        if (actor.merchantId() != null) {
+            if (requestedPayee != null && !actor.merchantId().equals(requestedPayee)) {
+                throw new CommonException(QUERY_FORBIDDEN);
+            }
+            return new QueryScope(actor.merchantId());
+        }
+        if (actor.serviceId() == null) {
+            throw new CommonException(QUERY_FORBIDDEN);
+        }
+        return new QueryScope(requestedPayee);
     }
+
+    private record QueryScope(String payeeMerchantId) {}
 
     private void validate(Object query) {
         if (query == null || !validator.validate(query).isEmpty()) {

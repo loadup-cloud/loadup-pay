@@ -18,17 +18,17 @@ package io.github.loadup.realtime.client.query;
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.realtime.client.error.RealtimeResultCodeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
 /**
  * Filtered page of projected trade payments.
  *
- * @param payeeMerchantId payee merchant id
+ * @param payeeMerchantId optional payee merchant id filter
  * @param orderId order id filter
  * @param state payment state filter
  * @param createdFrom creation lower bound in the business zone
@@ -37,7 +37,7 @@ import java.time.OffsetDateTime;
  * @param size page size, at most 100
  */
 public record TradePaymentPageQuery(
-        @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
+        @Schema(description = "Optional payee merchant id filter") @Size(max = 64) String payeeMerchantId,
 
         @Schema(description = "Order id") @Size(max = 64) String orderId,
         @Schema(description = "State") PaymentState state,
@@ -46,6 +46,9 @@ public record TradePaymentPageQuery(
         @Schema(description = "Page") Integer page,
         @Schema(description = "Size") Integer size) {
     public TradePaymentPageQuery {
+        if (payeeMerchantId != null) {
+            DomainChecks.id(payeeMerchantId);
+        }
         if (createdFrom != null) {
             createdFrom = createdFrom.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
         }
