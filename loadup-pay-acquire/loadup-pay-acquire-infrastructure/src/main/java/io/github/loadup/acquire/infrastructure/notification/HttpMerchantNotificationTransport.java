@@ -92,6 +92,14 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
     }
 
     @Override
+    public void preflight(MerchantNotificationDelivery delivery) {
+        configuration(target(delivery), delivery.policy().timeoutMillis());
+        if (http.getIfAvailable() == null || signers.getIfAvailable() == null) {
+            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+        }
+    }
+
+    @Override
     public String fingerprint(MerchantNotificationDelivery delivery) {
         var target = target(delivery);
         var identity = signing(delivery).identity();

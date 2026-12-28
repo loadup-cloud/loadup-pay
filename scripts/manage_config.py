@@ -124,6 +124,15 @@ def local_resources(app, directory):
             fail(f"Production {app} requires a dedicated runtime login.")
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
     if app == "acquire":
+        page = config.get("ACQUIRE_CHECKOUT_PAGE_URL", "")
+        if not re.fullmatch(r"https://[A-Za-z0-9.-]+/checkout", page) or re.match(
+                r"https://example[.]com[.]?[:/]", page, re.I):
+            fail("Acquire requires an explicit HTTPS ACQUIRE_CHECKOUT_PAGE_URL ending in /checkout.")
+        if os.environ.get("APP_ENV", directory.parent.name) == "dev":
+            gateway = (ROOT / "deploy/gateway/values-local.yaml").read_text()
+            host = re.search(r"^hostname: +([^\s]+)", gateway, re.M)
+            if not host or page != f"https://{host.group(1)}/checkout":
+                fail("Checkout URL must match the local gateway hostname.")
         required_secret.append("ACQUIRE_CHECKOUT_SECRET")
         if len(secret.get("ACQUIRE_CHECKOUT_SECRET", "").strip().encode()) < 32:
             fail("Acquire requires an external checkout secret of at least 32 bytes.")

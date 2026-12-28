@@ -65,6 +65,13 @@ public class MerchantNotificationService implements GuardedTaskHandler {
         this.clock = clock;
     }
 
+    private final java.util.Set<String> activeMerchants = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public boolean supportsConcurrentExecution() {
+        return true;
+    }
+
     @Override
     public String taskType() {
         return TYPE;
@@ -98,6 +105,22 @@ public class MerchantNotificationService implements GuardedTaskHandler {
                 || at.isBefore(nativeTask.nextExecuteAt())) {
             throw new CommonException(INVALID_STATE);
         }
+        var permit = new java.util.concurrent.atomic.AtomicReference<String>();
+        try {
+            deliver(task, guard, key, nativeTask, permit);
+        } finally {
+            if (permit.get() != null) {
+                activeMerchants.remove(permit.get());
+            }
+        }
+    }
+
+    private void deliver(
+            TaskExecution task,
+            TaskLeaseGuard guard,
+            MerchantNotificationKey key,
+            TaskExecution nativeTask,
+            java.util.concurrent.atomic.AtomicReference<String> permit) {
         var sending = transactions
                 .writeLocal(() -> {
                     var before =
@@ -113,24 +136,29 @@ public class MerchantNotificationService implements GuardedTaskHandler {
                     if (!canReserve(before, nativeTask, now())) {
                         return Optional.<MerchantNotificationDelivery>empty();
                     }
-                    String route = null;
-                    try {
-                        route = transport.fingerprint(before);
-                    } catch (RuntimeException unavailable) {
-                        /* Missing local configuration consumes no network call. */
+                    transport.preflight(before);
+                    String route = transport.fingerprint(before);
+                    if (route == null
+                            || before.routeFingerprint() != null
+                                    && !before.routeFingerprint().equals(route)) {
+                        throw new CommonException(DEPENDENCY_UNAVAILABLE);
                     }
                     // Lock waits and route resolution can use up the original lease.
                     var startedAt = now();
                     if (!canReserve(before, nativeTask, startedAt)) {
                         return Optional.<MerchantNotificationDelivery>empty();
                     }
-                    var next = before.begin(startedAt, route);
+                    boolean acquired = activeMerchants.add(before.payeeMerchantId());
+                    if (acquired) {
+                        permit.set(before.payeeMerchantId());
+                    }
+                    var next = acquired ? before.begin(startedAt, route) : before.defer(startedAt);
                     deliveries.update(before, next);
                     tasks.submit(TaskSubmission.scheduled(
                             TYPE,
                             new MerchantNotificationKey(next.id(), next.rowVersion()).bizId(),
                             next.nextAttemptAt()));
-                    return Optional.of(next);
+                    return acquired ? Optional.of(next) : Optional.<MerchantNotificationDelivery>empty();
                 })
                 .orElse(null);
         if (sending == null) {

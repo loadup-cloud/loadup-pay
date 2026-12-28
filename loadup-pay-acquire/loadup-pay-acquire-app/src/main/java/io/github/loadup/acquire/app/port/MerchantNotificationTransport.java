@@ -24,6 +24,8 @@ import java.time.Duration;
  */
 /** Delivers merchant notifications to the merchant endpoint. */
 public interface MerchantNotificationTransport {
+    default void preflight(MerchantNotificationDelivery delivery) {}
+
     String fingerprint(MerchantNotificationDelivery delivery);
 
     boolean send(MerchantNotificationDelivery delivery, Duration budget);

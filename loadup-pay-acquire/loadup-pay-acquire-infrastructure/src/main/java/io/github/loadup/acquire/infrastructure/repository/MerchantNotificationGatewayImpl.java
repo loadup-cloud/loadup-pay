@@ -257,9 +257,8 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
         }
         if (before.finished()) {
             return before.state() == MerchantNotificationState.EXHAUSTED
-                    && before.refundNotification()
                     && !after.nextAttemptAt().isBefore(before.nextAttemptAt())
-                    && before.requeueRefund(after.nextAttemptAt()).equals(after);
+                    && before.requeue(after.nextAttemptAt()).equals(after);
         }
         return before.id().equals(after.id())
                 && before.eventId().equals(after.eventId())

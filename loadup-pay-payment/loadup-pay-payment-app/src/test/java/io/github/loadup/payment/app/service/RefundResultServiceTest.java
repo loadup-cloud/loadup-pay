@@ -285,6 +285,18 @@ class RefundResultServiceTest {
     }
 
     @Test
+    void closedQueryPreservesBillDateBeforeNoticeWithoutReleasingFunds() {
+        var query = accepted(closed("refund-transaction"), RefundResultFixtures.NOW.minusMinutes(1));
+        when(acceptances.remember(any(), ArgumentMatchers.anyLong())).thenReturn(true);
+        long version = facts.get().refund().version();
+        var pending = service.record(query);
+        assertEquals(IGNORED, pending.disposition());
+        verify(acceptances).remember(converter.toAcceptance(query, pending.receiptId()), version);
+        assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
+        verify(results, never()).insertClaim(any());
+    }
+
+    @Test
     void exactClosedQueryCanBeReplayedAfterMatchingNoticeOnce() {
         var query = closed("refund-transaction");
         assertEquals(IGNORED, service.record(query).disposition());

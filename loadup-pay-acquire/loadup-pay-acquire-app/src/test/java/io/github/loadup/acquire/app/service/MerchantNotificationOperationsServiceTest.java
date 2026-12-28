@@ -74,6 +74,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -185,11 +187,19 @@ class MerchantNotificationOperationsServiceTest {
         context.close();
     }
 
-    @Test
-    void exhaustedRefundGetsOneAuditedWindowWithANewTaskAndTheOriginalFrozenEvent() {
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "PaymentSucceeded",
+                "OrderFullyPaid",
+                "OrderClosed",
+                "RefundSucceeded",
+                "RefundFailed",
+                "RefundRequestCompleted"
+            })
+    void exhaustedEventGetsOneAuditedWindowWithANewTaskAndTheOriginalFrozenEvent(String type) {
         var at = NOW.minusHours(2);
-        var prior =
-                delivery(at, "RefundRequestCompleted").begin(at, "b".repeat(64)).exhaust();
+        var prior = delivery(at, type).begin(at, "b".repeat(64)).exhaust();
         current.set(prior);
         var request = command();
         doAnswer(call -> {
@@ -200,11 +210,11 @@ class MerchantNotificationOperationsServiceTest {
                 })
                 .when(deliveries)
                 .update(any(), any());
-        var result = service.redeliverRefund(request);
+        var result = service.redeliver(request);
         assertEquals("REGISTERED", result.result());
         assertEquals(prior.attemptCount(), result.attemptCount());
         assertEquals(prior.rowVersion(), result.deliveryVersion());
-        assertEquals(result, service.redeliverRefund(request));
+        assertEquals(result, service.redeliver(request));
         assertEquals(1, accepted.size());
         var next = current.get();
         assertEquals(MerchantNotificationState.INIT, next.state());
@@ -223,7 +233,7 @@ class MerchantNotificationOperationsServiceTest {
         var stale = new MerchantNotificationWakeCommand("delivery", "other", prior.rowVersion(), "Stale");
         assertEquals(
                 VERSION_CONFLICT,
-                assertThrows(CommonException.class, () -> service.redeliverRefund(stale))
+                assertThrows(CommonException.class, () -> service.redeliver(stale))
                         .getResultCode());
     }
 
@@ -232,20 +242,20 @@ class MerchantNotificationOperationsServiceTest {
         actor.set(new MerchantNotificationActor("SERVICE", "payment", null, Set.of("pay:acquire:notification:manage")));
         assertEquals(
                 ACTION_FORBIDDEN,
-                assertThrows(CommonException.class, () -> service.redeliverRefund(command()))
+                assertThrows(CommonException.class, () -> service.redeliver(command()))
                         .getResultCode());
         verifyNoInteractions(deliveries, receipts, tasks);
     }
 
     @Test
-    void refundRedeliveryRejectsOtherEventsActiveWindowsAndAcknowledgedRefunds() {
+    void refundRedeliveryRejectsActiveWindowsAndAcknowledgedRefunds() {
         var refund = delivery(NOW, "RefundFailed");
         var pending = refund.begin(NOW, "b".repeat(64));
-        for (var row : List.of(current.get().exhaust(), refund, pending, pending.acknowledge(NOW))) {
+        for (var row : List.of(refund, pending, pending.acknowledge(NOW))) {
             current.set(row);
             assertEquals(
                     INVALID_STATE,
-                    assertThrows(CommonException.class, () -> service.redeliverRefund(command()))
+                    assertThrows(CommonException.class, () -> service.redeliver(command()))
                             .getResultCode());
         }
         verify(deliveries, never()).update(any(), any());

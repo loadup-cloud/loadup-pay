@@ -46,6 +46,7 @@ public record CheckoutProperties(
         }
         if (pageUrl == null
                 || pageUrl.getHost() == null
+                || pageUrl.getHost().matches("(?i)example[.]com[.]?")
                 || pageUrl.getRawUserInfo() != null
                 || pageUrl.getRawQuery() != null
                 || pageUrl.getRawFragment() != null

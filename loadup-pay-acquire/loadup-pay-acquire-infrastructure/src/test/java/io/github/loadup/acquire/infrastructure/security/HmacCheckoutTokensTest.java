@@ -165,6 +165,7 @@ class HmacCheckoutTokensTest {
     @Test
     void unsafePageTargetsAndShortSecretsFailAtStartup() {
         for (String page : List.of(
+                "https://example.com/checkout",
                 "http://public.example/checkout",
                 "https://user:pass@pay.example/checkout",
                 "https://pay.example/checkout?return=bad",

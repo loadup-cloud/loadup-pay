@@ -125,8 +125,13 @@ public record MerchantNotificationDelivery(
     }
 
     /** Reuse the frozen event and route. Only an audited operator command may start a new window. */
-    public MerchantNotificationDelivery requeueRefund(LocalDateTime now) {
-        require(state == MerchantNotificationState.EXHAUSTED && refundNotification(), INVALID_STATE);
+    public MerchantNotificationDelivery requeue(LocalDateTime now) {
+        require(
+                state == MerchantNotificationState.EXHAUSTED
+                        && (refundNotification()
+                                || Set.of("OrderFullyPaid", "OrderClosed", "PaymentSucceeded")
+                                        .contains(eventType)),
+                INVALID_STATE);
         var start = now.isBefore(nextAttemptAt) ? nextAttemptAt : now;
         return new MerchantNotificationDelivery(
                 id,
@@ -149,9 +154,16 @@ public record MerchantNotificationDelivery(
                 Math.incrementExact(rowVersion));
     }
 
-    /** Each permit increments both counters. Exhaustion and requeue advance only the version. */
+    /** Contention advances the task key without spending a send or extending the window. */
+    public MerchantNotificationDelivery defer(LocalDateTime now) {
+        require(!finished() && !expired(now) && !now.isBefore(nextAttemptAt), INVALID_STATE);
+        var due = now.plusSeconds(1);
+        return copy(due.isBefore(expiresAt) ? due : expiresAt, attemptCount, state, routeFingerprint, null);
+    }
+
+    /** Only an audited requeue changes the window deadline. */
     public boolean sameWindowAs(MerchantNotificationDelivery other) {
-        return rowVersion - attemptCount == other.rowVersion - other.attemptCount;
+        return id.equals(other.id) && expiresAt.equals(other.expiresAt);
     }
 
     public boolean finished() {

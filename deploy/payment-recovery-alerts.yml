@@ -72,6 +72,37 @@ groups:
           and on (cluster, namespace, job, instance)
           loadup_payment_recovery_inventory:fresh
 
+      - alert: LoadUpAcquireRecoveryBlocked
+        expr: |
+          max by (cluster, namespace, job, application, kind) (
+            loadup_acquire_recovery_count{job="loadup-pay",application="acquire"}
+            and on (cluster, namespace, job, instance)
+            (loadup_acquire_recovery_sample_timestamp{job="loadup-pay",application="acquire"} > time() - 120)
+            and on (cluster, namespace, job, instance)
+            (up{job="loadup-pay",application="acquire"} == 1)
+          ) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Acquire recovery requires investigation ({{ $labels.kind }})"
+      - alert: LoadUpAcquireRecoveryUnavailable
+        expr: |
+          (up{job="loadup-pay",application="acquire"} == 1)
+          unless on (cluster, namespace, job, instance)
+          (loadup_acquire_recovery_sample_timestamp{job="loadup-pay",application="acquire"} > time() - 120)
+        for: 2m
+        labels:
+          severity: warning
+      - alert: LoadUpAcquireDeliveryBacklog
+        expr: |
+          max by (cluster, namespace, application, task_type) (
+            loadup_task_type_oldest_age{job="loadup-pay",application="acquire",task_type=~"pay[.]acquire[.](snapshot[.]realtime[.]v1|merchant-notification)"} > 300
+            or loadup_task_type_failed{job="loadup-pay",application="acquire",task_type="pay.acquire.snapshot.realtime.v1"} > 0
+          )
+        for: 2m
+        labels:
+          severity: warning
       - alert: LoadUpAcquireRefundTaskFailed
         expr: |
           max by (cluster, namespace, job, application, task_type) (

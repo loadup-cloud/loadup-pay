@@ -1396,3 +1396,20 @@ tests:
       - eval_time: 3m
         alertname: LoadUpPaymentRecoveryTaskFailed
         exp_alerts: [ ]
+
+  - name: acquire-current-failure
+    interval: 1m
+    input_series:
+      - series: 'up{job="loadup-pay",application="acquire",instance="a"}'
+        values: '1x6'
+      - series: 'loadup_acquire_recovery_count{job="loadup-pay",application="acquire",instance="a",kind="close_failed"}'
+        values: '1x6'
+      - series: 'loadup_acquire_recovery_sample_timestamp{job="loadup-pay",application="acquire",instance="a"}'
+        values: '0+60x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LoadUpAcquireRecoveryBlocked
+        exp_alerts:
+          - exp_labels: {job: loadup-pay, application: acquire, kind: close_failed, severity: warning}
+            exp_annotations:
+              summary: "Acquire recovery requires investigation (close_failed)"

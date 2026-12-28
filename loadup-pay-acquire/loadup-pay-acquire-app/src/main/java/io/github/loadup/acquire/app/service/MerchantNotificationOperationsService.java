@@ -97,7 +97,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
     }
 
     @Override
-    public MerchantNotificationWakeDTO redeliverRefund(MerchantNotificationWakeCommand command) {
+    public MerchantNotificationWakeDTO redeliver(MerchantNotificationWakeCommand command) {
         return operate(command, true);
     }
 
@@ -110,7 +110,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
         String scope = DigestUtils.sha256(
                 JsonUtil.toJson(List.of("notification-operator-v1", actor.principalType(), actor.principalId())));
         String digest = DigestUtils.sha256(JsonUtil.toJson(List.of(
-                redeliver ? "notification-refund-redelivery-v1" : "notification-wake-v1",
+                redeliver ? "notification-redelivery-v1" : "notification-wake-v1",
                 scope,
                 command.id(),
                 command.requestKey(),
@@ -137,7 +137,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
                 }
                 var at = now();
                 var decision = redeliver
-                        ? registerRefundRedelivery(delivery, at)
+                        ? registerRedelivery(delivery, at)
                         : resume(delivery, at, actor.principalId(), command.reason());
                 var receipt =
                         converter.toReceipt(ids.generate(), command, delivery, actor, decision, scope, digest, at);
@@ -159,12 +159,12 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
         });
     }
 
-    private MerchantNotificationWakeDecision registerRefundRedelivery(
+    private MerchantNotificationWakeDecision registerRedelivery(
             MerchantNotificationDelivery delivery, LocalDateTime at) {
-        if (!delivery.refundNotification() || delivery.state() != MerchantNotificationState.EXHAUSTED) {
+        if (delivery.state() != MerchantNotificationState.EXHAUSTED) {
             throw new CommonException(INVALID_STATE);
         }
-        var next = delivery.requeueRefund(at);
+        var next = delivery.requeue(at);
         deliveries.update(delivery, next);
         String taskId = tasks.submit(TaskSubmission.scheduled(
                 MerchantNotificationService.TYPE,

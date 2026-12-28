@@ -238,3 +238,5 @@ python3 scripts/recovery_rules.py http://receiver.observability.svc.cluster.loca
 ### Payment 单副本失联
 
 LoadUpPaymentRecoveryPodMissing 以 kube-state-metrics 的 Ready Pod 为基准，按 `cluster`、`namespace`、`pod` 比对 Payment 的 `up` 序列；两侧标签需一致，`cluster` 缺失会按空值匹配，多集群场景必须在 `kube_pod_status_ready` 与 `up` 上实际附加。目标存在且抓取失败由 TargetDown 处理。独立采集源不可用时检查 DiscoveryUnavailable。上线前核对实际标签与 Deployment 名称。在隔离环境移除一个就绪副本的抓取目标，保留另一副本，持续超过五分钟后恢复，核对触发和恢复消息。
+
+启用 Prometheus 导出后，Acquire 每 30 秒采集当前代次失败、超过 30 分钟的 HELD 和 CLOSING、逾期 5 分钟仍待执行的到期任务及通知耗尽数量。loadup_acquire_recovery_count 的 notification_unsent 仅统计许可次数为零的过期记录。LoadUpAcquireRecoveryBlocked 触发后按 kind 核实原任务及业务状态，按 Acquire 手册审计重试。LoadUpAcquireRecoveryUnavailable 表示采样超过 120 秒未刷新或缺失。LoadUpAcquireDeliveryBacklog 提示快照失败或投递积压超过 300 秒。

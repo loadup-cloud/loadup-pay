@@ -201,7 +201,7 @@ class AcquiringFinancialPersistenceIT {
             notifications.update(pending, exhausted);
             return true;
         });
-        var next = exhausted.requeueRefund(start.plusDays(1));
+        var next = exhausted.requeue(start.plusDays(1));
         transactions.writeLocal(() -> {
             var locked = notifications.lock(initial.id()).orElseThrow();
             assertEquals(exhausted, locked);

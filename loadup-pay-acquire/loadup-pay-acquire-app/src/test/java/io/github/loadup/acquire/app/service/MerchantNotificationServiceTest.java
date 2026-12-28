@@ -52,6 +52,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -235,6 +236,27 @@ class MerchantNotificationServiceTest {
     }
 
     @Test
+    void busyMerchantAdvancesOnlyTheTaskKeyAndKeepsLateAckInWindow() {
+        var sending = delivery(policy(5, 5, 3600)).begin(NOW, ROUTE);
+        var delayed = sending.defer(sending.nextAttemptAt());
+        assertEquals(2, delayed.rowVersion());
+        assertEquals(1, delayed.attemptCount());
+        assertTrue(delayed.sameWindowAs(sending));
+        assertEquals(sending.nextAttemptAt().plusSeconds(1), delayed.nextAttemptAt());
+        assertFalse(delayed.exhaust().requeue(delayed.nextAttemptAt()).sameWindowAs(sending));
+    }
+
+    @Test
+    void missingRouteDoesNotConsumeMerchantAttempt() {
+        var task = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
+        nativeTasks.put(task.bizId(), task);
+        when(transport.fingerprint(ArgumentMatchers.any())).thenThrow(new IllegalStateException());
+        assertThrows(IllegalStateException.class, () -> invoke(task, service(NOW)));
+        assertEquals(0, current.get().attemptCount());
+        verify(tasks, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
+    }
+
+    @Test
     void routeFingerprintStaysFrozenAcrossLaterConfigurationChanges() {
         var first = runningTask("delivery:0", NOW, "native-0", 1, NOW.plusMinutes(1));
         nativeTasks.put(first.bizId(), first);
@@ -244,16 +266,10 @@ class MerchantNotificationServiceTest {
         var second = runningTask("delivery:1", due, "native-1", 1, NOW.plusMinutes(1));
         nativeTasks.put(second.bizId(), second);
 
-        invoke(second, service(due.plusSeconds(1)));
-
+        Assertions.assertThrows(CommonException.class, () -> invoke(second, service(due.plusSeconds(1))));
         assertEquals(ROUTE, current.get().routeFingerprint());
-        assertEquals(2, current.get().attemptCount());
-        verify(transport, times(2))
-                .send(
-                        ArgumentMatchers.argThat(value -> ((MerchantNotificationDelivery) value)
-                                .routeFingerprint()
-                                .equals(ROUTE)),
-                        ArgumentMatchers.any());
+        assertEquals(1, current.get().attemptCount());
+        verify(transport).send(ArgumentMatchers.any(), ArgumentMatchers.any());
     }
 
     @Test
@@ -378,7 +394,7 @@ class MerchantNotificationServiceTest {
     void requeuedRefundIgnoresPriorSuccessorAndUsesMonotonicTaskKeys() {
         var first = delivery(policy(5, 1, 3600), "RefundSucceeded").begin(NOW, ROUTE);
         var due = first.nextAttemptAt();
-        var reset = first.exhaust().requeueRefund(NOW);
+        var reset = first.exhaust().requeue(NOW);
         assertEquals(due, reset.nextAttemptAt());
         current.set(reset);
         var stale = runningTask("delivery:1", due, "old", 1, due.plusMinutes(1));
@@ -403,7 +419,7 @@ class MerchantNotificationServiceTest {
         when(transport.send(ArgumentMatchers.any(), ArgumentMatchers.any())).thenAnswer(call -> {
             var sending = current.get();
             var due = sending.nextAttemptAt();
-            current.set(sending.exhaust().requeueRefund(due).begin(due, ROUTE));
+            current.set(sending.exhaust().requeue(due).begin(due, ROUTE));
             return true;
         });
         invoke(task, service(NOW));

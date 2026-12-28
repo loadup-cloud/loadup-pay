@@ -30,7 +30,8 @@ public interface MerchantNotificationStorageConverter {
 
     @Mapping(target = "policy", source = "policy")
     @Mapping(target = "acknowledge", ignore = true)
-    @Mapping(target = "requeueRefund", ignore = true)
+    @Mapping(target = "defer", ignore = true)
+    @Mapping(target = "requeue", ignore = true)
     MerchantNotificationDelivery toDomain(MerchantNotificationDeliveryDO row, MerchantNotificationPolicy policy);
 
     default MerchantNotificationDelivery toDomain(MerchantNotificationDeliveryDO row) {

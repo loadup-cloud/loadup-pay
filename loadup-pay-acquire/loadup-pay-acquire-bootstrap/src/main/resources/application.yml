@@ -107,6 +107,8 @@ loadup:
     enabled: true
     worker-threads: ${ACQUIRE_TASK_WORKER_THREADS:4}
     types:
+      "[pay.acquire.merchant-notification]":
+        dedicated-threads: 2
       "[pay.acquire.order.deadline]":
         dedicated-threads: 1
       "[pay.acquire.order.close.progress]":
@@ -154,7 +156,7 @@ loadup:
       recovery-operations-service-id: ${ACQUIRE_RECOVERY_OPERATIONS_SERVICE_ID:pay-ops}
       notification-operations-service-id: ${ACQUIRE_NOTIFICATION_OPERATIONS_SERVICE_ID:pay-ops}
       checkout:
-        page-url: ${ACQUIRE_CHECKOUT_PAGE_URL:https://example.com/checkout}
+        page-url: ${ACQUIRE_CHECKOUT_PAGE_URL:}
         key-ref: acquire-checkout
         active-key-version: ${ACQUIRE_CHECKOUT_ACTIVE_KEY_VERSION:v1}
         keys:

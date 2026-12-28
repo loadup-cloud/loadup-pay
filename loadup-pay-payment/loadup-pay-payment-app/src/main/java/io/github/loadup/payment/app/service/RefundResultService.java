@@ -151,8 +151,13 @@ public class RefundResultService {
                                 && observation.kind() == ChannelRefundOutcome.Kind.FAILED_WITH_NO_REFUND)) {
             var deferred = wechat.check(observation, payload, now());
             if (deferred.isPresent()) {
+                var pending = deferred.get();
+                if (pending.disposition() == IGNORED && observation.acceptedAt() != null) {
+                    // A verified CLOSED query establishes the bill date independently of settlement.
+                    rememberAcceptance(execution, pending.receiptId(), observation, digest, payload, current.version());
+                }
                 hold(execution);
-                return deferred.get();
+                return pending;
             }
         }
         if (observation.kind() == ChannelRefundOutcome.Kind.SUCCEEDED) {
@@ -311,9 +316,20 @@ public class RefundResultService {
             String reason,
             long version) {
         results.insertReceipt(converter.toReceipt(id, observation, digest, payload, disposition, reason, now()));
-        if (disposition != CONFLICT
-                && observation.acceptedAt() != null
-                && !acceptances.remember(converter.toAcceptance(observation, id), version)) {
+        if (disposition != CONFLICT && observation.acceptedAt() != null) {
+            rememberAcceptance(execution, id, observation, digest, payload, version);
+        }
+        return present(disposition, id);
+    }
+
+    private void rememberAcceptance(
+            ChannelRefundExecution execution,
+            String id,
+            RefundObservation observation,
+            String digest,
+            String payload,
+            long version) {
+        if (!acceptances.remember(converter.toAcceptance(observation, id), version)) {
             results.recordAnomaly(new RefundResultAnomaly(
                     ids.generate(),
                     execution.refund().id(),
@@ -323,7 +339,6 @@ public class RefundResultService {
                     payload,
                     now()));
         }
-        return present(disposition, id);
     }
 
     private RefundResultApplication present(RefundReceiptDisposition disposition, String id) {
