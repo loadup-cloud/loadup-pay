@@ -418,7 +418,8 @@ public class AcquireRecoveryOperationsService implements AcquireRecoveryOperatio
         } catch (DomainViolation invalid) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if ((kind.byNativeTaskId() && generation != 0) || (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1)) {
+        if ((kind.byNativeTaskId() && generation != 0)
+                || (kind == AcquireRecoveryKind.ORDER_DEADLINE && generation < 1)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
     }

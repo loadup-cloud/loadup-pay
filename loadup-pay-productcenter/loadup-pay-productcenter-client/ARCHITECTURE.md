@@ -1,7 +1,7 @@
 # Product Center 准入 HTTP 契约
 
 client 持有业务 Facade、Command/Query/DTO、错误码及标准 `ProductHttpService`，提供 POST
-`/api/internal/v1/productcenter/admissions/authorize` 与 `/detail`。成功为 SuccessResponse<OrderAdmissionDTO>，失败为现有 FailureResponse，均使用 HTTP 200。
+`/api/internal/v1/productcenter/admissions/authorize` 与 `/detail`。内部 Controller 使用 `@InternalApi` 返回 `ServiceResult`：成功和业务拒绝 HTTP 200，系统失败 5xx，认证/授权失败 401/403；分页为 `ServiceResult<PageDTO<T>>`。Java Facade 返回 DTO，业务失败抛 `CommonException`。
 
 product-adapter 的 OrderAdmissionController 调用现有 OrderAdmissionFacade，继续验证原调用主体和权限、幂等创建意图、请求摘要、合约与已激活额度。
 acquire-infrastructure 注册标准 HTTP 代理，逐请求传递含 productcenter 委托 audience 的商户令牌，目标按应用名约定 http://productcenter:8080。

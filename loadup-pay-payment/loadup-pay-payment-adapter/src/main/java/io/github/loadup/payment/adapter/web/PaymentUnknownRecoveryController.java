@@ -15,15 +15,14 @@
  */
 package io.github.loadup.payment.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.payment.client.dto.PaymentUnknownRecoveryPageDTO;
 import io.github.loadup.payment.client.facade.PaymentUnknownRecoveryFacade;
 import io.github.loadup.payment.client.query.PaymentUnknownRecoveryQuery;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** HTTP endpoints for investigating payments stuck in an unknown state. */
 @RestController
+@InternalApi
 @RequestMapping("/api/payment/operations/recovery/unknown")
 @Tag(name = "Payment UNKNOWN investigations")
 public class PaymentUnknownRecoveryController {
@@ -44,8 +44,7 @@ public class PaymentUnknownRecoveryController {
     @Operation(
             summary = "List tenant-scoped UNKNOWN payment/child-refund cases; operations SERVICE with recovery read"
                     + " permission only")
-    public ResponseEntity<SuccessResponse<PaymentUnknownRecoveryPageDTO>> list(
-            @Valid @RequestBody PaymentUnknownRecoveryQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.list(query)));
+    public ServiceResult<PaymentUnknownRecoveryPageDTO> list(@Valid @RequestBody PaymentUnknownRecoveryQuery query) {
+        return ServiceResult.success(facade.list(query));
     }
 }

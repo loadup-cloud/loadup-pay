@@ -19,7 +19,6 @@ import io.github.loadup.acquire.client.command.CheckoutSessionCreateCommand;
 import io.github.loadup.acquire.client.dto.CheckoutDTO;
 import io.github.loadup.acquire.client.facade.CheckoutSessionFacade;
 import io.github.loadup.commons.result.SuccessResponse;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,9 +36,7 @@ public class CheckoutSessionController {
     }
 
     @PostMapping("/create")
-    public SuccessResponse<CheckoutDTO> create(
-            @Valid @RequestBody CheckoutSessionCreateCommand command, HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
+    public SuccessResponse<CheckoutDTO> create(@Valid @RequestBody CheckoutSessionCreateCommand command) {
         return SuccessResponse.of(facade.create(command));
     }
 }

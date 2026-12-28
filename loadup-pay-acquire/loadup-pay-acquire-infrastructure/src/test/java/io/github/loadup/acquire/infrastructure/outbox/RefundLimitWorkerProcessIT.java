@@ -25,7 +25,7 @@ import io.github.loadup.acquire.app.service.OrderCreationTransactions;
 import io.github.loadup.acquire.app.service.RefundBusinessEvents;
 import io.github.loadup.acquire.infrastructure.repository.DatabaseResetExtension;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
@@ -341,7 +341,7 @@ class RefundLimitWorkerProcessIT {
         List<String> responses = stub.responses();
         assertEquals(2, responses.size());
         for (String response : responses) {
-            assertResponseJson(response, SuccessResponse.of(ACK));
+            assertResponseJson(response, ServiceResult.success(ACK));
         }
         assertTrue(findTask().isEmpty());
         assertEquals(0L, taskCount());
@@ -445,7 +445,7 @@ class RefundLimitWorkerProcessIT {
         return count == null ? 0L : count;
     }
 
-    private static void assertResponseJson(String raw, SuccessResponse<?> expected) {
+    private static void assertResponseJson(String raw, ServiceResult<?> expected) {
         try {
             assertEquals(JSON.readTree(JSON.writeValueAsBytes(expected)), JSON.readTree(raw));
         } catch (Exception failure) {

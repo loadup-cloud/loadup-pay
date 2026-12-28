@@ -16,7 +16,8 @@
 package io.github.loadup.productcenter.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
@@ -26,7 +27,6 @@ import io.github.loadup.productcenter.client.command.LimitPolicyReplayCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
 import io.github.loadup.productcenter.client.dto.LimitPolicyPublicationDTO;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
-import io.github.loadup.productcenter.client.dto.ProductManagementPage;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,41 +41,41 @@ public interface ProductManagementHttpService {
     String BASE_PATH = "/api/internal/v1/productcenter/management";
 
     @PostExchange(BASE_PATH + "/catalog/save")
-    SuccessResponse<CatalogVersionDTO> save(@RequestBody CatalogSaveCommand request);
+    ServiceResult<CatalogVersionDTO> save(@RequestBody CatalogSaveCommand request);
 
     @PostExchange(BASE_PATH + "/catalog/page")
-    ProductManagementPage<CatalogVersionDTO> catalogPage(@RequestBody CatalogPageQuery request);
+    ServiceResult<PageDTO<CatalogVersionDTO>> catalogPage(@RequestBody CatalogPageQuery request);
 
     @PostExchange(BASE_PATH + "/catalog/detail")
-    SuccessResponse<CatalogVersionDTO> catalogDetail(@RequestBody IdQuery request);
+    ServiceResult<CatalogVersionDTO> catalogDetail(@RequestBody IdQuery request);
 
     @PostExchange(BASE_PATH + "/catalog/publish")
-    SuccessResponse<CatalogVersionDTO> publish(@RequestBody CatalogActionCommand request);
+    ServiceResult<CatalogVersionDTO> publish(@RequestBody CatalogActionCommand request);
 
     @PostExchange(BASE_PATH + "/catalog/retire")
-    SuccessResponse<CatalogVersionDTO> retire(@RequestBody CatalogActionCommand request);
+    ServiceResult<CatalogVersionDTO> retire(@RequestBody CatalogActionCommand request);
 
     @PostExchange(BASE_PATH + "/merchant-contracts/preview")
-    SuccessResponse<MerchantContractDTO> preview(@RequestBody ContractSignCommand request);
+    ServiceResult<MerchantContractDTO> preview(@RequestBody ContractSignCommand request);
 
     @PostExchange(BASE_PATH + "/merchant-contracts/sign")
-    SuccessResponse<MerchantContractDTO> sign(@RequestBody ContractSignCommand request);
+    ServiceResult<MerchantContractDTO> sign(@RequestBody ContractSignCommand request);
 
     @PostExchange(BASE_PATH + "/merchant-contracts/page")
-    ProductManagementPage<MerchantContractDTO> contractPage(@RequestBody MerchantContractPageQuery request);
+    ServiceResult<PageDTO<MerchantContractDTO>> contractPage(@RequestBody MerchantContractPageQuery request);
 
     @PostExchange(BASE_PATH + "/merchant-contracts/detail")
-    SuccessResponse<MerchantContractDTO> contractDetail(@RequestBody IdQuery request);
+    ServiceResult<MerchantContractDTO> contractDetail(@RequestBody IdQuery request);
 
     @PostExchange(BASE_PATH + "/merchant-contracts/status")
-    SuccessResponse<MerchantContractDTO> status(@RequestBody ContractStatusCommand request);
+    ServiceResult<MerchantContractDTO> status(@RequestBody ContractStatusCommand request);
 
     @PostExchange(BASE_PATH + "/limit-publications/publish")
-    SuccessResponse<LimitPolicyPublicationDTO> publishLimits(@RequestBody LimitPolicyPublishCommand request);
+    ServiceResult<LimitPolicyPublicationDTO> publishLimits(@RequestBody LimitPolicyPublishCommand request);
 
     @PostExchange(BASE_PATH + "/limit-publications/detail")
-    SuccessResponse<LimitPolicyPublicationDTO> limitPublication(@RequestBody IdQuery request);
+    ServiceResult<LimitPolicyPublicationDTO> limitPublication(@RequestBody IdQuery request);
 
     @PostExchange(BASE_PATH + "/limit-publications/replay")
-    SuccessResponse<LimitPolicyPublicationDTO> replayLimits(@RequestBody LimitPolicyReplayCommand request);
+    ServiceResult<LimitPolicyPublicationDTO> replayLimits(@RequestBody LimitPolicyReplayCommand request);
 }

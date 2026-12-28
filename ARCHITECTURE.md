@@ -91,8 +91,8 @@ app/domain 不直接引用 client.http。MVC Controller 将请求交给既有 ap
 消费方在装配 Framework 具名 HTTP 客户端时绑定 SERVICE 凭证。loadup-components-service-auth 按 service/audience 缓存和续取 token，HTTP 客户端自动写入 Authorization，资源端经 JWKS 本地验签及授权。Admin 入口由 UPMS 权限控制，出站客户端绑定 admin 服务身份。Acquire → ProductCenter → MerchantCenter 下单链路通过普通具名客户端传递原商户令牌。OAuth 服务只为已授权下单及产品准入的 Acquire 商户令牌加入两个内部受众，各服务继续核验自身受众和业务权限。
 网络调用位于本地事务外，未知受理结果、幂等身份和 Task 工作流保持原语义。
 
-普通成功/业务失败使用 HTTP 200 的 SuccessResponse/FailureResponse，capture 明细为平面 PageResponse。
-HttpServiceResponses 同时核对 code/status/data；仅本地白名单恢复业务错误，未知码、认证/传输/JSON 失败按依赖失败处理。
+普通 Web 管理和商户查询响应使用 HTTP 200 的 `SuccessResponse`/`FailureResponse`，分页为平面 `PageResponse`；普通内部 API 使用 `@InternalApi`，Controller 返回 `ServiceResult<T>`，分页为 `ServiceResult<PageDTO<T>>`。内部成功和业务拒绝均为 HTTP 200，系统失败 5xx，认证/授权失败 401/403；`InternalExceptionHandler` 与 `ApiErrorController` 负责映射。Java Facade 返回 DTO，业务失败抛 `CommonException`，不暴露响应信封。渠道回调、收银台等特殊协议通过 `ProtocolResponse` 保留原报文和状态。
+服务 Client 返回 `ServiceResult`，消费方 infrastructure 通过 `ServiceInvoker` 和 `RemoteErrorMapper` 白名单解包。内部失败区分远端业务拒绝、远端系统失败、传输/通信失败和协议/解码失败，分别由 `RemoteBusinessException` 与 `HttpCallException` 表达；未知码、401/403、5xx、超时、无响应或 JSON 失败不得降级为普通业务拒绝。付款/退款超时或未知结果保持原占用、attempt 与恢复语义，绝不转换为普通支付失败。
 远端文案、凭证和载荷不进入错误或日志。JSON 严格整数/枚举、BigDecimal、缺字段与显式零值、状态/金额/字节哈希约束见各 client 的契约校验类型与模块架构文档。
 
 ### 地址、资源与发布

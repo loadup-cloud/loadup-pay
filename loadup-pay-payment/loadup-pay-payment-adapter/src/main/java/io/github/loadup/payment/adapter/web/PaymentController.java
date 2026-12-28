@@ -16,7 +16,8 @@
 package io.github.loadup.payment.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -49,6 +50,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Internal payment operation endpoints. */
 @RestController
+@InternalApi
 @Tag(name = "Internal operations")
 public class PaymentController {
     private final PaymentInputFacade paymentInput;
@@ -75,67 +77,67 @@ public class PaymentController {
 
     @PostMapping(PaymentHttpService.INPUT_PREPARE_PATH)
     @Operation(summary = "InputPrepare with verified service identity")
-    public SuccessResponse<PaymentInputDTO> inputPrepare(@Valid @RequestBody PaymentInputPrepareCommand request) {
-        return SuccessResponse.of(paymentInput.prepare(request));
+    public ServiceResult<PaymentInputDTO> inputPrepare(@Valid @RequestBody PaymentInputPrepareCommand request) {
+        return ServiceResult.success(paymentInput.prepare(request));
     }
 
     @PostMapping(PaymentHttpService.INPUT_LOOKUP_PATH)
     @Operation(summary = "InputLookup with verified service identity")
-    public SuccessResponse<PaymentInputLookupDTO> inputLookup(@Valid @RequestBody PaymentInputLookupQuery request) {
-        return SuccessResponse.of(paymentInput.lookup(request));
+    public ServiceResult<PaymentInputLookupDTO> inputLookup(@Valid @RequestBody PaymentInputLookupQuery request) {
+        return ServiceResult.success(paymentInput.lookup(request));
     }
 
     @PostMapping(PaymentHttpService.INPUT_EXPIRE_PATH)
     @Operation(summary = "InputExpire with verified service identity")
-    public SuccessResponse<PaymentInputExpiryDTO> inputExpire(@Valid @RequestBody PaymentInputExpireCommand request) {
-        return SuccessResponse.of(paymentControl.expireInput(request));
+    public ServiceResult<PaymentInputExpiryDTO> inputExpire(@Valid @RequestBody PaymentInputExpireCommand request) {
+        return ServiceResult.success(paymentControl.expireInput(request));
     }
 
     @PostMapping(PaymentHttpService.ACCEPT_PATH)
     @Operation(summary = "Accept with verified service identity")
-    public SuccessResponse<PaymentExecutionDTO> accept(@Valid @RequestBody PaymentExecuteCommand request) {
-        return SuccessResponse.of(paymentAcceptance.accept(request));
+    public ServiceResult<PaymentExecutionDTO> accept(@Valid @RequestBody PaymentExecuteCommand request) {
+        return ServiceResult.success(paymentAcceptance.accept(request));
     }
 
     @PostMapping(PaymentHttpService.DETAIL_PATH)
     @Operation(summary = "Detail with verified service identity")
-    public SuccessResponse<PaymentExecutionDTO> detail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(paymentAcceptance.detail(request));
+    public ServiceResult<PaymentExecutionDTO> detail(@Valid @RequestBody IdQuery request) {
+        return ServiceResult.success(paymentAcceptance.detail(request));
     }
 
     @PostMapping(PaymentHttpService.OUTCOME_PATH)
     @Operation(summary = "Outcome with verified service identity")
-    public SuccessResponse<PaymentOutcomeDTO> outcome(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(paymentOutcome.outcome(request));
+    public ServiceResult<PaymentOutcomeDTO> outcome(@Valid @RequestBody IdQuery request) {
+        return ServiceResult.success(paymentOutcome.outcome(request));
     }
 
     @PostMapping(PaymentHttpService.FACTS_PATH)
     @Operation(summary = "Facts with verified service identity")
-    public SuccessResponse<PaymentSettlementFactsDTO> facts(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(paymentSettlementFacts.paymentFacts(request));
+    public ServiceResult<PaymentSettlementFactsDTO> facts(@Valid @RequestBody IdQuery request) {
+        return ServiceResult.success(paymentSettlementFacts.paymentFacts(request));
     }
 
     @PostMapping(PaymentHttpService.CLOSE_PATH)
     @Operation(summary = "Close with verified service identity")
-    public SuccessResponse<PaymentCloseDTO> close(@Valid @RequestBody PaymentCloseCommand request) {
-        return SuccessResponse.of(paymentControl.close(request));
+    public ServiceResult<PaymentCloseDTO> close(@Valid @RequestBody PaymentCloseCommand request) {
+        return ServiceResult.success(paymentControl.close(request));
     }
 
     @PostMapping(PaymentHttpService.FENCE_PARENT_PATH)
     @Operation(summary = "FenceParent with verified service identity")
-    public SuccessResponse<ParentFenceDTO> fenceParent(@Valid @RequestBody ParentPaymentFenceCommand request) {
-        return SuccessResponse.of(paymentControl.fenceParent(request));
+    public ServiceResult<ParentFenceDTO> fenceParent(@Valid @RequestBody ParentPaymentFenceCommand request) {
+        return ServiceResult.success(paymentControl.fenceParent(request));
     }
 
     @PostMapping(PaymentHttpService.PARENT_FENCE_STATUS_PATH)
     @Operation(summary = "ParentFenceStatus with verified service identity")
-    public SuccessResponse<ParentFenceDTO> parentFenceStatus(@Valid @RequestBody ParentFenceStatusQuery request) {
-        return SuccessResponse.of(paymentControl.parentFenceStatus(request));
+    public ServiceResult<ParentFenceDTO> parentFenceStatus(@Valid @RequestBody ParentFenceStatusQuery request) {
+        return ServiceResult.success(paymentControl.parentFenceStatus(request));
     }
 
     @PostMapping(PaymentHttpService.START_ATTEMPT_PATH)
     @Operation(summary = "StartAttempt with verified service identity")
-    public SuccessResponse<PaymentExecutionDTO> startAttempt(@Valid @RequestBody PaymentAttemptStartCommand request) {
-        return SuccessResponse.of(paymentAttempt.startAttempt(request));
+    public ServiceResult<PaymentExecutionDTO> startAttempt(@Valid @RequestBody PaymentAttemptStartCommand request) {
+        return ServiceResult.success(paymentAttempt.startAttempt(request));
     }
 }

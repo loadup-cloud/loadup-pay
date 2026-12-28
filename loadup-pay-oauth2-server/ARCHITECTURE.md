@@ -21,7 +21,7 @@ Admin BFF 从 UPMS 用户的角色获取管理权限，并使用 `admin.default.
 
 OAuth server 使用本地签名 JWKSource 验证发给自身的服务令牌。部署凭证在服务库预置，生命周期管理入口禁止创建或变更 Admin 引导客户端。
 
-成功的数据变更与 OAuth 数据库中的 AuditFacade 事件在同一 TransactionTemplate 事务中完成。Admin MVC 侧成功、失败和拒绝轨迹为尽力记录。凭证 secret 不得出现在任一审计载荷。创建/轮换响应使用 `Cache-Control: no-store`，不自动重试；如果响应丢失，结果未知，通过详情查询判断状态并由操作员显式轮换恢复。单 secret 轮换无宽限窗口，已签发 JWT 仍有效到过期。
+成功的数据变更与 OAuth 数据库中的 AuditFacade 事件在同一 TransactionTemplate 事务中完成。Admin MVC 侧成功、失败和拒绝轨迹为尽力记录。凭证 secret 不得出现在任一审计载荷。管理 Controller 使用 `@InternalApi` 返回 `ServiceResult`（成功与业务拒绝 HTTP 200，系统失败 5xx，认证/授权失败 401/403），Java Facade 返回 DTO 并以 `CommonException` 表达业务失败；`Cache-Control: no-store` 由宿主 `loadup.webmvc.response-headers` 的 `/api/internal/v1/oauth/clients/**` 规则提供，覆盖异常和鉴权失败响应；管理操作不自动重试，如果响应丢失，结果未知，通过详情查询判断状态并由操作员显式轮换恢复。单 secret 轮换无宽限窗口，已签发 JWT 仍有效到过期。
 
 Admin 通过只读 GET `/oauth2/jwks` 发布本地签名公钥，以便 OAuth server 验证管理令牌。网络策略只允许 admin 与 oauth2-server 这两个方向的内部访问边，不增加 OAuth server 公网入口。
 

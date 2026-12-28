@@ -16,7 +16,7 @@
 package io.github.loadup.payment.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.payment.client.command.RefundExecutionCommand;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,9 +28,9 @@ public interface RefundExecutionHttpService {
     String BASE_PATH = "/api/internal/v1/payment/refund-executions";
 
     @PostExchange("/accept")
-    SuccessResponse<ChannelRefundExecutionDTO> accept(@RequestBody RefundExecutionCommand request);
+    ServiceResult<ChannelRefundExecutionDTO> accept(@RequestBody RefundExecutionCommand request);
 
     /** Reads by Acquire allocation id. */
     @PostExchange("/detail")
-    SuccessResponse<ChannelRefundExecutionDTO> detail(@RequestBody IdQuery query);
+    ServiceResult<ChannelRefundExecutionDTO> detail(@RequestBody IdQuery query);
 }

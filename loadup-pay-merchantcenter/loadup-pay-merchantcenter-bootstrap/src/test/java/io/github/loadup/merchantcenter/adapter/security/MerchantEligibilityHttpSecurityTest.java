@@ -26,6 +26,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.github.loadup.merchantcenter.adapter.web.MerchantEligibilityController;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.facade.MerchantEligibilityFacade;
@@ -52,7 +53,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 class MerchantEligibilityHttpSecurityTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(ResourceServerAutoConfiguration.class))
+            .withConfiguration(
+                    AutoConfigurations.of(InternalApiAutoConfiguration.class, ResourceServerAutoConfiguration.class))
             .withUserConfiguration(Support.class)
             .withPropertyValues(
                     "loadup.security.resource-server.enabled=true",
@@ -97,7 +99,7 @@ class MerchantEligibilityHttpSecurityTest {
                                 .header("Authorization", "Bearer " + bearer)
                                 .contentType("application/json")
                                 .content("{\"payeeMerchantId\":\"merchant\",\"action\":\"CREATE_ORDER\"}"))
-                        .andExpect(status().isOk())
+                        .andExpect(status().isUnauthorized())
                         .andReturn()
                         .getResponse();
                 assertThat(response.getContentAsString()).contains("UNAUTHENTICATED");

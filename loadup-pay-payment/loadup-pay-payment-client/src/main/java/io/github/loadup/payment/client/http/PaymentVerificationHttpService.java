@@ -15,7 +15,7 @@
  */
 package io.github.loadup.payment.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 import io.github.loadup.payment.client.query.PaymentVerificationQuery;
 import org.springframework.http.HttpHeaders;
@@ -32,7 +32,7 @@ public interface PaymentVerificationHttpService {
     String VERIFY_PATH = "/api/internal/v1/payment/verifications/verify";
 
     @PostExchange(VERIFY_PATH)
-    SuccessResponse<PaymentVerificationDTO> verify(
+    ServiceResult<PaymentVerificationDTO> verify(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody PaymentVerificationQuery request);
 }

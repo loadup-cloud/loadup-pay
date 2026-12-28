@@ -22,8 +22,9 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.acquire.client.http.RefundExecutionOutcomeHttpService;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
@@ -74,7 +75,7 @@ public class RefundExecutionOutcomeTaskHandler implements TaskHandler {
         if (!task.bizId().equals(data.executionId() + "." + data.version())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
-        String ack = HttpServiceResponses.requiredData(acquire.accept(data));
+        String ack = ServiceInvoker.unwrap(acquire.accept(data), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE);
         if (!data.refundAllocationId().equals(ack)) {
             throw new CommonException(DEPENDENCY_UNAVAILABLE);
         }

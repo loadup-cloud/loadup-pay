@@ -244,8 +244,17 @@ class AcquireRecoveryOperationsServiceTest {
         var kind = AcquireRecoveryKind.ORDER_PROJECTION;
         var type = OrderSnapshotEvents.DELIVERY_TYPE;
         var summary = new OrderSnapshotEventDTO(
-                "order", "merchant", "order-no", 10000, "CNY", 0, 0, AcquireOrderState.PENDING,
-                BusinessTime.external(NOW), BusinessTime.external(NOW), 1);
+                "order",
+                "merchant",
+                "order-no",
+                10000,
+                "CNY",
+                0,
+                0,
+                AcquireOrderState.PENDING,
+                BusinessTime.external(NOW),
+                BusinessTime.external(NOW),
+                1);
         var event = new RefundBusinessEvents(tasks, () -> "delivery", clock(NOW))
                 .envelope(BusinessEventTypes.ORDER_SNAPSHOT, "order", 1, summary);
         var task = new TaskExecution(

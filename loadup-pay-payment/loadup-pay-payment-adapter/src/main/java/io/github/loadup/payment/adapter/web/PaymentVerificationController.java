@@ -15,7 +15,8 @@
  */
 package io.github.loadup.payment.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 import io.github.loadup.payment.client.facade.PaymentVerificationFacade;
 import io.github.loadup.payment.client.http.PaymentVerificationHttpService;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** HTTP endpoints for internal payment verifications. */
 @RestController
+@InternalApi
 @Tag(name = "Internal verifications")
 public class PaymentVerificationController {
     private final PaymentVerificationFacade paymentVerification;
@@ -39,7 +41,7 @@ public class PaymentVerificationController {
 
     @PostMapping(PaymentVerificationHttpService.VERIFY_PATH)
     @Operation(summary = "Verify with verified service identity")
-    public SuccessResponse<PaymentVerificationDTO> verify(@Valid @RequestBody PaymentVerificationQuery request) {
-        return SuccessResponse.of(paymentVerification.verify(request));
+    public ServiceResult<PaymentVerificationDTO> verify(@Valid @RequestBody PaymentVerificationQuery request) {
+        return ServiceResult.success(paymentVerification.verify(request));
     }
 }

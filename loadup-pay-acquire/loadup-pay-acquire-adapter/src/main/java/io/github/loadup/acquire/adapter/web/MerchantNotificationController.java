@@ -28,8 +28,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -51,39 +49,34 @@ public class MerchantNotificationController {
 
     @PostMapping("/detail")
     @Operation(summary = "Read notification delivery metadata within the authenticated merchant scope")
-    public ResponseEntity<SuccessResponse<MerchantNotificationDTO>> detail(@Valid @RequestBody IdQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(queries.detail(query)));
+    public SuccessResponse<MerchantNotificationDTO> detail(@Valid @RequestBody IdQuery query) {
+        return SuccessResponse.of(queries.detail(query));
     }
 
     @PostMapping("/page")
     @Operation(summary = "Page notifications for one collecting merchant")
-    public ResponseEntity<PageResponse<MerchantNotificationDTO>> page(
-            @Valid @RequestBody MerchantNotificationPageQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(PageResponse.of(queries.page(query)));
+    public PageResponse<MerchantNotificationDTO> page(@Valid @RequestBody MerchantNotificationPageQuery query) {
+        return PageResponse.of(queries.page(query));
     }
 
     @PostMapping("/wake")
     @Operation(summary = "Audit and resume the current native task within the frozen business budget; operators only")
-    public ResponseEntity<SuccessResponse<MerchantNotificationWakeDTO>> wake(
+    public SuccessResponse<MerchantNotificationWakeDTO> wake(
             @Valid @RequestBody MerchantNotificationWakeCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(operations.wake(command)));
+        return SuccessResponse.of(operations.wake(command));
     }
 
     @PostMapping("/redeliver")
     @Operation(summary = "Start a new retry window for one exhausted merchant notification; operators only")
-    public ResponseEntity<SuccessResponse<MerchantNotificationWakeDTO>> redeliver(
+    public SuccessResponse<MerchantNotificationWakeDTO> redeliver(
             @Valid @RequestBody MerchantNotificationWakeCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(operations.redeliver(command)));
+        return SuccessResponse.of(operations.redeliver(command));
     }
 
     @PostMapping("/wakes")
     @Operation(summary = "Page immutable wake decisions for an original notification; operators only")
-    public ResponseEntity<PageResponse<MerchantNotificationWakeDTO>> wakes(
+    public PageResponse<MerchantNotificationWakeDTO> wakes(
             @Valid @RequestBody MerchantNotificationWakePageQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(PageResponse.of(operations.wakes(query)));
+        return PageResponse.of(operations.wakes(query));
     }
 }

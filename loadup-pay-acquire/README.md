@@ -22,7 +22,7 @@ HTTP 客户端按 productcenter、payment、realtime、limitcenter 和 payment-c
 
 AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。本地缺身份或凭证时拒绝请求，远端认证失败按依赖故障处理。 [身份与同步委托](ARCHITECTURE.md#身份与同步委托)
 
-以下均为 POST JSON；业务响应使用 SuccessResponse/FailureResponse，分页使用 PageResponse。完整 Command/Query/DTO 以 client 契约为准。
+以下均为 POST JSON；普通 Web 业务响应使用 SuccessResponse/FailureResponse，分页使用 PageResponse。内部事件、退款执行结果和恢复运维 Controller 使用 `@InternalApi` 并返回 `ServiceResult`；普通 Web 业务 Controller 直接返回业务响应，不返回 `ResponseEntity`，Java Facade 返回 DTO 并以 `CommonException` 表达业务失败。收银台和敏感 Acquire API 的 `Cache-Control: no-store`（收银台另含 `Referrer-Policy: no-referrer`）由宿主 `loadup.webmvc.response-headers` 按实际路径配置，覆盖成功、异常和鉴权失败响应；渠道回调和托管收银台页面保留对协议响应的控制。完整 Command/Query/DTO 以 client 契约为准。
 
 | 路径 | 权限或用途 |
 |---|---|

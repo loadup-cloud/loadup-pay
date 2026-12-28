@@ -22,8 +22,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,10 +40,7 @@ public class OrderExtensionController {
 
     @PostMapping("/extend")
     @Operation(summary = "Extend an original order deadline within the frozen cumulative allowance")
-    public ResponseEntity<SuccessResponse<AcquireOrderDTO>> extend(
-            @Valid @RequestBody AcquireOrderExtendCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(facade.extend(command)));
+    public SuccessResponse<AcquireOrderDTO> extend(@Valid @RequestBody AcquireOrderExtendCommand command) {
+        return SuccessResponse.of(facade.extend(command));
     }
 }

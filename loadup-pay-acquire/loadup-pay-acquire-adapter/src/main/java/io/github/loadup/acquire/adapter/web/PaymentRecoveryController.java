@@ -22,8 +22,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,10 +42,7 @@ public class PaymentRecoveryController {
     @Operation(
             summary = "Recover only the original merchant action after a lost response; never creates a replacement"
                     + " payment")
-    public ResponseEntity<SuccessResponse<PaymentRecoveryDTO>> recover(
-            @Valid @RequestBody PaymentRecoverCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(facade.recover(command)));
+    public SuccessResponse<PaymentRecoveryDTO> recover(@Valid @RequestBody PaymentRecoverCommand command) {
+        return SuccessResponse.of(facade.recover(command));
     }
 }

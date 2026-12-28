@@ -17,6 +17,7 @@ package io.github.loadup.payment.infrastructure.client;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,9 +32,10 @@ import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -83,7 +85,7 @@ class PaymentAcquireHttpClientTest {
                 .withDeadline(any(), any());
         client = new PaymentAcquireHttpClient(acquireHttp, http);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(
+                    return ServiceResult.success(
                             new PaymentOutcomeAckDTO("delivery", "proof", "payment", 2, "proof", 3, true));
                 })
                 .when(acquireHttp)
@@ -104,13 +106,22 @@ class PaymentAcquireHttpClientTest {
 
     @Test
     void transportFailureDoesNotBecomeAValidSemanticAck() {
-        doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.ACCESS_DENIED), null))
+        doAnswer(invocation -> ServiceResult.failure(CommonResultCodeEnum.ACCESS_DENIED))
                 .when(acquireHttp)
                 .paymentOutcome(any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.accept(event, Duration.ofSeconds(2)))
-                        .getResultCode());
+        var businessFailure = assertThrows(CommonException.class, () -> client.accept(event, Duration.ofSeconds(2)));
+        assertSame(DEPENDENCY_UNAVAILABLE, businessFailure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, businessFailure.getCause());
+
+        var timeout = new HttpCallException(HttpCallException.Kind.TIMEOUT);
+        doAnswer(invocation -> {
+                    throw timeout;
+                })
+                .when(acquireHttp)
+                .paymentOutcome(any());
+        var transportFailure = assertThrows(HttpCallException.class, () -> client.accept(event, Duration.ofSeconds(2)));
+        assertSame(timeout, transportFailure);
+        assertSame(HttpCallException.Kind.TIMEOUT, transportFailure.getKind());
     }
 
     @Test

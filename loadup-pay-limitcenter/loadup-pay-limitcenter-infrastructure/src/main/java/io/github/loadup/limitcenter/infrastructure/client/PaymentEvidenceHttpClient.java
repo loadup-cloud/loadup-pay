@@ -20,8 +20,11 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.limitcenter.app.port.PaymentEvidenceClient;
 import io.github.loadup.payment.client.http.PaymentHttpService;
@@ -43,14 +46,20 @@ public class PaymentEvidenceHttpClient implements PaymentEvidenceClient {
         return exchange(() -> paymentHttp.facts(new IdQuery(paymentId)));
     }
 
-    private <R> R exchange(Supplier<SuccessResponse<R>> call) {
+    private <R> R exchange(Supplier<ServiceResult<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.get());
+            return ServiceInvoker.invoke(call, RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE);
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

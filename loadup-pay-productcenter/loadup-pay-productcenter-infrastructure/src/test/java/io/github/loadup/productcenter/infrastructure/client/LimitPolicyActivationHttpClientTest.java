@@ -15,8 +15,9 @@
  */
 package io.github.loadup.productcenter.infrastructure.client;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,9 +30,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
@@ -57,25 +59,35 @@ class LimitPolicyActivationHttpClientTest {
 
     @Test
     void transportFailureDoesNotLeakCredentials() {
-        when(remote.activate(isNull())).thenThrow(new IllegalStateException("synthetic-secret"));
+        var invalid = new IllegalStateException("synthetic-secret");
+        when(remote.activate(isNull())).thenThrow(invalid);
         var failure = assertThrows(CommonException.class, () -> client.activate(null, Duration.ofSeconds(2)));
-        assertNull(failure.getCause());
+        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        assertSame(invalid, failure.getCause());
         assertFalse(failure.toString().contains("synthetic-secret"));
         verify(remote).activate(isNull());
     }
 
     @Test
     void remoteBusinessFailureIsNotAnActivationAck() {
-        when(remote.activate(isNull()))
-                .thenReturn(
-                        new SuccessResponse<>(Result.buildFailure(LimitCenterResultCodeEnum.POLICY_CONFLICT), null));
-        assertThrows(CommonException.class, () -> client.activate(null, Duration.ofSeconds(2)));
+        when(remote.activate(isNull())).thenReturn(ServiceResult.failure(LimitCenterResultCodeEnum.POLICY_CONFLICT));
+        var failure = assertThrows(CommonException.class, () -> client.activate(null, Duration.ofSeconds(2)));
+        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, failure.getCause());
+    }
+
+    @Test
+    void callOutcomeFailureKeepsHttpClassification() {
+        when(remote.activate(isNull())).thenThrow(new HttpCallException(HttpCallException.Kind.REMOTE_AUTH, 401));
+        var failure = assertThrows(HttpCallException.class, () -> client.activate(null, Duration.ofSeconds(2)));
+        assertSame(HttpCallException.Kind.REMOTE_AUTH, failure.getKind());
+        assertEquals(401, failure.getStatusCode());
     }
 
     @Test
     void forwardsCallerBudgetToTheNamedClientDeadline() {
         when(remote.activate(isNull()))
-                .thenReturn(SuccessResponse.of(new LimitPolicyActivationDTO(
+                .thenReturn(ServiceResult.success(new LimitPolicyActivationDTO(
                         "policy", 1, "hash", OffsetDateTime.parse("2026-10-21T10:00:00+08:00"))));
         client.activate(null, Duration.ofMillis(750));
         verify(http).withDeadline(eq(Duration.ofMillis(750)), any());

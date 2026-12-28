@@ -42,7 +42,8 @@ record RefundTaskRecovery(String orderId, String merchantId, Predicate<RefundBus
                     check(OrderSnapshotEvents.DELIVERY_TYPE.equals(task.taskType()));
                     var event = envelope(task, new TypeReference<EventEnvelope<OrderSnapshotEventDTO>>() {});
                     event.data().requireEnvelope(event);
-                    yield new RefundTaskRecovery(event.data().orderId(), event.data().payeeMerchantId(), store -> true);
+                    yield new RefundTaskRecovery(
+                            event.data().orderId(), event.data().payeeMerchantId(), store -> true);
                 }
                 case REFUND_DISPATCH -> dispatch(task);
                 case REFUND_LIMIT_RESTORE -> restore(task);

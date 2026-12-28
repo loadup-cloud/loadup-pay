@@ -61,6 +61,9 @@ management:
         loadup.http.pool.acquire: 1ms,2ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2s
 
 loadup:
+  internal-api:
+    path-prefixes:
+      - /api/payment/operations/recovery
   http:
     clients:
       limitcenter:
@@ -101,6 +104,12 @@ loadup:
   deployment:
     code: ${DEPLOYMENT_CODE:}
   webmvc:
+    response-headers:
+      rules:
+        - paths:
+            - /api/payment/operations/recovery/**
+          headers:
+            Cache-Control: no-store
     request-body:
       path-prefix: /api/internal/
       max-size: 32MB

@@ -16,7 +16,8 @@
 package io.github.loadup.productcenter.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.productcenter.client.command.LimitPolicyPublishCommand;
 import io.github.loadup.productcenter.client.command.LimitPolicyReplayCommand;
 import io.github.loadup.productcenter.client.dto.LimitPolicyPublicationDTO;
@@ -31,10 +32,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Privileged limit policy publication endpoints. */
 @RestController
+@InternalApi
 @RequestMapping("/api/internal/v1/productcenter/management/limit-publications")
-@Tag(
-        name = "Limit policy publication",
-        description = "Privileged service API; HTTP 200 uses SuccessResponse or FailureResponse")
+@Tag(name = "Limit policy publication", description = "Privileged service API; HTTP 200 uses ServiceResult")
 public class LimitPolicyPublicationController {
     private final LimitPolicyPublicationFacade facade;
 
@@ -44,19 +44,19 @@ public class LimitPolicyPublicationController {
 
     @PostMapping("/publish")
     @Operation(summary = "Freeze and enqueue the initial signed contract quota policy")
-    public SuccessResponse<LimitPolicyPublicationDTO> publish(@Valid @RequestBody LimitPolicyPublishCommand command) {
-        return SuccessResponse.of(facade.publish(command));
+    public ServiceResult<LimitPolicyPublicationDTO> publish(@Valid @RequestBody LimitPolicyPublishCommand command) {
+        return ServiceResult.success(facade.publish(command));
     }
 
     @PostMapping("/detail")
     @Operation(summary = "Inspect activation state and independent delivery status")
-    public SuccessResponse<LimitPolicyPublicationDTO> detail(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(facade.detail(query));
+    public ServiceResult<LimitPolicyPublicationDTO> detail(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(facade.detail(query));
     }
 
     @PostMapping("/replay")
     @Operation(summary = "Audit and replay only a failed delivery without changing its intent")
-    public SuccessResponse<LimitPolicyPublicationDTO> replay(@Valid @RequestBody LimitPolicyReplayCommand command) {
-        return SuccessResponse.of(facade.replay(command));
+    public ServiceResult<LimitPolicyPublicationDTO> replay(@Valid @RequestBody LimitPolicyReplayCommand command) {
+        return ServiceResult.success(facade.replay(command));
     }
 }

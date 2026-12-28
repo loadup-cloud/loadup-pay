@@ -15,16 +15,15 @@
  */
 package io.github.loadup.oauth2server;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.oauth.management.OAuthClientAuthorization;
 import io.github.loadup.components.oauth.management.OAuthClientCreateRequest;
 import io.github.loadup.components.oauth.management.OAuthClientCredentialResponse;
 import io.github.loadup.components.oauth.management.OAuthClientDetails;
 import io.github.loadup.components.oauth.management.OAuthClientExpiryRequest;
 import io.github.loadup.components.oauth.management.OAuthClientManagementPaths;
+import io.github.loadup.components.webmvc.InternalApi;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** OAuth client management endpoints. */
 @RestController
+@InternalApi
 @RequestMapping(OAuthClientManagementPaths.BASE)
 public class OAuthClientManagementController {
     private final OAuthClientManagementService service;
@@ -43,58 +43,46 @@ public class OAuthClientManagementController {
     }
 
     @PostMapping("/{registrationId}/create")
-    public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> create(
+    public ServiceResult<OAuthClientCredentialResponse> create(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientCreateRequest request,
             Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.create(registrationId, request, actor)));
+        return ServiceResult.success(service.create(registrationId, request, actor));
     }
 
     @PostMapping("/{registrationId}/detail")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> detail(
+    public ServiceResult<OAuthClientDetails> detail(
             @PathVariable("registrationId") String registrationId, Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.detail(registrationId, actor)));
+        return ServiceResult.success(service.detail(registrationId, actor));
     }
 
     @PostMapping("/{registrationId}/authorization")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> authorize(
+    public ServiceResult<OAuthClientDetails> authorize(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientAuthorization request,
             Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.authorize(registrationId, request, actor)));
+        return ServiceResult.success(service.authorize(registrationId, request, actor));
     }
 
     @PostMapping("/{registrationId}/disable")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> disable(
+    public ServiceResult<OAuthClientDetails> disable(
             @PathVariable("registrationId") String registrationId, Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.disable(registrationId, actor)));
+        return ServiceResult.success(service.disable(registrationId, actor));
     }
 
     @PostMapping("/{registrationId}/expiry")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> expire(
+    public ServiceResult<OAuthClientDetails> expire(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request,
             Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.expire(registrationId, request, actor)));
+        return ServiceResult.success(service.expire(registrationId, request, actor));
     }
 
     @PostMapping("/{registrationId}/rotate")
-    public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> rotate(
+    public ServiceResult<OAuthClientCredentialResponse> rotate(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request,
             Authentication actor) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(service.rotate(registrationId, request, actor)));
+        return ServiceResult.success(service.rotate(registrationId, request, actor));
     }
 }

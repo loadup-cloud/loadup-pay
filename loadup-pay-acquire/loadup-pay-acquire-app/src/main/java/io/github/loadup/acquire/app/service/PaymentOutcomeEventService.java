@@ -164,10 +164,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
                     return replay(actor, existing.get(), digest);
                 }
                 var changed = outcomes.convergeLocked(
-                        owner,
-                        command,
-                        verified,
-                        data.state() == PaymentState.SUCCEEDED ? proof : null);
+                        owner, command, verified, data.state() == PaymentState.SUCCEEDED ? proof : null);
                 var accepted = converter.toReceipt(
                         ids.generate(),
                         event,

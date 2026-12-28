@@ -101,7 +101,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 - sessionStorage 在发起 HTTP 前写入并读回最小恢复信息（actionKey、金额、choice、paymentId），按租户/订单/会话隔离；不存 token、原输入或完整支付地址。存储损坏不能自动丢弃旧动作另扣。
 - 金额使用 BigInt 整数分；缺少安全数字解析时拒绝不精确大整数。服务端复核金额、次数和状态。
 - 回复丢失先 recover，已知原 paymentId 再 progress；只有 A3 收敛终态才清理动作。轮询默认 3 秒、每轮最多 30 次，后台标签暂停，人工刷新可续一轮；不以超时/返回页面判定成功失败。
-- 同源脚本/样式/API、CSP、no-store、no-referrer 与 textContent；支付链接只打开原验证的未过期 HTTPS URL，链接 referrer 为 strict-origin。跨标签/设备不承诺全局恢复。
+- 同源脚本/样式/API、CSP、no-store、no-referrer 与 textContent；收银台 API 的 `Cache-Control: no-store` 和 `Referrer-Policy: no-referrer` 由宿主 `loadup.webmvc.response-headers` 统一提供，页面与静态响应由 Controller 控制响应头；支付链接只打开原验证的未过期 HTTPS URL，链接 referrer 为 strict-origin。跨标签/设备不承诺全局恢复。
 - JSAPI 桥接只允许固定方法/参数，原生回调只触发查询，不作资金证明；托管后端渠道身份/OAuth 接线尚未完成。
 
 ## 退款业务与余额

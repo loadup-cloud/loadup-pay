@@ -37,9 +37,9 @@ Payment 拥有付款、attempt、渠道退款执行、渠道绑定和路由事�
 
 付款结果查询 `PaymentOutcomeDTO` 返回原额度操作号和收款商户号。成功时还返回渠道凭据中的 `succeededAt`。接入方须使用原成功时间核算退款窗口。
 
-出站调用按目标应用名使用 `http://<app>:8080`，本地 profile 覆盖为 Acquire 8082、Realtime 8086、LimitCenter 8084。调用使用目标受众的 SERVICE JWT，保留业务幂等和未知结果恢复边界。capture 明细返回平面 PageResponse，账单使用 JSON Base64 和单独的 60s / 32 MiB 读取配置。 [总体架构](../ARCHITECTURE.md#应用间-http)
+出站调用按目标应用名使用 `http://<app>:8080`，本地 profile 覆盖为 Acquire 8082、Realtime 8086、LimitCenter 8084。调用使用目标受众的 SERVICE JWT，保留业务幂等和未知结果恢复边界。capture 明细通过内部协议返回 `ServiceResult<PageDTO<PaymentLedgerLineDTO>>`，账单使用 JSON Base64 和单独的 60s / 32 MiB 读取配置。 [总体架构](../ARCHITECTURE.md#应用间-http)
 
-渠道回调 Controller 通过 `ProtocolResponse` 保留原生正文、内容类型和 HTTP 状态。Payment 按渠道协议验签，提交结果后返回 ACK。
+渠道回调 Controller 通过 `ProtocolResponse` 保留原生正文、内容类型和 HTTP 状态。Payment 按渠道协议验签，提交结果后返回 ACK。内部付款、capture、退款执行和恢复运维 Controller 使用 `@InternalApi` 并返回 `ServiceResult`；绑定/路由等 Web 管理 Controller 返回 `SuccessResponse`，Java Facade 以 DTO 返回成功并以 `CommonException` 表达业务失败。宿主通过 `loadup.webmvc.response-headers` 为 `/api/payment/operations/recovery/**` 配置 `Cache-Control: no-store`。
 
 Payment 将完整付款证据投递给 Acquire 落账，额度确认和释放也使用付款证据。退款执行结果投递给 Acquire，由 Acquire 计算退款金额汇总、费用和额度恢复证据。 [渠道退款执行与结果投递](ARCHITECTURE.md#渠道退款执行与结果投递)
 

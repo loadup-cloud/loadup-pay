@@ -26,8 +26,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,25 +44,21 @@ public class CheckoutSessionManagementController {
 
     @PostMapping("/detail")
     @Operation(summary = "Read issuer-owned session metadata without credentials")
-    public ResponseEntity<SuccessResponse<CheckoutSessionStatusDTO>> detail(@Valid @RequestBody IdQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.detail(query)));
+    public SuccessResponse<CheckoutSessionStatusDTO> detail(@Valid @RequestBody IdQuery query) {
+        return SuccessResponse.of(facade.detail(query));
     }
 
     @PostMapping("/revoke")
     @Operation(summary = "Permanently revoke one checkout capability; committed payments continue to converge")
-    public ResponseEntity<SuccessResponse<CheckoutSessionRevocationDTO>> revoke(
+    public SuccessResponse<CheckoutSessionRevocationDTO> revoke(
             @Valid @RequestBody CheckoutSessionRevokeCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(facade.revoke(command)));
+        return SuccessResponse.of(facade.revoke(command));
     }
 
     @PostMapping("/revocations")
     @Operation(summary = "Page immutable revocation decisions for an issuer-owned session")
-    public ResponseEntity<PageResponse<CheckoutSessionRevocationDTO>> revocations(
+    public PageResponse<CheckoutSessionRevocationDTO> revocations(
             @Valid @RequestBody CheckoutSessionRevocationPageQuery query) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(PageResponse.of(facade.revocations(query)));
+        return PageResponse.of(facade.revocations(query));
     }
 }

@@ -24,8 +24,6 @@ import io.github.loadup.components.oauth.management.OAuthClientDetails;
 import io.github.loadup.components.oauth.management.OAuthClientExpiryRequest;
 import io.github.loadup.components.oauth.management.OAuthClientManagement;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,59 +45,57 @@ public class OAuthClientManagementController {
 
     @PostMapping("/{registrationId}/create")
     @PreAuthorize("hasAuthority('oauth:client:create')")
-    public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> create(
+    public SuccessResponse<OAuthClientCredentialResponse> create(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientCreateRequest request) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.create(registrationId, request));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 
     @PostMapping("/{registrationId}/detail")
     @PreAuthorize("hasAuthority('oauth:client:read')")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> detail(
-            @PathVariable("registrationId") String registrationId) {
+    public SuccessResponse<OAuthClientDetails> detail(@PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.detail(registrationId));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 
     @PostMapping("/{registrationId}/authorization")
     @PreAuthorize("hasAuthority('oauth:client:authorize')")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> authorize(
+    public SuccessResponse<OAuthClientDetails> authorize(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientAuthorization request) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.authorize(registrationId, request));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 
     @PostMapping("/{registrationId}/disable")
     @PreAuthorize("hasAuthority('oauth:client:disable')")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> disable(
-            @PathVariable("registrationId") String registrationId) {
+    public SuccessResponse<OAuthClientDetails> disable(@PathVariable("registrationId") String registrationId) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.disable(registrationId));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 
     @PostMapping("/{registrationId}/expiry")
     @PreAuthorize("hasAuthority('oauth:client:expire')")
-    public ResponseEntity<SuccessResponse<OAuthClientDetails>> expire(
+    public SuccessResponse<OAuthClientDetails> expire(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.expire(registrationId, request));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 
     @PostMapping("/{registrationId}/rotate")
     @PreAuthorize("hasAuthority('oauth:client:rotate')")
-    public ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> rotate(
+    public SuccessResponse<OAuthClientCredentialResponse> rotate(
             @PathVariable("registrationId") String registrationId,
             @Valid @RequestBody OAuthClientExpiryRequest request) {
         OAuthClientManagement.requireId(registrationId);
         var result = responses.required(() -> clients.rotate(registrationId, request));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(result));
+        return SuccessResponse.of(result);
     }
 }

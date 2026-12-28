@@ -32,7 +32,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.acquire.client.http.RefundExecutionOutcomeHttpService;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
@@ -106,7 +106,7 @@ class RefundExecutionOutcomeTaskHandlerTest {
         when(acquire.accept(any())).thenAnswer(invocation -> {
             assertTrue(inDeadline.get());
             assertEquals(RESULT, invocation.getArgument(0));
-            return SuccessResponse.of("allocation");
+            return ServiceResult.success("allocation");
         });
 
         handler.handle(task(NOW.plusSeconds(30)));
@@ -127,7 +127,7 @@ class RefundExecutionOutcomeTaskHandlerTest {
 
     @Test
     void wrongAcknowledgementFailsWithoutRewritingTheReceiptIdentity() {
-        when(acquire.accept(any())).thenReturn(SuccessResponse.of("other-allocation"));
+        when(acquire.accept(any())).thenReturn(ServiceResult.success("other-allocation"));
         var failure = assertThrows(CommonException.class, () -> handler.handle(task(NOW.plusSeconds(30))));
         assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
     }

@@ -21,7 +21,6 @@ import io.github.loadup.commons.result.FailureResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -70,14 +69,12 @@ public class CashierHttpSecurityConfiguration {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> {
                             response.setStatus(200);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
                             response.getOutputStream()
                                     .write(mapper.writeValueAsBytes(FailureResponse.of(SESSION_UNAUTHORIZED)));
                         })
                         .accessDeniedHandler((request, response, error) -> {
                             response.setStatus(200);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
                             response.getOutputStream()
                                     .write(mapper.writeValueAsBytes(FailureResponse.of(SESSION_UNAUTHORIZED)));
                         }));

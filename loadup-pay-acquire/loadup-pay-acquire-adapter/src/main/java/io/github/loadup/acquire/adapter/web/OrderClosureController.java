@@ -22,8 +22,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,8 +40,7 @@ public class OrderClosureController {
 
     @PostMapping("/close")
     @Operation(summary = "Fence the order, converge a bounded batch and close when all original payments are settled")
-    public ResponseEntity<SuccessResponse<AcquireOrderDTO>> close(
-            @Valid @RequestBody AcquireOrderCloseCommand command) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.close(command)));
+    public SuccessResponse<AcquireOrderDTO> close(@Valid @RequestBody AcquireOrderCloseCommand command) {
+        return SuccessResponse.of(facade.close(command));
     }
 }

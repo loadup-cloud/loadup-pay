@@ -24,8 +24,9 @@ import io.github.loadup.acquire.app.service.RefundBusinessService;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
@@ -63,7 +64,8 @@ class RefundBusinessTaskConfiguration {
             if (refunds.skipDispatch(command)) {
                 return;
             }
-            var response = HttpServiceResponses.requiredData(payment.accept(command));
+            var response =
+                    ServiceInvoker.unwrap(payment.accept(command), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE);
             if (!command.refundAllocationId().equals(response.refundAllocationId())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
@@ -77,7 +79,10 @@ class RefundBusinessTaskConfiguration {
         return new Handler(RefundBusinessEvents.REQUEST_TASK, http, clock, task -> {
             var event = projection(task, type);
             event.data().requireEnvelope(event);
-            requireAck(event, HttpServiceResponses.requiredData(realtime.refundRequest(event)));
+            requireAck(
+                    event,
+                    ServiceInvoker.unwrap(
+                            realtime.refundRequest(event), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE));
         });
     }
 
@@ -87,7 +92,9 @@ class RefundBusinessTaskConfiguration {
         return new Handler(RefundBusinessEvents.ALLOCATION_TASK, http, clock, task -> {
             var event = projection(task, type);
             event.data().requireEnvelope(event);
-            requireAck(event, HttpServiceResponses.requiredData(realtime.refund(event)));
+            requireAck(
+                    event,
+                    ServiceInvoker.unwrap(realtime.refund(event), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE));
         });
     }
 
@@ -97,7 +104,10 @@ class RefundBusinessTaskConfiguration {
         return new Handler(RefundBusinessEvents.SUMMARY_TASK, http, clock, task -> {
             var event = projection(task, type);
             event.data().requireEnvelope(event);
-            requireAck(event, HttpServiceResponses.requiredData(realtime.refundSummary(event)));
+            requireAck(
+                    event,
+                    ServiceInvoker.unwrap(
+                            realtime.refundSummary(event), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE));
         });
     }
 
@@ -128,7 +138,8 @@ class RefundBusinessTaskConfiguration {
                     payment.currency(),
                     evidence.refundEvidenceId(),
                     evidence);
-            var ack = HttpServiceResponses.requiredData(limitcenter.restoreRefund(command));
+            var ack = ServiceInvoker.unwrap(
+                    limitcenter.restoreRefund(command), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE);
             if (!command.operationId().equals(ack.operationId())
                     || !command.paymentId().equals(ack.paymentId())
                     || !command.refundId().equals(ack.refundId())

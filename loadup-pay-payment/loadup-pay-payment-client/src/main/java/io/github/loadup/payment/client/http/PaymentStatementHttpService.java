@@ -15,7 +15,7 @@
  */
 package io.github.loadup.payment.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.query.PaymentStatementQuery;
 import org.springframework.http.HttpHeaders;
@@ -32,6 +32,6 @@ public interface PaymentStatementHttpService {
     String DOWNLOAD_PATH = "/api/internal/v1/payment/statements/download";
 
     @PostExchange(DOWNLOAD_PATH)
-    SuccessResponse<PaymentStatementDTO> download(
+    ServiceResult<PaymentStatementDTO> download(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody PaymentStatementQuery request);
 }

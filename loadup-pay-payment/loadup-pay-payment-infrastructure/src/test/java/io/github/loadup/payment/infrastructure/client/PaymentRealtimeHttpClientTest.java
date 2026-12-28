@@ -15,6 +15,8 @@
  */
 package io.github.loadup.payment.infrastructure.client;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,14 +29,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentState;
+import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.time.Clock;
@@ -81,7 +85,7 @@ class PaymentRealtimeHttpClientTest {
                 .withDeadline(any(), any());
         client = new PaymentRealtimeHttpClient(realtimeHttp, http);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(
+                    return ServiceResult.success(
                             new ProjectionAckDTO("delivery", "proof", "payment", "payment", 2, 2, "APPLIED", true));
                 })
                 .when(realtimeHttp)
@@ -113,9 +117,21 @@ class PaymentRealtimeHttpClientTest {
 
     @Test
     void businessFailureIsNotProjectedAsSuccess() {
-        doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.CONFLICT), null))
+        doAnswer(invocation -> ServiceResult.failure(CommonResultCodeEnum.CONFLICT))
                 .when(realtimeHttp)
                 .payment(any());
-        assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        var failure = assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        assertSame(PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, failure.getCause());
+
+        var failureKind = new HttpCallException(HttpCallException.Kind.REMOTE_SYSTEM, 503);
+        doAnswer(invocation -> {
+                    throw failureKind;
+                })
+                .when(realtimeHttp)
+                .payment(any());
+        var callFailure = assertThrows(HttpCallException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        assertSame(failureKind, callFailure);
+        assertSame(HttpCallException.Kind.REMOTE_SYSTEM, callFailure.getKind());
     }
 }

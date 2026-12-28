@@ -17,9 +17,7 @@ package io.github.loadup.acquire.adapter.web;
 
 import io.github.loadup.acquire.app.service.RefundBusinessService;
 import io.github.loadup.acquire.client.command.AcquireRefundCommand;
-import io.github.loadup.acquire.client.http.RefundExecutionOutcomeHttpService;
 import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,10 +35,5 @@ public class AcquireRefundController {
     @PostMapping("/api/acquire/refunds/create")
     public SuccessResponse<RefundRequestSnapshotDTO> create(@Valid @RequestBody AcquireRefundCommand command) {
         return SuccessResponse.of(refunds.create(command));
-    }
-
-    @PostMapping(RefundExecutionOutcomeHttpService.PATH)
-    public SuccessResponse<String> accept(@RequestBody ChannelRefundExecutionDTO result) {
-        return SuccessResponse.of(refunds.accept(result));
     }
 }

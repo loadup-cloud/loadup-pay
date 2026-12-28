@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 import io.github.loadup.admin.config.OAuthClientManagementHttpService;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.Result;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.oauth.management.OAuthClientAuthorization;
 import io.github.loadup.components.oauth.management.OAuthClientCreateRequest;
@@ -43,7 +43,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -74,35 +73,31 @@ class OAuthClientManagementControllerTest {
     }
 
     @Test
-    void createPassesTheRequestAndReturnsNoStoreRedactedCredential() {
+    void createPassesTheRequestAndReturnsRedactedCredential() {
         authenticate("oauth:client:create");
         var request = createRequest();
         var credential = credential("new-client-secret");
-        when(clients.create(eq(REGISTRATION_ID), same(request))).thenReturn(SuccessResponse.of(credential));
+        when(clients.create(eq(REGISTRATION_ID), same(request))).thenReturn(ServiceResult.success(credential));
 
-        ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
-                controller.create(REGISTRATION_ID, request);
+        SuccessResponse<OAuthClientCredentialResponse> response = controller.create(REGISTRATION_ID, request);
 
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
-        assertThat(response.getBody().data()).isSameAs(credential);
-        assertThat(response.getBody().data().secret()).isEqualTo("new-client-secret");
-        assertThat(response.getBody().data().toString()).doesNotContain("new-client-secret");
+        assertThat(response.data()).isSameAs(credential);
+        assertThat(response.data().secret()).isEqualTo("new-client-secret");
+        assertThat(response.data().toString()).doesNotContain("new-client-secret");
         verify(clients).create(eq(REGISTRATION_ID), same(request));
     }
 
     @Test
-    void rotateCallsBackendOnceAndReturnsNoStoreCredential() {
+    void rotateCallsBackendOnceAndReturnsCredential() {
         authenticate("oauth:client:rotate");
         var request = new OAuthClientExpiryRequest(EXPIRY);
         var credential = credential("rotated-client-secret");
-        when(clients.rotate(eq(REGISTRATION_ID), same(request))).thenReturn(SuccessResponse.of(credential));
+        when(clients.rotate(eq(REGISTRATION_ID), same(request))).thenReturn(ServiceResult.success(credential));
 
-        ResponseEntity<SuccessResponse<OAuthClientCredentialResponse>> response =
-                controller.rotate(REGISTRATION_ID, request);
+        SuccessResponse<OAuthClientCredentialResponse> response = controller.rotate(REGISTRATION_ID, request);
 
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
-        assertThat(response.getBody().data().secret()).isEqualTo("rotated-client-secret");
-        assertThat(response.getBody().data().toString()).doesNotContain("rotated-client-secret");
+        assertThat(response.data().secret()).isEqualTo("rotated-client-secret");
+        assertThat(response.data().toString()).doesNotContain("rotated-client-secret");
         verify(clients).rotate(eq(REGISTRATION_ID), same(request));
     }
 
@@ -120,7 +115,7 @@ class OAuthClientManagementControllerTest {
         authenticate("oauth:client:create");
         var request = createRequest();
         when(clients.create(eq(REGISTRATION_ID), same(request)))
-                .thenReturn(new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.CONFLICT), null));
+                .thenReturn(ServiceResult.failure(CommonResultCodeEnum.CONFLICT));
 
         assertThatThrownBy(() -> controller.create(REGISTRATION_ID, request))
                 .isInstanceOf(CommonException.class)

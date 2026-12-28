@@ -30,7 +30,7 @@ import io.github.loadup.acquire.infrastructure.client.AcquireLimitHttpConfigurat
 import io.github.loadup.acquire.infrastructure.repository.DatabaseResetExtension;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpProperties;
@@ -234,7 +234,7 @@ class RefundLimitHttpDeliveryIT {
         var failure = assertThrows(CommonException.class, () -> handler.handle(first.event()));
         assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
         assertEquals(1, stub.responses().size());
-        assertResponseJson(stub.responses().get(0), SuccessResponse.of(corruption.apply(ACK)));
+        assertResponseJson(stub.responses().get(0), ServiceResult.success(corruption.apply(ACK)));
         failFirstAttempt(first, failure);
 
         failAndReclaim(initial, first);
@@ -315,7 +315,7 @@ class RefundLimitHttpDeliveryIT {
         assertEquals(EVIDENCE, requests.get(1).command().financialEvidence());
         assertEquals(1, stub.appliedCount());
         assertEquals(List.of(ACK), stub.storedAcks());
-        assertResponseJson(stub.responses().getLast(), SuccessResponse.of(ACK));
+        assertResponseJson(stub.responses().getLast(), ServiceResult.success(ACK));
 
         transactions.readSnapshot(() -> {
             assertTrue(tasks.find(RefundBusinessEvents.LIMIT_TASK, REFUND_ID).isEmpty());
@@ -378,7 +378,7 @@ class RefundLimitHttpDeliveryIT {
         };
     }
 
-    private static void assertResponseJson(String raw, SuccessResponse<?> expected) {
+    private static void assertResponseJson(String raw, ServiceResult<?> expected) {
         try {
             assertEquals(JSON.readTree(JSON.writeValueAsBytes(expected)), JSON.readTree(raw));
         } catch (Exception failure) {
@@ -582,7 +582,7 @@ class RefundLimitHttpDeliveryIT {
         }
 
         private static void respond(StubState current, HttpExchange exchange, LimitRestoreDTO ack) throws IOException {
-            var body = responseBytes(SuccessResponse.of(ack));
+            var body = responseBytes(ServiceResult.success(ack));
             current.responses.add(new String(body, StandardCharsets.UTF_8));
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);

@@ -530,10 +530,17 @@ class OAuth2AuthorizationFlowIT {
         String id = "http-managed-payment";
         String endpoint = OAuthClientManagementPaths.BASE + "/" + id + "/create";
         String body = JsonMapper.builder().build().writeValueAsString(managementRequest("http.managed.payment"));
+        String wrongAudience = managementToken("SERVICE", "admin", "admin", "pay:admin:oauth:client:create");
+        mvc.perform(MockMvcRequestBuilders.post(endpoint)
+                        .header("Authorization", wrongAudience)
+                        .contentType("application/json")
+                        .content(body))
+                .andExpect(status().isUnauthorized());
+        Assertions.assertThat(new JdbcRegisteredClientRepository(jdbc).findById(id))
+                .isNull();
         String[] denied = {
             managementToken("OPERATOR", "admin", "oauth2-server", "pay:admin:oauth:client:create"),
             managementToken("SERVICE", "payment", "oauth2-server", "pay:admin:oauth:client:create"),
-            managementToken("SERVICE", "admin", "admin", "pay:admin:oauth:client:create"),
             managementToken("SERVICE", "admin", "oauth2-server", "pay:admin:oauth:client:read")
         };
         for (String authorization : denied) {
@@ -625,7 +632,7 @@ class OAuth2AuthorizationFlowIT {
                             .content(JsonMapper.builder()
                                     .build()
                                     .writeValueAsString(managementRequest("audit.rollback.payment"))))
-                    .andExpect(status().isOk())
+                    .andExpect(status().isInternalServerError())
                     .andReturn()
                     .getResponse();
             Assertions.assertThat(response.getContentAsString())

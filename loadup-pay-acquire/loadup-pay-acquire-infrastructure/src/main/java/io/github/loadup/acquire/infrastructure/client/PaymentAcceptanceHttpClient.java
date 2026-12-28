@@ -28,9 +28,12 @@ import io.github.loadup.acquire.app.port.PaymentClosureClient;
 import io.github.loadup.acquire.app.port.PaymentOutcomeClient;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -48,6 +51,7 @@ import io.github.loadup.payment.client.http.PaymentHttpService;
 import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 import io.github.loadup.payment.client.query.PaymentInputLookupQuery;
 import java.time.Duration;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -57,6 +61,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class PaymentAcceptanceHttpClient
         implements PaymentAcceptanceClient, PaymentOutcomeClient, PaymentClosureClient {
     private static final Duration PAYMENT_CALL_BUDGET = Duration.ofSeconds(8);
+    private static final RemoteErrorMapper GUARDED_ERRORS = RemoteErrorMapper.of(Map.of(
+            "PAYMENT_IDEMPOTENCY_CONFLICT", IDEMPOTENCY_CONFLICT,
+            "PAYMENT_INPUT_ALREADY_BOUND", IDEMPOTENCY_CONFLICT,
+            "PAYMENT_EXPIRED", PAYMENT_EXPIRED,
+            "PAYMENT_INPUT_EXPIRED", PAYMENT_INPUT_EXPIRED,
+            "PAYMENT_INVALID_ARGUMENT", INVALID_ARGUMENT));
     private final PaymentHttpService paymentHttp;
     private final HttpTemplate http;
 
@@ -132,24 +142,23 @@ public class PaymentAcceptanceHttpClient
                 request.payableUntil());
     }
 
-    private <R> R exchange(Supplier<SuccessResponse<R>> call, boolean guarded) {
+    private <R> R exchange(Supplier<ServiceResult<R>> call, boolean guarded) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(http.withDeadline(PAYMENT_CALL_BUDGET, call));
+            return ServiceInvoker.invoke(
+                    () -> http.withDeadline(PAYMENT_CALL_BUDGET, call),
+                    guarded ? GUARDED_ERRORS : RemoteErrorMapper.none(),
+                    DEPENDENCY_UNAVAILABLE);
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            if (guarded) {
-                var code = switch (HttpServiceResponses.resultCode(failure)) {
-                    case "PAYMENT_IDEMPOTENCY_CONFLICT", "PAYMENT_INPUT_ALREADY_BOUND" -> IDEMPOTENCY_CONFLICT;
-                    case "PAYMENT_EXPIRED" -> PAYMENT_EXPIRED;
-                    case "PAYMENT_INPUT_EXPIRED" -> PAYMENT_INPUT_EXPIRED;
-                    case "PAYMENT_INVALID_ARGUMENT" -> INVALID_ARGUMENT;
-                    default -> DEPENDENCY_UNAVAILABLE;
-                };
-                throw new CommonException(code);
-            }
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

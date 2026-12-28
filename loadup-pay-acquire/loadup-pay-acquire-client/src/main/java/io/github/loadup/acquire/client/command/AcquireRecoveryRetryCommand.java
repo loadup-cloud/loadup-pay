@@ -50,7 +50,9 @@ public record AcquireRecoveryRetryCommand(
                         "Original payment id for PAYMENT_ALLOCATION, native task id for refund and order projection tasks, otherwise order id")
         @NotBlank @Size(max = 64) String subjectId,
 
-        @Schema(description = "Observed business generation; zero for refund and order projection tasks, deadline versions begin at one")
+        @Schema(
+                description =
+                        "Observed business generation; zero for refund and order projection tasks, deadline versions begin at one")
         @NotNull @PositiveOrZero Long generation,
 
         @Schema(description = "Observed native task id; replacement task ids are not accepted")

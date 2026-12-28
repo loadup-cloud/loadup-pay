@@ -15,7 +15,8 @@
  */
 package io.github.loadup.payment.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.facade.PaymentStatementFacade;
 import io.github.loadup.payment.client.http.PaymentStatementHttpService;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** HTTP endpoints for internal payment statements. */
 @RestController
+@InternalApi
 @Tag(name = "Internal statements")
 public class PaymentStatementController {
     private final PaymentStatementFacade paymentStatement;
@@ -39,7 +41,7 @@ public class PaymentStatementController {
 
     @PostMapping(PaymentStatementHttpService.DOWNLOAD_PATH)
     @Operation(summary = "Download with verified service identity")
-    public SuccessResponse<PaymentStatementDTO> download(@Valid @RequestBody PaymentStatementQuery request) {
-        return SuccessResponse.of(paymentStatement.download(request));
+    public ServiceResult<PaymentStatementDTO> download(@Valid @RequestBody PaymentStatementQuery request) {
+        return ServiceResult.success(paymentStatement.download(request));
     }
 }

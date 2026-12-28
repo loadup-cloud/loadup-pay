@@ -16,8 +16,9 @@
 package io.github.loadup.payment.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.PageResponse;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.payment.client.command.PaymentCaptureCreateCommand;
 import io.github.loadup.payment.client.command.PaymentCaptureRetryCommand;
 import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** HTTP endpoints for internal reconciliation captures. */
 @RestController
+@InternalApi
 @Tag(name = "Internal captures")
 public class PaymentCaptureController {
     private final PaymentCaptureFacade paymentCapture;
@@ -44,25 +46,25 @@ public class PaymentCaptureController {
 
     @PostMapping(PaymentCaptureHttpService.CREATE_PATH)
     @Operation(summary = "Create with verified service identity")
-    public SuccessResponse<PaymentCaptureDTO> create(@Valid @RequestBody PaymentCaptureCreateCommand request) {
-        return SuccessResponse.of(paymentCapture.create(request));
+    public ServiceResult<PaymentCaptureDTO> create(@Valid @RequestBody PaymentCaptureCreateCommand request) {
+        return ServiceResult.success(paymentCapture.create(request));
     }
 
     @PostMapping(PaymentCaptureHttpService.RETRY_PATH)
     @Operation(summary = "Retry with verified service identity")
-    public SuccessResponse<PaymentCaptureDTO> retry(@Valid @RequestBody PaymentCaptureRetryCommand request) {
-        return SuccessResponse.of(paymentCapture.retry(request));
+    public ServiceResult<PaymentCaptureDTO> retry(@Valid @RequestBody PaymentCaptureRetryCommand request) {
+        return ServiceResult.success(paymentCapture.retry(request));
     }
 
     @PostMapping(PaymentCaptureHttpService.DETAIL_PATH)
     @Operation(summary = "Detail with verified service identity")
-    public SuccessResponse<PaymentCaptureDTO> detail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(paymentCapture.detail(request));
+    public ServiceResult<PaymentCaptureDTO> detail(@Valid @RequestBody IdQuery request) {
+        return ServiceResult.success(paymentCapture.detail(request));
     }
 
     @PostMapping(PaymentCaptureHttpService.LINES_PATH)
     @Operation(summary = "Lines with verified service identity")
-    public PageResponse<PaymentLedgerLineDTO> lines(@Valid @RequestBody PaymentCaptureLinesQuery request) {
-        return PageResponse.of(paymentCapture.lines(request));
+    public ServiceResult<PageDTO<PaymentLedgerLineDTO>> lines(@Valid @RequestBody PaymentCaptureLinesQuery request) {
+        return ServiceResult.success(paymentCapture.lines(request));
     }
 }

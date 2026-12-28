@@ -21,8 +21,11 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 import io.github.loadup.acquire.app.port.OrderAdmissionClient;
 import io.github.loadup.acquire.infrastructure.security.DelegatedCredentialResolver;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.http.ProductHttpService;
@@ -52,10 +55,19 @@ public class OrderAdmissionHttpClient implements OrderAdmissionClient {
         }
         String token = credentials.resolve();
         try {
-            return HttpServiceResponses.requiredData(
-                    http.withDeadline(ADMISSION_CALL_BUDGET, () -> productHttp.authorize("Bearer " + token, command)));
+            return ServiceInvoker.invoke(
+                    () -> http.withDeadline(
+                            ADMISSION_CALL_BUDGET, () -> productHttp.authorize("Bearer " + token, command)),
+                    RemoteErrorMapper.none(),
+                    DEPENDENCY_UNAVAILABLE);
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

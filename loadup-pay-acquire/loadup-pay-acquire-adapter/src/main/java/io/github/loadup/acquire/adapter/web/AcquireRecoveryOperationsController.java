@@ -20,12 +20,11 @@ import io.github.loadup.acquire.client.dto.AcquireRecoveryRetryDTO;
 import io.github.loadup.acquire.client.dto.AcquireRecoveryTaskDTO;
 import io.github.loadup.acquire.client.facade.AcquireRecoveryOperationsFacade;
 import io.github.loadup.acquire.client.query.AcquireRecoveryTaskQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Audited operations endpoints for acquiring recovery tasks. */
 @RestController
+@InternalApi
 @RequestMapping("/api/acquire/operations/recovery/tasks")
 @Tag(name = "Audited acquiring recovery operations")
 public class AcquireRecoveryOperationsController {
@@ -46,17 +46,15 @@ public class AcquireRecoveryOperationsController {
     @Operation(
             summary = "Inspect one original acquiring native task; requires the configured operations SERVICE and"
                     + " recovery read permission")
-    public ResponseEntity<SuccessResponse<AcquireRecoveryTaskDTO>> detail(
-            @Valid @RequestBody AcquireRecoveryTaskQuery query) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.detail(query)));
+    public ServiceResult<AcquireRecoveryTaskDTO> detail(@Valid @RequestBody AcquireRecoveryTaskQuery query) {
+        return ServiceResult.success(facade.detail(query));
     }
 
     @PostMapping("/retry")
     @Operation(
             summary = "Audit and retry a current FAILED task with exact observed preconditions; never changes a"
                     + " financial status")
-    public ResponseEntity<SuccessResponse<AcquireRecoveryRetryDTO>> retry(
-            @Valid @RequestBody AcquireRecoveryRetryCommand command) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(SuccessResponse.of(facade.retry(command)));
+    public ServiceResult<AcquireRecoveryRetryDTO> retry(@Valid @RequestBody AcquireRecoveryRetryCommand command) {
+        return ServiceResult.success(facade.retry(command));
     }
 }

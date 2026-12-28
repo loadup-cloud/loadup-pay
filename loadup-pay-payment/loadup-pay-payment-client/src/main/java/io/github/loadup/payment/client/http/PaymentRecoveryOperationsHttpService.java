@@ -15,7 +15,7 @@
  */
 package io.github.loadup.payment.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.payment.client.command.PaymentRecoveryRetryCommand;
 import io.github.loadup.payment.client.dto.PaymentFailedRecoveryPageDTO;
 import io.github.loadup.payment.client.dto.PaymentRecoveryRetryDTO;
@@ -37,12 +37,12 @@ public interface PaymentRecoveryOperationsHttpService {
     String OPERATOR_HEADER = "X-Payment-Recovery-Operator";
 
     @PostExchange("/failed")
-    SuccessResponse<PaymentFailedRecoveryPageDTO> failed(@RequestBody PaymentFailedRecoveryQuery query);
+    ServiceResult<PaymentFailedRecoveryPageDTO> failed(@RequestBody PaymentFailedRecoveryQuery query);
 
     @PostExchange("/detail")
-    SuccessResponse<PaymentRecoveryTaskDTO> detail(@RequestBody PaymentRecoveryTaskQuery query);
+    ServiceResult<PaymentRecoveryTaskDTO> detail(@RequestBody PaymentRecoveryTaskQuery query);
 
     @PostExchange("/retry")
-    SuccessResponse<PaymentRecoveryRetryDTO> retry(
+    ServiceResult<PaymentRecoveryRetryDTO> retry(
             @RequestBody PaymentRecoveryRetryCommand command, @RequestHeader(OPERATOR_HEADER) String operatorId);
 }

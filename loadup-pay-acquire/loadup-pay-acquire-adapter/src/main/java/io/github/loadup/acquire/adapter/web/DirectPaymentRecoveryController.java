@@ -22,8 +22,6 @@ import io.github.loadup.commons.result.SuccessResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.CacheControl;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,10 +42,7 @@ public class DirectPaymentRecoveryController {
     @Operation(
             summary = "Recover an existing DirectPay creation and its original first action without sensitive payer"
                     + " input")
-    public ResponseEntity<SuccessResponse<DirectPayRecoveryDTO>> recover(
-            @Valid @RequestBody DirectPayRecoverCommand command) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(SuccessResponse.of(facade.recover(command)));
+    public SuccessResponse<DirectPayRecoveryDTO> recover(@Valid @RequestBody DirectPayRecoverCommand command) {
+        return SuccessResponse.of(facade.recover(command));
     }
 }

@@ -19,7 +19,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum.INVALID_STATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,9 +31,11 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.FailureResponse;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -91,7 +93,7 @@ class PaymentEvidenceHttpClientTest {
         var method = new AtomicReference<String>();
         var body = new AtomicReference<JsonNode>();
         var requests = new AtomicInteger();
-        var response = mapper.writeValueAsBytes(SuccessResponse.of(expected));
+        var response = mapper.writeValueAsBytes(ServiceResult.success(expected));
         try (var fixture = startFixture(Map.of(PaymentHttpService.FACTS_PATH, exchange -> {
             try (exchange) {
                 requests.incrementAndGet();
@@ -131,26 +133,29 @@ class PaymentEvidenceHttpClientTest {
             var error =
                     assertThrows(CommonException.class, () -> fixture.client().paymentFacts("payment-1"));
             assertSame(DEPENDENCY_UNAVAILABLE, error.getResultCode());
-            assertNull(error.getCause());
+            var remote = assertInstanceOf(RemoteBusinessException.class, error.getCause());
+            assertEquals(PaymentResultCodeEnum.SNAPSHOT_INVALID.getCode(), remote.getRemoteCode());
             assertFalse(error.toString().contains("synthetic-secret-detail"));
             assertEquals(1, requests.get());
         }
 
-        var unreachable = startFixture(Map.of(PaymentHttpService.FACTS_PATH, exchange -> {
-            try (exchange) {
-                exchange.sendResponseHeaders(503, -1);
+        var unreachable = startFixture(Map.of());
+        stopServer(unreachable.server(), unreachable.serverExecutor());
+        try {
+            var transportError = assertThrows(
+                    HttpCallException.class, () -> unreachable.client().paymentFacts("payment-1"));
+            assertSame(HttpCallException.Kind.CONNECTION, transportError.getKind());
+        } finally {
+            try (AutoCloseable registry = unreachable.meterRegistry()::close) {
+                unreachable.http().close();
             }
-        }));
-        unreachable.close();
-        var transportError =
-                assertThrows(CommonException.class, () -> unreachable.client().paymentFacts("payment-1"));
-        assertSame(DEPENDENCY_UNAVAILABLE, transportError.getResultCode());
+        }
     }
 
     @Test
     void rejectsActiveTransactionBeforeMakingHttpCall() throws Exception {
         var requests = new AtomicInteger();
-        var response = mapper.writeValueAsBytes(SuccessResponse.of(facts("payment-1", "operation-1")));
+        var response = mapper.writeValueAsBytes(ServiceResult.success(facts("payment-1", "operation-1")));
         try (var fixture = startFixture(Map.of(PaymentHttpService.FACTS_PATH, exchange -> {
             try (exchange) {
                 requests.incrementAndGet();

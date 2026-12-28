@@ -15,6 +15,8 @@
  */
 package io.github.loadup.acquire.infrastructure.client;
 
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,13 +26,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import io.github.loadup.acquire.client.error.AcquireResultCodeEnum;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.time.BusinessTime;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
@@ -80,7 +84,7 @@ class AcquireRealtimeHttpClientTest {
                 .withDeadline(any(), any());
         client = new AcquireRealtimeHttpClient(realtimeHttp, http);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(
+                    return ServiceResult.success(
                             new ProjectionAckDTO("delivery", "change", "acquire", "order", 2, 2, "APPLIED", true));
                 })
                 .when(realtimeHttp)
@@ -113,12 +117,15 @@ class AcquireRealtimeHttpClientTest {
     @Test
     void businessFailureOrMissingAckRemainsRetryable() {
         doAnswer(invocation -> {
-                    return new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.ACCESS_DENIED), null);
+                    return ServiceResult.failure(CommonResultCodeEnum.ACCESS_DENIED);
                 })
                 .when(realtimeHttp)
                 .order(any());
-        assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        var businessFailure = assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        assertSame(AcquireResultCodeEnum.DEPENDENCY_UNAVAILABLE, businessFailure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, businessFailure.getCause());
         doAnswer(invocation -> null).when(realtimeHttp).order(any());
-        assertThrows(CommonException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        var malformed = assertThrows(HttpCallException.class, () -> client.apply(event, Duration.ofSeconds(2)));
+        assertSame(HttpCallException.Kind.RESPONSE_DECODING, malformed.getKind());
     }
 }

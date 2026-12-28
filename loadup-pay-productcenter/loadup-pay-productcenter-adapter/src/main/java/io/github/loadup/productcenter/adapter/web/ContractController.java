@@ -16,8 +16,9 @@
 package io.github.loadup.productcenter.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.PageResponse;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
@@ -43,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Product catalog, sales plan and merchant contract management endpoints. */
 @RestController
+@InternalApi
 @RequestMapping("/api/internal/v1/productcenter/management")
 @Tag(name = "Contract", description = "Product catalog, sales plans and merchant contracts")
 public class ContractController {
@@ -64,83 +66,83 @@ public class ContractController {
     @PostMapping("/catalog/save")
     @PreAuthorize("hasAuthority('pay:admin:contract:catalog:write')" + ADMIN_SERVICE)
     @Operation(summary = "Create or update a validated draft version")
-    public SuccessResponse<CatalogVersionDTO> save(
-            @Valid @RequestBody CatalogSaveCommand command, Authentication actor) {
-        return SuccessResponse.of(catalog.save(command, actor.getName()));
+    public ServiceResult<CatalogVersionDTO> save(@Valid @RequestBody CatalogSaveCommand command, Authentication actor) {
+        return ServiceResult.success(catalog.save(command, actor.getName()));
     }
 
     @PostMapping("/catalog/page")
     @PreAuthorize("hasAuthority('pay:admin:contract:catalog:read')" + ADMIN_SERVICE)
     @Operation(summary = "Page catalog versions")
-    public PageResponse<CatalogVersionDTO> catalogPage(@Valid @RequestBody CatalogPageQuery query) {
-        return PageResponse.of(catalog.page(query));
+    public ServiceResult<PageDTO<CatalogVersionDTO>> catalogPage(@Valid @RequestBody CatalogPageQuery query) {
+        return ServiceResult.success(catalog.page(query));
     }
 
     @PostMapping("/catalog/detail")
     @PreAuthorize("hasAuthority('pay:admin:contract:catalog:read')" + ADMIN_SERVICE)
     @Operation(summary = "Read a fixed catalog version")
-    public SuccessResponse<CatalogVersionDTO> catalogDetail(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(catalog.detail(query.id()));
+    public ServiceResult<CatalogVersionDTO> catalogDetail(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(catalog.detail(query.id()));
     }
 
     @PostMapping("/catalog/publish")
     @PreAuthorize("hasAuthority('pay:admin:contract:catalog:publish')" + ADMIN_SERVICE)
     @Operation(summary = "Publish an immutable version after server validation")
-    public SuccessResponse<CatalogVersionDTO> publish(
+    public ServiceResult<CatalogVersionDTO> publish(
             @Valid @RequestBody CatalogActionCommand command, Authentication actor) {
-        return SuccessResponse.of(catalog.publish(command, actor.getName()));
+        return ServiceResult.success(catalog.publish(command, actor.getName()));
     }
 
     @PostMapping("/catalog/retire")
     @PreAuthorize("hasAuthority('pay:admin:contract:catalog:publish')" + ADMIN_SERVICE)
     @Operation(summary = "Retire a catalog version without rewriting signed contracts")
-    public SuccessResponse<CatalogVersionDTO> retire(
+    public ServiceResult<CatalogVersionDTO> retire(
             @Valid @RequestBody CatalogActionCommand command, Authentication actor) {
-        return SuccessResponse.of(catalog.retire(command, actor.getName()));
+        return ServiceResult.success(catalog.retire(command, actor.getName()));
     }
 
     @PostMapping("/merchant-contracts/preview")
     @PreAuthorize("hasAuthority('pay:admin:contract:merchant:sign')" + ADMIN_SERVICE)
     @Operation(summary = "Preview merchant terms using verified merchant facts")
-    public SuccessResponse<MerchantContractDTO> preview(
+    public ServiceResult<MerchantContractDTO> preview(
             @Valid @RequestBody ContractSignCommand command, Authentication actor) {
-        return SuccessResponse.of(contracts.preview(command, actor.getName()));
+        return ServiceResult.success(contracts.preview(command, actor.getName()));
     }
 
     @PostMapping("/merchant-contracts/sign")
     @PreAuthorize("hasAuthority('pay:admin:contract:merchant:sign')" + ADMIN_SERVICE)
     @Operation(summary = "Sign a fixed sales plan with a durable idempotency key")
-    public SuccessResponse<MerchantContractDTO> sign(
+    public ServiceResult<MerchantContractDTO> sign(
             @Valid @RequestBody ContractSignCommand command, Authentication actor) {
-        return SuccessResponse.of(contracts.sign(command, actor.getName()));
+        return ServiceResult.success(contracts.sign(command, actor.getName()));
     }
 
     @PostMapping("/merchant-contracts/page")
     @PreAuthorize("hasAuthority('pay:admin:contract:merchant:read')" + ADMIN_SERVICE)
     @Operation(summary = "Page signed merchant contracts")
-    public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery query) {
-        return PageResponse.of(contracts.page(query));
+    public ServiceResult<PageDTO<MerchantContractDTO>> contractPage(
+            @Valid @RequestBody MerchantContractPageQuery query) {
+        return ServiceResult.success(contracts.page(query));
     }
 
     @PostMapping("/merchant-contracts/detail")
     @PreAuthorize("hasAuthority('pay:admin:contract:merchant:read')" + ADMIN_SERVICE)
     @Operation(summary = "Read signed terms and their stored digest")
-    public SuccessResponse<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(contracts.detail(query.id()));
+    public ServiceResult<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(contracts.detail(query.id()));
     }
 
     @PostMapping("/merchant-contracts/status")
     @PreAuthorize("hasAuthority('pay:admin:contract:merchant:manage')" + ADMIN_SERVICE)
     @Operation(summary = "Suspend, resume or terminate with generation checking")
-    public SuccessResponse<MerchantContractDTO> status(
+    public ServiceResult<MerchantContractDTO> status(
             @Valid @RequestBody ContractStatusCommand command, Authentication actor) {
-        return SuccessResponse.of(contracts.changeStatus(command, actor.getName()));
+        return ServiceResult.success(contracts.changeStatus(command, actor.getName()));
     }
 
     @PostMapping("/runtime/resolve")
     @PreAuthorize("hasAuthority('pay:admin:contract:runtime:resolve')" + ADMIN_SERVICE)
     @Operation(summary = "Resolve signed capabilities; transaction facts must be validated by the caller")
-    public SuccessResponse<ContractDecisionDTO> resolve(@Valid @RequestBody ContractResolveQuery query) {
-        return SuccessResponse.of(runtime.resolve(query));
+    public ServiceResult<ContractDecisionDTO> resolve(@Valid @RequestBody ContractResolveQuery query) {
+        return ServiceResult.success(runtime.resolve(query));
     }
 }

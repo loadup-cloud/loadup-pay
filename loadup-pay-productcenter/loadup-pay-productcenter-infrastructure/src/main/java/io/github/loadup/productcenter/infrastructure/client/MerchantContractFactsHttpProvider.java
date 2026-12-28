@@ -17,7 +17,10 @@ package io.github.loadup.productcenter.infrastructure.client;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.merchantcenter.client.http.MerchantProfileHttpService;
 import io.github.loadup.productcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.productcenter.client.dto.ValueDTO;
@@ -43,7 +46,10 @@ public class MerchantContractFactsHttpProvider implements MerchantFactsProvider 
             throw new CommonException(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
         }
         try {
-            var profile = HttpServiceResponses.requiredData(merchants.profile(new IdQuery(id)));
+            var profile = ServiceInvoker.invoke(
+                    () -> merchants.profile(new IdQuery(id)),
+                    RemoteErrorMapper.none(),
+                    ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
             if (!id.equals(profile.id())) {
                 throw new CommonException(ContractResultCodeEnum.MERCHANT_UNVERIFIED);
             }
@@ -55,8 +61,14 @@ public class MerchantContractFactsHttpProvider implements MerchantFactsProvider 
             put(facts, "merchant.province", profile.province());
             put(facts, "merchant.city", profile.city());
             return new MerchantProfileDTO(id, profile.active(), Map.copyOf(facts));
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            throw new CommonException(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
+            throw new CommonException(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE, failure);
         }
     }
 

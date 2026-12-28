@@ -16,7 +16,8 @@
 package io.github.loadup.payment.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.payment.app.service.RefundExecutionAcceptanceService;
 import io.github.loadup.payment.client.command.RefundExecutionCommand;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@InternalApi
 @RequestMapping(RefundExecutionHttpService.BASE_PATH)
 public class RefundExecutionController {
     private final RefundExecutionAcceptanceService executions;
@@ -37,12 +39,12 @@ public class RefundExecutionController {
     }
 
     @PostMapping("/accept")
-    public SuccessResponse<ChannelRefundExecutionDTO> accept(@Valid @RequestBody RefundExecutionCommand command) {
-        return SuccessResponse.of(executions.accept(command));
+    public ServiceResult<ChannelRefundExecutionDTO> accept(@Valid @RequestBody RefundExecutionCommand command) {
+        return ServiceResult.success(executions.accept(command));
     }
 
     @PostMapping("/detail")
-    public SuccessResponse<ChannelRefundExecutionDTO> detail(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(executions.detail(query.id()));
+    public ServiceResult<ChannelRefundExecutionDTO> detail(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(executions.detail(query.id()));
     }
 }

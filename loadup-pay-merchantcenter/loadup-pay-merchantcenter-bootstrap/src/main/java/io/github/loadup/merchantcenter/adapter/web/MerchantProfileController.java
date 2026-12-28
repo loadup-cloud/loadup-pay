@@ -17,7 +17,8 @@ package io.github.loadup.merchantcenter.adapter.web;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import io.github.loadup.merchantcenter.client.facade.MerchantQueryFacade;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Merchant profile lookup endpoint. */
 @RestController
+@InternalApi
 public class MerchantProfileController {
     private final MerchantQueryFacade merchants;
 
@@ -39,8 +41,8 @@ public class MerchantProfileController {
 
     @PostMapping(MerchantProfileHttpService.PROFILE_PATH)
     @PreAuthorize("hasAuthority('pay:merchant:profile:read')")
-    public SuccessResponse<MerchantProfileDTO> profile(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(
+    public ServiceResult<MerchantProfileDTO> profile(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(
                 merchants.find(query.id()).orElseThrow(() -> new CommonException(MerchantResultCodeEnum.NOT_FOUND)));
     }
 }

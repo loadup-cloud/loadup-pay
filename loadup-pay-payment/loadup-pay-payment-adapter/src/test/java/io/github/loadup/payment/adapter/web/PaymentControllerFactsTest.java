@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentSettlementFactsDTO;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -92,8 +92,8 @@ class PaymentControllerFactsTest {
         var captured = ArgumentCaptor.forClass(IdQuery.class);
         verify(paymentSettlementFacts).paymentFacts(captured.capture());
         assertEquals("payment-1", captured.getValue().id());
-        var decoded = json.readValue(response.getContentAsString(StandardCharsets.UTF_8), SuccessResponse.class);
-        assertEquals("SUCCESS", decoded.getResult().getCode());
+        var decoded = json.readValue(response.getContentAsString(StandardCharsets.UTF_8), ServiceResult.class);
+        assertEquals("SUCCESS", decoded.result().getCode());
         JsonNode body = json.readTree(response.getContentAsString(StandardCharsets.UTF_8));
         assertEquals(
                 "payment-1", body.path("data").path("payment").path("paymentId").asString());

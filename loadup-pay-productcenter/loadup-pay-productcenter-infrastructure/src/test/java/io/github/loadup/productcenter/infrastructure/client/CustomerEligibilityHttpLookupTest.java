@@ -17,7 +17,7 @@ package io.github.loadup.productcenter.infrastructure.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,9 +33,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import io.github.loadup.merchantcenter.client.error.CustomerResultCodeEnum;
@@ -108,7 +109,11 @@ class CustomerEligibilityHttpLookupTest {
     }
 
     private void respond(MerchantEligibilityDTO value) {
-        when(http.authorize(anyString(), any())).thenReturn(SuccessResponse.of(value));
+        if (value == null) {
+            when(http.authorize(anyString(), any())).thenReturn(null);
+            return;
+        }
+        when(http.authorize(anyString(), any())).thenReturn(ServiceResult.success(value));
     }
 
     @Test
@@ -161,23 +166,25 @@ class CustomerEligibilityHttpLookupTest {
 
     @Test
     void deadlineFailureIsADependencyFailureRatherThanAnUnboundedCall() {
-        doThrow(new IllegalStateException("deadline exhausted")).when(template).withDeadline(any(), any());
-        var error = assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
-        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, error.getResultCode());
+        doThrow(new HttpCallException(HttpCallException.Kind.TIMEOUT))
+                .when(template)
+                .withDeadline(any(), any());
+        var error = assertThrows(HttpCallException.class, () -> lookup.authorizeNewOrder("merchant"));
+        assertSame(HttpCallException.Kind.TIMEOUT, error.getKind());
         verifyNoInteractions(http);
     }
 
     @Test
     void onlyWhitelistedNotFoundBecomesABusinessDenial() {
-        when(http.authorize(anyString(), any()))
-                .thenReturn(new SuccessResponse<>(Result.buildFailure(CustomerResultCodeEnum.NOT_FOUND), null));
+        when(http.authorize(anyString(), any())).thenReturn(ServiceResult.failure(CustomerResultCodeEnum.NOT_FOUND));
         assertEquals(
                 CustomerResultCodeEnum.NOT_FOUND.getCode(),
                 lookup.authorizeNewOrder("merchant").decision().reasonCode());
         when(http.authorize(anyString(), any()))
-                .thenReturn(new SuccessResponse<>(Result.buildFailure(CustomerResultCodeEnum.ACTION_FORBIDDEN), null));
+                .thenReturn(ServiceResult.failure(CustomerResultCodeEnum.ACTION_FORBIDDEN));
         var error = assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
         assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, error.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, error.getCause());
         respond(new MerchantEligibilityDTO(
                 false, CustomerResultCodeEnum.MERCHANT_INACTIVE.getCode(), null, 0, null, null));
         var denied = lookup.authorizeNewOrder("merchant");
@@ -201,12 +208,16 @@ class CustomerEligibilityHttpLookupTest {
     @Test
     void malformedRepliesAndTransportFailuresStayDependencyFailures() {
         respond(null);
-        assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
+        var malformed = assertThrows(HttpCallException.class, () -> lookup.authorizeNewOrder("merchant"));
+        assertSame(HttpCallException.Kind.RESPONSE_DECODING, malformed.getKind());
         respond(new MerchantEligibilityDTO(true, "ALLOWED", allowed("merchant").merchant(), 0, "grant", 1L));
-        assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
-        when(http.authorize(anyString(), any())).thenThrow(new IllegalStateException("sensitive remote detail"));
+        var invalid = assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
+        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, invalid.getResultCode());
+        var failure = new IllegalStateException("sensitive remote detail");
+        when(http.authorize(anyString(), any())).thenThrow(failure);
         var error = assertThrows(CommonException.class, () -> lookup.authorizeNewOrder("merchant"));
         assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, error.getResultCode());
-        assertNull(error.getCause());
+        assertSame(failure, error.getCause());
+        assertFalse(error.toString().contains("sensitive remote detail"));
     }
 }

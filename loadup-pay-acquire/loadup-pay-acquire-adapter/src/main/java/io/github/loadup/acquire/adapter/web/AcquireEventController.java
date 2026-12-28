@@ -18,7 +18,8 @@ package io.github.loadup.acquire.adapter.web;
 import io.github.loadup.acquire.client.facade.PaymentOutcomeFacade;
 import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Exposes internal acquire event callbacks. */
 @RestController
+@InternalApi
 @Tag(name = "Internal events")
 public class AcquireEventController {
     private final PaymentOutcomeFacade paymentOutcome;
@@ -40,8 +42,8 @@ public class AcquireEventController {
 
     @PostMapping(AcquireHttpService.PAYMENT_OUTCOME_PATH)
     @Operation(summary = "PaymentOutcome using verified caller identity")
-    public SuccessResponse<PaymentOutcomeAckDTO> paymentOutcome(
+    public ServiceResult<PaymentOutcomeAckDTO> paymentOutcome(
             @Valid @RequestBody EventEnvelope<PaymentOutcomeEventDTO> request) {
-        return SuccessResponse.of(paymentOutcome.accept(request));
+        return ServiceResult.success(paymentOutcome.accept(request));
     }
 }

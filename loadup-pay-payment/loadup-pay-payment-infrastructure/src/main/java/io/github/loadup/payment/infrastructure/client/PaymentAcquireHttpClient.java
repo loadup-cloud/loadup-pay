@@ -21,9 +21,12 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import io.github.loadup.acquire.client.http.AcquireHttpService;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import io.github.loadup.payment.app.port.PaymentAcquireClient;
@@ -48,14 +51,21 @@ public class PaymentAcquireHttpClient implements PaymentAcquireClient {
         return exchange(budget, () -> acquireHttp.paymentOutcome(event));
     }
 
-    private <R> R exchange(Duration budget, Supplier<SuccessResponse<R>> call) {
+    private <R> R exchange(Duration budget, Supplier<ServiceResult<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(http.withDeadline(budget, call));
+            return ServiceInvoker.invoke(
+                    () -> http.withDeadline(budget, call), RemoteErrorMapper.none(), DEPENDENCY_UNAVAILABLE);
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

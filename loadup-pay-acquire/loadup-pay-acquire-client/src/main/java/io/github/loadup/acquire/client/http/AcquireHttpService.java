@@ -16,7 +16,7 @@
 package io.github.loadup.acquire.client.http;
 
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,5 +31,5 @@ public interface AcquireHttpService {
     String PAYMENT_OUTCOME_PATH = "/api/internal/v1/acquire/events/payment-outcome";
 
     @PostExchange(PAYMENT_OUTCOME_PATH)
-    SuccessResponse<PaymentOutcomeAckDTO> paymentOutcome(@RequestBody EventEnvelope<PaymentOutcomeEventDTO> request);
+    ServiceResult<PaymentOutcomeAckDTO> paymentOutcome(@RequestBody EventEnvelope<PaymentOutcomeEventDTO> request);
 }

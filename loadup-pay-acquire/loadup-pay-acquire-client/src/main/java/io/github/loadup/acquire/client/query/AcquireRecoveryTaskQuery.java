@@ -38,7 +38,9 @@ public record AcquireRecoveryTaskQuery(
                         "Original payment id for PAYMENT_ALLOCATION, native task id for refund and order projection tasks, otherwise order id")
         @NotBlank @Size(max = 64) String subjectId,
 
-        @Schema(description = "Original task generation; zero for refund and order projection tasks, deadline versions begin at one")
+        @Schema(
+                description =
+                        "Original task generation; zero for refund and order projection tasks, deadline versions begin at one")
         @NotNull @PositiveOrZero Long generation) {
     @Override
     public String toString() {

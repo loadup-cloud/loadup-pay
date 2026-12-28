@@ -19,7 +19,6 @@ import io.github.loadup.acquire.client.dto.CashierOrderDTO;
 import io.github.loadup.acquire.client.facade.CashierSummaryFacade;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.SuccessResponse;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,9 +36,7 @@ public class CashierSummaryController {
     }
 
     @PostMapping("/summary")
-    public SuccessResponse<CashierOrderDTO> summary(@Valid @RequestBody IdQuery query, HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
-        response.setHeader("Referrer-Policy", "no-referrer");
+    public SuccessResponse<CashierOrderDTO> summary(@Valid @RequestBody IdQuery query) {
         return SuccessResponse.of(facade.summary(query));
     }
 }

@@ -20,7 +20,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPEND
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,9 +36,10 @@ import io.github.loadup.acquire.app.security.AcquireActor;
 import io.github.loadup.acquire.infrastructure.security.DelegatedCredentialResolver;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
@@ -99,7 +100,7 @@ class OrderAdmissionHttpClientTest {
         var expectedToken = new AtomicReference<>(TOKEN);
         doAnswer(invocation -> {
                     assertEquals("Bearer " + expectedToken.get(), invocation.getArgument(0, String.class));
-                    return SuccessResponse.of(new OrderAdmissionDTO(
+                    return ServiceResult.success(new OrderAdmissionDTO(
                             "admission",
                             "order",
                             "merchant",
@@ -135,25 +136,24 @@ class OrderAdmissionHttpClientTest {
 
     @Test
     void deadlineFailureIsADependencyFailureRatherThanAnUnboundedCall() {
-        doThrow(new IllegalStateException("deadline exhausted")).when(http).withDeadline(any(), any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.authorize(command))
-                        .getResultCode());
+        doThrow(new HttpCallException(HttpCallException.Kind.TIMEOUT))
+                .when(http)
+                .withDeadline(any(), any());
+        var failure = assertThrows(HttpCallException.class, () -> client.authorize(command));
+        assertSame(HttpCallException.Kind.TIMEOUT, failure.getKind());
         verifyNoInteractions(productHttp);
     }
 
     @Test
     void authenticationFailureIsADependencyFailureRatherThanAPersistableContractDenial() {
         doAnswer(invocation -> {
-                    return new SuccessResponse<>(Result.buildFailure(CommonResultCodeEnum.UNAUTHENTICATED), null);
+                    return ServiceResult.failure(CommonResultCodeEnum.UNAUTHENTICATED);
                 })
                 .when(productHttp)
                 .authorize(anyString(), any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.authorize(command))
-                        .getResultCode());
+        var failure = assertThrows(CommonException.class, () -> client.authorize(command));
+        assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, failure.getCause());
     }
 
     @Test
@@ -166,7 +166,7 @@ class OrderAdmissionHttpClientTest {
         var failure = assertThrows(CommonException.class, () -> client.authorize(command));
         assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
         assertFalse(failure.toString().contains("synthetic-secret"));
-        assertNull(failure.getCause());
+        assertInstanceOf(IllegalArgumentException.class, failure.getCause());
     }
 
     @Test

@@ -64,8 +64,7 @@ public class ProductManagementController {
     @PostMapping("/merchant-contracts/page")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
-        return PageResponse.of(
-                responses.required(() -> center.contractPage(request).asResponse()));
+        return PageResponse.of(responses.required(() -> center.contractPage(request)));
     }
 
     @PostMapping("/merchant-contracts/detail")

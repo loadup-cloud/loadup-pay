@@ -15,7 +15,8 @@
  */
 package io.github.loadup.limitcenter.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
@@ -46,6 +47,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Internal limit policy, reservation, execution, settlement and refund endpoints. */
 @RestController
+@InternalApi
 @Tag(name = "Internal limit operations")
 public class LimitCenterController {
     private final LimitPolicyFacade limitPolicy;
@@ -69,56 +71,56 @@ public class LimitCenterController {
 
     @PostMapping(LimitCenterHttpService.ACTIVATE_PATH)
     @Operation(summary = "Activate a limit operation using verified service identity")
-    public SuccessResponse<LimitPolicyActivationDTO> activate(@Valid @RequestBody LimitPolicyActivateCommand request) {
-        return SuccessResponse.of(limitPolicy.activate(request));
+    public ServiceResult<LimitPolicyActivationDTO> activate(@Valid @RequestBody LimitPolicyActivateCommand request) {
+        return ServiceResult.success(limitPolicy.activate(request));
     }
 
     @PostMapping(LimitCenterHttpService.RESERVE_PATH)
     @Operation(summary = "Reserve a limit operation using verified service identity")
-    public SuccessResponse<LimitReservationDTO> reserve(@Valid @RequestBody LimitReserveCommand request) {
-        return SuccessResponse.of(limitReservation.reserve(request));
+    public ServiceResult<LimitReservationDTO> reserve(@Valid @RequestBody LimitReserveCommand request) {
+        return ServiceResult.success(limitReservation.reserve(request));
     }
 
     @PostMapping(LimitCenterHttpService.DETAIL_PATH)
     @Operation(summary = "Detail a limit operation using verified service identity")
-    public SuccessResponse<LimitReservationDTO> detail(@Valid @RequestBody LimitOperationQuery request) {
-        return SuccessResponse.of(limitReservation.detail(request));
+    public ServiceResult<LimitReservationDTO> detail(@Valid @RequestBody LimitOperationQuery request) {
+        return ServiceResult.success(limitReservation.detail(request));
     }
 
     @PostMapping(LimitCenterHttpService.BEGIN_PATH)
     @Operation(summary = "Begin a limit operation using verified service identity")
-    public SuccessResponse<LimitExecutionPermitDTO> begin(@Valid @RequestBody LimitBeginExecutionCommand request) {
-        return SuccessResponse.of(limitExecution.beginExecution(request));
+    public ServiceResult<LimitExecutionPermitDTO> begin(@Valid @RequestBody LimitBeginExecutionCommand request) {
+        return ServiceResult.success(limitExecution.beginExecution(request));
     }
 
     @PostMapping(LimitCenterHttpService.VERIFY_PATH)
     @Operation(summary = "Verify a limit operation using verified service identity")
-    public SuccessResponse<LimitExecutionVerificationDTO> verify(
+    public ServiceResult<LimitExecutionVerificationDTO> verify(
             @Valid @RequestBody LimitExecutionVerifyCommand request) {
-        return SuccessResponse.of(limitExecution.verifyExecution(request));
+        return ServiceResult.success(limitExecution.verifyExecution(request));
     }
 
     @PostMapping(LimitCenterHttpService.EXPIRE_PATH)
     @Operation(summary = "Expire a limit operation using verified service identity")
-    public SuccessResponse<LimitReservationDTO> expire(@Valid @RequestBody LimitExpireCommand request) {
-        return SuccessResponse.of(limitExecution.expire(request));
+    public ServiceResult<LimitReservationDTO> expire(@Valid @RequestBody LimitExpireCommand request) {
+        return ServiceResult.success(limitExecution.expire(request));
     }
 
     @PostMapping(LimitCenterHttpService.CONFIRM_PATH)
     @Operation(summary = "Confirm a limit operation using verified service identity")
-    public SuccessResponse<LimitReservationDTO> confirm(@Valid @RequestBody LimitConfirmCommand request) {
-        return SuccessResponse.of(limitSettlement.confirm(request));
+    public ServiceResult<LimitReservationDTO> confirm(@Valid @RequestBody LimitConfirmCommand request) {
+        return ServiceResult.success(limitSettlement.confirm(request));
     }
 
     @PostMapping(LimitCenterHttpService.RELEASE_PATH)
     @Operation(summary = "Release a limit operation using verified service identity")
-    public SuccessResponse<LimitReleaseDTO> release(@Valid @RequestBody LimitReleaseCommand request) {
-        return SuccessResponse.of(limitSettlement.release(request));
+    public ServiceResult<LimitReleaseDTO> release(@Valid @RequestBody LimitReleaseCommand request) {
+        return ServiceResult.success(limitSettlement.release(request));
     }
 
     @PostMapping(LimitCenterHttpService.RESTORE_REFUND_PATH)
     @Operation(summary = "RestoreRefund a limit operation using verified service identity")
-    public SuccessResponse<LimitRestoreDTO> restoreRefund(@Valid @RequestBody LimitRefundRestoreCommand request) {
-        return SuccessResponse.of(limitRefund.restoreRefund(request));
+    public ServiceResult<LimitRestoreDTO> restoreRefund(@Valid @RequestBody LimitRefundRestoreCommand request) {
+        return ServiceResult.success(limitRefund.restoreRefund(request));
     }
 }

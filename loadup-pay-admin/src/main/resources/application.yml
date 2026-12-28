@@ -82,6 +82,16 @@ loadup:
         - /approval
         - /files
         - /transfer
+    response-headers:
+      rules:
+        - paths:
+            - /api/oauth/clients/**
+            - /api/admin/payment/recovery/tasks/**
+            - /api/trades/**
+            - /api/auth/password-policy
+            - /api/upms/user/sensitive
+          headers:
+            Cache-Control: no-store
     request-body:
       path-prefix: /api/
       max-size: 1MB

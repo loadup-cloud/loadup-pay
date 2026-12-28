@@ -357,7 +357,7 @@ final class RefundLimitWorkerStub implements AutoCloseable {
                 throw new IllegalStateException("Second ACK was not released in time");
             }
         }
-        byte[] body = bodyBytes(io.github.loadup.commons.result.SuccessResponse.of(ack));
+        byte[] body = bodyBytes(io.github.loadup.commons.result.ServiceResult.success(ack));
         responses.add(new String(body, StandardCharsets.UTF_8));
         try {
             respond(exchange, 200, body);

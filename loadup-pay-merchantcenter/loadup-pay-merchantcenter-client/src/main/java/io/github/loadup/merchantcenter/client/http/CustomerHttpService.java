@@ -15,7 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.merchantcenter.client.command.MerchantActionAuthorizeCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import org.springframework.http.HttpHeaders;
@@ -32,7 +32,7 @@ public interface CustomerHttpService {
     String AUTHORIZE_PATH = "/api/internal/v1/merchantcenter/eligibility/authorize";
 
     @PostExchange(AUTHORIZE_PATH)
-    SuccessResponse<MerchantEligibilityDTO> authorize(
+    ServiceResult<MerchantEligibilityDTO> authorize(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody MerchantActionAuthorizeCommand command);
 }

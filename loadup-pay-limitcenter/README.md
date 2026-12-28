@@ -8,7 +8,7 @@
 
 ## 能力与入口
 
-所有接口为 POST JSON，成功使用 SuccessResponse，业务失败使用 FailureResponse。认证失败由资源服务器安全链处理。
+所有接口为 POST JSON。内部 Controller 使用 `@InternalApi` 并返回 `ServiceResult`：成功和业务拒绝均为 HTTP 200，系统失败 5xx，认证/授权失败由资源服务器返回 401/403；Java Facade 返回 DTO，业务失败抛 `CommonException`。
 
 | `/api/internal/v1/limitcenter/operations` 路径 | Java Facade | 权限 |
 | --- | --- | --- |

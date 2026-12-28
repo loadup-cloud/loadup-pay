@@ -56,6 +56,12 @@ loadup:
         - /static/**
         - /oauth2/token
         - /oauth2/jwks
+    response-headers:
+      rules:
+        - paths:
+            - /api/internal/v1/oauth/clients/**
+          headers:
+            Cache-Control: no-store
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}
   kms:

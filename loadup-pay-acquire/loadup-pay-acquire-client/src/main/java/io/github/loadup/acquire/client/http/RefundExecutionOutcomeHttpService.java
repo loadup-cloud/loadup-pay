@@ -15,7 +15,7 @@
  */
 package io.github.loadup.acquire.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
@@ -26,5 +26,5 @@ public interface RefundExecutionOutcomeHttpService {
     String PATH = "/api/internal/v1/acquire/events/refund-execution";
 
     @PostExchange(PATH)
-    SuccessResponse<String> accept(@RequestBody ChannelRefundExecutionDTO result);
+    ServiceResult<String> accept(@RequestBody ChannelRefundExecutionDTO result);
 }

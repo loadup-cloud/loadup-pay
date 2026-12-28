@@ -29,7 +29,7 @@ Admin 通过本地 KMS，从独立的 `admin-files-<SECRET_VERSION>` 读取 `adm
 
 ## 页面和恢复运营
 
-同一 Admin 进程提供已打包的 SPA 与后端 API。页面入口由 `AdminUiController` 转发给前端，`/admin-config.json` 发布部署编号。业务请求由 UPMS 权限控制。Payment 恢复运营通过 BFF 传递动作 scope 与已认证操作员身份，由 Payment 保存业务重试及审计。 [页面部署](README.md#admin-前端部署) · [恢复运营](README.md#payment-恢复运营)
+同一 Admin 进程提供已打包的 SPA 与后端 API。页面入口由 `AdminUiController` 转发给前端，`/admin-config.json` 发布部署编号。普通 Web 业务 Controller 直接返回 `SuccessResponse`/`PageResponse`；下游内部服务 Client 返回 `ServiceResult`，BFF 经 `ManagementResponses` 白名单映射业务拒绝，未知码、系统失败、协议/解码与传输失败统一转为 `SYS_ERROR` 的 Web `FailureResponse`，外部商户交易查询的 `TradePageReply` 转为 `PageResponse`。敏感管理 API 和模块路径的 `Cache-Control: no-store` 由宿主 `loadup.webmvc.response-headers` 统一配置，覆盖成功、异常和鉴权失败响应，特殊 HTML 页面仍由 Controller 控制响应头。业务请求由 UPMS 权限控制。Payment 恢复运营通过 BFF 传递动作 scope 与已认证操作员身份，由 Payment 保存业务重试及审计。 [页面部署](README.md#admin-前端部署) · [恢复运营](README.md#payment-恢复运营)
 
 ## BFF 调用序列
 

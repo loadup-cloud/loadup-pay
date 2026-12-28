@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
@@ -68,8 +68,8 @@ class RealtimeHttpContractTest {
     void ackKeepsOriginalDeliverySourceAndProjectionVersionsAndNeverTurnsARejectionIntoAcceptance() {
         var ack = new ProjectionAckDTO("delivery", "event", "payment", "refund", 0, 3, "STALE", false);
         var decoded = json.readValue(
-                json.writeValueAsBytes(SuccessResponse.of(ack)),
-                new TypeReference<SuccessResponse<ProjectionAckDTO>>() {});
+                json.writeValueAsBytes(ServiceResult.success(ack)),
+                new TypeReference<ServiceResult<ProjectionAckDTO>>() {});
         assertThat(decoded.data()).isEqualTo(ack);
         assertThat(decoded.data().accepted()).isFalse();
     }

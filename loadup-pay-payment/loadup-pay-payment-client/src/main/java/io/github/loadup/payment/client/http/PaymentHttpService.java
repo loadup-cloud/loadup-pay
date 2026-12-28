@@ -16,7 +16,7 @@
 package io.github.loadup.payment.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.payment.ParentFenceDTO;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
@@ -55,35 +55,35 @@ public interface PaymentHttpService {
     String START_ATTEMPT_PATH = "/api/internal/v1/payment/operations/start-attempt";
 
     @PostExchange(INPUT_PREPARE_PATH)
-    SuccessResponse<PaymentInputDTO> inputPrepare(@RequestBody PaymentInputPrepareCommand request);
+    ServiceResult<PaymentInputDTO> inputPrepare(@RequestBody PaymentInputPrepareCommand request);
 
     @PostExchange(INPUT_LOOKUP_PATH)
-    SuccessResponse<PaymentInputLookupDTO> inputLookup(@RequestBody PaymentInputLookupQuery request);
+    ServiceResult<PaymentInputLookupDTO> inputLookup(@RequestBody PaymentInputLookupQuery request);
 
     @PostExchange(INPUT_EXPIRE_PATH)
-    SuccessResponse<PaymentInputExpiryDTO> inputExpire(@RequestBody PaymentInputExpireCommand request);
+    ServiceResult<PaymentInputExpiryDTO> inputExpire(@RequestBody PaymentInputExpireCommand request);
 
     @PostExchange(ACCEPT_PATH)
-    SuccessResponse<PaymentExecutionDTO> accept(@RequestBody PaymentExecuteCommand request);
+    ServiceResult<PaymentExecutionDTO> accept(@RequestBody PaymentExecuteCommand request);
 
     @PostExchange(DETAIL_PATH)
-    SuccessResponse<PaymentExecutionDTO> detail(@RequestBody IdQuery request);
+    ServiceResult<PaymentExecutionDTO> detail(@RequestBody IdQuery request);
 
     @PostExchange(OUTCOME_PATH)
-    SuccessResponse<PaymentOutcomeDTO> outcome(@RequestBody IdQuery request);
+    ServiceResult<PaymentOutcomeDTO> outcome(@RequestBody IdQuery request);
 
     @PostExchange(FACTS_PATH)
-    SuccessResponse<PaymentSettlementFactsDTO> facts(@RequestBody IdQuery request);
+    ServiceResult<PaymentSettlementFactsDTO> facts(@RequestBody IdQuery request);
 
     @PostExchange(CLOSE_PATH)
-    SuccessResponse<PaymentCloseDTO> close(@RequestBody PaymentCloseCommand request);
+    ServiceResult<PaymentCloseDTO> close(@RequestBody PaymentCloseCommand request);
 
     @PostExchange(FENCE_PARENT_PATH)
-    SuccessResponse<ParentFenceDTO> fenceParent(@RequestBody ParentPaymentFenceCommand request);
+    ServiceResult<ParentFenceDTO> fenceParent(@RequestBody ParentPaymentFenceCommand request);
 
     @PostExchange(PARENT_FENCE_STATUS_PATH)
-    SuccessResponse<ParentFenceDTO> parentFenceStatus(@RequestBody ParentFenceStatusQuery request);
+    ServiceResult<ParentFenceDTO> parentFenceStatus(@RequestBody ParentFenceStatusQuery request);
 
     @PostExchange(START_ATTEMPT_PATH)
-    SuccessResponse<PaymentExecutionDTO> startAttempt(@RequestBody PaymentAttemptStartCommand request);
+    ServiceResult<PaymentExecutionDTO> startAttempt(@RequestBody PaymentAttemptStartCommand request);
 }

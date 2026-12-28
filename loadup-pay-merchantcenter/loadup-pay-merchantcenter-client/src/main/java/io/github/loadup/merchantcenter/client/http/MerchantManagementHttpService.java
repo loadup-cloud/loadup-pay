@@ -16,7 +16,8 @@
 package io.github.loadup.merchantcenter.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantRevokeCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantCreateCommand;
@@ -26,7 +27,6 @@ import io.github.loadup.merchantcenter.client.command.MerchantStatusCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantUpdateCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantActionGrantDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantDTO;
-import io.github.loadup.merchantcenter.client.dto.MerchantManagementPage;
 import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,29 +41,29 @@ public interface MerchantManagementHttpService {
     String BASE_PATH = "/api/internal/v1/merchantcenter/management";
 
     @PostExchange(BASE_PATH + "/merchants/create")
-    SuccessResponse<MerchantDTO> create(@RequestBody MerchantCreateCommand request);
+    ServiceResult<MerchantDTO> create(@RequestBody MerchantCreateCommand request);
 
     @PostExchange(BASE_PATH + "/merchants/update")
-    SuccessResponse<MerchantDTO> update(@RequestBody MerchantUpdateCommand request);
+    ServiceResult<MerchantDTO> update(@RequestBody MerchantUpdateCommand request);
 
     @PostExchange(BASE_PATH + "/merchants/page")
-    MerchantManagementPage<MerchantDTO> page(@RequestBody MerchantPageQuery request);
+    ServiceResult<PageDTO<MerchantDTO>> page(@RequestBody MerchantPageQuery request);
 
     @PostExchange(BASE_PATH + "/merchants/detail")
-    SuccessResponse<MerchantDTO> detail(@RequestBody IdQuery request);
+    ServiceResult<MerchantDTO> detail(@RequestBody IdQuery request);
 
     @PostExchange(BASE_PATH + "/merchants/status")
-    SuccessResponse<MerchantDTO> status(@RequestBody MerchantStatusCommand request);
+    ServiceResult<MerchantDTO> status(@RequestBody MerchantStatusCommand request);
 
     @PostExchange(BASE_PATH + "/relationships/create")
-    SuccessResponse<MerchantRelationshipDTO> createRelationship(@RequestBody MerchantRelationshipCreateCommand request);
+    ServiceResult<MerchantRelationshipDTO> createRelationship(@RequestBody MerchantRelationshipCreateCommand request);
 
     @PostExchange(BASE_PATH + "/relationships/revoke")
-    SuccessResponse<MerchantRelationshipDTO> revokeRelationship(@RequestBody MerchantRelationshipRevokeCommand request);
+    ServiceResult<MerchantRelationshipDTO> revokeRelationship(@RequestBody MerchantRelationshipRevokeCommand request);
 
     @PostExchange(BASE_PATH + "/grants/create")
-    SuccessResponse<MerchantActionGrantDTO> grant(@RequestBody MerchantActionGrantCommand request);
+    ServiceResult<MerchantActionGrantDTO> grant(@RequestBody MerchantActionGrantCommand request);
 
     @PostExchange(BASE_PATH + "/grants/revoke")
-    SuccessResponse<MerchantActionGrantDTO> revokeGrant(@RequestBody MerchantActionGrantRevokeCommand request);
+    ServiceResult<MerchantActionGrantDTO> revokeGrant(@RequestBody MerchantActionGrantRevokeCommand request);
 }

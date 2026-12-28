@@ -18,6 +18,8 @@ package io.github.loadup.payment.infrastructure.client;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -30,9 +32,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
@@ -82,12 +85,13 @@ class PaymentLimitHttpClientTest {
                 .withDeadline(any(), any());
         client = new PaymentLimitHttpClient(limitCenterHttp, http);
         doAnswer(invocation -> {
-                    return SuccessResponse.of(confirmed());
+                    return ServiceResult.success(confirmed());
                 })
                 .when(limitCenterHttp)
                 .confirm(any());
         doAnswer(invocation -> {
-                    return SuccessResponse.of(new LimitReleaseDTO("operation", "payment", true, null, 2, "evidence"));
+                    return ServiceResult.success(
+                            new LimitReleaseDTO("operation", "payment", true, null, 2, "evidence"));
                 })
                 .when(limitCenterHttp)
                 .release(any());
@@ -132,7 +136,7 @@ class PaymentLimitHttpClientTest {
 
     @Test
     void limitRejectionCannotBeInterpretedAsSuccessfulSettlement() {
-        doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(LimitCenterResultCodeEnum.EXCEEDED), null))
+        doAnswer(invocation -> ServiceResult.failure(LimitCenterResultCodeEnum.EXCEEDED))
                 .when(limitCenterHttp)
                 .confirm(any());
         assertSame(
@@ -150,23 +154,38 @@ class PaymentLimitHttpClientTest {
                 LimitCenterResultCodeEnum.IDEMPOTENCY_CONFLICT, PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT,
                 LimitCenterResultCodeEnum.ACTION_FORBIDDEN, DEPENDENCY_UNAVAILABLE);
         mappings.forEach((remote, local) -> {
-            doAnswer(invocation -> new SuccessResponse<>(Result.buildFailure(remote), null))
+            doAnswer(invocation -> ServiceResult.failure(remote))
                     .when(limitCenterHttp)
                     .confirm(any());
-            assertSame(
-                    local,
-                    assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)))
-                            .getResultCode());
+            var failure = assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)));
+            assertSame(local, failure.getResultCode());
+            assertInstanceOf(RemoteBusinessException.class, failure.getCause());
         });
+        var invalid = new IllegalStateException("loadup-result-code=LIMIT_EXCEEDED");
         doAnswer(invocation -> {
-                    throw new IllegalStateException("loadup-result-code=LIMIT_EXCEEDED");
+                    throw invalid;
                 })
                 .when(limitCenterHttp)
                 .confirm(any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)))
-                        .getResultCode());
+        var wrapped = assertThrows(CommonException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)));
+        assertSame(DEPENDENCY_UNAVAILABLE, wrapped.getResultCode());
+        assertSame(invalid, wrapped.getCause());
+        assertFalse(wrapped.toString().contains("loadup-result-code"));
+    }
+
+    @Test
+    void callOutcomeFailuresKeepTheirClassification() {
+        for (var kind : HttpCallException.Kind.values()) {
+            var failure = new HttpCallException(kind);
+            doAnswer(invocation -> {
+                        throw failure;
+                    })
+                    .when(limitCenterHttp)
+                    .confirm(any());
+            var thrown = assertThrows(HttpCallException.class, () -> client.confirm(confirm, Duration.ofSeconds(2)));
+            assertSame(failure, thrown);
+            assertSame(kind, thrown.getKind());
+        }
     }
 
     @Test

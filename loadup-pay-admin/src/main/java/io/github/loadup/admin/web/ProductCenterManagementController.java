@@ -57,8 +57,7 @@ public class ProductCenterManagementController {
     @PostMapping("/catalog/page")
     @PreAuthorize("hasAuthority('contract:catalog:read')")
     public PageResponse<CatalogVersionDTO> catalogPage(@Valid @RequestBody CatalogPageQuery request) {
-        return PageResponse.of(
-                responses.required(() -> center.catalogPage(request).asResponse()));
+        return PageResponse.of(responses.required(() -> center.catalogPage(request)));
     }
 
     @PostMapping("/catalog/detail")
@@ -82,8 +81,7 @@ public class ProductCenterManagementController {
     @PostMapping("/merchant-contracts/page")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
-        return PageResponse.of(
-                responses.required(() -> center.contractPage(request).asResponse()));
+        return PageResponse.of(responses.required(() -> center.contractPage(request)));
     }
 
     @PostMapping("/merchant-contracts/detail")

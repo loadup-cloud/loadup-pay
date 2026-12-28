@@ -22,7 +22,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALI
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.PAYMENT_EXPIRED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,12 +45,12 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.FailureResponse;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ResultCode;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpProperties;
-import io.github.loadup.components.http.HttpServiceResponses;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
@@ -76,7 +76,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -250,13 +249,11 @@ class PaymentAcceptanceHttpClientTest {
     }
 
     private static RuntimeException remoteFailure(String code) {
-        var result = Arrays.stream(PaymentResultCodeEnum.values())
-                .filter(value -> value.getCode().equals(code))
-                .findFirst()
-                .orElse(PaymentResultCodeEnum.ACTION_FORBIDDEN);
-        return assertThrows(
-                HttpCallException.class,
-                () -> HttpServiceResponses.requiredData(new SuccessResponse<>(Result.buildFailure(result), null)));
+        return remoteFailure(code, DEPENDENCY_UNAVAILABLE);
+    }
+
+    private static RuntimeException remoteFailure(String code, ResultCode localCode) {
+        return new RemoteBusinessException(code, localCode);
     }
 
     @BeforeEach
@@ -265,18 +262,18 @@ class PaymentAcceptanceHttpClientTest {
                 .when(template)
                 .withDeadline(any(), any());
         client = new PaymentAcceptanceHttpClient(paymentHttp, template);
-        doReturn(SuccessResponse.of(acceptedPayment())).when(paymentHttp).accept(any());
+        doReturn(ServiceResult.success(acceptedPayment())).when(paymentHttp).accept(any());
     }
 
     @Test
-    void boundsEachPaymentCallByTheCallerDeadlineAndMapsExpiryToDependencyFailure() {
+    void boundsEachPaymentCallByTheCallerDeadlineAndPreservesTimeoutClassification() {
         client.accept(request);
         verify(template).withDeadline(eq(Duration.ofSeconds(8)), any());
-        doThrow(new IllegalStateException("deadline exhausted")).when(template).withDeadline(any(), any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.detail("payment"))
-                        .getResultCode());
+        doThrow(new HttpCallException(HttpCallException.Kind.TIMEOUT))
+                .when(template)
+                .withDeadline(any(), any());
+        var failure = assertThrows(HttpCallException.class, () -> client.detail("payment"));
+        assertSame(HttpCallException.Kind.TIMEOUT, failure.getKind());
     }
 
     private PaymentExecutionDTO acceptedPayment() {
@@ -330,7 +327,7 @@ class PaymentAcceptanceHttpClientTest {
         var authorization = new AtomicReference<String>();
         var method = new AtomicReference<String>();
         var body = new AtomicReference<JsonNode>();
-        byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        byte[] response = mapper.writeValueAsBytes(ServiceResult.success(acceptedPayment()));
         try (var fixture = startFixture(Map.of(PaymentHttpService.ACCEPT_PATH, request -> {
             try (request) {
                 authorization.set(request.getRequestHeaders().getFirst("Authorization"));
@@ -353,7 +350,7 @@ class PaymentAcceptanceHttpClientTest {
         var acceptPaymentId = new AtomicReference<String>();
         var detailPosts = new AtomicInteger();
         var detailBody = new AtomicReference<JsonNode>();
-        byte[] detailResponse = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        byte[] detailResponse = mapper.writeValueAsBytes(ServiceResult.success(acceptedPayment()));
         try (var fixture = startFixture(Map.of(
                 PaymentHttpService.ACCEPT_PATH,
                 exchange -> {
@@ -368,9 +365,8 @@ class PaymentAcceptanceHttpClientTest {
                 PaymentHttpService.DETAIL_PATH,
                 detailHandler(detailResponse, detailPosts, detailBody)))) {
             var failure =
-                    assertThrows(CommonException.class, () -> fixture.client().accept(request));
-            assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
-            assertNull(failure.getCause());
+                    assertThrows(HttpCallException.class, () -> fixture.client().accept(request));
+            assertSame(HttpCallException.Kind.TRANSPORT, failure.getKind());
             assertEquals(1, acceptPosts.get());
             assertEquals("POST", acceptMethod.get());
             assertEquals("payment", acceptPaymentId.get());
@@ -393,7 +389,7 @@ class PaymentAcceptanceHttpClientTest {
         var acceptPaymentId = new AtomicReference<String>();
         var detailRequests = new AtomicInteger();
         var detailBody = new AtomicReference<JsonNode>();
-        byte[] response = mapper.writeValueAsBytes(SuccessResponse.of(acceptedPayment()));
+        byte[] response = mapper.writeValueAsBytes(ServiceResult.success(acceptedPayment()));
         try (var fixture = startFixture(Map.of(
                 PaymentHttpService.ACCEPT_PATH,
                 exchange -> {
@@ -422,9 +418,8 @@ class PaymentAcceptanceHttpClientTest {
                 assertTrue(acceptReceived.await(5, TimeUnit.SECONDS));
 
                 var blocked = assertThrows(
-                        CommonException.class, () -> fixture.client().accept(acceptanceRequest("payment-2")));
-                assertSame(DEPENDENCY_UNAVAILABLE, blocked.getResultCode());
-                assertNull(blocked.getCause());
+                        HttpCallException.class, () -> fixture.client().accept(acceptanceRequest("payment-2")));
+                assertSame(HttpCallException.Kind.TIMEOUT, blocked.getKind());
                 assertEquals(
                         1L,
                         fixture.meterRegistry()
@@ -481,7 +476,7 @@ class PaymentAcceptanceHttpClientTest {
             var failure =
                     assertThrows(CommonException.class, () -> fixture.client().accept(request));
             assertSame(IDEMPOTENCY_CONFLICT, failure.getResultCode());
-            assertNull(failure.getCause());
+            assertInstanceOf(RemoteBusinessException.class, failure.getCause());
             assertFalse(failure.toString().contains("synthetic-secret-trace"));
             assertEquals(1, acceptPosts.get());
             assertEquals("POST", acceptMethod.get());
@@ -502,7 +497,7 @@ class PaymentAcceptanceHttpClientTest {
                 null,
                 0,
                 OffsetDateTime.now(clock));
-        doReturn(SuccessResponse.of(execution)).when(paymentHttp).detail(any());
+        doReturn(ServiceResult.success(execution)).when(paymentHttp).detail(any());
         assertEquals("payment", client.detail("payment").paymentId());
         verify(paymentHttp).detail(eq(new IdQuery("payment")));
     }
@@ -521,7 +516,7 @@ class PaymentAcceptanceHttpClientTest {
                 "proof",
                 2,
                 OffsetDateTime.now(clock));
-        doReturn(SuccessResponse.of(new PaymentSettlementFactsDTO(payment, "operation", "merchant", false)))
+        doReturn(ServiceResult.success(new PaymentSettlementFactsDTO(payment, "operation", "merchant", false)))
                 .when(paymentHttp)
                 .facts(any());
         var facts = client.facts("payment");
@@ -535,21 +530,23 @@ class PaymentAcceptanceHttpClientTest {
                 .doThrow(new IllegalArgumentException("synthetic-secret"))
                 .when(paymentHttp)
                 .accept(any());
-        for (int i = 0; i < 2; i++) {
-            var failure = assertThrows(CommonException.class, () -> client.accept(request));
-            assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
-            assertNull(failure.getCause());
-            assertFalse(failure.toString().contains("synthetic-secret"));
-        }
+        var remote = assertThrows(CommonException.class, () -> client.accept(request));
+        assertSame(DEPENDENCY_UNAVAILABLE, remote.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, remote.getCause());
+        var transport = assertThrows(CommonException.class, () -> client.accept(request));
+        assertSame(DEPENDENCY_UNAVAILABLE, transport.getResultCode());
+        assertInstanceOf(IllegalArgumentException.class, transport.getCause());
+        assertFalse(transport.toString().contains("synthetic-secret"));
     }
 
     @Test
     void paymentDeadlineRejectionStaysDistinctFromTransportFailure() {
-        doThrow(remoteFailure("PAYMENT_EXPIRED")).when(paymentHttp).accept(any());
-        assertSame(
-                PAYMENT_EXPIRED,
-                assertThrows(CommonException.class, () -> client.accept(request))
-                        .getResultCode());
+        doThrow(remoteFailure("PAYMENT_EXPIRED", PAYMENT_EXPIRED))
+                .when(paymentHttp)
+                .accept(any());
+        var failure = assertThrows(CommonException.class, () -> client.accept(request));
+        assertSame(PAYMENT_EXPIRED, failure.getResultCode());
+        assertInstanceOf(RemoteBusinessException.class, failure.getCause());
         verify(paymentHttp, times(1)).accept(any());
     }
 
@@ -558,10 +555,8 @@ class PaymentAcceptanceHttpClientTest {
         doThrow(new HttpCallException(HttpCallException.Kind.TIMEOUT))
                 .when(paymentHttp)
                 .accept(any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.accept(request))
-                        .getResultCode());
+        var failure = assertThrows(HttpCallException.class, () -> client.accept(request));
+        assertSame(HttpCallException.Kind.TIMEOUT, failure.getKind());
         verify(paymentHttp, times(1)).accept(any());
     }
 
@@ -570,10 +565,11 @@ class PaymentAcceptanceHttpClientTest {
         doThrow(remoteFailure(PaymentResultCodeEnum.OUTCOME_UNKNOWN.getCode()))
                 .when(paymentHttp)
                 .accept(any());
-        assertSame(
-                DEPENDENCY_UNAVAILABLE,
-                assertThrows(CommonException.class, () -> client.accept(request))
-                        .getResultCode());
+        var failure = assertThrows(CommonException.class, () -> client.accept(request));
+        assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        var remote = assertInstanceOf(RemoteBusinessException.class, failure.getCause());
+        assertEquals(PaymentResultCodeEnum.OUTCOME_UNKNOWN.getCode(), remote.getRemoteCode());
+        verify(paymentHttp, times(1)).accept(any());
     }
 
     @Test
@@ -602,7 +598,7 @@ class PaymentAcceptanceHttpClientTest {
                 "action",
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var absent = new PaymentInputLookupDTO(false, null);
-        doReturn(SuccessResponse.of(new PaymentInputLookupDTO(false, null)))
+        doReturn(ServiceResult.success(new PaymentInputLookupDTO(false, null)))
                 .when(paymentHttp)
                 .inputLookup(any());
         assertEquals(absent, client.lookupInput(query));
@@ -615,7 +611,9 @@ class PaymentAcceptanceHttpClientTest {
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> client.lookupInput(query))
                         .getResultCode());
-        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputLookup(any());
+        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT", IDEMPOTENCY_CONFLICT))
+                .when(paymentHttp)
+                .inputLookup(any());
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> client.lookupInput(query))
@@ -635,7 +633,7 @@ class PaymentAcceptanceHttpClientTest {
                 "action",
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5));
         var active = new PaymentInputExpiryDTO("payment", "order", PaymentInputExpiryDisposition.INPUT_ACTIVE, null);
-        doReturn(SuccessResponse.of(new PaymentInputExpiryDTO(
+        doReturn(ServiceResult.success(new PaymentInputExpiryDTO(
                         "payment", "order", PaymentInputExpiryDisposition.INPUT_ACTIVE, null)))
                 .when(paymentHttp)
                 .inputExpire(any());
@@ -649,7 +647,9 @@ class PaymentAcceptanceHttpClientTest {
                 DEPENDENCY_UNAVAILABLE,
                 assertThrows(CommonException.class, () -> client.expireInput(expire))
                         .getResultCode());
-        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT")).when(paymentHttp).inputExpire(any());
+        doThrow(remoteFailure("PAYMENT_IDEMPOTENCY_CONFLICT", IDEMPOTENCY_CONFLICT))
+                .when(paymentHttp)
+                .inputExpire(any());
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> client.expireInput(expire))

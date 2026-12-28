@@ -15,7 +15,8 @@
  */
 package io.github.loadup.merchantcenter.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantRevokeCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantRelationshipCreateCommand;
@@ -33,10 +34,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Merchant relationship and action-grant authorization endpoints. */
 @RestController
+@InternalApi
 @RequestMapping("/api/internal/v1/merchantcenter/management")
-@Tag(
-        name = "Merchant authorization",
-        description = "HTTP 200 responses use SuccessResponse or FailureResponse envelopes")
+@Tag(name = "Merchant authorization", description = "HTTP 200 responses use ServiceResult envelopes")
 public class MerchantAuthorizationController {
     private final MerchantAuthorizationFacade authorization;
 
@@ -46,28 +46,28 @@ public class MerchantAuthorizationController {
 
     @PostMapping("/relationships/create")
     @Operation(summary = "Create an explicit merchant management relationship")
-    public SuccessResponse<MerchantRelationshipDTO> create(
+    public ServiceResult<MerchantRelationshipDTO> create(
             @Valid @RequestBody MerchantRelationshipCreateCommand command) {
-        return SuccessResponse.of(authorization.createRelationship(command));
+        return ServiceResult.success(authorization.createRelationship(command));
     }
 
     @PostMapping("/relationships/revoke")
     @Operation(summary = "Revoke a merchant management relationship")
-    public SuccessResponse<MerchantRelationshipDTO> revoke(
+    public ServiceResult<MerchantRelationshipDTO> revoke(
             @Valid @RequestBody MerchantRelationshipRevokeCommand command) {
-        return SuccessResponse.of(authorization.revokeRelationship(command));
+        return ServiceResult.success(authorization.revokeRelationship(command));
     }
 
     @PostMapping("/grants/create")
     @Operation(summary = "Grant one explicit action to a principal")
-    public SuccessResponse<MerchantActionGrantDTO> grant(@Valid @RequestBody MerchantActionGrantCommand command) {
-        return SuccessResponse.of(authorization.grant(command));
+    public ServiceResult<MerchantActionGrantDTO> grant(@Valid @RequestBody MerchantActionGrantCommand command) {
+        return ServiceResult.success(authorization.grant(command));
     }
 
     @PostMapping("/grants/revoke")
     @Operation(summary = "Revoke one action grant")
-    public SuccessResponse<MerchantActionGrantDTO> revokeGrant(
+    public ServiceResult<MerchantActionGrantDTO> revokeGrant(
             @Valid @RequestBody MerchantActionGrantRevokeCommand command) {
-        return SuccessResponse.of(authorization.revokeGrant(command));
+        return ServiceResult.success(authorization.revokeGrant(command));
     }
 }

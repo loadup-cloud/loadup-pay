@@ -37,7 +37,7 @@ import io.github.loadup.acquire.app.service.RefundBusinessService;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.JsonUtil;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
@@ -138,7 +138,7 @@ class RefundBusinessTaskConfigurationTest {
         when(payment.accept(any())).thenAnswer(invocation -> {
             assertTrue(inDeadline.get());
             assertEquals(command, invocation.getArgument(0));
-            return SuccessResponse.of(response);
+            return ServiceResult.success(response);
         });
         doAnswer(invocation -> {
                     assertTrue(inDeadline.get());
@@ -325,7 +325,7 @@ class RefundBusinessTaskConfigurationTest {
         when(limitcenter.restoreRefund(any())).thenAnswer(invocation -> {
             assertTrue(inDeadline.get());
             assertEquals(command, invocation.getArgument(0));
-            return SuccessResponse.of(ack);
+            return ServiceResult.success(ack);
         });
         var handler = configuration.restoreRefundLimit(limitcenter, http, CLOCK);
 
@@ -379,12 +379,12 @@ class RefundBusinessTaskConfigurationTest {
                 "delivery-" + id, "business-" + id, "acquire", eventType, 1, id, 1, OCCURRED_AT, data);
     }
 
-    static SuccessResponse<ProjectionAckDTO> ack(EventEnvelope<?> event) {
+    static ServiceResult<ProjectionAckDTO> ack(EventEnvelope<?> event) {
         return ack(event, "APPLIED", event.aggregateVersion());
     }
 
-    static SuccessResponse<ProjectionAckDTO> ack(EventEnvelope<?> event, String disposition, long projectedVersion) {
-        return SuccessResponse.of(new ProjectionAckDTO(
+    static ServiceResult<ProjectionAckDTO> ack(EventEnvelope<?> event, String disposition, long projectedVersion) {
+        return ServiceResult.success(new ProjectionAckDTO(
                 event.deliveryId(),
                 event.businessEventId(),
                 event.producer(),

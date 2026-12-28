@@ -16,10 +16,12 @@
 package io.github.loadup.payment.client.http;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.payment.client.command.PaymentCaptureCreateCommand;
 import io.github.loadup.payment.client.command.PaymentCaptureRetryCommand;
 import io.github.loadup.payment.client.dto.PaymentCaptureDTO;
+import io.github.loadup.payment.client.dto.PaymentLedgerLineDTO;
 import io.github.loadup.payment.client.query.PaymentCaptureLinesQuery;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,21 +40,21 @@ public interface PaymentCaptureHttpService {
     String LINES_PATH = "/api/internal/v1/payment/captures/lines";
 
     @PostExchange(CREATE_PATH)
-    SuccessResponse<PaymentCaptureDTO> create(
+    ServiceResult<PaymentCaptureDTO> create(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody PaymentCaptureCreateCommand request);
 
     @PostExchange(RETRY_PATH)
-    SuccessResponse<PaymentCaptureDTO> retry(
+    ServiceResult<PaymentCaptureDTO> retry(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody PaymentCaptureRetryCommand request);
 
     @PostExchange(DETAIL_PATH)
-    SuccessResponse<PaymentCaptureDTO> detail(
+    ServiceResult<PaymentCaptureDTO> detail(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody IdQuery request);
 
     @PostExchange(LINES_PATH)
-    PaymentCapturePageResponse lines(
+    ServiceResult<PageDTO<PaymentLedgerLineDTO>> lines(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @RequestBody PaymentCaptureLinesQuery request);
 }

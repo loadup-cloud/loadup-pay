@@ -16,7 +16,8 @@
 package io.github.loadup.productcenter.adapter.web;
 
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.productcenter.client.facade.OrderAdmissionFacade;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Internal order admission endpoint. */
 @RestController
+@InternalApi
 @Tag(name = "Internal order admissions")
 public class OrderAdmissionController {
     private final OrderAdmissionFacade admissions;
@@ -40,13 +42,13 @@ public class OrderAdmissionController {
 
     @PostMapping(ProductHttpService.AUTHORIZE_PATH)
     @Operation(summary = "Authorize an order using the original creation intent")
-    public SuccessResponse<OrderAdmissionDTO> authorize(@Valid @RequestBody OrderAdmissionAuthorizeCommand command) {
-        return SuccessResponse.of(admissions.authorize(command));
+    public ServiceResult<OrderAdmissionDTO> authorize(@Valid @RequestBody OrderAdmissionAuthorizeCommand command) {
+        return ServiceResult.success(admissions.authorize(command));
     }
 
     @PostMapping(ProductHttpService.DETAIL_PATH)
     @Operation(summary = "Read an existing admission for its verified owner")
-    public SuccessResponse<OrderAdmissionDTO> detail(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(admissions.detail(query));
+    public ServiceResult<OrderAdmissionDTO> detail(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(admissions.detail(query));
     }
 }

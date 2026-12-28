@@ -64,7 +64,7 @@ public class MerchantManagementController {
     @PostMapping("/merchants/page")
     @PreAuthorize("hasAuthority('merchant:read')")
     public PageResponse<MerchantDTO> page(@Valid @RequestBody MerchantPageQuery request) {
-        return PageResponse.of(responses.required(() -> center.page(request).asResponse()));
+        return PageResponse.of(responses.required(() -> center.page(request)));
     }
 
     @PostMapping("/merchants/detail")

@@ -15,7 +15,8 @@
  */
 package io.github.loadup.merchantcenter.adapter.web;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.merchantcenter.client.command.MerchantActionAuthorizeCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.facade.MerchantEligibilityFacade;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Internal merchant eligibility endpoint. */
 @RestController
+@InternalApi
 @Tag(name = "Internal merchant eligibility")
 public class MerchantEligibilityController {
     private final MerchantEligibilityFacade eligibility;
@@ -39,8 +41,7 @@ public class MerchantEligibilityController {
 
     @PostMapping(CustomerHttpService.AUTHORIZE_PATH)
     @Operation(summary = "Check merchant eligibility using verified caller identity")
-    public SuccessResponse<MerchantEligibilityDTO> authorize(
-            @Valid @RequestBody MerchantActionAuthorizeCommand command) {
-        return SuccessResponse.of(eligibility.authorize(command));
+    public ServiceResult<MerchantEligibilityDTO> authorize(@Valid @RequestBody MerchantActionAuthorizeCommand command) {
+        return ServiceResult.success(eligibility.authorize(command));
     }
 }

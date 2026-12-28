@@ -23,9 +23,12 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_RESERVATION_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.SuccessResponse;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
@@ -39,6 +42,7 @@ import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
 import java.time.Duration;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -46,6 +50,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** HTTP implementation of limit execution, settlement and refund restoration. */
 @Component
 public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLimitSettlement {
+    private static final RemoteErrorMapper LIMIT_ERRORS = RemoteErrorMapper.of(Map.of(
+            "LIMIT_EXCEEDED", LIMIT_EXCEEDED,
+            "LIMIT_RESERVATION_EXPIRED", LIMIT_RESERVATION_EXPIRED,
+            "LIMIT_EXECUTION_FENCED", EXECUTION_FENCED,
+            "LIMIT_IDEMPOTENCY_CONFLICT", IDEMPOTENCY_CONFLICT));
     private final LimitCenterHttpService limitCenterHttp;
     private final HttpTemplate http;
 
@@ -79,29 +88,28 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
         return exchange(budget, () -> limitCenterHttp.release(command));
     }
 
-    private <R> R exchange(Supplier<SuccessResponse<R>> call) {
+    private <R> R exchange(Supplier<ServiceResult<R>> call) {
         return invoke(call);
     }
 
-    private <R> R exchange(Duration budget, Supplier<SuccessResponse<R>> call) {
+    private <R> R exchange(Duration budget, Supplier<ServiceResult<R>> call) {
         return invoke(() -> http.withDeadline(budget, call));
     }
 
-    private <R> R invoke(Supplier<SuccessResponse<R>> call) {
+    private <R> R invoke(Supplier<ServiceResult<R>> call) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new CommonException(INVALID_STATE);
         }
         try {
-            return HttpServiceResponses.requiredData(call.get());
+            return ServiceInvoker.invoke(call, LIMIT_ERRORS, DEPENDENCY_UNAVAILABLE);
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
         } catch (RuntimeException failure) {
-            var code = switch (HttpServiceResponses.resultCode(failure)) {
-                case "LIMIT_EXCEEDED" -> LIMIT_EXCEEDED;
-                case "LIMIT_RESERVATION_EXPIRED" -> LIMIT_RESERVATION_EXPIRED;
-                case "LIMIT_EXECUTION_FENCED" -> EXECUTION_FENCED;
-                case "LIMIT_IDEMPOTENCY_CONFLICT" -> IDEMPOTENCY_CONFLICT;
-                default -> DEPENDENCY_UNAVAILABLE;
-            };
-            throw new CommonException(code);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

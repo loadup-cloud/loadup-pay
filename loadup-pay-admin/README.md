@@ -46,7 +46,7 @@ LOADUP_API_TARGET=http://127.0.0.1:18080 VITE_LOADUP_TENANT_CODE=local \
 
 Admin 通过 Framework Service Auth 为各目标获取 SERVICE 令牌。Admin 审计记录 UPMS 用户 ID，下游记录已认证服务身份。凭证准备见 [部署配置](../deploy/config/README.md)。
 
-创建和轮换响应只返回一次新的明文 client secret，并设置 `Cache-Control: no-store`。不得将凭证写入日志、异常、审计记录或响应缓存。如果创建或轮换响应丢失，结果未知：先查询详情，再明确执行轮换并安全交付新密钥。轮换立即替换唯一有效 secret，不提供重叠窗口；既有 JWT 在各自到期前仍有效。
+创建和轮换响应只返回一次新的明文 client secret。Admin 通过 `loadup.webmvc.response-headers` 为 `/api/oauth/clients/**`、`/api/admin/payment/recovery/tasks/**`、`/api/trades/**`、`/api/auth/password-policy` 和 `/api/upms/user/sensitive` 配置 `Cache-Control: no-store`，Web Controller 直接返回 `SuccessResponse`/`PageResponse`，不手动设置响应头。下游内部服务 Client 返回 `ServiceResult`，BFF 仅按本地白名单映射业务拒绝；未知码、系统失败、协议/解码和传输失败统一映射为 `SYS_ERROR` 的 Web `FailureResponse`，商户交易查询的外部 Web `TradePageReply` 也映射为 `PageResponse`。不得将凭证写入日志、异常、审计记录或响应缓存。如果创建或轮换响应丢失，结果未知：先查询详情，再明确执行轮换并安全交付新密钥。轮换立即替换唯一有效 secret，不提供重叠窗口；既有 JWT 在各自到期前仍有效。
 
 Admin 尽力记录成功、失败和拒绝的 MVC 请求轨迹。OAuth server 在自身数据库事务中原子提交成功的客户端变更及对应 AuditFacade 事件；审计内容排除凭证和含密钥的请求/响应载荷。此 BFF 不开放 OAuth server 的公开管理端点，也不访问其数据库。
 

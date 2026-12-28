@@ -15,7 +15,7 @@
  */
 package io.github.loadup.admin.config;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.oauth.management.OAuthClientAuthorization;
 import io.github.loadup.components.oauth.management.OAuthClientCreateRequest;
 import io.github.loadup.components.oauth.management.OAuthClientCredentialResponse;
@@ -31,24 +31,24 @@ import org.springframework.web.service.annotation.PostExchange;
 @HttpExchange(OAuthClientManagementPaths.BASE)
 public interface OAuthClientManagementHttpService {
     @PostExchange("/{registrationId}/create")
-    SuccessResponse<OAuthClientCredentialResponse> create(
+    ServiceResult<OAuthClientCredentialResponse> create(
             @PathVariable("registrationId") String registrationId, @RequestBody OAuthClientCreateRequest request);
 
     @PostExchange("/{registrationId}/detail")
-    SuccessResponse<OAuthClientDetails> detail(@PathVariable("registrationId") String registrationId);
+    ServiceResult<OAuthClientDetails> detail(@PathVariable("registrationId") String registrationId);
 
     @PostExchange("/{registrationId}/authorization")
-    SuccessResponse<OAuthClientDetails> authorize(
+    ServiceResult<OAuthClientDetails> authorize(
             @PathVariable("registrationId") String registrationId, @RequestBody OAuthClientAuthorization request);
 
     @PostExchange("/{registrationId}/disable")
-    SuccessResponse<OAuthClientDetails> disable(@PathVariable("registrationId") String registrationId);
+    ServiceResult<OAuthClientDetails> disable(@PathVariable("registrationId") String registrationId);
 
     @PostExchange("/{registrationId}/expiry")
-    SuccessResponse<OAuthClientDetails> expire(
+    ServiceResult<OAuthClientDetails> expire(
             @PathVariable("registrationId") String registrationId, @RequestBody OAuthClientExpiryRequest request);
 
     @PostExchange("/{registrationId}/rotate")
-    SuccessResponse<OAuthClientCredentialResponse> rotate(
+    ServiceResult<OAuthClientCredentialResponse> rotate(
             @PathVariable("registrationId") String registrationId, @RequestBody OAuthClientExpiryRequest request);
 }

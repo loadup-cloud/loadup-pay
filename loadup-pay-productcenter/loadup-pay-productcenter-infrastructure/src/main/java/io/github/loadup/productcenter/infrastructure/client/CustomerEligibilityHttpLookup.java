@@ -20,8 +20,11 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.http.HttpServiceResponses;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.http.RemoteBusinessException;
+import io.github.loadup.components.http.RemoteErrorMapper;
+import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.merchantcenter.client.command.MerchantActionAuthorizeCommand;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;
 import io.github.loadup.merchantcenter.client.enums.MerchantAction;
@@ -67,9 +70,12 @@ public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup 
         }
         try {
             var command = new MerchantActionAuthorizeCommand(payee, MerchantAction.CREATE_ORDER);
-            MerchantEligibilityDTO data = HttpServiceResponses.requiredData(http.withDeadline(
-                    ELIGIBILITY_CALL_BUDGET,
-                    () -> customerHttp.authorize("Bearer " + actor.customerAccessToken(), command)));
+            MerchantEligibilityDTO data = ServiceInvoker.invoke(
+                    () -> http.withDeadline(
+                            ELIGIBILITY_CALL_BUDGET,
+                            () -> customerHttp.authorize("Bearer " + actor.customerAccessToken(), command)),
+                    RemoteErrorMapper.none(),
+                    DEPENDENCY_UNAVAILABLE);
             if (data.merchantFactVersion() < 0) {
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
             }
@@ -102,15 +108,21 @@ public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup 
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
             }
             return contracts.toEligibility(payee, data);
-        } catch (RuntimeException failure) {
-            if (CustomerResultCodeEnum.NOT_FOUND.getCode().equals(HttpServiceResponses.resultCode(failure))) {
+        } catch (HttpCallException failure) {
+            throw failure;
+        } catch (RemoteBusinessException failure) {
+            if (CustomerResultCodeEnum.NOT_FOUND.getCode().equals(failure.getRemoteCode())) {
                 return contracts.toEligibility(
                         payee,
                         new MerchantEligibilityDTO(
                                 false, CustomerResultCodeEnum.NOT_FOUND.getCode(), null, 0, null, null));
             }
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
+        } catch (CommonException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
             // Never expose remote descriptions or arbitrary codes.
-            throw new CommonException(DEPENDENCY_UNAVAILABLE);
+            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
         }
     }
 }

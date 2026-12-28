@@ -20,9 +20,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.money.Money;
-import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.PageDTO;
-import io.github.loadup.commons.result.PageResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
@@ -50,6 +49,7 @@ import java.time.ZoneId;
 import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -122,12 +122,10 @@ class PaymentHttpEvidenceContractTest {
     @Test
     void flatPageEnvelopePreservesMetadataAndRejectsWrongOrdinalsOrMissingRequiredFields() {
         var page = PageDTO.of(List.of(line(2)), 2L, 2, 1);
-        var wire = json.writeValueAsBytes(PageResponse.of(page));
-        var decoded = json.readValue(wire, PaymentCapturePageResponse.class);
-        assertThat(decoded.data()).hasSize(1);
-        assertThat(PaymentCaptureContracts.page(
-                                new PageDTO<>(decoded.data(), decoded.pageInfo()),
-                                new PaymentCaptureLinesQuery("capture", 2, 1))
+        var wire = json.writeValueAsBytes(ServiceResult.success(page));
+        var decoded = json.readValue(wire, new TypeReference<ServiceResult<PageDTO<PaymentLedgerLineDTO>>>() {});
+        assertThat(decoded.data().getData()).hasSize(1);
+        assertThat(PaymentCaptureContracts.page(decoded.data(), new PaymentCaptureLinesQuery("capture", 2, 1))
                         .getData())
                 .containsExactly(line(2));
         assertThatThrownBy(() -> PaymentCaptureContracts.page(
@@ -138,11 +136,10 @@ class PaymentHttpEvidenceContractTest {
         assertThatThrownBy(() -> json.treeToValue(malformed, PaymentLedgerLineDTO.class))
                 .isInstanceOf(RuntimeException.class);
         var failure = json.readValue(
-                json.writeValueAsBytes(FailureResponse.of(PaymentResultCodeEnum.INVALID_STATE, "trace")),
-                PaymentCapturePageResponse.class);
+                json.writeValueAsBytes(ServiceResult.failure(PaymentResultCodeEnum.INVALID_STATE)),
+                new TypeReference<ServiceResult<PageDTO<PaymentLedgerLineDTO>>>() {});
         assertThat(failure.result().getCode()).isEqualTo(PaymentResultCodeEnum.INVALID_STATE.getCode());
         assertThat(failure.data()).isNull();
-        assertThat(failure.pageInfo()).isNull();
     }
 
     @Test

@@ -15,7 +15,7 @@
  */
 package io.github.loadup.limitcenter.client.http;
 
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivationDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
@@ -51,29 +51,29 @@ public interface LimitCenterHttpService {
     String RESTORE_REFUND_PATH = "/api/internal/v1/limitcenter/operations/restore-refund";
 
     @PostExchange(ACTIVATE_PATH)
-    SuccessResponse<LimitPolicyActivationDTO> activate(@RequestBody LimitPolicyActivateCommand request);
+    ServiceResult<LimitPolicyActivationDTO> activate(@RequestBody LimitPolicyActivateCommand request);
 
     @PostExchange(RESERVE_PATH)
-    SuccessResponse<LimitReservationDTO> reserve(@RequestBody LimitReserveCommand request);
+    ServiceResult<LimitReservationDTO> reserve(@RequestBody LimitReserveCommand request);
 
     @PostExchange(DETAIL_PATH)
-    SuccessResponse<LimitReservationDTO> detail(@RequestBody LimitOperationQuery request);
+    ServiceResult<LimitReservationDTO> detail(@RequestBody LimitOperationQuery request);
 
     @PostExchange(BEGIN_PATH)
-    SuccessResponse<LimitExecutionPermitDTO> begin(@RequestBody LimitBeginExecutionCommand request);
+    ServiceResult<LimitExecutionPermitDTO> begin(@RequestBody LimitBeginExecutionCommand request);
 
     @PostExchange(VERIFY_PATH)
-    SuccessResponse<LimitExecutionVerificationDTO> verify(@RequestBody LimitExecutionVerifyCommand request);
+    ServiceResult<LimitExecutionVerificationDTO> verify(@RequestBody LimitExecutionVerifyCommand request);
 
     @PostExchange(EXPIRE_PATH)
-    SuccessResponse<LimitReservationDTO> expire(@RequestBody LimitExpireCommand request);
+    ServiceResult<LimitReservationDTO> expire(@RequestBody LimitExpireCommand request);
 
     @PostExchange(CONFIRM_PATH)
-    SuccessResponse<LimitReservationDTO> confirm(@RequestBody LimitConfirmCommand request);
+    ServiceResult<LimitReservationDTO> confirm(@RequestBody LimitConfirmCommand request);
 
     @PostExchange(RELEASE_PATH)
-    SuccessResponse<LimitReleaseDTO> release(@RequestBody LimitReleaseCommand request);
+    ServiceResult<LimitReleaseDTO> release(@RequestBody LimitReleaseCommand request);
 
     @PostExchange(RESTORE_REFUND_PATH)
-    SuccessResponse<LimitRestoreDTO> restoreRefund(@RequestBody LimitRefundRestoreCommand request);
+    ServiceResult<LimitRestoreDTO> restoreRefund(@RequestBody LimitRefundRestoreCommand request);
 }

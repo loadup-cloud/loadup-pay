@@ -16,7 +16,7 @@
 package io.github.loadup.realtime.client.http;
 
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
@@ -39,17 +39,17 @@ public interface RealtimeHttpService {
     String REFUND_REQUEST_PATH = "/api/internal/v1/realtime/projections/refund-request";
 
     @PostExchange(ORDER_PATH)
-    SuccessResponse<ProjectionAckDTO> order(@RequestBody EventEnvelope<OrderSnapshotEventDTO> request);
+    ServiceResult<ProjectionAckDTO> order(@RequestBody EventEnvelope<OrderSnapshotEventDTO> request);
 
     @PostExchange(PAYMENT_PATH)
-    SuccessResponse<ProjectionAckDTO> payment(@RequestBody EventEnvelope<PaymentSnapshotEventDTO> request);
+    ServiceResult<ProjectionAckDTO> payment(@RequestBody EventEnvelope<PaymentSnapshotEventDTO> request);
 
     @PostExchange(REFUND_PATH)
-    SuccessResponse<ProjectionAckDTO> refund(@RequestBody EventEnvelope<RefundSnapshotEventDTO> request);
+    ServiceResult<ProjectionAckDTO> refund(@RequestBody EventEnvelope<RefundSnapshotEventDTO> request);
 
     @PostExchange(REFUND_SUMMARY_PATH)
-    SuccessResponse<ProjectionAckDTO> refundSummary(@RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request);
+    ServiceResult<ProjectionAckDTO> refundSummary(@RequestBody EventEnvelope<OrderRefundSummaryEventDTO> request);
 
     @PostExchange(REFUND_REQUEST_PATH)
-    SuccessResponse<ProjectionAckDTO> refundRequest(@RequestBody EventEnvelope<RefundRequestSnapshotDTO> request);
+    ServiceResult<ProjectionAckDTO> refundRequest(@RequestBody EventEnvelope<RefundRequestSnapshotDTO> request);
 }

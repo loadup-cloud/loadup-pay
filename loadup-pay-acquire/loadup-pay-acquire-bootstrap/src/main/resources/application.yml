@@ -59,6 +59,9 @@ management:
         loadup.http.pool.acquire: 1ms,2ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2s
 
 loadup:
+  internal-api:
+    path-prefixes:
+      - /api/acquire/operations/recovery
   http:
     clients:
       productcenter:
@@ -143,6 +146,25 @@ loadup:
         - /checkout-bridge.mjs
         - /checkout.css
         - /api/acquire/channel-callbacks/**
+    response-headers:
+      rules:
+        - paths:
+            - /api/acquire/checkout/create
+            - /api/acquire/session/**
+            - /api/acquire/orders/close
+            - /api/acquire/orders/extend
+            - /api/acquire/payments/refresh
+            - /api/acquire/payments/recover
+            - /api/acquire/payments/direct-pay/recover
+            - /api/acquire/notifications/**
+            - /api/acquire/operations/recovery/tasks/**
+          headers:
+            Cache-Control: no-store
+        - paths:
+            - /api/cashier/**
+          headers:
+            Cache-Control: no-store
+            Referrer-Policy: no-referrer
     request-body:
       path-prefix: /api/internal/
       max-size: 32MB
