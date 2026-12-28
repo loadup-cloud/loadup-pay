@@ -29,7 +29,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 
 ## 运行配置
 
-- Admin 配置到交易网关的 TLS 信任和 `PAY_GATEWAY_BASE_URL`。交易查询使用 `admin.default.realtime` SERVICE 注册，受 UPMS 的 `pay:realtime:trade:read` 权限控制，不绑定固定商户。
+- Admin 的交易查询使用 `admin.default.realtime` SERVICE 注册，经集群内 Realtime Service 内部接口 `/api/internal/v1/realtime/trades/**` 调用，受 UPMS 的 `pay:realtime:trade:read` 权限控制，不绑定固定商户；无需配置网关地址或 TLS 信任。
 - Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`。收银台启用 `ALIPAY` H5。
 - Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置本次可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../config/README.md#退款与渠道回调授权)
 - 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productScopeKey=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。

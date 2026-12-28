@@ -15,7 +15,7 @@ Envoy Gateway 终止 HTTPS 并按域名和路径转发到 Admin、Acquire 和 Re
 
 ## 管理域名
 
-配置 `admin.hostname` 后，Admin 的页面、静态资源和 `/api` 转到 Admin Service。管理 API 请求及后端超时为 30 秒，页面和静态资源为 10 秒。配置 `admin.allowedCIDRs` 时生成允许指定网段的 SecurityPolicy。Admin 的交易查询由 BFF 经交易域名回到 Realtime。 [管理域名路由](templates/admin.yaml) · [Admin 交易查询](../../loadup-pay-admin/README.md#交易查询)
+配置 `admin.hostname` 后，Admin 的页面、静态资源和 `/api` 转到 Admin Service。管理 API 请求及后端超时为 30 秒，页面和静态资源为 10 秒。配置 `admin.allowedCIDRs` 时生成允许指定网段的 SecurityPolicy。Admin 的操作员交易查询由 BFF 通过集群内部 Service DNS 直接调用 Realtime 内部接口，不经过 Gateway；交易域名的 `/api/realtime/trades` 只用于公开商户查询。 [管理域名路由](templates/admin.yaml) · [Admin 交易查询](../../loadup-pay-admin/README.md#交易查询)
 
 ## 流量治理
 

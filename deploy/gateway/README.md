@@ -59,7 +59,7 @@ TLS Secret 默认同 namespace，无需 ReferenceGrant。指定 tlsSecret.namesp
 
 管理端使用 `https://admin.k8s.orb.local/trades`，收银台使用 `https://cashier.k8s.orb.local/checkout`。OrbStack 解析原生域名并为浏览器连接签发 HTTPS 证书。管理端和收银台通过各自的虚拟主机路由。 [OrbStack Kubernetes 网络](https://docs.orbstack.dev/kubernetes/#loadbalancer-ingress)
 
-OrbStack 的 HTTPS 代理通过 443 转发到 Envoy。Envoy 使用 `loadup-pay-native-upstream-tls` 加密这段连接，证书 SAN 包含两个域名。这个证书只用于 Kubernetes 部署和 Admin 的出站信任。浏览器使用 OrbStack 签发的证书，本机系统已信任 OrbStack 开发 CA 时即可访问。
+OrbStack 的 HTTPS 代理通过 443 转发到 Envoy。Envoy 使用 `loadup-pay-native-upstream-tls` 加密这段连接，证书 SAN 包含两个域名。这个证书只用于 Kubernetes 部署。浏览器使用 OrbStack 签发的证书，本机系统已信任 OrbStack 开发 CA 时即可访问。
 
 ```sh
 kubectl --context orbstack -n loadup-pay create secret tls loadup-pay-native-upstream-tls \
@@ -73,7 +73,7 @@ curl --noproxy '*' https://admin.k8s.orb.local/trades
 curl --noproxy '*' https://cashier.k8s.orb.local/checkout
 ```
 
-集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 设置 `PAY_GATEWAY_BASE_URL=https://cashier.k8s.orb.local`，并在 `loadup-gateway` trust bundle 引用 Envoy 证书。Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../config/README.md#退款与渠道回调授权)
+集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 的操作员交易查询通过集群内部 Service DNS 直接调用 Realtime，不经过 Gateway；Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../config/README.md#退款与渠道回调授权)
 
 ## 升级与验证
 

@@ -53,39 +53,34 @@ public class TradeQueryManagementController {
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Read one projected trade with its refund summary")
     public SuccessResponse<TradeDetailDTO> detail(@RequestBody TradeDetailQuery query) {
-        var result = responses.webRequired(() -> realtime.detail(query));
-        return SuccessResponse.of(result);
+        return SuccessResponse.of(responses.required(() -> realtime.detail(query)));
     }
 
     @PostMapping("/orders")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Page projected orders")
     public PageResponse<TradeOrderDTO> orders(@RequestBody TradeOrderPageQuery query) {
-        var result = realtime.orders(query);
-        return responses.tradePage(result);
+        return PageResponse.of(responses.required(() -> realtime.orders(query)));
     }
 
     @PostMapping("/payments")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Page projected payments")
     public PageResponse<TradePaymentDTO> payments(@RequestBody TradePaymentPageQuery query) {
-        var result = realtime.payments(query);
-        return responses.tradePage(result);
+        return PageResponse.of(responses.required(() -> realtime.payments(query)));
     }
 
     @PostMapping("/refunds")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Page projected refunds")
     public PageResponse<TradeRefundDTO> refunds(@RequestBody TradeRefundPageQuery query) {
-        var result = realtime.refunds(query);
-        return responses.tradePage(result);
+        return PageResponse.of(responses.required(() -> realtime.refunds(query)));
     }
 
     @PostMapping("/refund-requests/detail")
     @PreAuthorize("hasAuthority('pay:realtime:trade:read')")
     @Operation(summary = "Read one projected refund request")
     public SuccessResponse<TradeRefundRequestDTO> refundRequest(@RequestBody TradeRefundRequestDetailQuery query) {
-        var result = responses.webRequired(() -> realtime.refundRequest(query));
-        return SuccessResponse.of(result);
+        return SuccessResponse.of(responses.required(() -> realtime.refundRequest(query)));
     }
 }

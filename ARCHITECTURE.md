@@ -39,7 +39,7 @@ flowchart LR
 ## 统一术语与运行边界
 
 - 应用名使用上表九个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
-- `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime。Admin 的操作员交易查询经网关调用 realtime，不直连服务。
+- `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime。Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 直接调用 realtime Service，不经过网关；内部 API 不对外公开。
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。

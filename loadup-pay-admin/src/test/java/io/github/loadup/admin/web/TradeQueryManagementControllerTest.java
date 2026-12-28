@@ -23,9 +23,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.result.PageInfo;
-import io.github.loadup.commons.result.Result;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
@@ -33,7 +32,6 @@ import io.github.loadup.realtime.client.dto.TradeRefundDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.client.error.RealtimeResultCodeEnum;
 import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService;
-import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService.TradePageReply;
 import io.github.loadup.realtime.client.query.TradeDetailQuery;
 import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
@@ -52,17 +50,21 @@ class TradeQueryManagementControllerTest {
         var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20);
         var paymentQuery = new TradePaymentPageQuery("merchant-1", "order", null, null, null, 1, 20);
         var refundQuery = new TradeRefundPageQuery(null, null, "request", null, null, null, 1, 20);
-        var info = new PageInfo(0L, 20L, 1L);
+        var order = mock(TradeOrderDTO.class);
+        var payment = mock(TradePaymentDTO.class);
+        var refund = mock(TradeRefundDTO.class);
         when(realtime.orders(same(orderQuery)))
-                .thenReturn(new TradePageReply<TradeOrderDTO>(Result.buildSuccess(), List.of(), info, null));
+                .thenReturn(ServiceResult.success(PageDTO.of(List.of(order), 1L, 1, 20)));
         when(realtime.payments(same(paymentQuery)))
-                .thenReturn(new TradePageReply<TradePaymentDTO>(Result.buildSuccess(), List.of(), info, null));
+                .thenReturn(ServiceResult.success(PageDTO.of(List.of(payment), 1L, 1, 20)));
         when(realtime.refunds(same(refundQuery)))
-                .thenReturn(new TradePageReply<TradeRefundDTO>(Result.buildSuccess(), List.of(), info, null));
+                .thenReturn(ServiceResult.success(PageDTO.of(List.of(refund), 1L, 1, 20)));
 
-        assertThat(controller.orders(orderQuery).data()).isEmpty();
-        assertThat(controller.payments(paymentQuery).data()).isEmpty();
-        assertThat(controller.refunds(refundQuery).data()).isEmpty();
+        var orders = controller.orders(orderQuery);
+        assertThat(orders.data()).containsExactly(order);
+        assertThat(orders.pageInfo().totalCount()).isEqualTo(1L);
+        assertThat(controller.payments(paymentQuery).data()).containsExactly(payment);
+        assertThat(controller.refunds(refundQuery).data()).containsExactly(refund);
 
         verify(realtime).orders(same(orderQuery));
         verify(realtime).payments(same(paymentQuery));
@@ -71,17 +73,50 @@ class TradeQueryManagementControllerTest {
 
     @Test
     void forwardsDetailQueriesUnchanged() {
-        var detail = new TradeDetailQuery(null, "order");
-        var refundRequest = new TradeRefundRequestDetailQuery("merchant-1", null, "refund-no");
-        var denied = Result.buildFailure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
-        when(realtime.detail(same(detail))).thenReturn(new SuccessResponse<TradeDetailDTO>(denied, null));
-        when(realtime.refundRequest(same(refundRequest)))
-                .thenReturn(new SuccessResponse<TradeRefundRequestDTO>(denied, null));
+        var detailQuery = new TradeDetailQuery(null, "order");
+        var refundRequestQuery = new TradeRefundRequestDetailQuery("merchant-1", null, "refund-no");
+        var detail = mock(TradeDetailDTO.class);
+        var refundRequest = mock(TradeRefundRequestDTO.class);
+        when(realtime.detail(same(detailQuery))).thenReturn(ServiceResult.success(detail));
+        when(realtime.refundRequest(same(refundRequestQuery))).thenReturn(ServiceResult.success(refundRequest));
 
-        assertThatThrownBy(() -> controller.detail(detail)).isInstanceOf(CommonException.class);
-        assertThatThrownBy(() -> controller.refundRequest(refundRequest)).isInstanceOf(CommonException.class);
+        assertThat(controller.detail(detailQuery).data()).isSameAs(detail);
+        assertThat(controller.refundRequest(refundRequestQuery).data()).isSameAs(refundRequest);
 
-        verify(realtime).detail(same(detail));
-        verify(realtime).refundRequest(same(refundRequest));
+        verify(realtime).detail(same(detailQuery));
+        verify(realtime).refundRequest(same(refundRequestQuery));
+    }
+
+    @Test
+    void mapsRealtimeBusinessFailures() {
+        var detailQuery = new TradeDetailQuery(null, "order");
+        var refundRequestQuery = new TradeRefundRequestDetailQuery("merchant-1", null, "refund-no");
+        var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20);
+        var denied = ServiceResult.<TradeDetailDTO>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
+        var refundDenied = ServiceResult.<TradeRefundRequestDTO>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
+        var orderDenied = ServiceResult.<PageDTO<TradeOrderDTO>>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
+        when(realtime.detail(same(detailQuery))).thenReturn(denied);
+        when(realtime.refundRequest(same(refundRequestQuery))).thenReturn(refundDenied);
+        when(realtime.orders(same(orderQuery))).thenReturn(orderDenied);
+
+        assertThatThrownBy(() -> controller.detail(detailQuery))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure ->
+                                assertThat(failure.getResultCode()).isEqualTo(RealtimeResultCodeEnum.QUERY_FORBIDDEN));
+        assertThatThrownBy(() -> controller.refundRequest(refundRequestQuery))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure ->
+                                assertThat(failure.getResultCode()).isEqualTo(RealtimeResultCodeEnum.QUERY_FORBIDDEN));
+        assertThatThrownBy(() -> controller.orders(orderQuery))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure ->
+                                assertThat(failure.getResultCode()).isEqualTo(RealtimeResultCodeEnum.QUERY_FORBIDDEN));
+
+        verify(realtime).detail(same(detailQuery));
+        verify(realtime).refundRequest(same(refundRequestQuery));
+        verify(realtime).orders(same(orderQuery));
     }
 }

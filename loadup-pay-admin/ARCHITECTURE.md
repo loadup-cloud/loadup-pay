@@ -15,7 +15,7 @@ Pay Admin 是单模块可执行应用，Maven 工件 `loadup-pay-admin` 同时�
 
 Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目标受众的 Admin SERVICE 令牌。各管理服务验证服务令牌和动作 scope。Admin 审计记录 UPMS 用户 ID，各服务使用独立数据库。
 
-`TradeQueryManagementController` 复用同一模式，以 `admin.default.realtime` 的 SERVICE 令牌调用 Gateway 的 `/api/realtime/trades`，不绑定固定商户。UPMS 角色授予 `pay:realtime:trade:read` 后，操作员可按可选 `payeeMerchantId` 过滤或跨商户查询交易投影；Realtime 按认证主体区分后端全局服务和商户范围。退款主单查询支持退款主单 ID 或商户退款号，未指定商户时需使用全局唯一的退款主单 ID。
+`TradeQueryManagementController` 复用同一模式，以 `admin.default.realtime` 的 SERVICE 令牌通过集群内部接口 `/api/internal/v1/realtime/trades/**` 直接调用 realtime，不经过 Gateway，不绑定固定商户。内部接口以 `@InternalApi` 返回 `ServiceResult`，并要求 SERVICE 主体与 `pay:realtime:trade:read`。UPMS 角色授予 `pay:realtime:trade:read` 后，操作员可按可选 `payeeMerchantId` 过滤或跨商户查询交易投影；Realtime 按认证主体区分后端全局服务和商户范围。退款主单查询支持退款主单 ID 或商户退款号，未指定商户时需使用全局唯一的退款主单 ID。
 
 ## UPMS 和数据库
 
@@ -29,7 +29,7 @@ Admin 通过本地 KMS，从独立的 `admin-files-<SECRET_VERSION>` 读取 `adm
 
 ## 页面和恢复运营
 
-同一 Admin 进程提供已打包的 SPA 与后端 API。页面入口由 `AdminUiController` 转发给前端，`/admin-config.json` 发布部署编号。普通 Web 业务 Controller 直接返回 `SuccessResponse`/`PageResponse`；下游内部服务 Client 返回 `ServiceResult`，BFF 经 `ManagementResponses` 白名单映射业务拒绝，未知码、系统失败、协议/解码与传输失败统一转为 `SYS_ERROR` 的 Web `FailureResponse`，外部商户交易查询的 `TradePageReply` 转为 `PageResponse`。敏感管理 API 和模块路径的 `Cache-Control: no-store` 由宿主 `loadup.webmvc.response-headers` 统一配置，覆盖成功、异常和鉴权失败响应，特殊 HTML 页面仍由 Controller 控制响应头。业务请求由 UPMS 权限控制。Payment 恢复运营通过 BFF 传递动作 scope 与已认证操作员身份，由 Payment 保存业务重试及审计。 [页面部署](README.md#admin-前端部署) · [恢复运营](README.md#payment-恢复运营)
+同一 Admin 进程提供已打包的 SPA 与后端 API。页面入口由 `AdminUiController` 转发给前端，`/admin-config.json` 发布部署编号。普通 Web 业务 Controller 直接返回 `SuccessResponse`/`PageResponse`；下游内部服务 Client 返回 `ServiceResult`，BFF 经 `ManagementResponses` 白名单映射业务拒绝，未知码、系统失败、协议/解码与传输失败统一转为 `SYS_ERROR` 的 Web `FailureResponse`，交易查询内部接口同样返回 `ServiceResult` 和 `PageDTO`，由 BFF 转为 Web `SuccessResponse`/`PageResponse`。敏感管理 API 和模块路径的 `Cache-Control: no-store` 由宿主 `loadup.webmvc.response-headers` 统一配置，覆盖成功、异常和鉴权失败响应，特殊 HTML 页面仍由 Controller 控制响应头。业务请求由 UPMS 权限控制。Payment 恢复运营通过 BFF 传递动作 scope 与已认证操作员身份，由 Payment 保存业务重试及审计。 [页面部署](README.md#admin-前端部署) · [恢复运营](README.md#payment-恢复运营)
 
 ## BFF 调用序列
 
@@ -64,6 +64,6 @@ sequenceDiagram
 
 创建和轮换 OAuth 凭证使用无缓存响应。结果不确定时先查询详情，再由具备权限的用户发起轮换。部署凭证配置见 [README](README.md)。
 
-2026-12-16 在本地 OrbStack `loadup-pay` 经 Gateway `https://admin.k8s.orb.local`（解析到 Gateway 地址并校验本地 CA）实测：页面与 `/api` 可达；未携带令牌调用 `POST /api/trades/orders` 返回业务码 `UNAUTHENTICATED`；以沙箱管理员登录 `/api/auth/login` 获取 UPMS 令牌后同一请求返回 `SUCCESS` 及 Realtime 交易投影分页数据，验证 Admin 登录令牌、动作权限、Service Auth 与经 Gateway 调用 Realtime 的 BFF 链路。该验证为单节点本地 dev 环境，不代表多节点、连接峰值或生产证书与通知配置已验证。
+2026-12-16 在本地 OrbStack `loadup-pay` 经 Gateway `https://admin.k8s.orb.local`（解析到 Gateway 地址并校验本地 CA）实测：页面与 `/api` 可达；未携带令牌调用 `POST /api/trades/orders` 返回业务码 `UNAUTHENTICATED`；以沙箱管理员登录 `/api/auth/login` 获取 UPMS 令牌后同一请求返回 `SUCCESS` 及 Realtime 交易投影分页数据，验证了 Admin 登录令牌、动作权限、Service Auth 与当时经 Gateway 调用 Realtime 的 BFF 链路。当前交易查询已改为 Admin 经内部 Service 接口直接调用 Realtime，上线前需重新验收该链路。该验证为单节点本地 dev 环境，不代表多节点、连接峰值或生产证书与通知配置已验证。
 
 总体服务所有权、HTTP 客户端约束和验收定义见 [Pay 总体架构](../ARCHITECTURE.md)。

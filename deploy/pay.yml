@@ -1154,7 +1154,8 @@ spec:
                   "operator": "In",
                   "values": [
                     "acquire",
-                    "payment"
+                    "payment",
+                    "admin"
                   ]
                 }
               ]

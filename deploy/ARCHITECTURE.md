@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | ConfigMap | `<app>-config-<CONFIG_VERSION>` | 环境公共配置与应用配置 |
 | 环境 Secret | `<app>-secret-<SECRET_VERSION>` | 数据库密码、应用凭证和业务密钥 |
-| 文件 Secret | `admin-files-<SECRET_VERSION>` | Admin 签名 KeyStore，可选网关信任材料 |
+| 文件 Secret | `admin-files-<SECRET_VERSION>` | Admin 签名 KeyStore |
 | 文件 Secret | `oauth2-server-files-<SECRET_VERSION>` | OAuth2 Server 签名 KeyStore |
 | 文件 Secret | `payment-files-<SECRET_VERSION>` | Payment 安全输入 KeyStore |
 
@@ -33,7 +33,7 @@
 | LimitCenter | ProductCenter、Payment、Acquire |
 | Payment | Acquire、LimitCenter、Admin |
 | Acquire | Payment |
-| Realtime | Acquire、Payment |
+| Realtime | Acquire、Payment、Admin |
 | NotificationCenter | `loadup-pay` 命名空间内的 Pod |
 
 Admin、Acquire、Realtime 另外接受 `envoy-gateway-system` 中归属于 `loadup-pay/loadup-pay` Gateway 的 Envoy 代理。应用选择器同一条目中的 namespace 与 Pod 标签须同时匹配。变更 Gateway Namespace Mode、`mergeGateways` 或代理标签时，同步核对这些选择器。 [Gateway 架构](gateway/ARCHITECTURE.md)

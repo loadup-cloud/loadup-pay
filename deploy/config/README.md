@@ -50,7 +50,7 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 
 Admin 通过 `admin.default.realtime` 的 SERVICE 令牌查询交易投影，scope `pay:realtime:trade:read` 由 Admin application.yml 的 registrations 声明。Realtime 对商户主体限定 merchant_id，对具备权限的 SERVICE 主体允许跨商户查询和可选 `payeeMerchantId` 过滤；Admin 不绑定固定商户。UPMS 角色需授予 `pay:realtime:trade:read` 才能访问 Admin 的交易查询接口。
 
-Admin 不直连 realtime，而是以 `PAY_GATEWAY_BASE_URL`（默认 `https://cashier.k8s.orb.local`）经 Gateway 的 `/api/realtime/trades` 调用。OrbStack 的 dev 配置使用 `https://cashier.k8s.orb.local`。将收银台的网关证书保存为 `deploy/config/dev/admin/gateway-ca.crt`，`configmap.py create admin` 会把它放入 `admin-files` Secret，`SPRING_APPLICATION_JSON` 的 `loadup-gateway` trust bundle 从该文件读取证书。集群 DNS 需把收银台域名指向网关地址。test/prod 使用公共证书和环境 DNS，不需要该文件。
+Admin 通过集群 Service DNS 直接调用 realtime 内部接口 `/api/internal/v1/realtime/trades/**`，不经过 Gateway。`loadup.http.clients.realtime` 使用命名客户端默认地址 `http://realtime:8080`，无需配置网关地址或信任证书；Gateway 只公开商户查询 `/api/realtime/trades/**`。
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 

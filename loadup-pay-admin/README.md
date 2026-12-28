@@ -46,7 +46,7 @@ LOADUP_API_TARGET=http://127.0.0.1:18080 VITE_LOADUP_TENANT_CODE=local \
 
 Admin 通过 Framework Service Auth 为各目标获取 SERVICE 令牌。Admin 审计记录 UPMS 用户 ID，下游记录已认证服务身份。凭证准备见 [部署配置](../deploy/config/README.md)。
 
-创建和轮换响应只返回一次新的明文 client secret。Admin 通过 `loadup.webmvc.response-headers` 为 `/api/oauth/clients/**`、`/api/admin/payment/recovery/tasks/**`、`/api/trades/**`、`/api/auth/password-policy` 和 `/api/upms/user/sensitive` 配置 `Cache-Control: no-store`，Web Controller 直接返回 `SuccessResponse`/`PageResponse`，不手动设置响应头。下游内部服务 Client 返回 `ServiceResult`，BFF 仅按本地白名单映射业务拒绝；未知码、系统失败、协议/解码和传输失败统一映射为 `SYS_ERROR` 的 Web `FailureResponse`，商户交易查询的外部 Web `TradePageReply` 也映射为 `PageResponse`。不得将凭证写入日志、异常、审计记录或响应缓存。如果创建或轮换响应丢失，结果未知：先查询详情，再明确执行轮换并安全交付新密钥。轮换立即替换唯一有效 secret，不提供重叠窗口；既有 JWT 在各自到期前仍有效。
+创建和轮换响应只返回一次新的明文 client secret。Admin 通过 `loadup.webmvc.response-headers` 为 `/api/oauth/clients/**`、`/api/admin/payment/recovery/tasks/**`、`/api/trades/**`、`/api/auth/password-policy` 和 `/api/upms/user/sensitive` 配置 `Cache-Control: no-store`，Web Controller 直接返回 `SuccessResponse`/`PageResponse`，不手动设置响应头。下游内部服务 Client 返回 `ServiceResult`，BFF 仅按本地白名单映射业务拒绝；未知码、系统失败、协议/解码和传输失败统一映射为 `SYS_ERROR` 的 Web `FailureResponse`，不得将凭证写入日志、异常、审计记录或响应缓存。如果创建或轮换响应丢失，结果未知：先查询详情，再明确执行轮换并安全交付新密钥。轮换立即替换唯一有效 secret，不提供重叠窗口；既有 JWT 在各自到期前仍有效。
 
 Admin 尽力记录成功、失败和拒绝的 MVC 请求轨迹。OAuth server 在自身数据库事务中原子提交成功的客户端变更及对应 AuditFacade 事件；审计内容排除凭证和含密钥的请求/响应载荷。此 BFF 不开放 OAuth server 的公开管理端点，也不访问其数据库。
 
@@ -72,9 +72,9 @@ Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需�
 | `/api/trades/detail` | 按订单号读取订单投影和退款汇总 |
 | `/api/trades/refund-requests/detail` | 按 `refundRequestId` 或 `merchantRefundNo` 二选一查询退款业务主单 |
 
-订单、支付和退款列表保留 Realtime 的分页结果。查询请求的 `payeeMerchantId` 可选，用于缩小到指定商户；省略时由 Realtime 按调用主体授权范围查询。授权失败时返回 `REALTIME_QUERY_FORBIDDEN`。未指定商户的 SERVICE 查询只能按全局唯一的 `refundRequestId` 查询退款主单，按 `merchantRefundNo` 查询会返回参数错误。成功响应缺少数据或分页信息时返回 `HTTP_RESPONSE_DECODING`。
+订单、支付和退款列表保留 Realtime 的分页结果。查询请求的 `payeeMerchantId` 可选，用于缩小到指定商户；省略时由 Realtime 按调用主体授权范围查询。授权失败时返回 `REALTIME_QUERY_FORBIDDEN`。未指定商户的 SERVICE 查询只能按全局唯一的 `refundRequestId` 查询退款主单，按 `merchantRefundNo` 查询会返回参数错误。未知码、系统失败、协议/解码和传输失败统一映射为 `SYS_ERROR`。
 
-Admin 不绑定固定商户，也不直连 realtime，而是通过 Gateway 的 `/api/realtime/trades`（`PAY_GATEWAY_BASE_URL`）访问，并用 Service Auth 获取 `admin.default.realtime` 的 SERVICE 令牌。OAuth server 需预置该注册并授予 `pay:realtime:trade:read`。UPMS 角色是否具备 `pay:realtime:trade:read` 决定操作员能否使用交易查询；商户令牌仍被 Realtime 限定到令牌 `merchant_id`，跨商户查询只对具备该权限的 SERVICE 主体开放。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
+Admin 不绑定固定商户，交易查询由 `MerchantTradeQueryHttpService` 通过集群内部接口 `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` 直接调用 realtime，不经过 Gateway；该内部接口只允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Admin 用 Service Auth 获取 `admin.default.realtime` 的 SERVICE 令牌，OAuth server 需预置该注册并授予 `pay:realtime:trade:read`。UPMS 角色是否具备 `pay:realtime:trade:read` 决定操作员能否使用交易查询；公开 `/api/realtime/trades/**` 上的商户令牌仍被 Realtime 限定到令牌 `merchant_id`，跨商户查询只对具备该权限的 SERVICE 主体开放。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
 
 ## Payment 恢复运营
 

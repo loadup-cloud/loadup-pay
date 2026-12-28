@@ -9,6 +9,6 @@ producer 不是认证身份。显式来源版本 0 合法，缺失/null 版本�
 APPLIED、DUPLICATE、STALE 的 ACK 与 source/projected version、accepted 不改写；原 receipt/投影在本地事务中提交。
 
 acquire/payment 的 infrastructure 注册标准代理，目标按应用名约定 http://realtime:8080，逐次获取服务凭证，在事务外发送原完整快照。
-交易退款查询由 `MerchantTradeQueryHttpService.refundRequest` 定义，`TradeRefundRequestDetailQuery` 的 `payeeMerchantId` 是可选过滤，并要求唯一的退款查询键（`refundRequestId` 或 `merchantRefundNo`）；未指定商户的 SERVICE 全局查询只能按 `refundRequestId` 定位。 [查询示例与验收](../README.md#退款查询)
+交易查询由 `MerchantTradeQueryHttpService` 定义，内部路径为 POST `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`。分页方法返回 `ServiceResult<PageDTO<...>>`，详情方法返回 `ServiceResult<DTO>`；服务端使用 `@InternalApi`，业务拒绝为 HTTP 200 `ServiceResult`，系统失败 5xx，认证/授权失败 401/403，并额外要求 SERVICE 主体与 `pay:realtime:trade:read`。`TradeRefundRequestDetailQuery` 的 `payeeMerchantId` 是可选过滤，并要求唯一的退款查询键（`refundRequestId` 或 `merchantRefundNo`）；未指定商户的 SERVICE 全局查询只能按 `refundRequestId` 定位。 [查询示例与验收](../README.md#退款查询)
 
-订单、支付和退款列表属于公开 Web 查询，通过 `MerchantTradeQueryHttpService.TradePageReply` 接收 HTTP 200 下的两种响应。成功时保留数据数组和分页信息，业务失败时按调用方白名单映射错误码。服务端继续返回 Web `PageResponse` 或 `FailureResponse`；客户端不自动重试，超时不转换为普通查询失败。
+公开商户查询 `/api/realtime/trades/**` 仍由 bootstrap Controller 返回 Web `SuccessResponse`、`PageResponse` 或 `FailureResponse`，不经过 `MerchantTradeQueryHttpService`。内部查询客户端不自动重试，超时不转换为普通查询失败。

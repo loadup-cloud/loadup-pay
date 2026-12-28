@@ -15,9 +15,12 @@
 | `/api/internal/v1/realtime/projections/order` | acquire；`pay:realtime:projection:order` |
 | `/api/internal/v1/realtime/projections/payment` | payment；`pay:realtime:projection:payment` |
 | `/api/internal/v1/realtime/projections/{refund,refund-summary,refund-request}` | Acquire SERVICE；分别使用 `pay:realtime:projection:refund`、`pay:realtime:projection:refund-summary`、`pay:realtime:projection:refund-request` |
-| `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 商户主体或 SERVICE 主体；`pay:realtime:trade:read` |
+| `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 公开 Web 查询；商户主体或 SERVICE 主体，`pay:realtime:trade:read` |
+| `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 内部 SERVICE 查询（Admin）；`pay:realtime:trade:read` |
 
 投影生产方必须匹配 SERVICE 的 sub 和 service_id。查询依据已验证的主体：商户令牌强制限定到令牌 `merchant_id`；具备权限的 SERVICE 令牌可全局查询，并用可选 `payeeMerchantId` 缩小范围。完整类型见 [HTTP 契约](loadup-pay-realtime-client/ARCHITECTURE.md)。
+
+公开查询 `/api/realtime/trades/**` 使用 Web `SuccessResponse`/`PageResponse`/`FailureResponse`；内部查询 `/api/internal/v1/realtime/trades/**` 使用 `@InternalApi` 的 `ServiceResult<DTO>` 或 `ServiceResult<PageDTO<...>>`，只允许 SERVICE 主体，且不经过 Gateway。下文订单和退款查询示例沿用公开路径，内部接口的查询参数与 DTO 语义相同。
 
 ## 订单查询
 
