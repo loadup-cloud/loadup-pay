@@ -84,7 +84,7 @@ public class PaymentAttemptGatewayImpl implements PaymentAttemptGateway {
                 "SELECT "
                         + COLUMNS
                         + " FROM payment_attempt "
-                        + "AND binding_revision_id = :binding AND channel_request_no = :request LIMIT 2",
+                        + "WHERE binding_revision_id = :binding AND channel_request_no = :request LIMIT 2",
                 args,
                 BeanPropertyRowMapper.newInstance(PaymentAttemptDO.class));
         if (rows.size() > 1) {
