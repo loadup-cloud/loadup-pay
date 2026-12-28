@@ -15,7 +15,8 @@
  */
 package io.github.loadup.realtime.client.http;
 
-import io.github.loadup.commons.result.PageResponse;
+import io.github.loadup.commons.result.PageInfo;
+import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
@@ -27,6 +28,7 @@ import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
+import java.util.List;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -34,6 +36,9 @@ import org.springframework.web.service.annotation.PostExchange;
 /** Declarative HTTP client for merchant-scoped trade queries. */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface MerchantTradeQueryHttpService {
+    /** Realtime returns either a page or a business failure with no page metadata. */
+    record TradePageReply<T>(Result result, List<T> data, PageInfo pageInfo, String traceId) {}
+
     String BASE_PATH = "/api/realtime/trades";
     String DETAIL_PATH = BASE_PATH + "/detail";
     String ORDERS_PATH = BASE_PATH + "/orders";
@@ -45,13 +50,13 @@ public interface MerchantTradeQueryHttpService {
     SuccessResponse<TradeDetailDTO> detail(@RequestBody TradeDetailQuery query);
 
     @PostExchange(ORDERS_PATH)
-    PageResponse<TradeOrderDTO> orders(@RequestBody TradeOrderPageQuery query);
+    TradePageReply<TradeOrderDTO> orders(@RequestBody TradeOrderPageQuery query);
 
     @PostExchange(PAYMENTS_PATH)
-    PageResponse<TradePaymentDTO> payments(@RequestBody TradePaymentPageQuery query);
+    TradePageReply<TradePaymentDTO> payments(@RequestBody TradePaymentPageQuery query);
 
     @PostExchange(REFUNDS_PATH)
-    PageResponse<TradeRefundDTO> refunds(@RequestBody TradeRefundPageQuery query);
+    TradePageReply<TradeRefundDTO> refunds(@RequestBody TradeRefundPageQuery query);
 
     @PostExchange(REFUND_REQUEST_DETAIL_PATH)
     SuccessResponse<TradeRefundRequestDTO> refundRequest(@RequestBody TradeRefundRequestDetailQuery query);

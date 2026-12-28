@@ -10,3 +10,5 @@ APPLIED、DUPLICATE、STALE 的 ACK 与 source/projected version、accepted 不�
 
 acquire/payment 的 infrastructure 注册标准代理，目标按应用名约定 http://realtime:8080，逐次获取服务凭证，在事务外发送原完整快照。
 商户退款查询由 `MerchantTradeQueryHttpService.refundRequest` 定义，`TradeRefundRequestDetailQuery` 要求填写 `payeeMerchantId` 和唯一的退款查询键（`refundRequestId` 或 `merchantRefundNo`）。 [查询示例与验收](../README.md#退款查询)
+
+商户订单、支付和退款列表通过 `MerchantTradeQueryHttpService.TradePageReply` 接收 HTTP 200 下的两种响应。成功时保留数据数组和分页信息，业务失败时按调用方白名单映射错误码。服务端继续返回 `PageResponse` 或 `FailureResponse`。

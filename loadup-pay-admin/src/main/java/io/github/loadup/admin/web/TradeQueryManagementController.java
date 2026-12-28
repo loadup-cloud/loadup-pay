@@ -77,7 +77,7 @@ public class TradeQueryManagementController {
                 query.state(),
                 query.page(),
                 query.size()));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(responses.tradePage(result));
     }
 
     @PostMapping("/payments")
@@ -92,7 +92,7 @@ public class TradeQueryManagementController {
                 query.createdTo(),
                 query.page(),
                 query.size()));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(responses.tradePage(result));
     }
 
     @PostMapping("/refunds")
@@ -108,7 +108,7 @@ public class TradeQueryManagementController {
                 query.createdTo(),
                 query.page(),
                 query.size()));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(responses.tradePage(result));
     }
 
     @PostMapping("/refund-requests/detail")
