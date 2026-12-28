@@ -20,6 +20,7 @@ import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.INVA
 import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.realtime.domain.gateway.ProjectionReceiptGateway;
 import io.github.loadup.realtime.domain.gateway.ProjectionWriteRaceException;
@@ -33,7 +34,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** JDBC-backed implementation of the projection receipt gateway. */
 @Repository
@@ -71,13 +71,7 @@ public class ProjectionReceiptGatewayImpl implements ProjectionReceiptGateway {
 
     @Override
     public void insert(ProjectionReceipt receipt) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         var row = converter.toDO(receipt);
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);

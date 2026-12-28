@@ -20,6 +20,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.dataobject.BaseDO;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
@@ -44,7 +45,6 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** JDBC-backed implementation of the limit policy gateway. */
 @Repository
@@ -243,12 +243,6 @@ public class LimitPolicyGatewayImpl implements LimitPolicyGateway {
     }
 
     private void transaction() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
     }
 }

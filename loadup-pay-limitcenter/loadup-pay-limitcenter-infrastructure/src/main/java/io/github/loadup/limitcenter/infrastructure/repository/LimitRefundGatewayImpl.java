@@ -20,6 +20,7 @@ import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnu
 import static io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.limitcenter.domain.gateway.LimitRefundGateway;
 import io.github.loadup.limitcenter.domain.gateway.LimitWriteRaceException;
@@ -34,7 +35,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** JDBC-backed implementation of the limit refund gateway. */
 @Repository
@@ -72,13 +72,7 @@ public class LimitRefundGatewayImpl implements LimitRefundGateway {
 
     @Override
     public void insert(LimitRefundReceipt value) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         var row = converter.toDO(value);
         LocalDateTime now = LocalDateTime.now(clock);
         row.setCreatedAt(now);

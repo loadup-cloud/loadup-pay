@@ -20,6 +20,7 @@ import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.http.RemoteBusinessException;
@@ -37,7 +38,6 @@ import io.github.loadup.productcenter.infrastructure.converter.AdmissionEligibil
 import java.time.Duration;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Looks up merchant eligibility from the merchant center over HTTP. */
 @Component
@@ -61,9 +61,7 @@ public class CustomerEligibilityHttpLookup implements CustomerEligibilityLookup 
 
     @Override
     public AdmissionEligibility authorizeNewOrder(String payee) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var actor = actors.current();
         if (actor.customerAccessToken() == null || actor.customerAccessToken().isBlank()) {
             throw new CommonException(ACTION_FORBIDDEN);

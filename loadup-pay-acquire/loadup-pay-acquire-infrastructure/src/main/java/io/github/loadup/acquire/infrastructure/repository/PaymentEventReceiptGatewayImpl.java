@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.model.PaymentEventReceipt;
 import io.github.loadup.acquire.infrastructure.converter.PaymentEventStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.PaymentEventReceiptDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -34,7 +35,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** MyBatis-backed implementation of the payment event receipt gateway. */
 @Repository
@@ -69,13 +69,7 @@ public class PaymentEventReceiptGatewayImpl implements PaymentEventReceiptGatewa
 
     @Override
     public void insert(PaymentEventReceipt receipt) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         var row = converter.toDO(receipt);
         var now = LocalDateTime.now(clock);
         row.setCreatedAt(now);

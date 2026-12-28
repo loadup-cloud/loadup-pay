@@ -31,6 +31,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpCall;
 import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpTemplate;
@@ -52,7 +53,6 @@ import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -124,9 +124,7 @@ public class HttpMerchantNotificationTransport implements MerchantNotificationTr
         if (budget == null || budget.isZero() || budget.isNegative()) {
             return false;
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (delivery.state() != MerchantNotificationState.PENDING || delivery.attemptCount() <= 0) {
             throw new CommonException(INVALID_STATE);
         }

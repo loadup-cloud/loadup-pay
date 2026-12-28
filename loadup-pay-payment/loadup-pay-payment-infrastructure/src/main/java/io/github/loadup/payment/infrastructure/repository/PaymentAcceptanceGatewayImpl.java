@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
@@ -39,7 +40,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** MyBatis-backed implementation of the payment acceptance gateway. */
 @Repository
@@ -217,12 +217,6 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
     }
 
     private void gateTransaction() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
     }
 }

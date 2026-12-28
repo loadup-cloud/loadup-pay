@@ -22,11 +22,9 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_EXCEEDED;
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.LIMIT_RESERVATION_EXPIRED;
 
-import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ServiceResult;
-import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpTemplate;
-import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.components.http.RemoteErrorMapper;
 import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
@@ -45,7 +43,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** HTTP implementation of limit execution, settlement and refund restoration. */
 @Component
@@ -97,19 +94,7 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
     }
 
     private <R> R invoke(Supplier<ServiceResult<R>> call) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
-        try {
-            return ServiceInvoker.invoke(call, LIMIT_ERRORS, DEPENDENCY_UNAVAILABLE);
-        } catch (HttpCallException failure) {
-            throw failure;
-        } catch (RemoteBusinessException failure) {
-            throw new CommonException(failure.getResultCode(), failure);
-        } catch (CommonException failure) {
-            throw failure;
-        } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
+        return ServiceInvoker.invokeLocal(call, LIMIT_ERRORS, DEPENDENCY_UNAVAILABLE);
     }
 }

@@ -29,6 +29,7 @@ import io.github.loadup.acquire.infrastructure.converter.MerchantNotificationSto
 import io.github.loadup.acquire.infrastructure.dataobject.MerchantNotificationDeliveryDO;
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -284,12 +285,6 @@ public class MerchantNotificationGatewayImpl implements MerchantNotificationGate
     }
 
     private void writable() {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
     }
 }

@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.domain.PageResult;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.payment.app.converter.PaymentCaptureConverter;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
@@ -316,12 +317,10 @@ public class PaymentCaptureGatewayImpl implements PaymentCaptureGateway {
     }
 
     private void context(boolean write) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || write && TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
+        if (write) {
+            TransactionGuard.requireWritable(jdbc, INVALID_STATE);
+        } else {
+            TransactionGuard.requireActive(jdbc, INVALID_STATE);
         }
     }
 }

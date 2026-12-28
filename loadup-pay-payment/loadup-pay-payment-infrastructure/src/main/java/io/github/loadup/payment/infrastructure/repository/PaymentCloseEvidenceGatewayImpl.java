@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.domain.gateway.PaymentCloseEvidenceGateway;
 import io.github.loadup.payment.domain.model.PaymentCloseEvidence;
 import io.github.loadup.payment.infrastructure.converter.PaymentCloseEvidenceStorageConverter;
@@ -33,7 +34,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** MyBatis-backed implementation of the payment close evidence gateway. */
 @Repository
@@ -77,13 +77,7 @@ public class PaymentCloseEvidenceGatewayImpl implements PaymentCloseEvidenceGate
 
     @Override
     public void insert(PaymentCloseEvidence value) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         if (value == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }

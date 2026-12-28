@@ -23,11 +23,11 @@ import io.github.loadup.acquire.app.port.OrderSnapshotReader;
 import io.github.loadup.acquire.infrastructure.converter.OrderSnapshotStorageConverter;
 import io.github.loadup.acquire.infrastructure.dataobject.AcquireOrderDO;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** MyBatis-backed implementation of the order snapshot reader. */
 @Repository
@@ -42,13 +42,7 @@ public class OrderSnapshotReaderImpl implements OrderSnapshotReader {
 
     @Override
     public OrderSnapshotFacts lockCurrent(String orderId) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireWritable(jdbc, INVALID_STATE);
         var args = new MapSqlParameterSource("id", orderId);
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, payee_merchant_id, merchant_order_no, admission_id,

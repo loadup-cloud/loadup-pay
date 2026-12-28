@@ -18,10 +18,8 @@ package io.github.loadup.productcenter.infrastructure.client;
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE;
 import static io.github.loadup.productcenter.client.error.ProductResultCodeEnum.INVALID_STATE;
 
-import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpTemplate;
-import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.components.http.RemoteErrorMapper;
 import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.commercial.limit.LimitPolicyActivateCommand;
@@ -30,7 +28,6 @@ import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
 import io.github.loadup.productcenter.app.port.PolicyActivationClient;
 import java.time.Duration;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Outbound client that activates limit policies in the limit center. */
 @Component
@@ -45,22 +42,10 @@ public class LimitPolicyActivationHttpClient implements PolicyActivationClient {
 
     @Override
     public LimitPolicyActivationDTO activate(LimitPolicyActivateCommand command, Duration budget) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
-        try {
-            return ServiceInvoker.invoke(
-                    () -> http.withDeadline(budget, () -> limitCenterHttp.activate(command)),
-                    RemoteErrorMapper.none(),
-                    DEPENDENCY_UNAVAILABLE);
-        } catch (HttpCallException failure) {
-            throw failure;
-        } catch (RemoteBusinessException failure) {
-            throw new CommonException(failure.getResultCode(), failure);
-        } catch (CommonException failure) {
-            throw failure;
-        } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
+        return ServiceInvoker.invokeLocal(
+                () -> http.withDeadline(budget, () -> limitCenterHttp.activate(command)),
+                RemoteErrorMapper.none(),
+                DEPENDENCY_UNAVAILABLE);
     }
 }

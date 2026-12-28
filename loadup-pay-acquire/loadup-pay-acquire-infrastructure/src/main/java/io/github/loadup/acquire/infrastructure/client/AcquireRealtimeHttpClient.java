@@ -19,11 +19,9 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.DEPEND
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
-import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.event.EventEnvelope;
-import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpTemplate;
-import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.components.http.RemoteErrorMapper;
 import io.github.loadup.components.http.ServiceInvoker;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
@@ -31,7 +29,6 @@ import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.http.RealtimeHttpService;
 import java.time.Duration;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** HTTP implementation of the acquire realtime client facade. */
 @Component
@@ -46,22 +43,10 @@ public class AcquireRealtimeHttpClient implements AcquireRealtimeClient {
 
     @Override
     public ProjectionAckDTO apply(EventEnvelope<OrderSnapshotEventDTO> event, Duration budget) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
-        try {
-            return ServiceInvoker.invoke(
-                    () -> http.withDeadline(budget, () -> realtimeHttp.order(event)),
-                    RemoteErrorMapper.none(),
-                    DEPENDENCY_UNAVAILABLE);
-        } catch (HttpCallException failure) {
-            throw failure;
-        } catch (RemoteBusinessException failure) {
-            throw new CommonException(failure.getResultCode(), failure);
-        } catch (CommonException failure) {
-            throw failure;
-        } catch (RuntimeException failure) {
-            throw new CommonException(DEPENDENCY_UNAVAILABLE, failure);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
+        return ServiceInvoker.invokeLocal(
+                () -> http.withDeadline(budget, () -> realtimeHttp.order(event)),
+                RemoteErrorMapper.none(),
+                DEPENDENCY_UNAVAILABLE);
     }
 }

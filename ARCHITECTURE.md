@@ -46,6 +46,8 @@ flowchart LR
 
 ## 分层与入口
 
+普通服务适配器用 `TransactionGuard.requireAbsent` 检查事务边界，再以 `ServiceInvoker.invokeLocal` 解包并保留调用预算。需要单独解释远端业务码的适配器仍在本地处理。写入前通过 `requireWritable` 核对当前事务和数据源。
+
 跨服务契约按提供方归属，详细规则见 [契约架构](loadup-pay-contracts/ARCHITECTURE.md)。client 不依赖 domain 或其他 Pay 服务 client；
 消费方 app/domain 使用本地模型，远端 client 仅由 infrastructure 依赖，通过 Spring 管理的 MapStruct Converter 转换。
 `loadup-pay-contracts-events` 只保留按发布方分包的事件及公开事件生命周期枚举，不再承载付款请求响应或产品条款树。

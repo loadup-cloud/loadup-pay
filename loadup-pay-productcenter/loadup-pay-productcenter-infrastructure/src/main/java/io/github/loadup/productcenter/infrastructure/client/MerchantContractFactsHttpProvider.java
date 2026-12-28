@@ -17,6 +17,7 @@ package io.github.loadup.productcenter.infrastructure.client;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.components.http.RemoteErrorMapper;
@@ -29,7 +30,6 @@ import io.github.loadup.productcenter.client.spi.MerchantFactsProvider;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Loads merchant facts from the merchant center over HTTP. */
 @Component
@@ -42,9 +42,7 @@ public class MerchantContractFactsHttpProvider implements MerchantFactsProvider 
 
     @Override
     public MerchantProfileDTO load(String id) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
-        }
+        TransactionGuard.requireAbsent(ContractResultCodeEnum.MERCHANT_PROVIDER_UNAVAILABLE);
         try {
             var profile = ServiceInvoker.invoke(
                     () -> merchants.profile(new IdQuery(id)),

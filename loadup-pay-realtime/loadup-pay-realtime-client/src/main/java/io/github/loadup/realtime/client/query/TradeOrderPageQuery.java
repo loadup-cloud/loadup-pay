@@ -50,12 +50,8 @@ public record TradeOrderPageQuery(
         if (payeeMerchantId != null) {
             DomainChecks.id(payeeMerchantId);
         }
-        if (createdFrom != null) {
-            createdFrom = createdFrom.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
-        if (createdTo != null) {
-            createdTo = createdTo.atZoneSameInstant(BusinessTime.zone()).toOffsetDateTime();
-        }
+        createdFrom = BusinessTime.normalize(createdFrom);
+        createdTo = BusinessTime.normalize(createdTo);
         var bounds = PageQuery.normalized(page, size, RealtimeResultCodeEnum.INVALID_PAGE);
         page = bounds.page();
         size = bounds.size();

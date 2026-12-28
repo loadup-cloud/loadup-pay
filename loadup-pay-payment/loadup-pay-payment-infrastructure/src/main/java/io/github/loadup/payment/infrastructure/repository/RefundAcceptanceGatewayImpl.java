@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.domain.gateway.RefundAcceptanceGateway;
 import io.github.loadup.payment.domain.model.RefundAcceptanceEvidence;
 import io.github.loadup.payment.infrastructure.converter.RefundAcceptanceStorageConverter;
@@ -37,7 +38,6 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** MyBatis-backed implementation of the refund acceptance gateway. */
 @Repository
@@ -174,12 +174,10 @@ public class RefundAcceptanceGatewayImpl implements RefundAcceptanceGateway {
     }
 
     private void transaction(boolean write) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || write && TransactionSynchronizationManager.isCurrentTransactionReadOnly()
-                || jdbc.getJdbcTemplate().getDataSource() == null
-                || !TransactionSynchronizationManager.hasResource(
-                        jdbc.getJdbcTemplate().getDataSource())) {
-            throw new CommonException(INVALID_STATE);
+        if (write) {
+            TransactionGuard.requireWritable(jdbc, INVALID_STATE);
+        } else {
+            TransactionGuard.requireActive(jdbc, INVALID_STATE);
         }
     }
 }
