@@ -30,6 +30,7 @@ import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
+import io.github.loadup.realtime.client.security.RealtimePermissions;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,11 +42,10 @@ import org.springframework.web.bind.annotation.RestController;
 /** Internal service-to-service trade query endpoints. */
 @RestController
 @InternalApi
+@PreAuthorize("hasAuthority('" + RealtimePermissions.TRADE_READ + "')"
+        + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'")
 @Tag(name = "Internal trade queries")
 public class TradeQueryInternalController {
-    private static final String SERVICE_READ = "hasAuthority('pay:realtime:trade:read')"
-            + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'";
-
     private final MerchantTradeQueryFacade facade;
 
     public TradeQueryInternalController(MerchantTradeQueryFacade facade) {
@@ -53,35 +53,30 @@ public class TradeQueryInternalController {
     }
 
     @PostMapping(MerchantTradeQueryHttpService.DETAIL_PATH)
-    @PreAuthorize(SERVICE_READ)
     @Operation(summary = "Read the projected order header and independent refund summary")
     public ServiceResult<TradeDetailDTO> detail(@Valid @RequestBody TradeDetailQuery query) {
         return ServiceResult.success(facade.detail(query));
     }
 
     @PostMapping(MerchantTradeQueryHttpService.ORDERS_PATH)
-    @PreAuthorize(SERVICE_READ)
     @Operation(summary = "Page projected orders within the verified service scope")
     public ServiceResult<PageDTO<TradeOrderDTO>> orders(@Valid @RequestBody TradeOrderPageQuery query) {
         return ServiceResult.success(facade.page(query));
     }
 
     @PostMapping(MerchantTradeQueryHttpService.PAYMENTS_PATH)
-    @PreAuthorize(SERVICE_READ)
     @Operation(summary = "Page individual projected payments within the verified service scope")
     public ServiceResult<PageDTO<TradePaymentDTO>> payments(@Valid @RequestBody TradePaymentPageQuery query) {
         return ServiceResult.success(facade.payments(query));
     }
 
     @PostMapping(MerchantTradeQueryHttpService.REFUNDS_PATH)
-    @PreAuthorize(SERVICE_READ)
     @Operation(summary = "Page independent child refunds within the verified service scope")
     public ServiceResult<PageDTO<TradeRefundDTO>> refunds(@Valid @RequestBody TradeRefundPageQuery query) {
         return ServiceResult.success(facade.refunds(query));
     }
 
     @PostMapping(MerchantTradeQueryHttpService.REFUND_REQUEST_DETAIL_PATH)
-    @PreAuthorize(SERVICE_READ)
     @Operation(summary = "Read one projected refund request by request id or merchant refund number")
     public ServiceResult<TradeRefundRequestDTO> refundRequest(@Valid @RequestBody TradeRefundRequestDetailQuery query) {
         return ServiceResult.success(facade.refundRequest(query));

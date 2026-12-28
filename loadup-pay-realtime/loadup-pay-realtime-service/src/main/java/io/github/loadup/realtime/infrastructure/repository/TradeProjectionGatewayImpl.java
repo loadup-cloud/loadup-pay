@@ -127,20 +127,21 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private TradeOrderProjection read(TradeOrderDO row) {
+        TradeOrderProjection value;
         try {
-            var value = codec.order(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
-            if (row.getSourceVersion() != value.source().number()
-                    || !row.getOrderId().equals(value.orderId())
-                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
-                    || !row.getMerchantOrderNo().equals(value.merchantOrderNo())
-                    || !row.getState().equals(value.state())
-                    || !row.getBusinessCreatedAt().equals(value.orderCreatedAt())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            return value;
+            value = codec.order(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
         } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
+        if (row.getSourceVersion() != value.source().number()
+                || !row.getOrderId().equals(value.orderId())
+                || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
+                || !row.getMerchantOrderNo().equals(value.merchantOrderNo())
+                || !row.getState().equals(value.state())
+                || !row.getBusinessCreatedAt().equals(value.orderCreatedAt())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        return value;
     }
 
     @Override
@@ -231,20 +232,21 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private TradePaymentProjection read(TradePaymentDO row) {
+        TradePaymentProjection value;
         try {
-            var value = codec.payment(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
-            if (row.getSourceVersion() != value.source().number()
-                    || !row.getPaymentId().equals(value.paymentId())
-                    || !row.getOrderId().equals(value.orderId())
-                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
-                    || !row.getState().equals(value.state())
-                    || !row.getBusinessCreatedAt().equals(value.initiatedAt())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            return value;
+            value = codec.payment(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
         } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
+        if (row.getSourceVersion() != value.source().number()
+                || !row.getPaymentId().equals(value.paymentId())
+                || !row.getOrderId().equals(value.orderId())
+                || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
+                || !row.getState().equals(value.state())
+                || !row.getBusinessCreatedAt().equals(value.initiatedAt())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        return value;
     }
 
     @Override
@@ -334,22 +336,23 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private TradeRefundProjection read(TradeRefundDO row) {
+        TradeRefundProjection value;
         try {
-            var value = codec.refund(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
-            if (row.getSourceVersion() != value.source().number()
-                    || !row.getRefundId().equals(value.refundId())
-                    || !row.getRefundRequestId().equals(value.refundRequestId())
-                    || !row.getPaymentId().equals(value.paymentId())
-                    || !row.getOrderId().equals(value.orderId())
-                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
-                    || !row.getState().equals(value.state())
-                    || !row.getBusinessCreatedAt().equals(value.refundCreatedAt())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            return value;
+            value = codec.refund(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
         } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
+        if (row.getSourceVersion() != value.source().number()
+                || !row.getRefundId().equals(value.refundId())
+                || !row.getRefundRequestId().equals(value.refundRequestId())
+                || !row.getPaymentId().equals(value.paymentId())
+                || !row.getOrderId().equals(value.orderId())
+                || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
+                || !row.getState().equals(value.state())
+                || !row.getBusinessCreatedAt().equals(value.refundCreatedAt())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        return value;
     }
 
     @Override
@@ -421,7 +424,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         if (!lock) {
             return Optional.ofNullable(
                     payee == null
-                            ? queries.sql("SELECT * FROM realtime_trade_refund_summary WHERE order_id =" + " :order_id")
+                            ? queries.sql("SELECT * FROM realtime_trade_refund_summary WHERE order_id = :order_id")
                                     .param("order_id", order)
                                     .query(TradeSummaryDO.class)
                                     .optional()
@@ -451,17 +454,18 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private TradeRefundSummary read(TradeSummaryDO row) {
+        TradeRefundSummary value;
         try {
-            var value = codec.summary(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
-            if (row.getSourceVersion() != value.source().number()
-                    || !row.getOrderId().equals(value.orderId())
-                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            return value;
+            value = codec.summary(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
         } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
+        if (row.getSourceVersion() != value.source().number()
+                || !row.getOrderId().equals(value.orderId())
+                || !row.getPayeeMerchantId().equals(value.payeeMerchantId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        return value;
     }
 
     private Optional<TradeRefundRequestDO> refundRequest(String payee, String requestId, String merchantRefundNo) {
@@ -497,21 +501,22 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     private TradeRefundRequestProjection read(TradeRefundRequestDO row) {
+        TradeRefundRequestProjection value;
         try {
-            var value = codec.refundRequest(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
-            if (row.getSourceVersion() != value.source().number()
-                    || !row.getRefundRequestId().equals(value.refundRequestId())
-                    || !row.getOrderId().equals(value.orderId())
-                    || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
-                    || !row.getMerchantRefundNo().equals(value.merchantRefundNo())
-                    || !row.getState().equals(value.state())
-                    || !row.getBusinessCreatedAt().equals(value.refundCreatedAt())) {
-                throw new CommonException(SNAPSHOT_INVALID);
-            }
-            return value;
+            value = codec.refundRequest(row.getPayload(), row.getContentHash(), row.getSnapshotAt());
         } catch (RuntimeException corrupt) {
+            throw new CommonException(SNAPSHOT_INVALID, corrupt);
+        }
+        if (row.getSourceVersion() != value.source().number()
+                || !row.getRefundRequestId().equals(value.refundRequestId())
+                || !row.getOrderId().equals(value.orderId())
+                || !row.getPayeeMerchantId().equals(value.payeeMerchantId())
+                || !row.getMerchantRefundNo().equals(value.merchantRefundNo())
+                || !row.getState().equals(value.state())
+                || !row.getBusinessCreatedAt().equals(value.refundCreatedAt())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        return value;
     }
 
     @Override
@@ -665,16 +670,6 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
     }
 
     @Override
-    public Optional<TradeOrderProjection> findOrder(String orderId) {
-        return order(orderId, null, false).map(this::read);
-    }
-
-    @Override
-    public Optional<TradeRefundSummary> findRefundSummary(String orderId) {
-        return summary(orderId, null, false).map(this::read);
-    }
-
-    @Override
     public Optional<TradeOrderProjection> findOrder(String payee, String orderId) {
         return order(orderId, payee, false).map(this::read);
     }
@@ -713,32 +708,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
 
     @Override
     public PageResult<TradeOrderProjection> orders(TradePageFilter filter) {
-        var args = new MapSqlParameterSource()
-                .addValue("size", filter.size())
-                .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE 1 = 1");
-        if (filter.payeeMerchantId() != null) {
-            where.append(" AND payee_merchant_id = :payee");
-            args.addValue("payee", filter.payeeMerchantId());
-        }
-        if (filter.state() != null) {
-            where.append(" AND state = :state");
-            args.addValue("state", filter.state());
-        }
-        if (filter.createdFrom() != null) {
-            where.append(" AND business_created_at >= :fromTime");
-            args.addValue("fromTime", filter.createdFrom());
-        }
-        if (filter.createdTo() != null) {
-            where.append(" AND business_created_at < :toTime");
-            args.addValue("toTime", filter.createdTo());
-        }
+        var args = pageArgs(filter);
+        var where = commonFilter(filter, args);
         if (filter.merchantOrderNo() != null) {
             where.append(" AND merchant_order_no = :merchantOrder");
             args.addValue("merchantOrder", filter.merchantOrderNo());
         }
         String from = " FROM realtime_trade_order_projection" + where;
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
                         + ORDER_COLUMNS
@@ -747,37 +723,18 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 args,
                 BeanPropertyRowMapper.newInstance(TradeOrderDO.class));
         return new PageResult<>(
-                rows.stream().map(this::read).toList(), total == null ? 0 : total, filter.page(), filter.size());
+                rows.stream().map(this::read).toList(), count(from, args), filter.page(), filter.size());
     }
 
     @Override
     public PageResult<TradePaymentProjection> payments(TradePageFilter filter) {
-        var args = new MapSqlParameterSource()
-                .addValue("size", filter.size())
-                .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE 1 = 1");
-        if (filter.payeeMerchantId() != null) {
-            where.append(" AND payee_merchant_id = :payee");
-            args.addValue("payee", filter.payeeMerchantId());
-        }
-        if (filter.state() != null) {
-            where.append(" AND state = :state");
-            args.addValue("state", filter.state());
-        }
-        if (filter.createdFrom() != null) {
-            where.append(" AND business_created_at >= :fromTime");
-            args.addValue("fromTime", filter.createdFrom());
-        }
-        if (filter.createdTo() != null) {
-            where.append(" AND business_created_at < :toTime");
-            args.addValue("toTime", filter.createdTo());
-        }
+        var args = pageArgs(filter);
+        var where = commonFilter(filter, args);
         if (filter.orderId() != null) {
             where.append(" AND order_id = :orderId");
             args.addValue("orderId", filter.orderId());
         }
         String from = " FROM realtime_trade_payment_projection" + where;
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
                         + PAYMENT_COLUMNS
@@ -786,31 +743,13 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 args,
                 BeanPropertyRowMapper.newInstance(TradePaymentDO.class));
         return new PageResult<>(
-                rows.stream().map(this::read).toList(), total == null ? 0 : total, filter.page(), filter.size());
+                rows.stream().map(this::read).toList(), count(from, args), filter.page(), filter.size());
     }
 
     @Override
     public PageResult<TradeRefundProjection> refunds(TradePageFilter filter) {
-        var args = new MapSqlParameterSource()
-                .addValue("size", filter.size())
-                .addValue("offset", (long) (filter.page() - 1) * filter.size());
-        var where = new StringBuilder(" WHERE 1 = 1");
-        if (filter.payeeMerchantId() != null) {
-            where.append(" AND payee_merchant_id = :payee");
-            args.addValue("payee", filter.payeeMerchantId());
-        }
-        if (filter.state() != null) {
-            where.append(" AND state = :state");
-            args.addValue("state", filter.state());
-        }
-        if (filter.createdFrom() != null) {
-            where.append(" AND business_created_at >= :fromTime");
-            args.addValue("fromTime", filter.createdFrom());
-        }
-        if (filter.createdTo() != null) {
-            where.append(" AND business_created_at < :toTime");
-            args.addValue("toTime", filter.createdTo());
-        }
+        var args = pageArgs(filter);
+        var where = commonFilter(filter, args);
         if (filter.orderId() != null) {
             where.append(" AND order_id = :orderId");
             args.addValue("orderId", filter.orderId());
@@ -820,7 +759,6 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             args.addValue("requestId", filter.refundRequestId());
         }
         String from = " FROM realtime_trade_refund_projection" + where;
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
         var rows = jdbc.query(
                 "SELECT "
                         + REFUND_COLUMNS
@@ -829,7 +767,39 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 args,
                 BeanPropertyRowMapper.newInstance(TradeRefundDO.class));
         return new PageResult<>(
-                rows.stream().map(this::read).toList(), total == null ? 0 : total, filter.page(), filter.size());
+                rows.stream().map(this::read).toList(), count(from, args), filter.page(), filter.size());
+    }
+
+    private static MapSqlParameterSource pageArgs(TradePageFilter filter) {
+        return new MapSqlParameterSource()
+                .addValue("size", filter.size())
+                .addValue("offset", (long) (filter.page() - 1) * filter.size());
+    }
+
+    private static StringBuilder commonFilter(TradePageFilter filter, MapSqlParameterSource args) {
+        var where = new StringBuilder(" WHERE 1 = 1");
+        if (filter.payeeMerchantId() != null) {
+            where.append(" AND payee_merchant_id = :payee");
+            args.addValue("payee", filter.payeeMerchantId());
+        }
+        if (filter.state() != null) {
+            where.append(" AND state = :state");
+            args.addValue("state", filter.state());
+        }
+        if (filter.createdFrom() != null) {
+            where.append(" AND business_created_at >= :fromTime");
+            args.addValue("fromTime", filter.createdFrom());
+        }
+        if (filter.createdTo() != null) {
+            where.append(" AND business_created_at < :toTime");
+            args.addValue("toTime", filter.createdTo());
+        }
+        return where;
+    }
+
+    private long count(String from, MapSqlParameterSource args) {
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + from, args, Long.class);
+        return total == null ? 0 : total;
     }
 
     private void writable() {

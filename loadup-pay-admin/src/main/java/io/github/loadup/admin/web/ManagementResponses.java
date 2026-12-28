@@ -48,9 +48,9 @@ public class ManagementResponses {
         try {
             return ServiceInvoker.invoke(request, MANAGEMENT_ERRORS, CommonResultCodeEnum.SYS_ERROR);
         } catch (RemoteBusinessException failure) {
-            throw new CommonException(failure.getResultCode());
+            throw failure;
         } catch (RuntimeException failure) {
-            throw new CommonException(CommonResultCodeEnum.SYS_ERROR);
+            throw new CommonException(CommonResultCodeEnum.SYS_ERROR, failure);
         }
     }
 

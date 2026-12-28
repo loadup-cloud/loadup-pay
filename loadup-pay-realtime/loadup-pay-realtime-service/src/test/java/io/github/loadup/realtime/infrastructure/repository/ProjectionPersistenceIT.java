@@ -291,14 +291,11 @@ class ProjectionPersistenceIT {
         assertEquals(before, row(fixture));
         assertCounts(fixture, 1, 1);
         transactions.readSnapshot(() -> {
-            assertTrue(projections
-                    .findRefundRequest("merchant", fixture.aggregate, null)
+            assertTrue(queries.findRefundRequest("merchant", fixture.aggregate, null)
                     .isPresent());
-            assertTrue(projections
-                    .findRefundRequest("another-merchant", fixture.aggregate, null)
+            assertTrue(queries.findRefundRequest("another-merchant", fixture.aggregate, null)
                     .isEmpty());
-            assertTrue(
-                    projections.findRefundRequest(null, fixture.aggregate, null).isPresent());
+            assertTrue(queries.findRefundRequest(null, fixture.aggregate, null).isPresent());
             return true;
         });
     }
@@ -344,17 +341,14 @@ class ProjectionPersistenceIT {
         assertCounts(otherMerchant, 1, 1);
 
         transactions.readSnapshot(() -> {
-            var firstView = projections
-                    .findRefundRequest("merchant", null, first.merchantRefundNo)
+            var firstView = queries.findRefundRequest("merchant", null, first.merchantRefundNo)
                     .orElseThrow();
             assertEquals(first.aggregate, firstView.refundRequestId());
-            var otherView = projections
-                    .findRefundRequest("another-merchant", null, first.merchantRefundNo)
+            var otherView = queries.findRefundRequest("another-merchant", null, first.merchantRefundNo)
                     .orElseThrow();
             assertEquals(otherMerchant.aggregate, otherView.refundRequestId());
-            assertTrue(projections
-                    .findRefundRequest("merchant", rival.aggregate, null)
-                    .isEmpty());
+            assertTrue(
+                    queries.findRefundRequest("merchant", rival.aggregate, null).isEmpty());
             return true;
         });
     }

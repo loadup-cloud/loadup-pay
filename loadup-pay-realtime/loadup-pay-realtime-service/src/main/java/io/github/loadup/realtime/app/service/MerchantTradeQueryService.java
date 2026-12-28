@@ -36,6 +36,7 @@ import io.github.loadup.realtime.client.query.TradeOrderPageQuery;
 import io.github.loadup.realtime.client.query.TradePaymentPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
+import io.github.loadup.realtime.client.security.RealtimePermissions;
 import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
@@ -49,8 +50,6 @@ import org.springframework.stereotype.Service;
 /** Implements trade queries over the projections within the caller's verified scope. */
 @Service
 public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
-    private static final String TRADE_READ_PERMISSION = "pay:realtime:trade:read";
-
     private final RealtimeActorProvider actors;
     private final TradeQueryGateway queries;
     private final TradeProjectionConverter converter;
@@ -187,7 +186,7 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
 
     private QueryScope scope(String requestedPayee) {
         var actor = actors.current();
-        if (!actor.permissions().contains(TRADE_READ_PERMISSION)) {
+        if (!actor.permissions().contains(RealtimePermissions.TRADE_READ)) {
             throw new CommonException(QUERY_FORBIDDEN);
         }
         if (actor.merchantId() != null) {

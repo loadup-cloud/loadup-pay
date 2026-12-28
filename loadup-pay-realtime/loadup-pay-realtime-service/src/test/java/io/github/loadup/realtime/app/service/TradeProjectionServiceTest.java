@@ -117,7 +117,6 @@ class TradeProjectionServiceTest {
         assertEquals("APPLIED", ack.disposition());
         assertEquals(2, ack.projectedVersion());
         assertEquals(1, manager.commits);
-        verify(projections, never()).findOrder(anyString());
     }
 
     @Test

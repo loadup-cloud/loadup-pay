@@ -21,19 +21,11 @@ import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundRequestProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
-import java.util.Optional;
 
 /**
  * Persistence or integration port; implementations own transactions and trusted tenant isolation.
  */
 public interface TradeProjectionGateway {
-    Optional<TradeOrderProjection> findOrder(String orderId);
-
-    Optional<TradeRefundSummary> findRefundSummary(String orderId);
-
-    Optional<TradeRefundRequestProjection> findRefundRequest(
-            String payee, String refundRequestId, String merchantRefundNo);
-
     ProjectionAdvance applyOrderIfNewer(TradeOrderProjection snapshot, String factsHash);
 
     ProjectionAdvance applyPaymentIfNewer(TradePaymentProjection snapshot, String factsHash);

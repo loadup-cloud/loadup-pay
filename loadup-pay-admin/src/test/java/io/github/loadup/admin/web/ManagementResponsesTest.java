@@ -24,6 +24,8 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.ResultCode;
 import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.http.HttpCallException;
+import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.realtime.client.error.RealtimeResultCodeEnum;
 import org.junit.jupiter.api.Test;
@@ -59,10 +61,11 @@ class ManagementResponsesTest {
     void mapsWhitelistedInternalFailureAndFallsBackForUnknownCode() {
         assertThatThrownBy(() ->
                         responses.required(() -> ServiceResult.failure(PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT)))
-                .isInstanceOfSatisfying(
-                        CommonException.class,
-                        failure -> assertThat(failure.getResultCode())
-                                .isEqualTo(PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT));
+                .isInstanceOfSatisfying(RemoteBusinessException.class, failure -> {
+                    assertThat(failure.getResultCode()).isEqualTo(PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT);
+                    assertThat(failure.getRemoteCode()).isEqualTo(PaymentResultCodeEnum.IDEMPOTENCY_CONFLICT.getCode());
+                    assertThat(failure).hasNoCause();
+                });
         assertThatThrownBy(
                         () -> responses.required(() -> ServiceResult.failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN)))
                 .isInstanceOfSatisfying(
@@ -79,13 +82,27 @@ class ManagementResponsesTest {
     @Test
     void convertsMalformedInternalResponseIntoSystemFailure() {
         assertThatThrownBy(() -> responses.required(() -> null))
-                .isInstanceOfSatisfying(
-                        CommonException.class,
-                        failure -> assertThat(failure.getResultCode()).isEqualTo(CommonResultCodeEnum.SYS_ERROR));
+                .isInstanceOfSatisfying(CommonException.class, failure -> {
+                    assertThat(failure.getResultCode()).isEqualTo(CommonResultCodeEnum.SYS_ERROR);
+                    assertThat(failure.getCause()).isInstanceOf(HttpCallException.class);
+                });
         var malformed = new ServiceResult<String>(Result.buildSuccess(), null);
         assertThatThrownBy(() -> responses.required(() -> malformed))
-                .isInstanceOfSatisfying(
-                        CommonException.class,
-                        failure -> assertThat(failure.getResultCode()).isEqualTo(CommonResultCodeEnum.SYS_ERROR));
+                .isInstanceOfSatisfying(CommonException.class, failure -> {
+                    assertThat(failure.getResultCode()).isEqualTo(CommonResultCodeEnum.SYS_ERROR);
+                    assertThat(failure.getCause()).isInstanceOf(HttpCallException.class);
+                });
+    }
+
+    @Test
+    void preservesUnexpectedRequestFailureAsSystemFailureCause() {
+        var root = new IllegalStateException("request failed");
+        assertThatThrownBy(() -> responses.required(() -> {
+                    throw root;
+                }))
+                .isInstanceOfSatisfying(CommonException.class, failure -> {
+                    assertThat(failure.getResultCode()).isEqualTo(CommonResultCodeEnum.SYS_ERROR);
+                    assertThat(failure.getCause()).isSameAs(root);
+                });
     }
 }
