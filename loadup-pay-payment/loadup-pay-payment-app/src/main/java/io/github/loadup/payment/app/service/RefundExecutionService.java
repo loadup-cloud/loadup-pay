@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPP
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
@@ -35,7 +36,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class RefundExecutionService {
@@ -62,9 +62,7 @@ public class RefundExecutionService {
     }
 
     public void progress(String executionId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var channel = channels.getIfAvailable();
         if (channel == null) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);

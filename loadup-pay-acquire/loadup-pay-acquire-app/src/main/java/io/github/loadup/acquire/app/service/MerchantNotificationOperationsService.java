@@ -43,6 +43,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskResultCodeEnum;
 import io.github.loadup.components.task.TaskSubmission;
@@ -53,7 +54,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Audited native-task recovery within the original delivery policy; contains no HTTP sending path.
@@ -104,9 +104,7 @@ public class MerchantNotificationOperationsService implements MerchantNotificati
     private MerchantNotificationWakeDTO operate(MerchantNotificationWakeCommand command, boolean redeliver) {
         var actor = access.operations();
         validate(command);
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         String scope = DigestUtils.sha256(
                 JsonUtil.toJson(List.of("notification-operator-v1", actor.principalType(), actor.principalId())));
         String digest = DigestUtils.sha256(JsonUtil.toJson(List.of(

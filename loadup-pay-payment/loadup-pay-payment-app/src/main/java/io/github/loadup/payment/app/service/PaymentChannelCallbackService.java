@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.converter.PaymentCallbackObservationConverter;
@@ -42,7 +43,6 @@ import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * A signed notification triggers an original-account query; only committed Y3 facts permit the
@@ -87,9 +87,7 @@ public class PaymentChannelCallbackService implements PaymentChannelCallbackFaca
 
     @Override
     public ChannelNotificationAcknowledgement receive(String endpointRef, ChannelNotificationInput input) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var endpoint = endpoints.resolve(endpointRef).orElseThrow(() -> new CommonException(NOT_FOUND));
         boolean accepted;
         try {

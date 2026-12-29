@@ -26,6 +26,7 @@ import io.github.loadup.acquire.domain.model.OrderCloseIntent;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskStatus;
@@ -36,7 +37,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Native at-least-once close continuation; the persisted original C0 supplies scope, reason and
@@ -108,9 +108,7 @@ public class OrderClosureRecoveryService implements TaskHandler {
     }
 
     private OrderClosureClaim validate(TaskExecution task) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (task == null || !taskType().equals(task.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

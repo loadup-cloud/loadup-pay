@@ -166,7 +166,6 @@ loadup:
             Cache-Control: no-store
             Referrer-Policy: no-referrer
     request-body:
-      path-prefix: /api/internal/
       max-size: 32MB
   modules:
     acquire:

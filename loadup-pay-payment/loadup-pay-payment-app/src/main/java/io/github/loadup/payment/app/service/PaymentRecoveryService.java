@@ -41,7 +41,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Continuation generations complement native task claims; neither is channel evidence. */
 @Service
@@ -105,9 +104,7 @@ public class PaymentRecoveryService {
     }
 
     public RecoveryHandlingOutcome handle(TaskExecution task, TaskLeaseGuard guard) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         boolean initial = task != null && INITIAL_TYPE.equals(task.taskType());
         var identity = RecoveryTaskProtocol.receive(initial ? INITIAL_TYPE : TYPE, task);
         if (initial && identity.generation() != 0) {

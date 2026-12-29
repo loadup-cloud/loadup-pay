@@ -19,6 +19,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.CHANNE
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.service.PaymentChannelRequestFactory;
 import io.github.loadup.payment.channel.api.facade.ChannelPaymentFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
@@ -37,7 +38,6 @@ import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Bridges payment-owned persistence to the independent channel facade; contains no channel
@@ -117,9 +117,7 @@ public class PaymentChannelGatewayImpl implements PaymentChannelGateway {
     }
 
     private ChannelExecutionContext context(ChannelPaymentIdentity identity) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var binding = bindings.findRevision(identity.bindingRevisionId())
                 .orElseThrow(() -> new CommonException(CHANNEL_BINDING_UNAVAILABLE));
         return new ChannelExecutionContext(binding);

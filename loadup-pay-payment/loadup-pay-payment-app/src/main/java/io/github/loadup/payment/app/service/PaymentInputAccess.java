@@ -26,6 +26,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
@@ -118,9 +119,7 @@ public class PaymentInputAccess {
      * endpoint.
      */
     public PaymentInteractionDTO openForAttempt(String paymentId, String attemptId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(paymentId);
             DomainChecks.id(attemptId);
@@ -152,9 +151,7 @@ public class PaymentInputAccess {
 
     /** Opens only the original still-unbound input for local parameter inspection before Y2. */
     public PaymentInteractionDTO openForPreparation(StoredPaymentAcceptance original, String attemptId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             var accepted = payments.find(original.payment().id()).orElseThrow(() -> new CommonException(NOT_FOUND));
             if (accepted.payment().state() != PaymentState.PROCESSING

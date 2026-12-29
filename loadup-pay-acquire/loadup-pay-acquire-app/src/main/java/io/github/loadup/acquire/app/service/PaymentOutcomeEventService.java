@@ -36,6 +36,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.BusinessEventTypes;
 import io.github.loadup.contracts.event.FrozenEventTypes;
@@ -49,7 +50,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Applies payment outcome events to acquire orders. */
 @Service
@@ -101,9 +101,7 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
         if (!paymentService.equals(actor.serviceId()) || !actor.permissions().contains("pay:acquire:payment:outcome")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         validate(event);
         return transactions.guarded(() -> {
             String digest = codec.digest(actor.serviceId(), event);

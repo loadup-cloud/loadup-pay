@@ -27,6 +27,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.limit.LimitMetric;
 import io.github.loadup.contracts.event.payment.RefundOutcomeEventDTO;
@@ -60,7 +61,6 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements limit restoration from committed refunds. */
 @Service
@@ -106,9 +106,7 @@ public class LimitRefundService implements LimitRefundFacade {
         if (!acquireService.equals(actor.serviceId())) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(command.operationId());
             DomainChecks.id(command.paymentId());

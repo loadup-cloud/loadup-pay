@@ -38,6 +38,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.terms.OrderTermsDTO;
 import jakarta.validation.Validator;
@@ -48,7 +49,6 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements order extension requests that move the order due date. */
 @Service
@@ -102,9 +102,7 @@ public class OrderExtensionService implements AcquireOrderExtensionFacade {
         if (!actor.permissions().contains("pay:acquire:extend")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.writeLocal(() -> {
             DomainChecks.id(command.id());
             DomainChecks.text(command.requestKey(), 128);

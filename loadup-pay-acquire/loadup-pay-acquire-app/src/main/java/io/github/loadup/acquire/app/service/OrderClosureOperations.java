@@ -209,9 +209,7 @@ public class OrderClosureOperations {
     }
 
     private void requireNoTransaction(OrderPaymentScope actor) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
     }
 
     private void advance(OrderPaymentScope actor, OrderCloseIntent attempted, String nextCursor) {

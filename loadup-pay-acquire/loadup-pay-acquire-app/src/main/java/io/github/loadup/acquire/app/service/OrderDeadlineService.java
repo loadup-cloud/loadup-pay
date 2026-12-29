@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.gateway.OrderExtensionGateway;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
 import io.github.loadup.components.task.TaskStatus;
@@ -33,7 +34,6 @@ import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * A native due wake-up uses the persisted deadline version, never a timer as financial evidence.
@@ -121,9 +121,7 @@ public class OrderDeadlineService implements TaskHandler {
     }
 
     private OrderTaskKey validate(TaskExecution task) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (task == null || !taskType().equals(task.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

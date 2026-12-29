@@ -30,10 +30,10 @@ import io.github.loadup.acquire.client.facade.DirectPaymentFacade;
 import io.github.loadup.acquire.client.facade.PaymentInitiationFacade;
 import io.github.loadup.acquire.client.facade.PaymentRecoveryFacade;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import java.util.Set;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Composes durable creation and payment actions; failures retain their original independently
@@ -79,9 +79,7 @@ public class DirectPaymentService implements DirectPaymentFacade {
                         "pay:acquire:payment:recover"))) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         PaymentInitiationOperations.validateInteraction(command.choice(), command.interaction());
         var metadata = converter.toRecovery(command);
         var created = orders.createDirectPay(metadata);

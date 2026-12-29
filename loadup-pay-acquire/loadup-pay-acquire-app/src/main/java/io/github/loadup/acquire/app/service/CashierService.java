@@ -35,11 +35,11 @@ import io.github.loadup.acquire.domain.gateway.PaymentOutcomeGateway;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements cashier-facing session, summary and payment operations. */
 @Service
@@ -182,8 +182,6 @@ public class CashierService implements CashierFacade {
     }
 
     private void noTransaction() {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
     }
 }

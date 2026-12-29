@@ -59,7 +59,6 @@ loadup:
     code: ${DEPLOYMENT_CODE:}
   webmvc:
     request-body:
-      path-prefix: /api/internal/
       max-size: 32MB
   database:
     schema: ${DEPLOYMENT_DATABASE_SCHEMA:}

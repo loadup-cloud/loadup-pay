@@ -31,6 +31,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPP
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.ChannelPaymentWindow;
@@ -68,7 +69,6 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Durable state decides query versus first submit; a task claim never grants a debit retry. */
 @Service
@@ -136,9 +136,7 @@ public class PaymentExecutionService {
     }
 
     public void progress(String paymentId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         DomainChecks.id(paymentId);
         transactions.guarded(() -> {
             final Optional<Work> pending;

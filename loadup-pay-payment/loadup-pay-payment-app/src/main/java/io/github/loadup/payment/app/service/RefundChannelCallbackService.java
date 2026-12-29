@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.app.converter.RefundCallbackObservationConverter;
 import io.github.loadup.payment.app.port.ChannelCallbackEndpointResolver;
@@ -36,7 +37,6 @@ import io.github.loadup.payment.execution.model.ChannelNotificationInput;
 import io.github.loadup.payment.execution.model.RefundObservation;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Refund notifications trigger original-request queries; only committed refund facts permit ACK.
@@ -73,9 +73,7 @@ public class RefundChannelCallbackService implements RefundChannelCallbackFacade
 
     @Override
     public ChannelNotificationAcknowledgement receive(String endpointRef, ChannelNotificationInput input) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var endpoint = endpoints.resolve(endpointRef).orElseThrow(() -> new CommonException(NOT_FOUND));
         boolean accepted;
         try {

@@ -42,6 +42,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
@@ -66,7 +67,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Shared reservation and acceptance workflow for payment initiation. */
 @Service
@@ -118,9 +118,7 @@ public class PaymentInitiationOperations {
         if (command == null || !validator.validate(command).isEmpty()) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         validateInteraction(command.choice(), command.interaction());
         return transactions.guarded(() -> {
             DomainChecks.id(command.orderId());
@@ -271,9 +269,7 @@ public class PaymentInitiationOperations {
             String actionKey,
             long amountMinor,
             PaymentChoiceDTO choice) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(orderId);
             DomainChecks.text(actionKey, 128);

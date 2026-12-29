@@ -29,6 +29,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
 import io.github.loadup.contracts.payment.ChannelPaymentWindow;
@@ -61,7 +62,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Internal execution seam: remote preparation first, then one irreversible local Y2 claim. */
 @Component
@@ -123,9 +123,7 @@ public class PaymentSubmissionPreparation {
      * never resubmit.
      */
     public Optional<PaymentSubmissionTicket> prepare(String paymentId, String attemptId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(paymentId);
             DomainChecks.id(attemptId);

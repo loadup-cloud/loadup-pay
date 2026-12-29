@@ -25,6 +25,7 @@ import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.CO
 import static io.github.loadup.payment.domain.model.PaymentReceiptDisposition.IGNORED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
@@ -63,7 +64,6 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Y3 internal use case. Call only with authenticated, account-verified adapter facts. No
@@ -118,9 +118,7 @@ public class PaymentResultService {
     }
 
     public PaymentResultApplication record(PaymentObservation observation) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (observation == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -135,9 +133,7 @@ public class PaymentResultService {
 
     /** Checkpoint the first verified unpaid trade before Alipay close IO, without advancing money or attempt state. */
     void rememberAlipayClose(StoredPaymentAttempt original, OffsetDateTime deadline, PaymentObservation before) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var attempt = original.attempt();
         if (before == null
                 || deadline == null
@@ -400,9 +396,7 @@ public class PaymentResultService {
 
     private PaymentResultApplication recordWithAction(
             ChannelPaymentExecution original, ChannelPaymentSubmission submission) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (original == null
                 || submission == null
                 || !original.identity().equals(submission.identity())

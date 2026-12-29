@@ -43,8 +43,7 @@ class BudgetError(ValueError):
 
 
 def config_path(root, app):
-    module = f"loadup-pay-{app}"
-    return root / module / f"{module}-bootstrap" / "src" / "main" / "resources" / "application.yml"
+    return profile_path(root, app, "application.yml")
 
 
 def profile_path(root, app, profile):

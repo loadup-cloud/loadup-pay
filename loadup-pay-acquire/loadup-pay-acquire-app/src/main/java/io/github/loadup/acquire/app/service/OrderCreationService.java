@@ -50,6 +50,7 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
@@ -61,7 +62,6 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements order creation for both merchant-direct and checkout entry points. */
 @Service
@@ -110,9 +110,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
     public AcquireOrderDTO create(AcquireOrderCreateCommand command) {
         validate(command);
         var actor = actor("pay:acquire:create");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(
                 () -> converter.toDTO(result(actor, createIntent(actor, command, null, null, true)), now()));
     }
@@ -121,9 +119,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
     public CheckoutDTO checkout(CheckoutCreateCommand command) {
         validate(command);
         var actor = actor("pay:acquire:checkout");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             if (command.returnTargetCode() != null) {
                 DomainChecks.text(command.returnTargetCode(), 128);
@@ -150,9 +146,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             throw new CommonException(INVALID_ARGUMENT);
         }
         var actor = actor("pay:acquire:create");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> converter.toDTO(
                 result(actor, createIntent(actor, converter.toOrderCreate(command), null, command, allowCreate)),
                 now()));

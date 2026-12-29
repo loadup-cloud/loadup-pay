@@ -89,6 +89,9 @@ loadup:
           name: ${AUTHSERVER_SIGNING_KEY:auth-jwt}
           version: 1
 
-# Only management HTTP requests are auto-audited; protocol token requests never enter MVC audit.
-# Explicit OAUTH_CLIENT_* success records are committed with the corresponding database mutation.
-loadup.modules.audit.web.include-paths: /api/internal/v1/oauth/clients/**
+  # Only management HTTP requests are auto-audited; protocol token requests never enter MVC audit.
+  # Explicit OAUTH_CLIENT_* success records are committed with the corresponding database mutation.
+  modules:
+    audit:
+      web:
+        include-paths: /api/internal/v1/oauth/clients/**

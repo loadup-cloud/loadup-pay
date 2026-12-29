@@ -22,6 +22,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.port.PaymentWriteConflictException;
 import java.time.DateTimeException;
 import java.util.Objects;
@@ -30,7 +31,6 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Transactional helpers shared by payment acceptance flows. */
@@ -54,9 +54,7 @@ public class PaymentAcceptanceTransactions {
      * transaction or remote IO.
      */
     public <T> T writeLocal(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> {
             for (int attempt = 0; attempt < 3; attempt++) {
                 try {
@@ -76,9 +74,7 @@ public class PaymentAcceptanceTransactions {
      * transaction.
      */
     public <T> T readSnapshot(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> Objects.requireNonNull(snapshots.execute(status -> work.get())));
     }
 
@@ -89,9 +85,7 @@ public class PaymentAcceptanceTransactions {
         if (timeoutSeconds < 1 || timeoutSeconds > 60) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var bounded = new TransactionTemplate(snapshots.getTransactionManager(), snapshots);
         bounded.setTimeout(timeoutSeconds);
         return guarded(() -> Objects.requireNonNull(bounded.execute(status -> work.get())));

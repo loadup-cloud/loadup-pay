@@ -25,6 +25,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.payment.app.converter.ChannelBindingConverter;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
@@ -48,7 +49,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Application service managing channel bindings and their revisions. */
 @Service
@@ -287,9 +287,7 @@ public class ChannelBindingService implements ChannelBindingFacade {
         if (!managementService.equals(actor.serviceId()) || !actor.permissions().contains(permission)) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return actor;
     }
 

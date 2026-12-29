@@ -26,9 +26,9 @@ import io.github.loadup.acquire.client.facade.CheckoutSessionFacade;
 import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements checkout session creation and lookup operations. */
 @Service
@@ -61,9 +61,7 @@ public class CheckoutSessionService implements CheckoutSessionFacade {
         if (!actor.permissions().contains("pay:acquire:session")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.writeLocal(() -> {
             DomainChecks.id(command.orderId());
             DomainChecks.text(command.requestKey(), 128);

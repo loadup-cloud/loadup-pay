@@ -24,6 +24,7 @@ import io.github.loadup.acquire.domain.gateway.MerchantNotificationGateway;
 import io.github.loadup.acquire.domain.model.MerchantNotificationDelivery;
 import io.github.loadup.acquire.domain.model.MerchantNotificationKey;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.GuardedTaskHandler;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskLeaseGuard;
@@ -36,7 +37,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Native leases wake durable attempt generations; delivery is at least once and never changes the
@@ -79,9 +79,7 @@ public class MerchantNotificationService implements GuardedTaskHandler {
 
     @Override
     public void handle(TaskExecution task, TaskLeaseGuard guard) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (task == null || !TYPE.equals(task.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

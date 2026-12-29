@@ -27,6 +27,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPP
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.converter.PaymentStatementConverter;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
@@ -41,7 +42,6 @@ import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Application service serving verified channel statements. */
 @Service
@@ -73,9 +73,7 @@ public class PaymentStatementService implements PaymentStatementFacade {
 
     @Override
     public PaymentStatementDTO download(PaymentStatementQuery query) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var actor = actors.current();
         if (actor == null
                 || !actor.serviceId().equals(evidenceConsumer)

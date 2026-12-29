@@ -39,7 +39,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Continuation generations complement native task claims; neither is channel evidence. */
 @Service
@@ -84,9 +83,7 @@ public class RefundRecoveryService {
     }
 
     public RecoveryHandlingOutcome handle(TaskExecution task, TaskLeaseGuard guard) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var identity = RecoveryTaskProtocol.receive(TYPE, task);
         var key = new RefundRecoveryKey(identity.subjectId(), identity.generation());
         var leaseUntil = requireCurrentClaim(task);

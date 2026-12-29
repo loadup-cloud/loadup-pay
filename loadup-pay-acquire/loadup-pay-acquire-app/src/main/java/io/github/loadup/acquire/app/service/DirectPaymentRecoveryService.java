@@ -39,12 +39,12 @@ import io.github.loadup.acquire.domain.gateway.OrderCreationGateway;
 import io.github.loadup.acquire.domain.model.OrderCreateIntent;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Recovers direct payments and re-drives their pending steps. */
 @Service
@@ -94,9 +94,7 @@ public class DirectPaymentRecoveryService implements DirectPaymentRecoveryFacade
                         "pay:acquire:payment:recover"))) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(command.payeeMerchantId());
             DomainChecks.id(command.merchantOrderNo());

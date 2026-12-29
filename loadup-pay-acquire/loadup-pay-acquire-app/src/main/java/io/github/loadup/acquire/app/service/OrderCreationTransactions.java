@@ -24,6 +24,7 @@ import io.github.loadup.acquire.app.port.AcquireWriteConflictException;
 import io.github.loadup.acquire.client.error.AcquireResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import java.time.DateTimeException;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -31,7 +32,6 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Runs order creation intents inside their own transactions. */
@@ -55,9 +55,7 @@ public class OrderCreationTransactions {
      * transaction or remote IO.
      */
     public <T> T writeLocal(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> {
             for (int attempt = 0; attempt < 3; attempt++) {
                 try {
@@ -77,9 +75,7 @@ public class OrderCreationTransactions {
      * transaction.
      */
     public <T> T readSnapshot(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> Objects.requireNonNull(snapshots.execute(status -> work.get())));
     }
 

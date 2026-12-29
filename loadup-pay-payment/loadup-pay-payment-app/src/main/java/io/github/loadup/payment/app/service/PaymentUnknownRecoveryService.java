@@ -24,6 +24,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.converter.UnknownRecoveryOperationsConverter;
 import io.github.loadup.payment.app.model.UnknownRecoveryEntry;
 import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
@@ -43,7 +44,6 @@ import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * No mutations, native dispatch or channel calls; retry still requires the separate locked audit
@@ -86,9 +86,7 @@ public class PaymentUnknownRecoveryService implements PaymentUnknownRecoveryFaca
                 || !actor.permissions().contains("pay:payment:recovery:read")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (query == null
                 || !validator.validate(query).isEmpty()
                 || query.kind().isDelivery()) {

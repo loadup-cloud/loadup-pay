@@ -23,6 +23,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.contracts.payment.PaymentState;
 import io.github.loadup.payment.app.converter.PaymentAcceptanceConverter;
@@ -38,7 +39,6 @@ import java.util.Arrays;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Application service for starting and transitioning payment attempts. */
 @Service
@@ -83,9 +83,7 @@ public class PaymentAttemptService implements PaymentAttemptFacade {
         if (!acquireService.equals(actor.serviceId()) || !actor.permissions().contains("pay:payment:attempt:start")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.writeLocal(() -> {
             DomainChecks.id(command.paymentId());
             DomainChecks.text(command.requestKey(), 128);

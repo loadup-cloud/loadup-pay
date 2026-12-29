@@ -25,9 +25,9 @@ import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.facade.PaymentProgressFacade;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Reports payment progress for an order. */
 @Service
@@ -57,9 +57,7 @@ public class PaymentProgressService implements PaymentProgressFacade {
         if (!actor.permissions().contains("pay:acquire:payment:refresh")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return outcomes.refresh(new OrderPaymentScope(actor.scopeHash()), command);
     }
 }

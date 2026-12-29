@@ -23,6 +23,7 @@ import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.CON
 import static io.github.loadup.payment.domain.model.RefundReceiptDisposition.IGNORED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -45,7 +46,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Internal verified-adapter entry point only. There is no merchant success-injection endpoint. */
 @Service
@@ -90,9 +90,7 @@ public class RefundResultService {
 
     /** Persist only an authenticated WeChat notice before querying the original refund. */
     public boolean rememberWechatNotice(VerifiedChannelRefundNotification notice) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (notice.refund().original().channel() != PaymentBrand.WECHAT
                 || !Set.of("SUCCESS", "CLOSED", "ABNORMAL").contains(notice.channelStatus())) {
             throw new CommonException(INVALID_ARGUMENT);
@@ -112,9 +110,7 @@ public class RefundResultService {
     }
 
     public RefundResultApplication record(RefundObservation observation) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (observation == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }

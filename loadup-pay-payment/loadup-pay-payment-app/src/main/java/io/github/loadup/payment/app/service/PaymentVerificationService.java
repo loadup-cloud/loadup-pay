@@ -23,6 +23,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.payment.app.converter.PaymentVerificationConverter;
 import io.github.loadup.payment.app.port.PaymentVerificationTargetReader;
 import io.github.loadup.payment.app.security.PaymentActorProvider;
@@ -42,7 +43,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Original submitted owner target and read-only provider query only. No Y2/Y3, close, refund
@@ -80,9 +80,7 @@ public class PaymentVerificationService implements PaymentVerificationFacade {
 
     @Override
     public PaymentVerificationDTO verify(PaymentVerificationQuery query) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var actor = actors.current();
         if (actor == null
                 || !actor.serviceId().equals(evidenceConsumer)

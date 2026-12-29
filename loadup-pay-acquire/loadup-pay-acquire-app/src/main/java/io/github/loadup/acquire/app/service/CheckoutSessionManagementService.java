@@ -43,6 +43,7 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import jakarta.validation.Validator;
 import java.time.Clock;
@@ -50,7 +51,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Permanent issuer-owned revocation is independent of payment and session business lifecycles. */
 @Service
@@ -104,9 +104,7 @@ public class CheckoutSessionManagementService implements CheckoutSessionManageme
     public CheckoutSessionRevocationDTO revoke(CheckoutSessionRevokeCommand command) {
         validate(command);
         var actor = actor("pay:acquire:session:revoke");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(command.id());
             DomainChecks.text(command.requestKey(), 128);

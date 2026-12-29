@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALID_STATE;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.payment.channel.api.facade.ChannelNotificationFacade;
 import io.github.loadup.payment.domain.gateway.ChannelBindingGateway;
@@ -34,7 +35,6 @@ import io.github.loadup.payment.execution.model.PreparedChannelRefund;
 import io.github.loadup.payment.execution.model.VerifiedChannelNotification;
 import io.github.loadup.payment.execution.model.VerifiedChannelRefundNotification;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Channel-backed implementation of payment channel notifications. */
 @Component
@@ -51,9 +51,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
     @Override
     public ChannelNotificationHint identify(
             PaymentBrand channel, String bindingRevisionId, ChannelNotificationInput input) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (channel == null || bindingRevisionId == null || input == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -67,9 +65,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
 
     @Override
     public VerifiedChannelNotification verify(ChannelPaymentTarget target, ChannelNotificationInput input) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (target == null || input == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -95,9 +91,7 @@ public class PaymentChannelNotificationGatewayImpl implements PaymentChannelNoti
     }
 
     private ChannelExecutionContext context(PaymentBrand channel, String revision) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (channel == null || revision == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }

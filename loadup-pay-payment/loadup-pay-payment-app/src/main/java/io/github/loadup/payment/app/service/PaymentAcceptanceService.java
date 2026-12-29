@@ -27,6 +27,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.UNSUPP
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.payment.ChannelPaymentSubject;
 import io.github.loadup.contracts.payment.PaymentAmounts;
@@ -54,7 +55,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Application service that accepts payments and serves their execution outcomes. */
 @Service
@@ -110,9 +110,7 @@ public class PaymentAcceptanceService implements PaymentAcceptanceFacade, Paymen
     public PaymentExecutionDTO accept(PaymentExecuteCommand command) {
         validate(command);
         var actor = actor("pay:payment:accept");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             validateBinding(command);
             return transactions.writeLocal(() -> {

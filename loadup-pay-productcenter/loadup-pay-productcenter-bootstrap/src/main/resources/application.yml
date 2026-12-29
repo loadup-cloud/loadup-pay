@@ -87,7 +87,6 @@ loadup:
     code: ${DEPLOYMENT_CODE:}
   webmvc:
     request-body:
-      path-prefix: /api/internal/
       max-size: 1MB
   modules:
     productcenter:

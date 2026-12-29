@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.util.DigestUtils;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.PaymentState;
@@ -43,7 +44,6 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Preserves verified unpaid-close acknowledgements across Y3 rollback without creating a new
@@ -84,9 +84,7 @@ public class PaymentCloseService {
     }
 
     public PaymentResultApplication close(StoredPaymentAttempt original, OffsetDateTime payableUntil) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (original == null || original.attempt().executionEpoch() <= 0) {
             throw new CommonException(INVALID_ARGUMENT);
         }

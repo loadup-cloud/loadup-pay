@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.NOT_FO
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.PAYMENT_EXPIRED;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.AccessMode;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -34,7 +35,6 @@ import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import java.time.Clock;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Resolves only the original winner's submitted attempt and bound input; never an HTTP entry point.
@@ -80,9 +80,7 @@ public class PaymentChannelRequestFactory {
     }
 
     private ChannelPaymentRequest create(PreparedChannelPayment prepared, boolean localH5) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (prepared == null) {
             throw new CommonException(INVALID_ARGUMENT);
         }

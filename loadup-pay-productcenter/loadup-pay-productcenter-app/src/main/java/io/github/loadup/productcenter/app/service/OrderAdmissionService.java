@@ -29,6 +29,7 @@ import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.contracts.commercial.ContractReference;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
@@ -78,7 +79,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Implements durable order admission against contracts and merchant eligibility. */
@@ -150,9 +150,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
         validate(command);
         ProductActor actor = requireActor("pay:product:admit");
         // The customer network call must never join a caller's local transaction.
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return invoke(actor, () -> {
             AdmissionIntent intent = new AdmissionIntent(
                     command.orderId(),

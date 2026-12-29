@@ -111,7 +111,6 @@ loadup:
           headers:
             Cache-Control: no-store
     request-body:
-      path-prefix: /api/internal/
       max-size: 32MB
   resilience4j:
     enabled: true

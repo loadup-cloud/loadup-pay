@@ -28,9 +28,9 @@ import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
 import io.github.loadup.acquire.client.dto.PaymentRecoveryDTO;
 import io.github.loadup.acquire.client.facade.PaymentRecoveryFacade;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import jakarta.validation.Validator;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Recovers uncertain payments by reconciling them with the payment service. */
 @Service
@@ -63,9 +63,7 @@ public class PaymentRecoveryService implements PaymentRecoveryFacade {
         if (!actor.permissions().contains("pay:acquire:payment:recover")) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         var original = initiation.recover(
                 new PaymentInitiationPrincipal(
                         actor.scopeHash(), "merchant/" + actor.scopeHash(), (order, creating) -> {

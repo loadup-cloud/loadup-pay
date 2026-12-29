@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSH
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
@@ -42,7 +43,6 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Only the local Outbox dispatcher calls this seam. Queue labels are not user/service
@@ -82,9 +82,7 @@ public class PaymentOutcomeDeliverySupport {
     }
 
     public PaymentDeliverySnapshot load(TaskExecution event, String expectedType) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (event == null || !expectedType.equals(event.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

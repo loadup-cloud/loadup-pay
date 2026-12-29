@@ -32,6 +32,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
@@ -61,7 +62,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Implements limit policy publication and activation. */
 @Service
@@ -212,9 +212,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
     @Override
     public LimitPolicyPublicationDTO replay(LimitPolicyReplayCommand command) {
         var actor = authorize(command, "pay:product:publication:replay");
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             DomainChecks.id(command.publicationId());
             DomainChecks.text(command.reason(), 512);
@@ -241,9 +239,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
      * Trusted Outbox handler entry point; no user authentication is reconstructed from queued data.
      */
     public void deliver(TaskExecution event, String publicationId) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (event == null || !PolicyActivationDispatch.TYPE.equals(event.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

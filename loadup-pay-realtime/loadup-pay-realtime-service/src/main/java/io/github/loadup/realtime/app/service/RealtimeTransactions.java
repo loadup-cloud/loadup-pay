@@ -21,6 +21,7 @@ import static io.github.loadup.realtime.client.error.RealtimeResultCodeEnum.INVA
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.realtime.domain.gateway.ProjectionWriteRaceException;
 import java.time.DateTimeException;
 import java.util.concurrent.ThreadLocalRandom;
@@ -30,7 +31,6 @@ import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Runs realtime reads and writes in dedicated transactions. */
@@ -54,9 +54,7 @@ public class RealtimeTransactions {
      * transaction or remote IO.
      */
     public <T> T writeLocal(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> {
             for (int attempt = 0; attempt < 3; attempt++) {
                 try {
@@ -80,9 +78,7 @@ public class RealtimeTransactions {
      * IO.
      */
     public <T> T readSnapshot(Supplier<T> work) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         return guarded(() -> reads.execute(status -> work.get()));
     }
 

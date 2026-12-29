@@ -22,6 +22,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSH
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
 import io.github.loadup.acquire.app.port.OrderSnapshotEnvelopeCodec;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
@@ -31,7 +32,6 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Complete source snapshots are delivered independently; no source lookup or downstream read
@@ -54,9 +54,7 @@ public class OrderSnapshotDelivery {
     }
 
     public void deliver(TaskExecution event) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new CommonException(INVALID_STATE);
-        }
+        TransactionGuard.requireAbsent(INVALID_STATE);
         if (event == null || !OrderSnapshotEvents.DELIVERY_TYPE.equals(event.taskType())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
