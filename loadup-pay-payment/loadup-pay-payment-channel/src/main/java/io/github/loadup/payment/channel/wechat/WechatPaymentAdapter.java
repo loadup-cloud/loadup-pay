@@ -31,6 +31,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
@@ -59,10 +60,10 @@ public final class WechatPaymentAdapter {
     }
 
     public PaymentObservation query(ChannelExecutionContext context, ChannelPaymentTarget target) {
-        return probe(context, target).observation();
+        return probe(context, target, false).observation();
     }
 
-    private Probe probe(ChannelExecutionContext context, ChannelPaymentTarget target) {
+    private Probe probe(ChannelExecutionContext context, ChannelPaymentTarget target, boolean closing) {
         var account = original(context, target);
         boolean partner = account.subMerchantId() != null;
         var operation = partner ? WechatMethod.PARTNER_QUERY : WechatMethod.DIRECT_QUERY;
@@ -84,8 +85,7 @@ public final class WechatPaymentAdapter {
                     null,
                     PaymentObservation.Source.QUERY_RESPONSE,
                     response.sourceDigest());
-            if (target.method() == PaymentMethod.PAYMENT_CODE
-                    && response.status() == 404
+            if (response.status() == 404
                     && "ORDER_NOT_EXIST".equals(data.get("code"))
                     && data.get("transaction_id") == null
                     && data.get("success_time") == null
@@ -93,7 +93,15 @@ public final class WechatPaymentAdapter {
                     && data.get("amount") == null
                     && (data.get("out_trade_no") == null
                             || target.identity().channelRequestNo().equals(data.get("out_trade_no")))) {
-                return new Probe(WechatCodepaySignal.WECHAT_CODEPAY_NOT_FOUND.mark(unknown), null, false, true);
+                if (target.method() == PaymentMethod.PAYMENT_CODE) {
+                    return new Probe(WechatCodepaySignal.WECHAT_CODEPAY_NOT_FOUND.mark(unknown), null, false, true);
+                }
+                if (closing
+                        && (target.method() == PaymentMethod.H5 || target.method() == PaymentMethod.JSAPI)
+                        && target.payableUntil() != null
+                        && !clock.instant().isBefore(target.payableUntil().toInstant())) {
+                    unknown = PaymentCloseReview.WECHAT_EXPIRED_NOT_FOUND.observation(unknown);
+                }
             }
             return new Probe(unknown, null, false, false);
         }
@@ -180,7 +188,7 @@ public final class WechatPaymentAdapter {
                 || !context.binding().capabilities().contains(PaymentMethod.PAYMENT_CODE)) {
             throw new CommonException(INVALID_ARGUMENT);
         }
-        var probe = probe(context, target);
+        var probe = probe(context, target, false);
         var before = probe.observation();
         if (before.kind() == ChannelPaymentOutcome.Kind.SUCCEEDED
                 || before.kind() == ChannelPaymentOutcome.Kind.CLOSED_WITH_FUNDS_RETURNED
@@ -235,7 +243,7 @@ public final class WechatPaymentAdapter {
 
     public PaymentObservation close(ChannelExecutionContext context, ChannelPaymentTarget target) {
         var account = original(context, target);
-        var original = probe(context, target);
+        var original = probe(context, target, true);
         var before = original.observation();
         // A verified CLOSED query can authorize another close, never a release on its own.
         // The original attempt determines the product even when WeChat omits trade_type.
@@ -266,7 +274,7 @@ public final class WechatPaymentAdapter {
             throw new CommonException(CHANNEL_RESPONSE_INVALID);
         }
         if (response.status() != 204) {
-            return query(context, target);
+            return probe(context, target, true).observation();
         }
         if (!"".equals(response.payload())
                 || response.sourceDigest() == null

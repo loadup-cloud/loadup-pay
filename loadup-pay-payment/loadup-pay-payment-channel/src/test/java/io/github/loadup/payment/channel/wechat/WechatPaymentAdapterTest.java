@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -46,6 +47,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
@@ -82,6 +84,21 @@ class WechatPaymentAdapterTest {
             "v1",
             new WechatAccountIdentity("wx-provider", "1900000001", "wx-sub-app", "1900000002"),
             Set.of(PaymentMethod.JSAPI)));
+
+    @Test
+    void onlyExpiredCloseEscalatesMissingOrder() {
+        when(client.call(any(), eq(WechatMethod.PARTNER_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(query(404, "{\"code\":\"ORDER_NOT_EXIST\"}"));
+        var pending =
+                new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil().plusSeconds(1), target.method());
+        assertTrue(PaymentCloseReview.from(adapter.close(context, pending)).isEmpty());
+        assertTrue(PaymentCloseReview.from(adapter.query(context, target)).isEmpty());
+        var result = adapter.close(context, target);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
+        assertEquals(
+                PaymentCloseReview.WECHAT_EXPIRED_NOT_FOUND,
+                PaymentCloseReview.from(result).orElseThrow());
+    }
 
     @Test
     void successAndRefundPreserveGrossAmountAndOriginalSuccessTime() {
@@ -223,9 +240,8 @@ class WechatPaymentAdapterTest {
         verifyNoMoreInteractions(client);
     }
 
-    @Test
-    void directH5UsesFrozenMethodWhenClosedQueryOmitsTradeType() {
-        var direct = new ChannelExecutionContext(new ChannelBindingRevision(
+    private ChannelExecutionContext directH5() {
+        return new ChannelExecutionContext(new ChannelBindingRevision(
                 "binding",
                 "merchant",
                 PaymentBrand.WECHAT,
@@ -235,6 +251,29 @@ class WechatPaymentAdapterTest {
                 "v1",
                 new WechatAccountIdentity("wx-app", "1900000001", null, null),
                 Set.of(PaymentMethod.H5)));
+    }
+
+    @Test
+    void expiredDirectH5EscalatesOnlyConfirmedNotFound() {
+        var direct = directH5();
+        var expired = new ChannelPaymentTarget(identity, AMOUNT, target.payableUntil(), PaymentMethod.H5);
+        when(client.call(any(), eq(WechatMethod.DIRECT_QUERY), anyMap(), anyMap(), isNull()))
+                .thenReturn(
+                        new WechatVerifiedResponse(
+                                WechatMethod.DIRECT_QUERY, 404, "{\"code\":\"OTHER\"}", "a".repeat(64)),
+                        new WechatVerifiedResponse(
+                                WechatMethod.DIRECT_QUERY, 404, "{\"code\":\"ORDER_NOT_EXIST\"}", "b".repeat(64)));
+        assertTrue(PaymentCloseReview.from(adapter.close(direct, expired)).isEmpty());
+        var result = adapter.close(direct, expired);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
+        assertEquals(
+                PaymentCloseReview.WECHAT_EXPIRED_NOT_FOUND,
+                PaymentCloseReview.from(result).orElseThrow());
+    }
+
+    @Test
+    void directH5UsesFrozenMethodWhenClosedQueryOmitsTradeType() {
+        var direct = directH5();
         var payload = """
                 {"appid":"wx-app","mchid":"1900000001","out_trade_no":"original_01",
                  "trade_state":"CLOSED","amount":{"total":1250,"currency":"CNY"}}

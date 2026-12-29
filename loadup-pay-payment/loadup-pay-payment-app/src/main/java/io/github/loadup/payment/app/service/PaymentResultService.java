@@ -48,12 +48,12 @@ import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
-import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentExecution;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
@@ -503,7 +503,7 @@ public class PaymentResultService {
                 return reject(accepted, receiptId, observation, digest, payload, "WECHAT_REVERSE_UNRESOLVED");
             }
         }
-        var review = AlipayCloseReview.from(observation);
+        var review = PaymentCloseReview.from(observation);
         if (review.isPresent()) {
             return reject(
                     accepted,

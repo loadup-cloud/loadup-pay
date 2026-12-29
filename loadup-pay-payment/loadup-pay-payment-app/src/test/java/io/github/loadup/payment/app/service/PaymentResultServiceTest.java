@@ -72,7 +72,6 @@ import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.domain.model.StoredPaymentGate;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
-import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
@@ -80,6 +79,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
@@ -849,7 +849,7 @@ class PaymentResultServiceTest {
                 .withGate(gate.get(), gate.get().gate().fence(1)));
         var unknown =
                 observation(ChannelPaymentOutcome.Kind.UNKNOWN, "query", PaymentObservation.Source.QUERY_RESPONSE);
-        var review = AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND.observation(unknown);
+        var review = PaymentCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND.observation(unknown);
         var first = service.record(review);
         assertEquals(CONFLICT, first.disposition());
         assertEquals(first.receiptId(), service.record(review).receiptId());

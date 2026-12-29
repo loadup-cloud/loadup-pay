@@ -43,7 +43,6 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedExchange;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
-import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
@@ -51,6 +50,7 @@ import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.Clock;
 import java.time.Instant;
@@ -300,6 +300,35 @@ class AlipayPaymentAdapterTest {
     }
 
     @Test
+    void expiredCodePaymentMissingTradeRequiresReview() {
+        stubQuery("{\"code\":\"40004\",\"sub_code\":\"ACQ.TRADE_NOT_EXIST\"}");
+        var expired = new ChannelPaymentTarget(identity, AMOUNT, OffsetDateTime.now(CLOCK), PaymentMethod.PAYMENT_CODE);
+        var result = adapter.close(direct, expired, BEFORE_CLOSE);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
+        assertEquals(
+                PaymentCloseReview.ALIPAY_EXPIRED_NOT_FOUND,
+                PaymentCloseReview.from(result).orElseThrow());
+    }
+
+    @Test
+    void expiredJsapiMissingTradeRequiresReviewOnlyOnClose() {
+        var jsapi = context(
+                "revision-1",
+                HASH,
+                AccessMode.DIRECT,
+                new AlipayAccountIdentity("app", "seller", null, null, null),
+                Set.of(PaymentMethod.JSAPI));
+        stubQuery("{\"code\":\"40004\",\"sub_code\":\"ACQ.TRADE_NOT_EXIST\"}", jsapi);
+        var expired = new ChannelPaymentTarget(identity, AMOUNT, OffsetDateTime.now(CLOCK), PaymentMethod.JSAPI);
+        assertEquals(Optional.empty(), PaymentCloseReview.from(adapter.query(jsapi, expired)));
+        var result = adapter.close(jsapi, expired, BEFORE_CLOSE);
+        assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
+        assertEquals(
+                PaymentCloseReview.ALIPAY_EXPIRED_NOT_FOUND,
+                PaymentCloseReview.from(result).orElseThrow());
+    }
+
+    @Test
     void expiredProductionH5MissingTradeIsEscalatedWithoutAReleaseOrSandboxProbe() {
         var mixed = context(
                 "revision-1",
@@ -313,14 +342,14 @@ class AlipayPaymentAdapterTest {
                 mixed,
                 new ChannelPaymentTarget(identity, AMOUNT, deadline.plusSeconds(1), PaymentMethod.H5),
                 BEFORE_CLOSE);
-        assertEquals(Optional.empty(), AlipayCloseReview.from(pending));
+        assertEquals(Optional.empty(), PaymentCloseReview.from(pending));
         var expired = new ChannelPaymentTarget(identity, AMOUNT, deadline, PaymentMethod.H5);
         var result = adapter.close(mixed, expired, BEFORE_CLOSE);
         assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, result.kind());
         assertEquals(
-                AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND,
-                AlipayCloseReview.from(result).orElseThrow());
-        assertEquals(Optional.empty(), AlipayCloseReview.from(adapter.query(mixed, expired)));
+                PaymentCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND,
+                PaymentCloseReview.from(result).orElseThrow());
+        assertEquals(Optional.empty(), PaymentCloseReview.from(adapter.query(mixed, expired)));
         verify(client, never()).exchangeVerified(any(), any(), anyString(), any());
         verify(client, never()).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
     }
@@ -356,12 +385,12 @@ class AlipayPaymentAdapterTest {
         var closed = restarted.close(direct, target, saved::add);
         assertEquals(ChannelPaymentOutcome.Kind.UNKNOWN, closed.kind());
         assertEquals(
-                AlipayCloseReview.ALIPAY_CLOSED_UNCONFIRMED,
-                AlipayCloseReview.from(closed).orElseThrow());
+                PaymentCloseReview.ALIPAY_CLOSED_UNCONFIRMED,
+                PaymentCloseReview.from(closed).orElseThrow());
         var refunded = restarted.close(direct, target, saved::add);
         assertEquals(
-                AlipayCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE,
-                AlipayCloseReview.from(refunded).orElseThrow());
+                PaymentCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE,
+                PaymentCloseReview.from(refunded).orElseThrow());
         assertEquals(1, saved.size());
         verify(client, times(1)).call(any(), eq(AlipayMethod.CLOSE), anyString(), any());
     }

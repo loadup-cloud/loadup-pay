@@ -28,13 +28,13 @@ import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolClient;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayProtocolTime;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayResponseReader;
 import io.github.loadup.payment.channel.alipay.protocol.AlipayVerifiedResponse;
-import io.github.loadup.payment.execution.model.AlipayCloseReview;
 import io.github.loadup.payment.execution.model.AlipayJsapiChannelAction;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentCloseReview;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -206,20 +206,22 @@ public final class AlipayPaymentAdapter {
         if ("10000".equals(responses.text(body, "code")) && "TRADE_CLOSED".equals(body.get("trade_status"))) {
             // WAIT_BUYER_PAY is only a snapshot. Collection and refund may have won the race.
             var review = body.get("send_pay_date") == null
-                    ? AlipayCloseReview.ALIPAY_CLOSED_UNCONFIRMED
-                    : AlipayCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE;
+                    ? PaymentCloseReview.ALIPAY_CLOSED_UNCONFIRMED
+                    : PaymentCloseReview.ALIPAY_CLOSED_WITH_PAYMENT_DATE;
             return review.observation(observed);
         }
         // Use the original deadline for escalation only. A missing trade never authorizes release.
-        if (!sandboxH5
-                && target.method() == PaymentMethod.H5
+        if (target.method() != null
+                && !(sandboxH5 && target.method() == PaymentMethod.H5)
                 && target.payableUntil() != null
                 && !clock.instant().isBefore(target.payableUntil().toInstant())
-                && context.binding().accessMode() == AccessMode.DIRECT
-                && context.binding().capabilities().contains(PaymentMethod.H5)
+                && context.binding().capabilities().contains(target.method())
                 && "40004".equals(responses.text(body, "code"))
                 && "ACQ.TRADE_NOT_EXIST".equals(responses.text(body, "sub_code"))) {
-            return AlipayCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND.observation(observed);
+            var reason = target.method() == PaymentMethod.H5
+                    ? PaymentCloseReview.ALIPAY_EXPIRED_H5_NOT_FOUND
+                    : PaymentCloseReview.ALIPAY_EXPIRED_NOT_FOUND;
+            return reason.observation(observed);
         }
         return observed;
     }

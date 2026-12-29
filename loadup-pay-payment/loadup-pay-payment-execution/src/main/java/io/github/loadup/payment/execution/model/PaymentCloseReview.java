@@ -23,14 +23,22 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /** Stable per-attempt query receipts for ambiguous close results. Never a no-collection proof. */
-public enum AlipayCloseReview {
-    ALIPAY_EXPIRED_H5_NOT_FOUND,
-    ALIPAY_CLOSED_UNCONFIRMED,
-    ALIPAY_CLOSED_WITH_PAYMENT_DATE;
+public enum PaymentCloseReview {
+    ALIPAY_EXPIRED_H5_NOT_FOUND(PaymentBrand.ALIPAY),
+    ALIPAY_EXPIRED_NOT_FOUND(PaymentBrand.ALIPAY),
+    WECHAT_EXPIRED_NOT_FOUND(PaymentBrand.WECHAT),
+    ALIPAY_CLOSED_UNCONFIRMED(PaymentBrand.ALIPAY),
+    ALIPAY_CLOSED_WITH_PAYMENT_DATE(PaymentBrand.ALIPAY);
+
+    private final PaymentBrand brand;
+
+    PaymentCloseReview(PaymentBrand brand) {
+        this.brand = brand;
+    }
 
     public PaymentObservation observation(PaymentObservation query) {
         require(
-                query.identity().channel() == PaymentBrand.ALIPAY
+                query.identity().channel() == brand
                         && query.source() == PaymentObservation.Source.QUERY_RESPONSE
                         && query.kind() == ChannelPaymentOutcome.Kind.UNKNOWN,
                 INVALID_ARGUMENT);
@@ -45,13 +53,13 @@ public enum AlipayCloseReview {
                 query.sourceDigest());
     }
 
-    public static Optional<AlipayCloseReview> from(PaymentObservation observation) {
-        if (observation.identity().channel() != PaymentBrand.ALIPAY
-                || observation.source() != PaymentObservation.Source.QUERY_RESPONSE
+    public static Optional<PaymentCloseReview> from(PaymentObservation observation) {
+        if (observation.source() != PaymentObservation.Source.QUERY_RESPONSE
                 || observation.kind() != ChannelPaymentOutcome.Kind.UNKNOWN) {
             return Optional.empty();
         }
         return Arrays.stream(values())
+                .filter(reason -> reason.brand == observation.identity().channel())
                 .filter(reason -> reason.name().equals(observation.receiptKey()))
                 .findFirst();
     }
