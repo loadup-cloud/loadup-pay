@@ -117,11 +117,6 @@ loadup:
             - pay:admin:merchant:write
             - pay:admin:merchant:manage
             - pay:admin:customer:manage
-        productcenter:
-          scopes:
-            - pay:admin:contract:catalog:read
-            - pay:admin:contract:catalog:write
-            - pay:admin:contract:catalog:publish
             - pay:admin:contract:merchant:read
             - pay:admin:contract:merchant:sign
             - pay:admin:contract:merchant:manage
@@ -129,6 +124,11 @@ loadup:
             - pay:product:publish
             - pay:product:publication:read
             - pay:product:publication:replay
+        productcenter:
+          scopes:
+            - pay:admin:contract:catalog:read
+            - pay:admin:contract:catalog:write
+            - pay:admin:contract:catalog:publish
         payment:
           scopes:
             - pay:admin:payment:recovery:read

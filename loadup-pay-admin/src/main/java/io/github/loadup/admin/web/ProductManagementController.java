@@ -24,6 +24,7 @@ import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
+import io.github.loadup.productcenter.client.http.ContractManagementHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
@@ -39,10 +40,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/merchantmng" + "/product")
 public class ProductManagementController {
     private final ProductManagementHttpService center;
+    private final ContractManagementHttpService contracts;
     private final ManagementResponses responses;
 
-    public ProductManagementController(ProductManagementHttpService center, ManagementResponses responses) {
+    public ProductManagementController(
+            ProductManagementHttpService center,
+            ContractManagementHttpService contracts,
+            ManagementResponses responses) {
         this.center = center;
+        this.contracts = contracts;
         this.responses = responses;
     }
 
@@ -55,48 +61,48 @@ public class ProductManagementController {
     @PostMapping("/merchant-contracts/preview")
     @PreAuthorize("hasAuthority('contract:merchant:sign')")
     public SuccessResponse<MerchantContractDTO> preview(@Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.preview(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.preview(request)));
     }
 
     @PostMapping("/merchant-contracts/sign")
     @PreAuthorize("hasAuthority('contract:merchant:sign')")
     public SuccessResponse<MerchantContractDTO> sign(@Valid @RequestBody ContractSignCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.sign(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.sign(request)));
     }
 
     @PostMapping("/merchant-contracts/page")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public PageResponse<MerchantContractDTO> contractPage(@Valid @RequestBody MerchantContractPageQuery request) {
-        return PageResponse.of(responses.required(() -> center.contractPage(request)));
+        return PageResponse.of(responses.required(() -> contracts.contractPage(request)));
     }
 
     @PostMapping("/merchant-contracts/detail")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public SuccessResponse<MerchantContractDTO> contractDetail(@Valid @RequestBody IdQuery request) {
-        return SuccessResponse.of(responses.required(() -> center.contractDetail(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.contractDetail(request)));
     }
 
     @PostMapping("/merchant-contracts/status")
     @PreAuthorize("hasAuthority('contract:merchant:manage')")
     public SuccessResponse<MerchantContractDTO> status(@Valid @RequestBody ContractStatusCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.status(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.status(request)));
     }
 
     @PostMapping("/merchant-contracts/append")
     @PreAuthorize("hasAuthority('contract:merchant:sign')")
     public SuccessResponse<MerchantContractDTO> append(@Valid @RequestBody ContractAppendCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.append(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.append(request)));
     }
 
     @PostMapping("/merchant-contracts/activate")
     @PreAuthorize("hasAuthority('contract:merchant:manage')")
     public SuccessResponse<MerchantContractDTO> activate(@Valid @RequestBody ContractActivateCommand request) {
-        return SuccessResponse.of(responses.required(() -> center.activate(request)));
+        return SuccessResponse.of(responses.required(() -> contracts.activate(request)));
     }
 
     @PostMapping("/merchant-contracts/history")
     @PreAuthorize("hasAuthority('contract:merchant:read')")
     public PageResponse<MerchantContractDTO> history(@Valid @RequestBody ContractHistoryQuery request) {
-        return PageResponse.of(responses.required(() -> center.history(request)));
+        return PageResponse.of(responses.required(() -> contracts.history(request)));
     }
 }

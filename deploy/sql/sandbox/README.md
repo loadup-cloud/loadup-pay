@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | `loadup_authserver` | `oauth-clients.sql` | 各调用方 OAuth 注册和沙箱商户客户端。脚本从各应用配置读取 scope、从本地 Secret 文件读取调用凭证并即时做 BCrypt 散列 |
 | `loadup_admin` | `admin.sql` | 开发用 `pay-sandbox-admin` 账号、组织、角色及交易查询权限 |
-| `loadup_merchantcenter` | `merchantcenter.sql` | 商户 `PAY-ALIPAY-SANDBOX`、建单授权及防重记录 |
-| `loadup_productcenter` | `productcenter.sql` | 已发布产品、组合、销售方案、商户合约及额度发布回执 |
+| `loadup_merchantcenter` | `merchantcenter.sql` | 商户 `PAY-ALIPAY-SANDBOX`、建单授权、防重记录、商户合约和额度回执 |
+| `loadup_productcenter` | `productcenter.sql` | 已发布条件、条件组、产品和销售方案 |
 | `loadup_limitcenter` | `limitcenter.sql` | 已激活的原额度策略、规则和运行配置 |
 | `loadup_payment` | `payment.sql` | 支付宝直连 H5 绑定、渠道路由和发布回执 |
 

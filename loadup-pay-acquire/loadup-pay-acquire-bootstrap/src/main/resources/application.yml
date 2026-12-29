@@ -64,7 +64,7 @@ loadup:
       - /api/acquire/operations/recovery
   http:
     clients:
-      productcenter:
+      merchantcenter:
         acquire-timeout: 250ms
         connect-timeout: 750ms
         read-timeout: 6s

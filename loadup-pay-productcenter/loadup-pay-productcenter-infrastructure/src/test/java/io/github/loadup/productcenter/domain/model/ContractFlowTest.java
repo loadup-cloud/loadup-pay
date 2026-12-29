@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.loadup.commons.error.CommonException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ import org.junit.jupiter.api.Test;
 class ContractFlowTest {
     private static final Instant START = Instant.parse("2026-10-01T00:00:00Z");
     private static final Instant END = START.plusSeconds(3600);
-    private static final String ITEM = "basic.wechat";
+    private static final String ITEM = "product";
 
     private ParameterDefinition fee() {
         return new ParameterDefinition(
@@ -41,7 +42,7 @@ class ContractFlowTest {
                 new BigDecimal("0.003"),
                 new BigDecimal("0.01"),
                 Set.of(),
-                Set.of(ConfigurationLayer.BUNDLE, ConfigurationLayer.SALES_PLAN, ConfigurationLayer.MERCHANT));
+                Set.of(ConfigurationLayer.SALES_PLAN, ConfigurationLayer.MERCHANT));
     }
 
     private ProductVersion product() {
@@ -51,24 +52,23 @@ class ContractFlowTest {
 
     private SalesPlanVersion plan(
             ProductVersion product,
-            Map<String, TypedValue> bundleValues,
+            Map<String, TypedValue> initialValues,
             Map<String, TypedValue> planValues,
             Map<String, OverridePolicy> policies) {
-        var bundle = new BundleVersion(
-                "BASE",
-                1,
-                List.of(new BundleVersion.Item("wechat", product, true, true, bundleValues, Condition.always())));
+        var values = new HashMap<>(initialValues);
+        values.putAll(planValues);
         return new SalesPlanCompiler()
-                .publish(new SalesPlanDraft(
+                .single(
                         "STANDARD",
                         1,
-                        List.of(new SalesPlanDraft.BundleSelection("basic", bundle)),
-                        Map.of(ITEM, planValues),
-                        Map.of(ITEM, policies),
+                        product,
+                        values,
+                        policies,
                         Condition.always(),
                         Condition.always(),
                         START,
-                        END));
+                        END,
+                        0);
     }
 
     private OverridePolicy policy() {
@@ -145,7 +145,7 @@ class ContractFlowTest {
     }
 
     @Test
-    void rejectsUneditableBundleAndPlanOverrides() {
+    void rejectsUneditablePlanOverrides() {
         var locked = new ParameterDefinition(
                 "fee.rate", ValueType.DECIMAL, true, TypedValue.decimal("0.006"), null, null, Set.of(), Set.of());
         var product = new ProductVersion(
@@ -228,71 +228,18 @@ class ContractFlowTest {
     }
 
     @Test
-    void productSelectionEnforcesRequiredDependenciesAndExclusions() {
-        var required = plan(product(), Map.of(), Map.of(), Map.of());
-        assertThatThrownBy(() -> new ContractSigner()
-                        .sign("M1", "STORE1", "C1", 1, required, Set.of(), Map.of(), Map.of(), START, START, END))
+    void rejectsSelectingASecondProduct() {
+        var plan = plan(product(), Map.of(), Map.of(), Map.of());
+        assertThatThrownBy(() -> SelectionValidator.validate(plan.items(), Set.of(ITEM, "other")))
                 .isInstanceOf(CommonException.class);
-        var dependent = new ProductVersion(
-                "WECHAT", 1, "payment.collect", Map.of(), Condition.always(), Set.of("ALIPAY"), Set.of());
-        assertThatThrownBy(() -> plan(dependent, Map.of(), Map.of(), Map.of()))
-                .isInstanceOf(CommonException.class)
-                .hasMessageContaining("dependency");
-        var excluded = new ProductVersion(
-                "ALIPAY", 1, "payment.collect", Map.of(), Condition.always(), Set.of(), Set.of("WECHAT"));
-        var bundle = new BundleVersion(
-                "BASE",
-                1,
-                List.of(
-                        new BundleVersion.Item("wechat", product(), true, true, Map.of(), Condition.always()),
-                        new BundleVersion.Item("alipay", excluded, false, false, Map.of(), Condition.always())));
-        var plan = new SalesPlanCompiler()
-                .publish(new SalesPlanDraft(
-                        "STANDARD",
-                        1,
-                        List.of(new SalesPlanDraft.BundleSelection("basic", bundle)),
-                        Map.of(),
-                        Map.of(),
-                        Condition.always(),
-                        Condition.always(),
-                        START,
-                        END));
-        assertThatThrownBy(() -> new ContractSigner()
-                        .sign(
-                                "M1",
-                                "STORE1",
-                                "C1",
-                                1,
-                                plan,
-                                Set.of(ITEM, "basic.alipay"),
-                                Map.of(),
-                                Map.of(),
-                                START,
-                                START,
-                                END))
-                .isInstanceOf(CommonException.class)
-                .hasMessageContaining("exclusive");
     }
 
     @Test
     void rejectsMissingEligibilityAndClosedSaleWindow() {
-        var bundle = new BundleVersion(
-                "BASE",
-                1,
-                List.of(new BundleVersion.Item("wechat", product(), true, true, Map.of(), Condition.always())));
         var eligible = new Condition.Compare(
                 "merchant.industry", ComparisonOperator.EQ, List.of(TypedValue.text("RETAIL")), null);
         var plan = new SalesPlanCompiler()
-                .publish(new SalesPlanDraft(
-                        "STANDARD",
-                        1,
-                        List.of(new SalesPlanDraft.BundleSelection("basic", bundle)),
-                        Map.of(),
-                        Map.of(),
-                        eligible,
-                        Condition.always(),
-                        START,
-                        END));
+                .single("STANDARD", 1, product(), Map.of(), Map.of(), eligible, Condition.always(), START, END, 0);
         assertThatThrownBy(() -> sign(plan, Map.of(), START, END))
                 .isInstanceOf(CommonException.class)
                 .hasMessageContaining("eligibility");
@@ -414,14 +361,14 @@ class ContractFlowTest {
                 item.capabilityCode(),
                 otherConfiguration,
                 item.usageCondition(),
-                item.bundleOrigin());
+                item.productOrigin());
         var secondItem = new ResolvedContractItem(
                 item.productCode(),
                 item.productVersion(),
                 item.capabilityCode(),
                 new ResolvedConfiguration(orderedValues, orderedOrigins),
                 item.usageCondition(),
-                item.bundleOrigin());
+                item.productOrigin());
         var first = new MerchantContractRevision(
                 "M1", "STORE1", "C1", 1, "STANDARD", 1, START, START, END, Map.of(ITEM, firstItem));
         var second = new MerchantContractRevision(

@@ -19,7 +19,7 @@ KEY_STORE_FILES = {
     "oauth2-server": "oauth2-server.p12",
     "payment": "payment-input.p12",
 }
-SERVICE_CALLERS = {"cashier", "admin", "productcenter", "limitcenter", "payment", "acquire"}
+SERVICE_CALLERS = {"cashier", "admin", "merchantcenter", "limitcenter", "payment", "acquire"}
 STORAGE_KEY_PREFIXES = (
     "SPRING_DATASOURCE_",
     "SPRING_FLYWAY_",
@@ -189,7 +189,7 @@ def local_resources(app, directory):
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
     if app == "cashier":
         required_secret = ["CASHIER_STATIC_CLIENT_SECRET"]
-    if app == "productcenter":
+    if app == "merchantcenter":
         required_config.append("STATIC_QR_PRODUCT_ID")
     if app == "acquire":
         required_config.append("STATIC_QR_PRODUCT_ID")
@@ -248,7 +248,7 @@ def local_resources(app, directory):
 def resolve_versions(apps, directory):
     values = {app: local_resources(app, directory / app) for app in apps}
     products = {config["STATIC_QR_PRODUCT_ID"] for app, (config, *_) in values.items()
-                if app in {"cashier", "acquire", "productcenter"}}
+                if app in {"cashier", "acquire", "merchantcenter"}}
     if len(products) > 1:
         fail("Cashier, Acquire and ProductCenter must use the same STATIC_QR_PRODUCT_ID.")
     if os.environ.get("APP_ENV", directory.name) == "prod":

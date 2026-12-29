@@ -54,8 +54,8 @@ final class SnapshotDigest {
             writer.token(item.productCode());
             writer.token(Integer.toString(item.productVersion()));
             writer.token(item.capabilityCode());
-            writer.token(item.bundleOrigin().sourceCode());
-            writer.token(Integer.toString(item.bundleOrigin().sourceVersion()));
+            writer.token(item.productOrigin().sourceCode());
+            writer.token(Integer.toString(item.productOrigin().sourceVersion()));
             writer.token(Integer.toString(item.configuration().values().size()));
             new TreeMap<>(item.configuration().values()).forEach((field, value) -> {
                 writer.token(field);

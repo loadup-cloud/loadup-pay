@@ -30,8 +30,8 @@ import org.springframework.web.service.annotation.PostExchange;
  */
 @HttpExchange(accept = "application/json", contentType = "application/json")
 public interface ProductHttpService {
-    String AUTHORIZE_PATH = "/api/internal/v1/productcenter/admissions/authorize";
-    String DETAIL_PATH = "/api/internal/v1/productcenter/admissions/detail";
+    String AUTHORIZE_PATH = "/api/internal/v1/merchantcenter/admissions/authorize";
+    String DETAIL_PATH = "/api/internal/v1/merchantcenter/admissions/detail";
 
     @PostExchange(AUTHORIZE_PATH)
     ServiceResult<OrderAdmissionDTO> authorize(

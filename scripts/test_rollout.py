@@ -287,7 +287,7 @@ class RolloutTest(unittest.TestCase):
                 )
                 self.assertEqual(
                     set(peer["podSelector"]["matchExpressions"][0]["values"]),
-                    {"acquire", "merchantcenter", "oauth2-server", "productcenter"},
+                    {"acquire", "merchantcenter", "oauth2-server"},
                 )
                 self.assertEqual(internal["ports"], [{"protocol": "TCP", "port": 8080}])
                 self.assertEqual(

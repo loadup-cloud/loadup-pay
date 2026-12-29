@@ -25,21 +25,58 @@ import io.github.loadup.productcenter.app.support.ContractIdentity;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
+import io.github.loadup.productcenter.client.dto.PlanSnapshotDTO;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.client.facade.CatalogFacade;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
 import io.github.loadup.productcenter.domain.gateway.CatalogGateway;
+import io.github.loadup.productcenter.domain.gateway.PlanSource;
 import io.github.loadup.productcenter.domain.model.CatalogEntry;
 import io.github.loadup.productcenter.domain.model.CatalogKind;
 import io.github.loadup.productcenter.domain.model.CatalogStatus;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Implements catalog management operations. */
 @Service
-public class CatalogService implements CatalogFacade {
+public class CatalogService implements CatalogFacade, PlanSource {
+    @Override
+    @Transactional
+    public FrozenPlan fetch(String id) {
+        var entry = gateway.lock(id).orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+        if (entry.kind() != CatalogKind.SALES_PLAN || entry.status() != CatalogStatus.PUBLISHED) {
+            throw new CommonException(ContractResultCodeEnum.PLAN_MUST_BE_PUBLISHED_AND_ON_SALE);
+        }
+        var plan = assembler.plan(entry, true);
+        String product = gateway.productIdentity(
+                        plan.items().get("product").product().productCode())
+                .orElseThrow(() -> new CommonException(ContractResultCodeEnum.INVALID_CATALOG_REFERENCE));
+        var now = clock.instant();
+        if (!plan.canSellAt(now)) {
+            throw new CommonException(ContractResultCodeEnum.PLAN_OUTSIDE_SALE_WINDOW);
+        }
+        var expires = now.plusSeconds(60);
+        if (plan.saleEndsAt() != null && plan.saleEndsAt().isBefore(expires)) {
+            expires = plan.saleEndsAt();
+        }
+        return new FrozenPlan(id, product, plan, expires);
+    }
+
+    @Transactional
+    public PlanSnapshotDTO frozen(String id) {
+        var frozen = fetch(id);
+        var payload = codec.write(frozen.plan());
+        return new PlanSnapshotDTO(
+                id,
+                frozen.productId(),
+                payload,
+                codec.digest(Map.of("id", id, "productId", frozen.productId(), "payload", payload)),
+                frozen.expiresAt());
+    }
+
     private final CatalogGateway gateway;
     private final ContractCodec codec;
     private final CatalogAssembler assembler;

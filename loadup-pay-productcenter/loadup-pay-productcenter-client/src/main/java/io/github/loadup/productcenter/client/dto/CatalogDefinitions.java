@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Wire definitions of catalog parameters, products, conditions, bundles and plans.
+ * Wire definitions of catalog parameters, products, conditions, groups and plans.
  *
  * <p>The nested records mirror the catalog authoring format and are used only as transport types.
  */
@@ -45,12 +45,10 @@ public final class CatalogDefinitions {
             @Schema(description = "Allowed values") Set<String> allowedValues,
             @Schema(description = "Editable layers") Set<String> editableLayers) {}
 
+    public record Group(List<String> conditionIds) {}
+
     public record Product(
-            String capabilityCode,
-            List<Parameter> parameters,
-            String conditionId,
-            Set<String> dependencies,
-            Set<String> exclusions) {}
+            String capabilityCode, List<String> groupIds, Map<String, String> defaults, String conditionId) {}
 
     public record Clause(
             String kind,
@@ -63,24 +61,13 @@ public final class CatalogDefinitions {
 
     public record ConditionDefinition(String mode, List<Clause> clauses) {}
 
-    public record BundleItem(
-            String itemKey,
-            String productVersionId,
-            boolean required,
-            boolean defaultSelected,
-            Map<String, String> values,
-            String conditionId) {}
-
-    public record Bundle(List<BundleItem> items) {}
-
-    public record BundleSelection(String alias, String bundleId) {}
-
     public record MerchantPolicy(String minimum, String maximum, Set<String> allowedValues) {}
 
     public record Plan(
-            List<BundleSelection> bundles,
-            Map<String, Map<String, String>> values,
-            Map<String, Map<String, MerchantPolicy>> merchantPolicies,
+            String productVersionId,
+            int maxChannels,
+            Map<String, String> values,
+            Map<String, MerchantPolicy> merchantPolicies,
             String eligibilityConditionId,
             String usageConditionId,
             Instant saleStartsAt,

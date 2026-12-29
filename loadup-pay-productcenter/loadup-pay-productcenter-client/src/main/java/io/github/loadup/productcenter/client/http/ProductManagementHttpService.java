@@ -20,18 +20,8 @@ import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
-import io.github.loadup.productcenter.client.command.ContractActivateCommand;
-import io.github.loadup.productcenter.client.command.ContractAppendCommand;
-import io.github.loadup.productcenter.client.command.ContractSignCommand;
-import io.github.loadup.productcenter.client.command.ContractStatusCommand;
-import io.github.loadup.productcenter.client.command.LimitPolicyPublishCommand;
-import io.github.loadup.productcenter.client.command.LimitPolicyReplayCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
-import io.github.loadup.productcenter.client.dto.LimitPolicyPublicationDTO;
-import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
-import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
-import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -57,37 +47,4 @@ public interface ProductManagementHttpService {
 
     @PostExchange(BASE_PATH + "/catalog/retire")
     ServiceResult<CatalogVersionDTO> retire(@RequestBody CatalogActionCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/preview")
-    ServiceResult<MerchantContractDTO> preview(@RequestBody ContractSignCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/sign")
-    ServiceResult<MerchantContractDTO> sign(@RequestBody ContractSignCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/page")
-    ServiceResult<PageDTO<MerchantContractDTO>> contractPage(@RequestBody MerchantContractPageQuery request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/detail")
-    ServiceResult<MerchantContractDTO> contractDetail(@RequestBody IdQuery request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/status")
-    ServiceResult<MerchantContractDTO> status(@RequestBody ContractStatusCommand request);
-
-    @PostExchange(BASE_PATH + "/limit-publications/publish")
-    ServiceResult<LimitPolicyPublicationDTO> publishLimits(@RequestBody LimitPolicyPublishCommand request);
-
-    @PostExchange(BASE_PATH + "/limit-publications/detail")
-    ServiceResult<LimitPolicyPublicationDTO> limitPublication(@RequestBody IdQuery request);
-
-    @PostExchange(BASE_PATH + "/limit-publications/replay")
-    ServiceResult<LimitPolicyPublicationDTO> replayLimits(@RequestBody LimitPolicyReplayCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/append")
-    ServiceResult<MerchantContractDTO> append(@RequestBody ContractAppendCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/activate")
-    ServiceResult<MerchantContractDTO> activate(@RequestBody ContractActivateCommand request);
-
-    @PostExchange(BASE_PATH + "/merchant-contracts/history")
-    ServiceResult<PageDTO<MerchantContractDTO>> history(@RequestBody ContractHistoryQuery request);
 }

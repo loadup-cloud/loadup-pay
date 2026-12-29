@@ -60,6 +60,19 @@ public final class ContractSigner {
                     origin,
                     item.merchantPolicies());
             resolver.validateComplete(item.product(), configuration);
+            plan.validateSelection(configuration);
+            if (TypedValue.bool(false).equals(configuration.values().get("refund.enabled"))) {
+                var values = new HashMap<>(configuration.values());
+                var origins = new HashMap<>(configuration.origins());
+                for (String field : Set.of("refund.partialAllowed", "refund.windowSeconds")) {
+                    if (merchantValues.getOrDefault(key, Map.of()).containsKey(field)) {
+                        throw new CommonException(ContractResultCodeEnum.OVERRIDE_FORBIDDEN);
+                    }
+                    values.remove(field);
+                    origins.remove(field);
+                }
+                configuration = new ResolvedConfiguration(values, origins);
+            }
             resolvedItems.put(
                     key,
                     new ResolvedContractItem(
@@ -68,7 +81,7 @@ public final class ContractSigner {
                             item.product().capabilityCode(),
                             configuration,
                             item.usageCondition(),
-                            item.bundleOrigin()));
+                            item.productOrigin()));
         }
         return new MerchantContractRevision(
                 merchantId,

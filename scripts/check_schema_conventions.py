@@ -42,7 +42,7 @@ STATE_ENUMS = {
     "realtime_trade_refund_request_projection": "RefundRequestSnapshotDTO",
     "merchant_profile": "MerchantStatus",
     "product_contract_catalog_version": "CatalogStatus",
-    "product_merchant_contract": "ContractStatus",
+    "merchant_contract": "ContractStatus",
 }
 
 
@@ -92,7 +92,7 @@ def check_lifecycle(table, columns, body, report):
                                                      "execution_version >= 0", "execution_version > 0")):
                 report("DB018 execution version requires the initial sentinel and terminal evidence")
         elif name in {"policy_version", "version", "revision", "current_revision", "contract_revision"} or (
-                table == "product_merchant_contract" and name == "generation"):
+                table == "merchant_contract" and name == "generation"):
             if not re.search(rf"\b{name}\s*>\s*0\b", body):
                 report(f"DB018 expected positive {name}")
         elif table == "acquire_order_contract_snapshot" and name == "schema_version":

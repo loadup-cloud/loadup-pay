@@ -19,6 +19,7 @@ package io.github.loadup.productcenter.domain.model;
 public enum CatalogKind {
     PRODUCT,
     CONDITION,
-    BUNDLE,
+    CONDITION_GROUP,
+    PREDICATE,
     SALES_PLAN
 }

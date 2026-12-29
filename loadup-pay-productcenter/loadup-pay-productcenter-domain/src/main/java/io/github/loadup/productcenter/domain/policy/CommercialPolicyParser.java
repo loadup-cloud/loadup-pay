@@ -137,8 +137,12 @@ public final class CommercialPolicyParser {
                             FeeRefundPolicy.valueOf(r.text("fee.refundPolicy"))),
                     new RefundPolicy(
                             r.bool("refund.enabled"),
-                            r.bool("refund.partialAllowed"),
-                            r.integer("refund.windowSeconds"),
+                            r.bool("refund.enabled")
+                                    ? r.bool("refund.partialAllowed")
+                                    : r.optionalBool("refund.partialAllowed"),
+                            r.bool("refund.enabled") || values.containsKey("refund.windowSeconds")
+                                    ? r.integer("refund.windowSeconds")
+                                    : 1L,
                             RefundAllocationPolicy.FIFO),
                     new NotificationPolicy(
                             r.bool("notify.enabled"),

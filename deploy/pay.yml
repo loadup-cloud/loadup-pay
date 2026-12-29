@@ -905,7 +905,7 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
-                    "productcenter",
+                    "merchantcenter",
                     "payment",
                     "acquire"
                   ]
@@ -969,7 +969,7 @@ spec:
                   "operator": "In",
                   "values": [
                     "cashier",
-                    "productcenter",
+                    "acquire",
                     "admin",
                     "oauth2-server"
                   ]
@@ -1082,7 +1082,7 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [acquire, merchantcenter, oauth2-server, productcenter]
+                values: [acquire, merchantcenter, oauth2-server]
       ports:
         - { protocol: TCP, port: 8080 }
     - to:
@@ -1273,8 +1273,7 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
-                    "cashier",
-                    "acquire",
+                    "merchantcenter",
                     "admin"
                   ]
                 }

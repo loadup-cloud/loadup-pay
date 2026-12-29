@@ -62,7 +62,7 @@ public class CollectionCheckout implements CollectionFacade {
     }
 
     public interface Contracts {
-        @PostExchange("/api/internal/v1/productcenter/checkout/preview")
+        @PostExchange("/api/internal/v1/merchantcenter/checkout/preview")
         ServiceResult<CheckoutPreviewDTO> preview(@RequestBody CheckoutPreviewQuery query);
     }
 
@@ -96,7 +96,7 @@ public class CollectionCheckout implements CollectionFacade {
         brands = http.authenticatedServiceClient(
                 "merchantcenter", Brands.class, () -> tokens.token("cashier", "merchantcenter"));
         contracts = http.authenticatedServiceClient(
-                "productcenter", Contracts.class, () -> tokens.token("cashier", "productcenter"));
+                "merchantcenter", Contracts.class, () -> tokens.token("cashier", "merchantcenter"));
     }
 
     @Override

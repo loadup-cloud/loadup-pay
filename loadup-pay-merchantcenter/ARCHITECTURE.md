@@ -1,6 +1,6 @@
 # Merchant Center 架构
 
-MerchantCenter 持有商户主档、经营状态、关系及逐项动作授权。内部接口分别提供管理、商户摘要和资格核验。ProductCenter 通过 HTTP 查询所需商户事实。 [接入与配置](README.md)
+MerchantCenter 持有商户主档、经营状态、关系及逐项动作授权。内部接口分别提供管理、商户摘要和资格核验。[商户合约模块](loadup-pay-merchantcenter-contract/ARCHITECTURE.md) 在本地读取商户事实，签约时调用 ProductCenter。 [接入与配置](README.md)
 
 ## 身份与资格
 

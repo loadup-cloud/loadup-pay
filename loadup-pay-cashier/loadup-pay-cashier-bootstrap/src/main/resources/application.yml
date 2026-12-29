@@ -62,12 +62,6 @@ loadup:
       merchantcenter:
         acquire-timeout: 250ms
         connect-timeout: 750ms
-        read-timeout: 3s
-        max-connections: 20
-        max-connections-per-route: 20
-      productcenter:
-        acquire-timeout: 250ms
-        connect-timeout: 750ms
         read-timeout: 5s
         max-connections: 20
         max-connections-per-route: 20
@@ -119,6 +113,4 @@ loadup:
         acquire:
           scopes: [pay:acquire:cashier]
         merchantcenter:
-          scopes: [pay:merchant:brand:read]
-        productcenter:
-          scopes: [pay:product:checkout:preview]
+          scopes: [pay:merchant:brand:read, pay:product:checkout:preview]

@@ -17,94 +17,67 @@ package io.github.loadup.productcenter.domain.model;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
-import java.util.HashMap;
-import java.util.HashSet;
+import io.github.loadup.productcenter.domain.policy.CommercialPolicyParser;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-/** Compiles a sales plan draft into a published sales plan version. */
+/** Compiles exactly one immutable product version per sales plan. */
 public final class SalesPlanCompiler {
-    private final ConfigurationResolver resolver = new ConfigurationResolver();
-
-    public SalesPlanVersion publish(SalesPlanDraft draft) {
-        new ConditionEvaluator().validateConfigurationReferences(draft.eligibilityCondition(), Set.of());
-        var items = new HashMap<String, SalesPlanVersion.Item>();
-        var aliases = new HashSet<String>();
-        for (var selection : draft.bundles()) {
-            if (!aliases.add(selection.alias())) {
-                throw new CommonException(ContractResultCodeEnum.DUPLICATE_BUNDLE_ALIAS);
+    public SalesPlanVersion single(
+            String code,
+            int version,
+            ProductVersion product,
+            Map<String, TypedValue> values,
+            Map<String, OverridePolicy> policies,
+            Condition eligibility,
+            Condition usage,
+            Instant start,
+            Instant end,
+            int maxChannels) {
+        new ConditionEvaluator().validateConfigurationReferences(eligibility, Set.of());
+        ContractChecks.interval(start, end);
+        var resolver = new ConfigurationResolver();
+        var resolved = resolver.apply(
+                product,
+                resolver.defaults(product),
+                values,
+                new ValueOrigin(ConfigurationLayer.SALES_PLAN, code, version),
+                Map.of());
+        policies.forEach((key, policy) -> {
+            var field = product.parameters().get(key);
+            if (field == null) {
+                throw new CommonException(ContractResultCodeEnum.UNKNOWN_PERMISSION_FIELD);
             }
-            for (var item : selection.bundle().items()) {
-                String key = ContractChecks.code(selection.alias() + "." + item.itemKey());
-                if (items.containsKey(key)) {
-                    throw new CommonException(ContractResultCodeEnum.DUPLICATE_QUALIFIED_ITEM);
-                }
-                var product = item.product();
-                var policies = draft.merchantPolicies().getOrDefault(key, Map.of());
-                policies.forEach((field, policy) -> {
-                    ParameterDefinition definition = product.parameters().get(field);
-                    if (definition == null) {
-                        throw new CommonException(ContractResultCodeEnum.UNKNOWN_PERMISSION_FIELD);
-                    }
-                    policy.validateDefinition(definition);
-                });
-                var resolved = resolver.apply(
-                        product,
-                        resolver.defaults(product),
-                        item.values(),
-                        new ValueOrigin(
-                                ConfigurationLayer.BUNDLE,
-                                selection.bundle().bundleCode(),
-                                selection.bundle().version()),
-                        Map.of());
-                resolved = resolver.apply(
-                        product,
-                        resolved,
-                        draft.values().getOrDefault(key, Map.of()),
-                        new ValueOrigin(ConfigurationLayer.SALES_PLAN, draft.planCode(), draft.version()),
-                        Map.of());
-                for (var definition : product.parameters().values()) {
-                    if (definition.required()
-                            && !resolved.values().containsKey(definition.key())
-                            && !policies.containsKey(definition.key())) {
-                        throw new CommonException(ContractResultCodeEnum.REQUIRED_FIELD_CANNOT_BE_FILLED);
-                    }
-                }
-                Condition usage = new Condition.All(
-                        List.of(product.usageCondition(), item.usageCondition(), draft.usageCondition()));
-                new ConditionEvaluator()
-                        .validateConfigurationReferences(
-                                usage, product.parameters().keySet());
-                items.put(
-                        key,
-                        new SalesPlanVersion.Item(
-                                product,
-                                item.required(),
-                                item.defaultSelected(),
-                                resolved,
-                                policies,
-                                usage,
-                                new ValueOrigin(
-                                        ConfigurationLayer.BUNDLE,
-                                        selection.bundle().bundleCode(),
-                                        selection.bundle().version())));
-                if (items.size() > 256) {
-                    throw new CommonException(ContractResultCodeEnum.TOO_MANY_PLAN_ITEMS);
-                }
+            policy.validateDefinition(field);
+            var defaultValue = resolved.values().get(key);
+            if (defaultValue != null) {
+                policy.validate(field, defaultValue);
+            }
+        });
+        for (var field : product.parameters().values()) {
+            if (field.required() && !resolved.values().containsKey(field.key()) && !policies.containsKey(field.key())) {
+                throw new CommonException(ContractResultCodeEnum.REQUIRED_FIELD_CANNOT_BE_FILLED);
             }
         }
-        if (!items.keySet().containsAll(draft.values().keySet())
-                || !items.keySet().containsAll(draft.merchantPolicies().keySet())) {
-            throw new CommonException(ContractResultCodeEnum.UNKNOWN_PLAN_ITEM);
+        if (resolved.values().containsKey("trade.amountModel")) {
+            new CommercialPolicyParser().parse(resolved);
         }
-        SelectionValidator.validate(
-                items,
-                items.entrySet().stream()
-                        .filter(e -> e.getValue().defaultSelected())
-                        .map(Map.Entry::getKey)
-                        .collect(Collectors.toSet()));
-        return new SalesPlanVersion(draft, items);
+        var rule = new Condition.All(List.of(product.usageCondition(), usage));
+        new ConditionEvaluator()
+                .validateConfigurationReferences(rule, product.parameters().keySet());
+        var item = new SalesPlanVersion.Item(
+                product,
+                true,
+                true,
+                resolved,
+                policies,
+                rule,
+                new ValueOrigin(ConfigurationLayer.PRODUCT, product.productCode(), product.version()));
+        var compiled =
+                new SalesPlanVersion(code, version, Map.of("product", item), eligibility, start, end, maxChannels);
+        SelectionValidator.validate(compiled.items(), compiled.defaultSelection());
+        return compiled;
     }
 }

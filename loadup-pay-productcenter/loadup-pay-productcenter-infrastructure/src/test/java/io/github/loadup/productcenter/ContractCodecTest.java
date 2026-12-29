@@ -55,7 +55,7 @@ class ContractCodecTest {
                 "payment.collect",
                 configuration,
                 rule,
-                new ValueOrigin(ConfigurationLayer.BUNDLE, "BASIC", 1));
+                new ValueOrigin(ConfigurationLayer.PRODUCT, "BASIC", 1));
         var original = new MerchantContractRevision(
                 "merchant", "store", "contract", 1, "PLAN", 1, now, now, null, Map.of("basic.scan", item));
         var restored = codec.read(codec.write(original), MerchantContractRevision.class);
@@ -78,7 +78,7 @@ class ContractCodecTest {
 
     @Test
     void rejectsUnknownDefinitionFieldsAndOversizedStorage() {
-        assertThatThrownBy(() -> codec.read("{\"items\":[],\"unexpected\":true}", CatalogDefinitions.Bundle.class))
+        assertThatThrownBy(() -> codec.read("{\"items\":[],\"unexpected\":true}", CatalogDefinitions.Group.class))
                 .isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> codec.write(Map.of("value", "x".repeat(131072))))
                 .isInstanceOf(CommonException.class);

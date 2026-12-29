@@ -86,7 +86,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-pay-productcenter-app</artifactId>
+            <artifactId>loadup-pay-merchantcenter-contract</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

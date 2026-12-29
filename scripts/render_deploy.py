@@ -14,7 +14,7 @@ APPS = set(PAY_APPS)
 INTERNAL_APPS = {"merchantcenter", "payment", "limitcenter", "oauth2-server", "productcenter", "notificationcenter"}
 INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
 EGRESS_APPS = {"cashier"}
-CASHIER_EGRESS_PEERS = ["acquire", "merchantcenter", "oauth2-server", "productcenter"]
+CASHIER_EGRESS_PEERS = ["acquire", "merchantcenter", "oauth2-server"]
 PUBLIC_HTTPS_EXCEPT = [
     "0.0.0.0/8",
     "10.0.0.0/8",
@@ -30,10 +30,10 @@ PUBLIC_HTTPS_EXCEPT = [
 ]
 CALLERS = {
     "cashier": [],
-    "merchantcenter": ["cashier", "productcenter", "admin", "oauth2-server"],
-    "productcenter": ["cashier", "acquire", "admin"],
+    "merchantcenter": ["cashier", "acquire", "admin", "oauth2-server"],
+    "productcenter": ["merchantcenter", "admin"],
     "admin": [],
-    "limitcenter": ["productcenter", "payment", "acquire"],
+    "limitcenter": ["merchantcenter", "payment", "acquire"],
     "payment": ["acquire", "limitcenter", "admin"],
     "acquire": ["payment", "cashier"],
     "realtime": ["acquire", "payment", "admin"],

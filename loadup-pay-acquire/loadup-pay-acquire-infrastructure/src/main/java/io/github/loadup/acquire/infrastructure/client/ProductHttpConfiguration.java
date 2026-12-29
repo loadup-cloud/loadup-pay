@@ -25,6 +25,6 @@ import org.springframework.context.annotation.Configuration;
 public class ProductHttpConfiguration {
     @Bean
     public ProductHttpService productHttpService(HttpTemplate http) {
-        return http.serviceClient("productcenter", ProductHttpService.class);
+        return http.serviceClient("merchantcenter", ProductHttpService.class);
     }
 }

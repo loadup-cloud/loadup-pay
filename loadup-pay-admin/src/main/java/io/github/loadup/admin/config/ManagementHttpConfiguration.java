@@ -19,6 +19,7 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
+import io.github.loadup.productcenter.client.http.ContractManagementHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService;
 import org.springframework.context.annotation.Bean;
@@ -57,5 +58,11 @@ public class ManagementHttpConfiguration {
     public MerchantTradeQueryHttpService realtimeTradeQueryHttp(HttpTemplate http, ServiceAccessTokens tokens) {
         return http.authenticatedServiceClient(
                 "realtime", MerchantTradeQueryHttpService.class, () -> tokens.token("admin", "realtime"));
+    }
+
+    @Bean
+    public ContractManagementHttpService contractManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "merchantcenter", ContractManagementHttpService.class, () -> tokens.token("admin", "merchantcenter"));
     }
 }

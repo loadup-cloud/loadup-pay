@@ -14,8 +14,8 @@ loadup:
         base-url: ${REALTIME_BASE_URL:http://localhost:8086}
         internal-service: true
         allow-private-addresses: true
-      productcenter:
-        base-url: ${PRODUCTCENTER_BASE_URL:http://localhost:8085}
+      merchantcenter:
+        base-url: ${MERCHANTCENTER_BASE_URL:http://localhost:8083}
         internal-service: true
         allow-private-addresses: true
       payment:

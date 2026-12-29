@@ -119,7 +119,7 @@ class ContractControllerSecurityTest {
 
         @Bean
         ContractController controller(CatalogFacade facade) {
-            return new ContractController(facade, null, null);
+            return new ContractController(facade);
         }
     }
 

@@ -6,3 +6,14 @@ spring:
 
 server:
   port: 8083
+loadup:
+  http:
+    clients:
+      productcenter:
+        base-url: ${PRODUCTCENTER_BASE_URL:http://localhost:8085}
+        internal-service: true
+        allow-private-addresses: true
+      limitcenter:
+        base-url: ${LIMITCENTER_BASE_URL:http://localhost:8084}
+        internal-service: true
+        allow-private-addresses: true

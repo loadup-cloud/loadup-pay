@@ -20,23 +20,18 @@ import io.github.loadup.productcenter.app.converter.ContractConverter;
 import io.github.loadup.productcenter.client.dto.CatalogDefinitions;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.domain.gateway.CatalogGateway;
-import io.github.loadup.productcenter.domain.model.BundleVersion;
 import io.github.loadup.productcenter.domain.model.CatalogEntry;
 import io.github.loadup.productcenter.domain.model.CatalogKind;
 import io.github.loadup.productcenter.domain.model.CatalogStatus;
 import io.github.loadup.productcenter.domain.model.ComparisonOperator;
 import io.github.loadup.productcenter.domain.model.Condition;
 import io.github.loadup.productcenter.domain.model.ConditionEvaluator;
-import io.github.loadup.productcenter.domain.model.ConfigurationLayer;
-import io.github.loadup.productcenter.domain.model.ConfigurationResolver;
 import io.github.loadup.productcenter.domain.model.OverridePolicy;
 import io.github.loadup.productcenter.domain.model.ParameterDefinition;
 import io.github.loadup.productcenter.domain.model.ProductVersion;
 import io.github.loadup.productcenter.domain.model.SalesPlanCompiler;
-import io.github.loadup.productcenter.domain.model.SalesPlanDraft;
 import io.github.loadup.productcenter.domain.model.SalesPlanVersion;
 import io.github.loadup.productcenter.domain.model.TypedValue;
-import io.github.loadup.productcenter.domain.model.ValueOrigin;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,7 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
-/** Assembles catalog, bundle and sales plan models from stored entries. */
+/** Assembles catalog, condition group and sales plan models from stored entries. */
 @Component
 public class CatalogAssembler {
     private final CatalogGateway gateway;
@@ -57,23 +52,12 @@ public class CatalogAssembler {
         this.converter = converter;
     }
 
-    private static ProductVersion requireProduct(Map<String, ProductVersion> products, String key) {
-        ProductVersion product = products.get(key);
-        if (product == null) {
-            throw new CommonException(ContractResultCodeEnum.UNKNOWN_PLAN_ITEM);
-        }
-        return product;
-    }
-
-    private static <T> Set<T> set(Set<T> values) {
-        return values == null ? Set.of() : Set.copyOf(values);
-    }
-
     public void validate(CatalogEntry entry, boolean publishing) {
         switch (entry.kind()) {
             case PRODUCT -> product(entry, publishing);
-            case CONDITION -> condition(entry);
-            case BUNDLE -> bundle(entry, publishing);
+            case PREDICATE -> condition(entry);
+            case CONDITION -> parameter(entry);
+            case CONDITION_GROUP -> group(entry, publishing);
             case SALES_PLAN -> plan(entry, publishing);
         }
     }
@@ -92,7 +76,7 @@ public class CatalogAssembler {
     private Condition condition(String id, boolean publishing) {
         return id == null || id.isBlank()
                 ? Condition.always()
-                : condition(reference(id, CatalogKind.CONDITION, publishing));
+                : condition(reference(id, CatalogKind.PREDICATE, publishing));
     }
 
     public Condition condition(CatalogEntry entry) {
@@ -134,17 +118,64 @@ public class CatalogAssembler {
         return condition;
     }
 
+    private ParameterDefinition parameter(CatalogEntry entry) {
+        var definition = codec.read(entry.content(), CatalogDefinitions.Parameter.class);
+        if (!entry.code().equals(definition.key()) || definition.type() == null) {
+            throw new CommonException(ContractResultCodeEnum.INVALID_CATALOG_DEFINITION);
+        }
+        return converter.toParameter(definition);
+    }
+
+    private List<ParameterDefinition> group(CatalogEntry entry, boolean publishing) {
+        var ids = codec.read(entry.content(), CatalogDefinitions.Group.class).conditionIds();
+        requireReferences(ids);
+        return ids.stream()
+                .map(id -> parameter(reference(id, CatalogKind.CONDITION, publishing)))
+                .toList();
+    }
+
+    private static void requireReferences(List<String> ids) {
+        if (ids == null
+                || ids.isEmpty()
+                || ids.size() > 256
+                || ids.stream().anyMatch(id -> id == null || id.isBlank())
+                || ids.stream().distinct().count() != ids.size()) {
+            throw new CommonException(ContractResultCodeEnum.INVALID_CATALOG_REFERENCE);
+        }
+    }
+
     public ProductVersion product(CatalogEntry entry, boolean publishing) {
         var d = codec.read(entry.content(), CatalogDefinitions.Product.class);
-        if (d.parameters() == null || d.parameters().size() > 256) {
-            throw new CommonException(ContractResultCodeEnum.INVALID_PARAMETER_COUNT);
-        }
+        requireReferences(d.groupIds());
         var parameters = new HashMap<String, ParameterDefinition>();
-        for (var parameter : d.parameters()) {
-            ParameterDefinition mapped = converter.toParameter(parameter);
-            if (parameters.putIfAbsent(mapped.key(), mapped) != null) {
-                throw new CommonException(ContractResultCodeEnum.DUPLICATE_PARAMETER);
+        for (String groupId : d.groupIds()) {
+            for (var field : group(reference(groupId, CatalogKind.CONDITION_GROUP, publishing), publishing)) {
+                if (parameters.putIfAbsent(field.key(), field) != null) {
+                    throw new CommonException(ContractResultCodeEnum.DUPLICATE_PARAMETER);
+                }
+                if (parameters.size() > 256) {
+                    throw new CommonException(ContractResultCodeEnum.INVALID_PARAMETER_COUNT);
+                }
             }
+        }
+        if (d.defaults() != null) {
+            d.defaults().forEach((key, value) -> {
+                var field = parameters.get(key);
+                if (field == null || value == null) {
+                    throw new CommonException(ContractResultCodeEnum.UNKNOWN_OR_NULL_PARAMETER);
+                }
+                parameters.put(
+                        key,
+                        new ParameterDefinition(
+                                key,
+                                field.type(),
+                                field.required(),
+                                ContractMappingSupport.value(field.type().name(), value),
+                                field.minimum(),
+                                field.maximum(),
+                                field.allowedValues(),
+                                field.editableLayers()));
+            });
         }
         return new ProductVersion(
                 entry.code(),
@@ -152,94 +183,43 @@ public class CatalogAssembler {
                 d.capabilityCode(),
                 parameters,
                 condition(d.conditionId(), publishing),
-                set(d.dependencies()),
-                set(d.exclusions()));
-    }
-
-    public BundleVersion bundle(CatalogEntry entry, boolean publishing) {
-        var d = codec.read(entry.content(), CatalogDefinitions.Bundle.class);
-        if (d.items() == null || d.items().isEmpty() || d.items().size() > 128) {
-            throw new CommonException(ContractResultCodeEnum.INVALID_BUNDLE_ITEMS);
-        }
-        List<BundleVersion.Item> items = new ArrayList<>();
-        for (var item : d.items()) {
-            ProductVersion product =
-                    product(reference(item.productVersionId(), CatalogKind.PRODUCT, publishing), publishing);
-            Map<String, TypedValue> values = typedValues(product, item.values());
-            new ConfigurationResolver()
-                    .apply(
-                            product,
-                            new ConfigurationResolver().defaults(product),
-                            values,
-                            new ValueOrigin(ConfigurationLayer.BUNDLE, entry.code(), entry.version()),
-                            Map.of());
-            items.add(new BundleVersion.Item(
-                    item.itemKey(),
-                    product,
-                    item.required(),
-                    item.defaultSelected(),
-                    values,
-                    condition(item.conditionId(), publishing)));
-        }
-        return new BundleVersion(entry.code(), entry.version(), items);
+                Set.of(),
+                Set.of());
     }
 
     public SalesPlanVersion plan(CatalogEntry entry, boolean publishing) {
         var d = codec.read(entry.content(), CatalogDefinitions.Plan.class);
-        if (d.bundles() == null || d.bundles().isEmpty() || d.bundles().size() > 128) {
-            throw new CommonException(ContractResultCodeEnum.INVALID_PLAN_BUNDLES);
-        }
-        List<SalesPlanDraft.BundleSelection> bundles = new ArrayList<>();
-        Map<String, ProductVersion> products = new HashMap<>();
-        for (var selected : d.bundles()) {
-            BundleVersion bundle = bundle(reference(selected.bundleId(), CatalogKind.BUNDLE, publishing), publishing);
-            bundles.add(new SalesPlanDraft.BundleSelection(selected.alias(), bundle));
-            for (var item : bundle.items()) {
-                if (products.putIfAbsent(selected.alias() + "." + item.itemKey(), item.product()) != null) {
-                    throw new CommonException(ContractResultCodeEnum.DUPLICATE_PLAN_ITEM);
-                }
-            }
-        }
-        Map<String, Map<String, TypedValue>> values = new HashMap<>();
-        if (d.values() != null) {
-            d.values()
-                    .forEach(
-                            (key, overrides) -> values.put(key, typedValues(requireProduct(products, key), overrides)));
-        }
-        Map<String, Map<String, OverridePolicy>> policies = new HashMap<>();
+        var source = reference(d.productVersionId(), CatalogKind.PRODUCT, publishing);
+        var product = product(source, publishing);
+        Map<String, OverridePolicy> policies = new HashMap<>();
         if (d.merchantPolicies() != null) {
-            d.merchantPolicies().forEach((key, fields) -> {
-                ProductVersion product = requireProduct(products, key);
-                Map<String, OverridePolicy> mapped = new HashMap<>();
-                fields.forEach((field, policy) -> {
-                    ParameterDefinition parameter = product.parameters().get(field);
-                    if (parameter == null) {
-                        throw new CommonException(ContractResultCodeEnum.UNKNOWN_POLICY_FIELD);
-                    }
-                    mapped.put(
-                            field,
-                            new OverridePolicy(
-                                    ContractMappingSupport.decimal(policy.minimum()),
-                                    ContractMappingSupport.decimal(policy.maximum()),
-                                    ContractMappingSupport.values(
-                                            parameter.type().name(), policy.allowedValues())));
-                });
-                policies.put(key, mapped);
+            d.merchantPolicies().forEach((key, policy) -> {
+                var field = product.parameters().get(key);
+                if (field == null || policy == null) {
+                    throw new CommonException(ContractResultCodeEnum.UNKNOWN_POLICY_FIELD);
+                }
+                policies.put(
+                        key,
+                        new OverridePolicy(
+                                ContractMappingSupport.decimal(policy.minimum()),
+                                ContractMappingSupport.decimal(policy.maximum()),
+                                ContractMappingSupport.values(field.type().name(), policy.allowedValues())));
             });
         }
         Condition eligibility = condition(d.eligibilityConditionId(), publishing);
         merchantOnly(eligibility);
         return new SalesPlanCompiler()
-                .publish(new SalesPlanDraft(
+                .single(
                         entry.code(),
                         entry.version(),
-                        bundles,
-                        values,
+                        product,
+                        typedValues(product, d.values()),
                         policies,
                         eligibility,
                         condition(d.usageConditionId(), publishing),
                         d.saleStartsAt(),
-                        d.saleEndsAt()));
+                        d.saleEndsAt(),
+                        d.maxChannels());
     }
 
     private void merchantOnly(Condition condition) {
@@ -260,7 +240,7 @@ public class CatalogAssembler {
         }
     }
 
-    public Map<String, TypedValue> typedValues(ProductVersion product, Map<String, String> input) {
+    public static Map<String, TypedValue> typedValues(ProductVersion product, Map<String, String> input) {
         Map<String, TypedValue> result = new HashMap<>();
         if (input == null) {
             return Map.of();
@@ -273,21 +253,5 @@ public class CatalogAssembler {
             result.put(field, ContractMappingSupport.value(parameter.type().name(), value));
         });
         return Map.copyOf(result);
-    }
-
-    public Map<String, Map<String, TypedValue>> merchantValues(
-            SalesPlanVersion plan, Map<String, Map<String, String>> input) {
-        if (input == null) {
-            throw new CommonException(ContractResultCodeEnum.VALUES_REQUIRED);
-        }
-        var mapped = new HashMap<String, Map<String, TypedValue>>();
-        input.forEach((key, value) -> {
-            var item = plan.items().get(key);
-            if (item == null) {
-                throw new CommonException(ContractResultCodeEnum.UNKNOWN_SIGNED_ITEM);
-            }
-            mapped.put(key, typedValues(item.product(), value));
-        });
-        return mapped;
     }
 }

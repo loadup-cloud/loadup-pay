@@ -22,7 +22,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Signs or previews a merchant contract from a plan version.
@@ -31,8 +30,7 @@ import java.util.Set;
  * @param productId product identifier
  * @param planVersionId plan version id
  * @param requestKey idempotency key
- * @param selectedItems selected item keys
- * @param values configuration values keyed by item and parameter
+ * @param values selected condition values keyed by code
  * @param effectiveFrom effective start instant
  * @param effectiveTo effective end instant
  */
@@ -45,9 +43,8 @@ public record ContractSignCommand(
 
         @Schema(description = "Idempotency key") @NotBlank @Size(max = 128) String requestKey,
 
-        @Schema(description = "Selected items") @NotNull @Size(max = 256) Set<String> selectedItems,
+        @Schema(description = "Selected condition values") @NotNull @Size(max = 256) Map<String, String> values,
 
-        @Schema(description = "Values") @NotNull Map<String, Map<String, String>> values,
         @Schema(description = "Effective from") Instant effectiveFrom,
         @Schema(description = "Effective to") Instant effectiveTo) {
     @Override

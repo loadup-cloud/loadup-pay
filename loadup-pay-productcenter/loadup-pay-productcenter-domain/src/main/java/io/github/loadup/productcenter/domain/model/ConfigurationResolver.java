@@ -55,7 +55,9 @@ public final class ConfigurationResolver {
             }
             definition.validate(entry.getValue());
             var key = entry.getKey();
-            if (("checkout.staticQr.enabled".equals(key)
+            if (("refund.enabled".equals(key)
+                            || key.startsWith("channel.") && key.endsWith(".enabled")
+                            || "checkout.staticQr.enabled".equals(key)
                             || key.startsWith("checkout.option.") && key.endsWith(".visible"))
                     && values.containsKey(key)
                     && "false".equals(values.get(key).value())

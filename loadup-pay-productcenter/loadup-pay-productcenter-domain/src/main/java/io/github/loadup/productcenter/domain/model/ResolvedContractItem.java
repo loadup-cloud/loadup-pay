@@ -28,7 +28,7 @@ import java.util.Objects;
  * @param capabilityCode capability the item provides
  * @param configuration resolved item configuration
  * @param usageCondition condition that gates item usage
- * @param bundleOrigin bundle that supplied the item, when any
+ * @param productOrigin source product version
  */
 public record ResolvedContractItem(
         String productCode,
@@ -36,14 +36,14 @@ public record ResolvedContractItem(
         String capabilityCode,
         ResolvedConfiguration configuration,
         Condition usageCondition,
-        ValueOrigin bundleOrigin) {
+        ValueOrigin productOrigin) {
     public ResolvedContractItem {
         productCode = ContractChecks.code(productCode);
         productVersion = ContractChecks.version(productVersion);
         capabilityCode = ContractChecks.code(capabilityCode);
-        Objects.requireNonNull(bundleOrigin, "bundle origin");
-        if (bundleOrigin.layer() != ConfigurationLayer.BUNDLE) {
-            throw new CommonException(ContractResultCodeEnum.INVALID_BUNDLE_ORIGIN);
+        Objects.requireNonNull(productOrigin, "product origin");
+        if (productOrigin.layer() != ConfigurationLayer.PRODUCT) {
+            throw new CommonException(ContractResultCodeEnum.INVALID_PRODUCT_ORIGIN);
         }
         Objects.requireNonNull(configuration, "configuration");
         new ConditionEvaluator().validate(usageCondition);

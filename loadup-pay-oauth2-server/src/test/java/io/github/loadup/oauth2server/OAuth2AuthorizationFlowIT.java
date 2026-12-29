@@ -297,7 +297,7 @@ class OAuth2AuthorizationFlowIT {
 
         for (String entryScope : List.of("pay:acquire:create", "pay:acquire:checkout")) {
             String token = issue("merchant.order-admission", SECRET, entryScope + " pay:product:admit");
-            for (String audience : List.of("acquire", "productcenter", "merchantcenter")) {
+            for (String audience : List.of("acquire", "merchantcenter")) {
                 var jwt = decoder(audience).decode(token);
                 Assertions.assertThat(jwt.getSubject()).isEqualTo("merchant-app");
                 Assertions.assertThat(jwt.getClaimAsString("principal_type")).isEqualTo("MERCHANT_APP");

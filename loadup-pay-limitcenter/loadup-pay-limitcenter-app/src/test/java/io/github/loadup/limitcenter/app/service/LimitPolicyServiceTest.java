@@ -37,7 +37,7 @@ import io.github.loadup.limitcenter.app.security.LimitActor;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.domain.model.LimitPolicyHead;
 import io.github.loadup.limitcenter.domain.model.RuntimeLimitRule;
-import io.github.loadup.productcenter.app.service.LimitPolicyCompiler;
+import io.github.loadup.merchantcenter.contract.app.service.LimitPolicyCompiler;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
 import java.util.ArrayList;
 import java.util.Optional;

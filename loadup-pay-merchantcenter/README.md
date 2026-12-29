@@ -12,7 +12,7 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再通过目标受众的 
 
 ## 构建与发布
 
-启动模块为 `loadup-pay-merchantcenter-bootstrap`，默认端口 8080，`local` profile 为 8083。设置 `MERCHANTCENTER_JDBC_*`、`DEPLOYMENT_CODE`、`DEPLOYMENT_DATABASE_SCHEMA`、`JWT_ISSUER_URI` 和 `JWT_JWK_SET_URI`。Flyway 读取 MerchantCenter 业务迁移及 Framework 的 Sequence 迁移。 [应用配置](loadup-pay-merchantcenter-bootstrap/src/main/resources/application.yml) · [本地配置](loadup-pay-merchantcenter-bootstrap/src/main/resources/application-local.yml)
+启动模块为 `loadup-pay-merchantcenter-bootstrap`，默认端口 8080，`local` profile 为 8083。设置 `MERCHANTCENTER_JDBC_*`、`DEPLOYMENT_CODE`、`DEPLOYMENT_DATABASE_SCHEMA`、`JWT_ISSUER_URI` 和 `JWT_JWK_SET_URI`。Flyway 读取 MerchantCenter 业务迁移及 Framework 的 Task 和 Sequence 迁移。 [应用配置](loadup-pay-merchantcenter-bootstrap/src/main/resources/application.yml) · [本地配置](loadup-pay-merchantcenter-bootstrap/src/main/resources/application-local.yml)
 
 从 Pay 根目录发布可运行 `APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py merchantcenter`。发布后分别验证管理调用、商户委托及收款商户资格。 [发布流程](../deploy/README.md)
 
@@ -21,3 +21,5 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再通过目标受众的 
 - 客户端契约的[接入](loadup-pay-merchantcenter-client/README.md)与[设计](loadup-pay-merchantcenter-client/ARCHITECTURE.md)。
 - 服务实现的[接入](loadup-pay-merchantcenter-service/README.md)与[设计](loadup-pay-merchantcenter-service/ARCHITECTURE.md)。
 - 启动装配的[接入](loadup-pay-merchantcenter-bootstrap/README.md)与[设计](loadup-pay-merchantcenter-bootstrap/ARCHITECTURE.md)。
+
+- [签约、额度发布与订单准入](loadup-pay-merchantcenter-contract/README.md)

@@ -6,22 +6,21 @@ from pathlib import Path
 
 import yaml
 
-APPS = ("acquire", "productcenter", "payment", "cashier")
+APPS = ("acquire", "merchantcenter", "payment", "cashier")
 PROFILES = (
     ("payment", "application-payment-alipay.yml"),
     ("payment", "application-payment-wechat.yml"),
 )
 EDGES = (
     ("cashier", "acquire"),
-    ("cashier", "productcenter"),
     ("cashier", "merchantcenter"),
     ("cashier", "oauth2-server"),
-    ("acquire", "productcenter"),
+    ("acquire", "merchantcenter"),
     ("acquire", "payment"),
     ("acquire", "realtime"),
     ("acquire", "limitcenter"),
-    ("productcenter", "merchantcenter"),
-    ("productcenter", "limitcenter"),
+    ("merchantcenter", "productcenter"),
+    ("merchantcenter", "limitcenter"),
     ("payment", "limitcenter"),
     ("payment", "acquire"),
     ("payment", "realtime"),
@@ -189,27 +188,14 @@ def validate(loaded):
                 f"{consumer}.loadup.http.clients.{provider}.max-connections-per-route: "
                 "must not exceed max-connections"
             )
-    inner = sum(budgets["productcenter", "merchantcenter"].values())
-    outer = budgets["acquire", "productcenter"]["read-timeout"]
-    if inner >= outer:
-        raise BudgetError(
-            "acquire.loadup.http.clients.productcenter.read-timeout: "
-            "must exceed the productcenter -> merchantcenter acquire, connect and read timeouts"
-        )
-    cashier_preview = budgets["cashier", "productcenter"]["read-timeout"]
-    if inner >= cashier_preview:
-        raise BudgetError(
-            "cashier.loadup.http.clients.productcenter.read-timeout: "
-            "must exceed the productcenter -> merchantcenter acquire, connect and read timeouts"
-        )
-    acquire_total = sum(budgets["acquire", "productcenter"].values())
+    acquire_total = sum(budgets["acquire", "merchantcenter"].values())
     cashier_acquire = budgets["cashier", "acquire"]["read-timeout"]
     if acquire_total >= cashier_acquire:
         raise BudgetError(
             "cashier.loadup.http.clients.acquire.read-timeout: "
-            "must exceed the acquire -> productcenter acquire, connect and read timeouts"
+            "must exceed the acquire -> merchantcenter acquire, connect and read timeouts"
         )
-    return outer - inner
+    return cashier_acquire - acquire_total
 
 
 def main(root=None):
@@ -221,8 +207,8 @@ def main(root=None):
         print(f"HTTP budget check failed: {error}", file=sys.stderr)
         return 1
     print(
-        "HTTP budget check passed: acquire -> productcenter read timeout leaves "
-        f"{margin}ms margin over productcenter -> merchantcenter."
+        "HTTP budget check passed: cashier -> acquire read timeout leaves "
+        f"{margin}ms margin over acquire -> merchantcenter."
     )
     return 0
 

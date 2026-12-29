@@ -15,11 +15,30 @@
  */
 package io.github.loadup.productcenter;
 
+import io.github.loadup.productcenter.adapter.web.ContractController;
+import io.github.loadup.productcenter.adapter.web.PlanController;
+import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
+import io.github.loadup.productcenter.app.service.CatalogService;
+import io.github.loadup.productcenter.app.support.CatalogAssembler;
+import io.github.loadup.productcenter.app.support.ContractCodec;
+import io.github.loadup.productcenter.app.support.ContractMappingSupport;
+import io.github.loadup.productcenter.infrastructure.repository.CatalogGatewayImpl;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 /** Bootstrap entry point for the product center service. */
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "io.github.loadup.productcenter.bootstrap")
+@Import({
+    CatalogGatewayImpl.class,
+    CatalogService.class,
+    CatalogAssembler.class,
+    ContractController.class,
+    PlanController.class,
+    ContractMappingSupport.class,
+    ContractCodec.class,
+    ContractConverterImpl.class
+})
 public class ProductApplication {
     public static void main(String[] args) {
         SpringApplication.run(ProductApplication.class, args);

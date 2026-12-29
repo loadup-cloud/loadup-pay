@@ -11,8 +11,8 @@ Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理�
 | admin | 自有 UPMS 账号、权限与审计；商户/产品和 OAuth 客户端管理；通过 Realtime 查询交易 |
 | oauth2-server | 机器/商户客户端注册、授权及 client_credentials 令牌签发 |
 | cashier | 无持久事实；静态码与订单收银台契约编排、钱包识别和拉起 |
-| merchantcenter | 商户主档、资格、关系和授权 |
-| productcenter | 产品目录、商业合约、条款快照、准入与额度准备 |
+| merchantcenter | 商户主档、资格、关系、授权、合约、准入和额度准备 |
+| productcenter | 条件、条件组、产品、方案和冻结定义 |
 | acquire | 收单订单、付款金额占用、订单终态、退款主单与分配、可退余额、费用和商户通知 |
 | payment | 付款、attempt、渠道退款执行、渠道绑定及证据 |
 | limitcenter | 周期限额、预占、执行凭证、消耗、释放及退款恢复 |
@@ -20,7 +20,7 @@ Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理�
 | notificationcenter | Gotone 通用通知受理、异步渠道投递与用户收件箱 |
 
 Admin 在自己的数据库中保存 UPMS 和审计数据，通过 BFF 调用 MerchantCenter、ProductCenter 和 OAuth2 Server。
-签约前的商户事实查询在 productcenter 本地事务外完成，合约写入与状态锁由 productcenter 负责。
+签约前在事务外读取产品方案。商户事实、合约写入与状态锁由 merchantcenter 负责。
 realtime 不裁定支付结果、不修改交易资金事实。渠道协议适配由 [Payment 内部渠道模块](loadup-pay-payment/loadup-pay-payment-channel/README.md) 提供。
 网关仅发布显式列出的公开路由，内部接口和 Actuator 不公开，具体以 [网关配置](deploy/gateway/README.md) 为准。
 
@@ -43,7 +43,7 @@ flowchart LR
 
 - 应用名使用上表十个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
 - `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime；`/collect`、`/checkout`、`/api/cashier/**` 和公开 `/api/collect/**` 由网关路由到 cashier。Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 直接调用 realtime Service，不经过网关；内部 API 不对外公开。
-- Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
+- Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档和合约归 merchantcenter，目录归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。
 

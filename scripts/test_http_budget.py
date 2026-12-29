@@ -32,11 +32,11 @@ class HttpBudgetTest(unittest.TestCase):
         return message
 
     def chain(self, acquire="250ms", connect="750ms", read="3s", outer="6s"):
-        inner = self.loaded["productcenter"]["merchantcenter"]
+        inner = self.loaded["acquire"]["merchantcenter"]
         inner["acquire-timeout"] = acquire
         inner["connect-timeout"] = connect
         inner["read-timeout"] = read
-        self.loaded["acquire"]["productcenter"]["read-timeout"] = outer
+        self.loaded["cashier"]["acquire"]["read-timeout"] = outer
 
     def test_repository_configuration_leaves_positive_margin(self):
         self.assertGreater(http_budget.validate(self.loaded), 0)
@@ -53,9 +53,9 @@ class HttpBudgetTest(unittest.TestCase):
         self.reject_metrics("acquire.management.metrics.distribution.percentiles-histogram.loadup.http.calls")
 
     def test_http_buckets_must_increase_and_not_leak_value(self):
-        self.metrics["productcenter"]["slo"]["loadup.http.calls"] = "100ms,50ms"
+        self.metrics["merchantcenter"]["slo"]["loadup.http.calls"] = "100ms,50ms"
         message = self.reject_metrics(
-            "productcenter.management.metrics.distribution.slo.loadup.http.calls"
+            "merchantcenter.management.metrics.distribution.slo.loadup.http.calls"
         )
         self.assertNotIn("100ms,50ms", message)
 
@@ -119,8 +119,8 @@ class HttpBudgetTest(unittest.TestCase):
         self.assertNotIn("86401s", message)
 
     def test_boolean_pool_limit_is_rejected(self):
-        self.loaded["productcenter"]["limitcenter"]["max-connections"] = True
-        message = self.reject("productcenter.loadup.http.clients.limitcenter.max-connections")
+        self.loaded["merchantcenter"]["limitcenter"]["max-connections"] = True
+        message = self.reject("merchantcenter.loadup.http.clients.limitcenter.max-connections")
         self.assertNotIn("True", message)
 
     def test_pool_upper_bound_is_accepted(self):
@@ -156,15 +156,15 @@ class HttpBudgetTest(unittest.TestCase):
 
     def test_inner_acquire_timeout_counts_toward_budget(self):
         self.chain(acquire="1s", connect="250ms", read="250ms", outer="1s")
-        self.reject("acquire.loadup.http.clients.productcenter.read-timeout")
+        self.reject("cashier.loadup.http.clients.acquire.read-timeout")
 
     def test_inner_connect_timeout_counts_toward_budget(self):
         self.chain(acquire="250ms", connect="1s", read="250ms", outer="1s")
-        self.reject("acquire.loadup.http.clients.productcenter.read-timeout")
+        self.reject("cashier.loadup.http.clients.acquire.read-timeout")
 
     def test_inner_read_timeout_counts_toward_budget(self):
         self.chain(acquire="250ms", connect="250ms", read="1s", outer="1s")
-        self.reject("acquire.loadup.http.clients.productcenter.read-timeout")
+        self.reject("cashier.loadup.http.clients.acquire.read-timeout")
 
     def test_outer_timeout_sets_margin_independently(self):
         self.chain(acquire="250ms", connect="250ms", read="500ms", outer="2s")
@@ -172,11 +172,11 @@ class HttpBudgetTest(unittest.TestCase):
 
     def test_inner_budget_equal_to_outer_is_rejected(self):
         self.chain(acquire="1s", connect="1s", read="2s", outer="4s")
-        self.reject("acquire.loadup.http.clients.productcenter.read-timeout")
+        self.reject("cashier.loadup.http.clients.acquire.read-timeout")
 
     def test_inner_budget_above_outer_is_rejected(self):
         self.chain(acquire="1s", connect="1s", read="3s", outer="4s")
-        self.reject("acquire.loadup.http.clients.productcenter.read-timeout")
+        self.reject("cashier.loadup.http.clients.acquire.read-timeout")
 
     def test_mixed_units_compute_concrete_margin(self):
         self.chain(acquire="1500ms", connect="1s", read="1s", outer="6s")
