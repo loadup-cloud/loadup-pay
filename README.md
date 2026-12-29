@@ -1,12 +1,13 @@
 # LoadUp Pay
 
-面向商户和子商户的外部渠道收单平台。九个 Spring Boot 应用覆盖商户和产品管理、收单、付款及退款、交易查询和通用通知。运行基线为 Java 25、Spring Boot 4.2.0 与 PostgreSQL，应用间使用 Spring HTTP Service Clients。 [总体架构](ARCHITECTURE.md) · [根 POM](pom.xml)
+面向商户和子商户的外部渠道收单平台。十个 Spring Boot 应用覆盖静态码与订单收银台、商户和产品管理、收单、付款及退款、交易查询和通用通知。运行基线为 Java 25、Spring Boot 4.2.0 与 PostgreSQL，应用间使用 Spring HTTP Service Clients。 [总体架构](ARCHITECTURE.md) · [根 POM](pom.xml)
 
 ## 应用导航
 
 | 应用 | 职责 | 本地 HTTP 端口 | 文档 |
 | --- | --- | --- | --- |
-| Acquire | 订单、收银台、DirectPay、退款业务主单与商户通知 | 8082 | [接入](loadup-pay-acquire/README.md) · [架构](loadup-pay-acquire/ARCHITECTURE.md) |
+| Cashier | 静态码、订单收银台、钱包识别和拉起 | 8091 | [接入](loadup-pay-cashier/README.md) · [架构](loadup-pay-cashier/ARCHITECTURE.md) |
+| Acquire | 订单、付款会话、DirectPay、退款业务主单与商户通知 | 8082 | [接入](loadup-pay-acquire/README.md) · [架构](loadup-pay-acquire/ARCHITECTURE.md) |
 | Payment | 付款、渠道退款执行、渠道绑定、验签与查证 | 8081 | [接入](loadup-pay-payment/README.md) · [架构](loadup-pay-payment/ARCHITECTURE.md) |
 | LimitCenter | 额度预占、执行许可、结算、释放与退款恢复 | 8084 | [接入](loadup-pay-limitcenter/README.md) · [架构](loadup-pay-limitcenter/ARCHITECTURE.md) |
 | MerchantCenter | 商户主档、资格、关系与动作授权 | 8083 | [接入](loadup-pay-merchantcenter/README.md) · [架构](loadup-pay-merchantcenter/ARCHITECTURE.md) |
@@ -18,12 +19,12 @@
 
 本地端口以各应用的 `local` profile 为准。Admin 和 NotificationCenter 沿用 8080，同时在本机启动时需分配不同端口。Kubernetes 中各应用统一监听 8080。
 
-共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝和微信协议见 [Payment Channel](loadup-pay-payment/loadup-pay-payment-channel/README.md)。
+共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝和微信协议见 [Payment Channel](loadup-pay-payment/loadup-pay-payment-channel/README.md)。Cashier 页面源码独立在 [收银台前端](loadup-pay-cashier/loadup-pay-cashier-ui/README.md)，使用 React、Vite 和 TypeScript，构建产物打包进 Cashier Bootstrap JAR。
 
 ## 快速开始
 
 1. 准备 Java 25、Maven Daemon 与匹配的 Framework、Modules、Testify 制品。
-2. 创建空 PostgreSQL 数据库，为各应用指定 JDBC 配置和固定 schema。开发和测试环境首次启动由 Flyway 初始化。生产先由独立账号完成迁移和运行权限核验。 [部署 SQL](deploy/sql/README.md)
+2. 为除 Cashier 外的九个数据库应用创建空 PostgreSQL 数据库，指定 JDBC 配置和固定 schema；Cashier 无数据库和 Redis。开发和测试环境首次启动由 Flyway 初始化。生产先由独立账号完成迁移和运行权限核验。 [部署 SQL](deploy/sql/README.md)
 3. 按应用 README 配置 JWT、出站服务凭证与所需渠道、KMS 或存储参数。OAuth2 Server 的客户端注册先由运维流程或开发沙箱种子准备。 [环境配置](deploy/config/README.md) · [支付宝沙箱](deploy/sql/sandbox/README.md)
 4. 按模块 README 启动单个应用，或使用发布脚本部署到 Kubernetes。需要编译时使用 `clean`，清理生成代码和旧迁移资源。 [应用部署](deploy/README.md) · [脚本](scripts/README.md)
 

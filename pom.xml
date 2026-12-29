@@ -36,6 +36,7 @@
         <module>loadup-pay-contracts</module>
         <module>loadup-pay-oauth2-server</module>
         <module>loadup-pay-admin</module>
+        <module>loadup-pay-cashier</module>
         <module>loadup-pay-merchantcenter</module>
         <module>loadup-pay-limitcenter</module>
         <module>loadup-pay-productcenter</module>

@@ -27,14 +27,15 @@ import java.util.Map;
  * Resolves one contract item against transaction facts.
  *
  * @param merchantId merchant id
- * @param scopeKey product scope key
+ * @param productId product identifier
  * @param itemKey item key to resolve
  * @param transactionFacts typed transaction facts
  */
 public record ContractResolveQuery(
         @Schema(description = "Merchant identifier") @NotBlank String merchantId,
 
-        @Schema(description = "Scope key") @NotBlank String scopeKey,
+        @Schema(description = "Product identifier") @NotBlank String productId,
+
         @Schema(description = "Item key") @NotBlank String itemKey,
 
         @Schema(description = "Transaction facts") @NotNull @Size(max = 256) Map<String, ValueDTO> transactionFacts) {

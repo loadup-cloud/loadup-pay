@@ -1,6 +1,8 @@
 # LoadUp Pay 架构
 
-Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理额度，Realtime 提供交易投影。各应用使用独立 PostgreSQL 数据边界，内部调用使用 HTTP。 [接入与应用导航](README.md) · [部署架构](deploy/ARCHITECTURE.md)
+Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理额度，Realtime 提供交易投影。除无数据库和 Redis 的 Cashier 外，各应用使用独立 PostgreSQL 数据边界，内部调用使用 HTTP。 [接入与应用导航](README.md) · [部署架构](deploy/ARCHITECTURE.md)
+
+[统一收银台设计与实施拆分](design/cashier/README.md) 说明按商户和产品选约、创单冻结合约版本及 Cashier 无库方案。Cashier 已作为无状态请求编排服务接入交易域名。
 
 ## 应用与事实归属
 
@@ -8,6 +10,7 @@ Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理�
 |---|---|
 | admin | 自有 UPMS 账号、权限与审计；商户/产品和 OAuth 客户端管理；通过 Realtime 查询交易 |
 | oauth2-server | 机器/商户客户端注册、授权及 client_credentials 令牌签发 |
+| cashier | 无持久事实；静态码与订单收银台契约编排、钱包识别和拉起 |
 | merchantcenter | 商户主档、资格、关系和授权 |
 | productcenter | 产品目录、商业合约、条款快照、准入与额度准备 |
 | acquire | 收单订单、付款金额占用、订单终态、退款主单与分配、可退余额、费用和商户通知 |
@@ -38,8 +41,8 @@ flowchart LR
 
 ## 统一术语与运行边界
 
-- 应用名使用上表九个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
-- `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime。Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 直接调用 realtime Service，不经过网关；内部 API 不对外公开。
+- 应用名使用上表十个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
+- `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime；`/collect`、`/checkout`、`/api/cashier/**` 和公开 `/api/collect/**` 由网关路由到 cashier。Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 直接调用 realtime Service，不经过网关；内部 API 不对外公开。
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档归 merchantcenter，目录与合约归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。
@@ -52,7 +55,7 @@ flowchart LR
 消费方 app/domain 使用本地模型，远端 client 仅由 infrastructure 依赖，通过 Spring 管理的 MapStruct Converter 转换。
 `loadup-pay-contracts-events` 只保留按发布方分包的事件及公开事件生命周期枚举，不再承载付款请求响应或产品条款树。
 
-merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 承载启动类与 HTTP adapter。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
+cashier 也采用 `client/service/bootstrap`，但无数据库、Redis 或持久化迁移，只持有请求级数据。页面工程独立为 `loadup-pay-cashier` 模块内的 `loadup-pay-cashier-ui`，使用 React、Vite 和 TypeScript，构建产物随 bootstrap JAR 发布，不单独部署前端容器。merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 承载启动类与 HTTP adapter。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
 
 Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝和微信。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
 跨服务共用的支付类型归 [共享支付契约](loadup-pay-contracts/loadup-pay-contracts-payment/ARCHITECTURE.md)。Payment 的 domain/app 使用 [内部执行模型](loadup-pay-payment/loadup-pay-payment-execution/ARCHITECTURE.md) 和自己的执行端口，
@@ -101,17 +104,21 @@ app/domain 不直接引用 client.http。MVC Controller 将请求交给既有 ap
 
 Service Client 以目标应用名命名，默认地址 `http://<目标应用名>:8080`，共享已有 HttpTemplate 命名连接池与 Boot Observation。
 K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 localhost 端口，环境变量仍可按需覆盖特殊环境。
-无需 K8s API 权限或独立注册中心。表中九个跨应用客户端以及 Acquire 的 `payment-callback` 中继客户端、Payment 渠道 profile 客户端的超时与连接池均显式配置并受静态预算校验，请求体大小限制在显式声明时使用配置值，其余仍用框架默认值。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
+无需 K8s API 权限或独立注册中心。表中十三个跨应用客户端以及 Cashier 的 `wechat-oauth` 外部客户端、Acquire 的 `payment-callback` 中继客户端、Payment 渠道 profile 客户端的超时与连接池均显式配置并受静态预算校验，请求体大小限制在显式声明时使用配置值，其余仍用框架默认值。客户端不自动重试、不跟随重定向；业务可靠重投由原 Task/任务负责。网关沿用相同的请求重试边界。
 
 共享配置默认由 HttpClientDefaults 绑定 loadup.http.client；模块显式配置优先。service-auth 注册项只声明 scopes，调用方、租户、
 目标 audience 和 client-id 按应用名约定推导，个别环境可覆盖。令牌缓存由 Service Auth 管理。业务应用的入站 audience 取 `spring.application.name`，Admin 的操作员令牌使用自己的 issuer 和 audience。
 
 ### HTTP 静态预算
 
-九个跨应用客户端在各自 bootstrap 的 `loadup.http.clients` 中显式设置 `acquire-timeout`、`connect-timeout`、`read-timeout`（正整数加 `ms` 或 `s`，每项 1ms 至 86400000ms）以及 `max-connections`、`max-connections-per-route`（每项 1 至 2147483647，且单路不超过全池），不依赖框架默认超时。当前配置均为全池 20、单路 20，连接池等待 250ms、建立连接 750ms，读取超时如下：
+十三个跨应用客户端在各自 bootstrap 的 `loadup.http.clients` 中显式设置 `acquire-timeout`、`connect-timeout`、`read-timeout`（正整数加 `ms` 或 `s`，每项 1ms 至 86400000ms）以及 `max-connections`、`max-connections-per-route`（每项 1 至 2147483647，且单路不超过全池），不依赖框架默认超时。当前配置均为全池 20、单路 20，连接池等待 250ms、建立连接 750ms，读取超时如下：
 
 | 调用方 → 提供方 | 读取超时 | 失败时 |
 | --- | --- | --- |
+| cashier → acquire | 10s | 静态码创单与会话代理失败映射依赖不可用，不自动重试；保留原 nonce 或 actionKey，由用户重试或查证原付款；静态码创单整链另受 12s 总预算约束 |
+| cashier → productcenter | 5s | 静态码预览失败返回不可用，不进入付款热路径；内层 merchantcenter 预算 4s |
+| cashier → merchantcenter | 3s | 品牌读取失败返回不可用，不进入付款热路径 |
+| cashier → oauth2-server | 2s | 读取服务令牌或静态创单令牌失败映射依赖不可用，不自动重试 |
 | acquire → productcenter | 6s | 准入网络失败保留 INIT，调用方沿原 orderId 和命令恢复 |
 | acquire → payment | 8s | 超时为结果未知，保留占用；由 acquire 付款恢复任务按原 paymentId 查证，耗尽后经 acquire 恢复重试接口重投；退款由原派发任务恢复 |
 | acquire → realtime | 5s | 订单快照 outbox 任务重试；FAILED 后经 Acquire 运营接口审计重投 |
@@ -126,7 +133,7 @@ K8s 普通 ClusterIP Service DNS 直接适用；本地 profile 只覆盖对应 l
 
 Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用均以 8s 总预算绑定 `HttpTemplate.withDeadline`，覆盖连接池等待、建连和完整响应读取；超时或传输失败映射依赖不可用且不自动重试，结果未知保留原占用并由付款恢复任务按原 paymentId 查证，已白名单的幂等冲突、输入过期和参数错误映射保持不变。框架截止作用域等待连接时仍取剩余预算与 `acquire-timeout` 的较小值，连接池饱和按配置等待时间失败并记录 `loadup.http.pool.acquire` 的 timeout/interrupted 结果。
 
-除表中九条边外，Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 15 个显式客户端，同步链裕量比较仍仅针对表内 acquire → productcenter → merchantcenter。
+除表中十三条边外，Cashier 的 `wechat-oauth` 外部客户端配置 250ms 连接池等待、750ms 连接、2s 读取、全池/单路 20；Acquire 的 `payment-callback` 中继客户端配置 250ms 连接池等待、750ms 连接、5s 读取、全池/单路 20；Payment 的可选 `application-payment-alipay.yml` 与 `application-payment-wechat.yml` profile 中，`alipay`、`wechat`、`wechat-v2` 为 3s/3s/20s、50/20，`wechat-bill-download` 与 `wechat-bill-download-backup` 为 3s/3s/30s、8/4。静态校验覆盖这 20 个显式客户端；同步链裕量比较同时校验 acquire → productcenter → merchantcenter、cashier → productcenter → merchantcenter 以及 cashier → acquire 与 acquire → productcenter 的嵌套读取超时约束。
 
 ### 调用预算登记
 
@@ -136,6 +143,9 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 | 调用段 | 负责应用 | 调用方总预算 | 池等待 / 建连 / 读取 | 下游处理与本地预留 | 并发上限 | 恢复责任方 |
 | --- | --- | --- | --- | --- | --- | --- |
+| cashier 静态码预览 | Cashier / ProductCenter / MerchantCenter | 12s；读取超时 5s，内层 4s | 250ms / 750ms / 5s；内层 250ms / 750ms / 3s | 预览与品牌读取不进入付款热路径；失败映射不可用 | 20 / 20 | 用户刷新重试，不创建任务 |
+| cashier 静态码创单 | Cashier / OAuth2 Server / Acquire | 12s，覆盖静态令牌、微信换码与 Acquire 调用 | 250ms / 500ms / 10s；oauth2-server 250ms / 500ms / 2s；wechat-oauth 250ms / 750ms / 2s | Acquire 内部继续受 6s 准入预算约束；Cashier 不落库 | 20 / 20 | 用户以原 nonce 重试或查证原付款；不新建付款 |
+| cashier 会话操作 | Cashier / Acquire | API 15s 上限内，读取超时 10s | 250ms / 500ms / 10s | Acquire 校验服务身份、会话、冻结条款与金额；Cashier 仅转发受控头 | 20 / 20 | 用户重新查询进度或恢复原付款；不自动重试 |
 | acquire → productcenter → merchantcenter（同步准入） | Acquire / ProductCenter / MerchantCenter | 外层 6s、内层 4s | 250ms / 750ms / 6s；内层 250ms / 750ms / 3s | ProductCenter 本地校验与中继占用外层 1s 余量；超时取消并拒绝准入，不跳过校验 | 每客户端 20 / 20 | Acquire 沿原 orderId 与命令恢复 INIT；调用方同步重试，不自动重试 |
 | acquire → payment（同步受理/查询/关闭） | Acquire / Payment | 8s；后台恢复任务内同时受剩余租约总预算约束 | 250ms / 750ms / 8s | Payment 幂等处理位于总预算内；Acquire 调用后本地落库不在该预算内；超时保留占用 | 20 / 20 | Acquire 付款与关单恢复按原 paymentId 和退款任务查证，耗尽后 ops 重投 |
 | payment → limitcenter（许可/确认/释放） | Payment / LimitCenter | 剩余任务租约 - 250ms；读取超时 4s 为传输上限 | 250ms / 750ms / 4s | 无许可不得首次提交；事务外调用；本地提交预留 250ms | 20 / 20 | Payment 恢复与结算任务按原任务恢复，确认/释放 outbox 重试，耗尽后 pay-ops 重投 |
@@ -147,7 +157,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 | payment → realtime（快照投递） | Payment / Realtime | 剩余任务租约 - 250ms；任务内多次投影调用共享一个预算作用域 | 250ms / 750ms / 5s | 本地提交预留 250ms；仅影响投影 | 20 / 20 | Payment 快照投递 outbox 任务重试，耗尽后 pay-ops 重投 |
 | acquire payment-callback 中继 | Acquire / Payment | 入站中继受 5s 读取超时约束，不创建业务重试 | 250ms / 750ms / 5s | 原始回调字节透传；Payment 原生 ACK 与非 2xx 状态原样返回 | 20 / 20 | 渠道重试由 Payment 回调协议负责；中继超时返回 502，不自动重试 |
 
-本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。Acquire、ProductCenter、Payment 的 bootstrap 配置为 `loadup.http.calls` 与 `loadup.http.pool.acquire` 启用 `percentiles-histogram`，并固定 `slo` 桶（调用 10ms–16s，连接池等待 1ms–2s）；校验脚本同时核对两个开关为布尔 true、桶使用正时长、范围合法且严格递增，避免 P99 采集配置静默缺失。指标导出仍受 `METRICS_ENABLED` 控制，部署环境仍需抓取 Prometheus 并实测 P99。运行时环境变量覆盖、端到端 P99 deadline 以及真实多进程网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递，ProductCenter → LimitCenter 策略激活 outbox，Payment 渠道退款结果投递任务，以及 Acquire 付款恢复与关单恢复任务、Acquire 退款分配派发/Realtime 退款投影/额度恢复任务、Payment 付款与退款恢复进度查证、Payment 对账采集渠道源读取及 Payment 风控结果查证/确认任务（同一任务内多次调用共享一个总截止时间），以及同步准入链 acquire → productcenter（6s）与 productcenter → merchantcenter（4s）：后台预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投；所有会发起出站调用的后台任务类别均已覆盖，Acquire 到期唤醒任务只执行本地写事务和快照发布，不发起 HTTP。
+本地校验执行 `python3 scripts/http_budget.py`（可用 `--root` 指定仓库根目录）；测试执行 `python3 scripts/test_http_budget.py`（依赖 PyYAML），CI 在 verify 步骤运行同一测试。字段缺失、非正整数、超出单项范围、非法单位、布尔值、单路超过全池或内层不严格小于外层时以非零状态退出，错误只提示宿主应用、客户端、字段和允许范围，不回显配置值或 YAML 解析内容。Acquire、ProductCenter、Payment、Cashier 的 bootstrap 配置为 `loadup.http.calls` 与 `loadup.http.pool.acquire` 启用 `percentiles-histogram`，并固定 `slo` 桶（调用 10ms–16s，连接池等待 1ms–2s）；校验脚本同时核对两个开关为布尔 true、桶使用正时长、范围合法且严格递增，避免 P99 采集配置静默缺失。指标导出仍受 `METRICS_ENABLED` 控制，部署环境仍需抓取 Prometheus 并实测 P99。运行时环境变量覆盖、端到端 P99 deadline 以及真实多进程网络下的断连饱和演练仍需单独验证；任务剩余租约目前已覆盖商户通知发送、Acquire 订单快照与 Payment 付款快照的 Realtime 投影 outbox，Payment → Acquire 结果、Payment → LimitCenter 结算确认/释放 outbox 投递，ProductCenter → LimitCenter 策略激活 outbox，Payment 渠道退款结果投递任务，以及 Acquire 付款恢复与关单恢复任务、Acquire 退款分配派发/Realtime 退款投影/额度恢复任务、Payment 付款与退款恢复进度查证、Payment 对账采集渠道源读取及 Payment 风控结果查证/确认任务（同一任务内多次调用共享一个总截止时间），以及同步准入链 acquire → productcenter（6s）与 productcenter → merchantcenter（4s）：后台预算为剩余租约扣除 250ms 本地提交预留，剩余租约不足时不发起 HTTP 并以依赖不可用失败重投；所有会发起出站调用的后台任务类别均已覆盖，Acquire 到期唤醒任务只执行本地写事务和快照发布，不发起 HTTP。
 
 `PaymentAcceptanceHttpClientTest` 使用本地回环 `HttpServer`、真实 `HttpTemplate` 和具名 `payment` 客户端验证本地传输边界：服务端完整读取 accept POST 后无响应断开时仅发送一次并映射依赖不可用，单连接池饱和时第二个调用按 acquire-timeout 失败且连接归还后可查询 detail，HTTP 200 已知业务拒绝只恢复本地白名单错误且不泄露远端信息。该验证仅覆盖单进程本地回环、合成数据与静态配置边界，不代表跨进程故障恢复、真实网络抖动、JWT/JWKS/TLS 集成或端到端 P99 deadline 已验证。
 
@@ -174,7 +184,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 Pay 的字段字典、状态契约、版本边界、审计列和冲突键命名见[表结构规范](design/table-design.md)。[部署 SQL 手册](deploy/sql/README.md)列出分库只读巡检及静态校验入口。
 
-acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
+除 Cashier 无数据库和 Redis 外，acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema。各应用只读写自己拥有的表，跨域操作使用 HTTP 和可靠任务。Flyway 按应用显式选择 Pay、Framework 和 Modules 的迁移路径。多数应用直接引用 Framework 的 Task/Sequence 迁移并通过 Flyway placeholder 绑定默认表名前缀 `loadup_`。NotificationCenter 直接装配 Framework 的 Task 和 Sequence 迁移。 [部署 SQL](deploy/sql/README.md) · [NotificationCenter 迁移](loadup-pay-notificationcenter/ARCHITECTURE.md#持久化与事务)
 共享根 `classpath:db/migration` 会递归扫描 classpath，不能用于隔离应用与依赖 JAR。只在新建的可丢弃开发库上执行初次验证，不对已有库自动执行
 Flyway clean、repair 或数据搬迁。
@@ -214,3 +224,7 @@ Pay parent 只导入本仓库同版本的 Pay BOM 和内部测试所需的 Testi
 ## Database 编译期处理器
 
 持久化入口使用 Spring Data JDBC 或业务 SQL。普通 Spring Data JDBC 聚合 CRUD 复用 Framework 自动审计；交易手写 SQL、条件更新和业务时间字段显式维护。MapStruct 处理器版本通过 Framework BOM 管理。
+
+## 托管收银台
+
+交易域名将收款码和收银台转交 [Cashier](loadup-pay-cashier/ARCHITECTURE.md)。MerchantCenter 管主档和授权，ProductCenter 按商户与稳定产品锁定合约头、生成准入结果，Acquire 持有订单快照与会话，Payment 执行原订单的支付条款。Cashier 无数据库。

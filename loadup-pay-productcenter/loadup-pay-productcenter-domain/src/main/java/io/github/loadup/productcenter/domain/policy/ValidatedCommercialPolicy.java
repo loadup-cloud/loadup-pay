@@ -29,6 +29,7 @@ public record ValidatedCommercialPolicy(
         NotificationPolicy notification,
         LimitPolicy limits,
         ChannelPolicy channels,
+        CheckoutPolicy checkout,
         String returnTargetCode,
         ResolvedConfiguration source) {
     public ValidatedCommercialPolicy {
@@ -39,6 +40,7 @@ public record ValidatedCommercialPolicy(
                 && notification != null
                 && limits != null
                 && channels != null
+                && checkout != null
                 && source != null
                 && PolicyChecks.requiredText(returnTargetCode, 128));
     }

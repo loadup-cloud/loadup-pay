@@ -85,11 +85,14 @@ public class CashierSummaryService {
             var available = session.session().state() == CheckoutSessionState.ACTIVE
                     ? choices.choices(stored, now)
                     : Set.<PaymentChoiceDTO>of();
+            var settings = choices.settings(stored);
             return converter.toSummary(
                     orderConverter.toDTO(stored, now),
                     stored.subject(),
                     actor.expiresAt(),
-                    available,
+                    CashierChoices.ordered(available, settings),
+                    settings.themeCode(),
+                    settings.singleOptionAutoLaunch(),
                     stored.order().paymentPolicy(),
                     (long) stored.order().successfulPaymentCount()
                             + stored.order().reservedPaymentCount());

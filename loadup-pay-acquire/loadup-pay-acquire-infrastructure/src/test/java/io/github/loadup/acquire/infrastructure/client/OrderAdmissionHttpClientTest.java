@@ -125,7 +125,7 @@ class OrderAdmissionHttpClientTest {
         Mockito.verify(productHttp).authorize(eq("Bearer " + TOKEN), request.capture());
         assertEquals("order", request.getValue().orderId());
         assertEquals("merchant", request.getValue().payeeMerchantId());
-        assertEquals("scope", request.getValue().productScopeKey());
+        assertEquals("scope", request.getValue().productId());
 
         expectedToken.set("synthetic-rotated-caller-token");
         authenticate(expectedToken.get());

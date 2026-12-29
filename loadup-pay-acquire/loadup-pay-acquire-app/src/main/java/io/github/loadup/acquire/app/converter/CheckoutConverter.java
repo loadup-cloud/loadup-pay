@@ -27,7 +27,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.util.Set;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -63,7 +63,9 @@ public interface CheckoutConverter {
             AcquireOrderDTO order,
             String subject,
             LocalDateTime sessionExpiresAt,
-            Set<PaymentChoiceDTO> choices,
+            List<PaymentChoiceDTO> choices,
+            String themeCode,
+            boolean singleOptionAutoLaunch,
             OrderPaymentPolicy policy,
             long occupiedCount);
 

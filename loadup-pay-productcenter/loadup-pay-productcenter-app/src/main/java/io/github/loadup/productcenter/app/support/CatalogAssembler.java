@@ -163,7 +163,8 @@ public class CatalogAssembler {
         }
         List<BundleVersion.Item> items = new ArrayList<>();
         for (var item : d.items()) {
-            ProductVersion product = product(reference(item.productId(), CatalogKind.PRODUCT, publishing), publishing);
+            ProductVersion product =
+                    product(reference(item.productVersionId(), CatalogKind.PRODUCT, publishing), publishing);
             Map<String, TypedValue> values = typedValues(product, item.values());
             new ConfigurationResolver()
                     .apply(

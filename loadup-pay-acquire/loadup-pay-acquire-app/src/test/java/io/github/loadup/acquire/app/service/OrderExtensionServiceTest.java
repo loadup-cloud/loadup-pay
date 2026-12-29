@@ -145,6 +145,8 @@ class OrderExtensionServiceTest {
         var t = terms();
         var extendedTerms = new AcquiringTermsDTO(
                 t.schemaVersion(),
+                t.productId(),
+                t.checkout(),
                 new OrderTermsDTO(600L, 3600L, UnpaidOrderAction.CLOSE, true, 1200L, 300L),
                 t.payment(),
                 t.fee(),

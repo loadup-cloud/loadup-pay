@@ -20,15 +20,21 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.productcenter.app.converter.ContractConverter;
+import io.github.loadup.productcenter.app.port.CurrentContractGateway;
 import io.github.loadup.productcenter.app.support.CatalogAssembler;
 import io.github.loadup.productcenter.app.support.ContractCodec;
 import io.github.loadup.productcenter.app.support.ContractIdentity;
 import io.github.loadup.productcenter.app.support.MerchantFacts;
+import io.github.loadup.productcenter.client.command.ContractActivateCommand;
+import io.github.loadup.productcenter.client.command.ContractAppendCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
+import io.github.loadup.productcenter.client.dto.CheckoutPreviewDTO;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
 import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
 import io.github.loadup.productcenter.client.facade.MerchantContractFacade;
+import io.github.loadup.productcenter.client.query.CheckoutPreviewQuery;
+import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 import io.github.loadup.productcenter.domain.gateway.CatalogGateway;
 import io.github.loadup.productcenter.domain.gateway.MerchantContractGateway;
@@ -42,6 +48,7 @@ import io.github.loadup.productcenter.domain.model.ContractSigner;
 import io.github.loadup.productcenter.domain.model.ContractStatus;
 import io.github.loadup.productcenter.domain.model.MerchantContractRevision;
 import io.github.loadup.productcenter.domain.model.TypedValue;
+import io.github.loadup.productcenter.domain.policy.CommercialPolicyParser;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -59,6 +66,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Implements merchant contract creation, revision and lifecycle operations. */
 @Service
 public class MerchantContractService implements MerchantContractFacade {
+    private final CurrentContractGateway current;
     private final CatalogGateway catalog;
     private final MerchantContractGateway gateway;
     private final CatalogAssembler assembler;
@@ -70,6 +78,7 @@ public class MerchantContractService implements MerchantContractFacade {
     private final TransactionTemplate transactions;
 
     public MerchantContractService(
+            CurrentContractGateway current,
             CatalogGateway catalog,
             MerchantContractGateway gateway,
             CatalogAssembler assembler,
@@ -79,6 +88,7 @@ public class MerchantContractService implements MerchantContractFacade {
             Clock clock,
             PlatformTransactionManager transactionManager,
             IdGenerator ids) {
+        this.current = current;
         this.catalog = catalog;
         this.gateway = gateway;
         this.assembler = assembler;
@@ -99,7 +109,7 @@ public class MerchantContractService implements MerchantContractFacade {
         requirePlan(entry);
         Instant now = clock.instant();
         String id = ids.generate();
-        var snapshot = sign(id, entry, command, profile, now);
+        var snapshot = sign(id, 1, entry, command, profile, now);
         return converter.toContract(header(id, command, "preview", actor, now), snapshot);
     }
 
@@ -124,12 +134,16 @@ public class MerchantContractService implements MerchantContractFacade {
                 requirePlan(entry);
                 Instant now = clock.instant();
                 String id = ids.generate();
-                var snapshot = sign(id, entry, command, profile, now);
+                var snapshot = sign(id, 1, entry, command, profile, now);
                 var header = header(id, command, digest, actor, now);
                 var revision = new ContractRevisionRecord(
                         ids.generate(),
                         id,
                         1,
+                        command.planVersionId(),
+                        command.requestKey(),
+                        digest,
+                        actor,
                         codec.write(snapshot),
                         snapshot.snapshotHash(),
                         header.createdAt(),
@@ -150,7 +164,7 @@ public class MerchantContractService implements MerchantContractFacade {
     private void validate(ContractSignCommand command, String actor) {
         ContractIdentity.actor(actor);
         ContractIdentity.code(command.merchantId(), 64);
-        ContractIdentity.code(command.scopeKey(), 128);
+        ContractIdentity.code(command.productId(), 64);
         ContractIdentity.code(command.requestKey(), 128);
         if (command.selectedItems() == null || command.values() == null) {
             throw new CommonException(ContractResultCodeEnum.SELECTION_AND_VALUES_REQUIRED);
@@ -164,14 +178,19 @@ public class MerchantContractService implements MerchantContractFacade {
     }
 
     private MerchantContractRevision sign(
-            String id, CatalogEntry entry, ContractSignCommand command, Map<String, TypedValue> profile, Instant now) {
+            String id,
+            int version,
+            CatalogEntry entry,
+            ContractSignCommand command,
+            Map<String, TypedValue> profile,
+            Instant now) {
         var plan = assembler.plan(entry, false);
-        return new ContractSigner()
+        var snapshot = new ContractSigner()
                 .sign(
                         command.merchantId(),
-                        command.scopeKey(),
+                        command.productId(),
                         id,
-                        1,
+                        version,
                         plan,
                         command.selectedItems(),
                         assembler.merchantValues(plan, command.values()),
@@ -179,6 +198,21 @@ public class MerchantContractService implements MerchantContractFacade {
                         now,
                         command.effectiveFrom() == null ? now : command.effectiveFrom(),
                         command.effectiveTo());
+        var items = snapshot.items().values();
+        var acquiring = items.stream()
+                .filter(item -> item.configuration().values().containsKey("trade.amountModel"))
+                .toList();
+        if (acquiring.size() > 1
+                || (acquiring.isEmpty() ? items.stream() : acquiring.stream())
+                        .noneMatch(item -> catalog.productIdentity(item.productCode())
+                                .filter(command.productId()::equals)
+                                .isPresent())) {
+            throw new CommonException(ContractResultCodeEnum.CONTRACT_IDENTITY_MISMATCH);
+        }
+        if (!acquiring.isEmpty()) {
+            new CommercialPolicyParser().parse(acquiring.getFirst().configuration());
+        }
+        return snapshot;
     }
 
     private ContractRecord header(String id, ContractSignCommand command, String digest, String actor, Instant now) {
@@ -186,9 +220,10 @@ public class MerchantContractService implements MerchantContractFacade {
         return new ContractRecord(
                 id,
                 command.merchantId(),
-                command.scopeKey(),
+                command.productId(),
                 command.planVersionId(),
                 ContractStatus.NORMAL,
+                1,
                 1,
                 command.requestKey(),
                 digest,
@@ -200,7 +235,7 @@ public class MerchantContractService implements MerchantContractFacade {
     private String requestDigest(ContractSignCommand command) {
         Map<String, Object> value = new HashMap<>();
         value.put("merchantId", command.merchantId());
-        value.put("scopeKey", command.scopeKey());
+        value.put("productId", command.productId());
         value.put("planVersionId", command.planVersionId());
         value.put("selectedItems", command.selectedItems());
         value.put("values", command.values());
@@ -218,18 +253,24 @@ public class MerchantContractService implements MerchantContractFacade {
                 existing.requestDigest().getBytes(StandardCharsets.UTF_8), digest.getBytes(StandardCharsets.UTF_8))) {
             throw new CommonException(ContractResultCodeEnum.IDEMPOTENCY_CONFLICT);
         }
-        return toDTO(existing);
+        return versionDTO(existing, revision(existing.id(), 1));
     }
 
     public MerchantContractRevision snapshot(ContractRecord header) {
-        var stored = gateway.revision(header.id(), 1)
-                .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+        return decode(header, revision(header.id(), header.activeRevision()));
+    }
+
+    private ContractRevisionRecord revision(String id, int version) {
+        return gateway.revision(id, version).orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+    }
+
+    private MerchantContractRevision decode(ContractRecord header, ContractRevisionRecord stored) {
         var snapshot = codec.read(stored.snapshot(), MerchantContractRevision.class);
         if (!snapshot.snapshotHash().equals(stored.snapshotHash())
                 || !snapshot.merchantId().equals(header.merchantId())
-                || !snapshot.scopeKey().equals(header.scopeKey())
+                || !snapshot.productId().equals(header.productId())
                 || !snapshot.contractId().equals(header.id())
-                || snapshot.revision() != 1) {
+                || snapshot.revision() != stored.revision()) {
             throw new CommonException(CommonResultCodeEnum.SYS_ERROR);
         }
         return snapshot;
@@ -267,5 +308,178 @@ public class MerchantContractService implements MerchantContractFacade {
             gateway.updateStatus(header.id(), header.generation(), target);
         }
         return detail(command.id());
+    }
+
+    private ContractRecord load(String id) {
+        return gateway.find(id).orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+    }
+
+    private ContractRecord lock(String id) {
+        return gateway.lock(id).orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+    }
+
+    private MerchantContractDTO versionDTO(ContractRecord head, ContractRevisionRecord row) {
+        var view = new ContractRecord(
+                head.id(),
+                head.merchantId(),
+                head.productId(),
+                row.planVersionId(),
+                head.status(),
+                head.generation(),
+                head.activeRevision(),
+                row.requestKey(),
+                row.requestDigest(),
+                row.signedBy(),
+                row.createdAt(),
+                head.updatedAt());
+        return converter.toContract(view, decode(head, row));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageDTO<MerchantContractDTO> history(ContractHistoryQuery query) {
+        var header = load(query.contractId());
+        var page = gateway.history(header.id(), query.page(), query.size());
+        return PageDTO.of(
+                page.records().stream().map(row -> versionDTO(header, row)).toList(),
+                page.total(),
+                query.page(),
+                query.size());
+    }
+
+    private void checkHead(ContractRecord head, long generation, int active) {
+        if (head.status() != ContractStatus.NORMAL
+                || head.generation() != generation
+                || head.activeRevision() != active) {
+            throw new CommonException(ContractResultCodeEnum.CONFLICT);
+        }
+    }
+
+    private void checkDigest(String expected, String actual) {
+        if (!Objects.equals(expected, actual)) {
+            throw new CommonException(ContractResultCodeEnum.IDEMPOTENCY_CONFLICT);
+        }
+    }
+
+    @Override
+    public MerchantContractDTO append(ContractAppendCommand command, String actor) {
+        var terms = command.terms();
+        validate(terms, actor);
+        String digest = codec.digest(Map.of(
+                "base",
+                command.baseRevision(),
+                "generation",
+                command.expectedGeneration(),
+                "terms",
+                requestDigest(terms),
+                "contract",
+                command.contractId()));
+        var prior = gateway.signedRequest(command.contractId(), terms.requestKey());
+        if (prior.isPresent()) {
+            checkDigest(digest, prior.get().requestDigest());
+            return versionDTO(load(command.contractId()), prior.get());
+        }
+        var profile = facts.load(terms.merchantId());
+        return Objects.requireNonNull(transactions.execute(status -> {
+            var plan = catalog.lock(terms.planVersionId())
+                    .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+            var header = lock(command.contractId());
+            var replay = gateway.signedRequest(header.id(), terms.requestKey());
+            if (replay.isPresent()) {
+                checkDigest(digest, replay.get().requestDigest());
+                return versionDTO(header, replay.get());
+            }
+            checkHead(header, command.expectedGeneration(), command.baseRevision());
+            if (!header.merchantId().equals(terms.merchantId())
+                    || !header.productId().equals(terms.productId())) {
+                throw new CommonException(ContractResultCodeEnum.CONTRACT_IDENTITY_MISMATCH);
+            }
+            requirePlan(plan);
+            var now = clock.instant();
+            var at = LocalDateTime.ofInstant(now, clock.getZone());
+            int version = gateway.nextRevision(header.id());
+            var signed = sign(header.id(), version, plan, terms, profile, now);
+            var row = new ContractRevisionRecord(
+                    ids.generate(),
+                    header.id(),
+                    version,
+                    plan.id(),
+                    terms.requestKey(),
+                    digest,
+                    actor,
+                    codec.write(signed),
+                    signed.snapshotHash(),
+                    at,
+                    at);
+            gateway.append(header, row);
+            return versionDTO(load(header.id()), row);
+        }));
+    }
+
+    @Override
+    @Transactional
+    public MerchantContractDTO activate(ContractActivateCommand command, String actor) {
+        ContractIdentity.actor(actor);
+        var header = lock(command.contractId());
+        var digest = codec.digest(Map.of(
+                "contract",
+                header.id(),
+                "generation",
+                command.expectedGeneration(),
+                "from",
+                command.expectedActiveRevision(),
+                "to",
+                command.targetRevision()));
+        var replay = gateway.activationDigest(header.id(), command.requestKey());
+        var row = revision(header.id(), command.targetRevision());
+        if (replay.isPresent()) {
+            checkDigest(digest, replay.get());
+            return versionDTO(header, row);
+        }
+        checkHead(header, command.expectedGeneration(), command.expectedActiveRevision());
+        var signed = decode(header, row);
+        if (row.revision() <= header.activeRevision() || !signed.effectiveAt(clock.instant())) {
+            throw new CommonException(ContractResultCodeEnum.INVALID_STATE);
+        }
+        if (signed.items().values().stream()
+                        .anyMatch(item -> item.configuration().values().containsKey("trade.amountModel"))
+                && current.publication(signed)
+                        .filter(policy -> policy.activeAt(LocalDateTime.now(clock)))
+                        .isEmpty()) {
+            throw new CommonException(ContractResultCodeEnum.INVALID_STATE);
+        }
+        gateway.activate(header, row, ids.generate(), command.requestKey(), digest, actor);
+        return versionDTO(load(header.id()), row);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CheckoutPreviewDTO checkoutPreview(CheckoutPreviewQuery query) {
+        var header = gateway.findByProduct(query.merchantId(), query.productId())
+                .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
+        var signed = snapshot(header);
+        var items = signed.items().values().stream()
+                .filter(item -> item.configuration().values().containsKey("trade.amountModel"))
+                .toList();
+        if (header.status() != ContractStatus.NORMAL
+                || !signed.effectiveAt(clock.instant())
+                || items.size() != 1
+                || current.publication(signed)
+                        .filter(policy -> policy.activeAt(LocalDateTime.now(clock)))
+                        .isEmpty()) {
+            throw new CommonException(ContractResultCodeEnum.NOT_FOUND);
+        }
+        var checkout = new CommercialPolicyParser()
+                .parse(items.getFirst().configuration())
+                .checkout();
+        if (!checkout.staticQrEnabled()) {
+            throw new CommonException(ContractResultCodeEnum.NOT_FOUND);
+        }
+        return new CheckoutPreviewDTO(
+                checkout.themeCode(),
+                checkout.optionRules().stream()
+                        .anyMatch(option -> option.visible()
+                                && option.channel().name().equals("WECHAT")
+                                && option.method().name().equals("JSAPI")));
     }
 }

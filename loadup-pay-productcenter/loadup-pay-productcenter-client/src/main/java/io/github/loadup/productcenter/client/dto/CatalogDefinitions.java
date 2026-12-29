@@ -65,7 +65,7 @@ public final class CatalogDefinitions {
 
     public record BundleItem(
             String itemKey,
-            String productId,
+            String productVersionId,
             boolean required,
             boolean defaultSelected,
             Map<String, String> values,

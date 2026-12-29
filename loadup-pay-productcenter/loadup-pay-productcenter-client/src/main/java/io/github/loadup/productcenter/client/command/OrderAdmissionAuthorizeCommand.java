@@ -29,7 +29,7 @@ import java.time.OffsetDateTime;
  *
  * @param orderId order id
  * @param payeeMerchantId payee merchant id
- * @param productScopeKey product scope key
+ * @param productId product identifier
  * @param requestDigest canonical lower-case SHA-256 of the request
  * @param amountMinor fixed total order amount in CNY fen
  * @param currency currency code
@@ -40,7 +40,7 @@ public record OrderAdmissionAuthorizeCommand(
 
         @Schema(description = "Payee merchant id") @NotBlank @Size(max = 64) String payeeMerchantId,
 
-        @Schema(description = "Product scope key") @NotBlank @Size(max = 128) String productScopeKey,
+        @Schema(description = "Product identifier") @NotBlank @Size(max = 64) String productId,
 
         @Schema(description = "Canonical lower-case SHA-256 request digest") @NotBlank @Pattern(regexp = "[0-9a-f]{64}") String requestDigest,
 

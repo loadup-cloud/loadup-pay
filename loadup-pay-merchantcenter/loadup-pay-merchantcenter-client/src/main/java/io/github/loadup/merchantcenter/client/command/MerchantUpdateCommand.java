@@ -51,6 +51,8 @@ public record MerchantUpdateCommand(
 
         @Schema(description = "Short name") @Size(max = 100) String shortName,
 
+        @Schema(description = "Public HTTPS brand image, empty to clear") @Size(max = 512) String logoUrl,
+
         @Schema(description = "Type") @NotBlank @Size(max = 32) String type,
 
         @Schema(description = "Industry") @NotBlank @Size(max = 64) String industry,

@@ -25,9 +25,9 @@ import java.util.Optional;
 public interface MerchantContractGateway {
     Optional<ContractRecord> find(String id);
 
-    Optional<ContractRecord> findByScope(String merchantId, String scopeKey);
+    Optional<ContractRecord> findByProduct(String merchantId, String productId);
 
-    Optional<ContractRecord> lockByScope(String merchantId, String scopeKey);
+    Optional<ContractRecord> lockByProduct(String merchantId, String productId);
 
     Optional<ContractRecord> findByRequest(String requestKey);
 
@@ -38,4 +38,24 @@ public interface MerchantContractGateway {
     void updateStatus(String id, long expectedGeneration, ContractStatus status);
 
     PageResult<ContractRecord> page(String merchantId, int page, int size);
+
+    Optional<ContractRecord> lock(String id);
+
+    Optional<ContractRevisionRecord> signedRequest(String id, String key);
+
+    PageResult<ContractRevisionRecord> history(String id, int page, int size);
+
+    int nextRevision(String id);
+
+    void append(ContractRecord header, ContractRevisionRecord revision);
+
+    Optional<String> activationDigest(String id, String key);
+
+    void activate(
+            ContractRecord header,
+            ContractRevisionRecord revision,
+            String receiptId,
+            String requestKey,
+            String digest,
+            String actor);
 }

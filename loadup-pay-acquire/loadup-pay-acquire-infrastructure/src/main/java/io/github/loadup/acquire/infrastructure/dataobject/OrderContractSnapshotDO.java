@@ -119,4 +119,14 @@ public class OrderContractSnapshotDO extends BaseDO {
     public String toString() {
         return ToStringAsJson.reflectionToString(this);
     }
+
+    private String productId;
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String value) {
+        this.productId = value;
+    }
 }

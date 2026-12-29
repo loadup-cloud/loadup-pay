@@ -37,7 +37,7 @@ public record DirectPayCommand(
 
         @Schema(description = "Merchant order no") @NotBlank @Size(max = 64) String merchantOrderNo,
 
-        @Schema(description = "Product scope key") @NotBlank @Size(max = 128) String productScopeKey,
+        @Schema(description = "Product identifier") @NotBlank @Size(max = 64) String productId,
 
         @Schema(description = "Amount minor") @Positive long amountMinor,
 

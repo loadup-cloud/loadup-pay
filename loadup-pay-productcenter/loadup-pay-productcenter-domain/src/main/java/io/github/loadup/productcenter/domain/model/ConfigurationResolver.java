@@ -54,6 +54,14 @@ public final class ConfigurationResolver {
                 throw new CommonException(ContractResultCodeEnum.OVERRIDE_FORBIDDEN);
             }
             definition.validate(entry.getValue());
+            var key = entry.getKey();
+            if (("checkout.staticQr.enabled".equals(key)
+                            || key.startsWith("checkout.option.") && key.endsWith(".visible"))
+                    && values.containsKey(key)
+                    && "false".equals(values.get(key).value())
+                    && "true".equals(entry.getValue().value())) {
+                throw new CommonException(ContractResultCodeEnum.OVERRIDE_FORBIDDEN);
+            }
             if (origin.layer() == ConfigurationLayer.MERCHANT) {
                 OverridePolicy policy = merchantPolicies.get(entry.getKey());
                 if (policy == null) {

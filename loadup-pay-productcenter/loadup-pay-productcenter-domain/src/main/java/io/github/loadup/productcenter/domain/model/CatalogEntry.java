@@ -34,6 +34,7 @@ import java.time.LocalDateTime;
  */
 public record CatalogEntry(
         String id,
+        String productId,
         CatalogKind kind,
         String code,
         int version,

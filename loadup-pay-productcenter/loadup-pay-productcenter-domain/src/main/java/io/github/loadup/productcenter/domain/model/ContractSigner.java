@@ -26,7 +26,7 @@ import java.util.Set;
 public final class ContractSigner {
     public MerchantContractRevision sign(
             String merchantId,
-            String scopeKey,
+            String productId,
             String contractId,
             int revision,
             SalesPlanVersion plan,
@@ -72,7 +72,7 @@ public final class ContractSigner {
         }
         return new MerchantContractRevision(
                 merchantId,
-                scopeKey,
+                productId,
                 contractId,
                 revision,
                 plan.planCode(),

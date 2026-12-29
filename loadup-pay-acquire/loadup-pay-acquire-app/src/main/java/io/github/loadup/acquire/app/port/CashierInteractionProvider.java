@@ -25,5 +25,5 @@ import io.github.loadup.contracts.payment.PaymentInteractionDTO;
  */
 /** Prepares the channel interaction for a cashier's chosen payment method. */
 public interface CashierInteractionProvider {
-    PaymentInteractionDTO prepare(CashierActor actor, PaymentChoiceDTO choice);
+    PaymentInteractionDTO prepare(CashierActor actor, String payeeMerchantId, PaymentChoiceDTO choice);
 }

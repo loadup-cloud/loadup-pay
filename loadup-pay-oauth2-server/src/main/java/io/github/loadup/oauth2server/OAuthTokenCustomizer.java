@@ -65,7 +65,9 @@ final class OAuthTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingCon
                 && (PayOAuthClientSettings.MERCHANT_APP.equals(principalType)
                         || PayOAuthClientSettings.MERCHANT_TYPE.equals(principalType))
                 && scopes.contains("pay:product:admit")
-                && (scopes.contains("pay:acquire:create") || scopes.contains("pay:acquire:checkout"));
+                && (scopes.contains("pay:acquire:create")
+                        || scopes.contains("pay:acquire:checkout")
+                        || scopes.contains("pay:acquire:static"));
         var claims = context.getClaims();
         claims.audience(orderAdmission ? List.of("acquire", "productcenter", "merchantcenter") : List.of(audience))
                 .claim("principal_type", principalType)

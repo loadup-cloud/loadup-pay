@@ -43,6 +43,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.request.query.IdQuery;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import jakarta.validation.Validation;
@@ -66,6 +67,8 @@ class CashierSummaryServiceTest {
     CashierSummaryService service(LocalDateTime expires) {
         when(access.read(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.eq("ORDER_SUMMARY")))
                 .thenReturn(CheckoutFixtures.session(CheckoutSessionState.ACTIVE, expires));
+        when(choices.settings(ArgumentMatchers.any()))
+                .thenReturn(new CheckoutTermsDTO(false, false, "DEFAULT", List.of()));
         return new CashierSummaryService(
                 () -> new CashierActor("session", "order", expires),
                 orders,

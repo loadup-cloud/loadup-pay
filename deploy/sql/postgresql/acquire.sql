@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-acquire/loadup-pay-acquire-infrastructure/src/main/resources/db/migration/pay/postgresql/acquire/V20261021210000__acquire_order_creation.sql
--- SHA-256: a14c2043d0560bf31d629ac25843fa0e81d251e9c416416657a0fabf6fb578b0
+-- SHA-256: daa98f3e9712b18526c2bc86be7f2681df7943cd376165feea054b580a07ebd9
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE acquire_order_create_intent
@@ -144,6 +144,7 @@ CREATE INDEX ix_acquire_order_due ON acquire_order (state, order_due_at, id);
 
 CREATE TABLE acquire_order_contract_snapshot
 (
+    product_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     id                  VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at          TIMESTAMP(6)             NOT NULL,
     updated_at          TIMESTAMP(6)             NOT NULL,
@@ -159,7 +160,7 @@ CREATE TABLE acquire_order_contract_snapshot
     admission_digest    VARCHAR(64) COLLATE "C"  NOT NULL,
     CONSTRAINT pk_acquire_order_contract_snapshot PRIMARY KEY (id),
     CONSTRAINT ck_acquire_order_contract_snapshot_contract_revision
-        CHECK (contract_revision > 0 AND contract_generation > 0 AND schema_version = 1)
+        CHECK (contract_revision > 0 AND contract_generation > 0 AND schema_version = 2)
 );
 
 CREATE UNIQUE INDEX uk_acquire_order_contract_snapshot_order ON acquire_order_contract_snapshot (order_id);

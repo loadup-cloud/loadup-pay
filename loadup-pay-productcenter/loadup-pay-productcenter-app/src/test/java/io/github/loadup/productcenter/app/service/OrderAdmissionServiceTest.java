@@ -67,9 +67,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.TransactionDefinition;
@@ -103,6 +105,7 @@ class OrderAdmissionServiceTest {
             (IdGenerator) () -> "admission",
             Clock.fixed(now.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone()),
             300,
+            "scope",
             transactions);
 
     OrderAdmissionServiceTest() {
@@ -166,7 +169,11 @@ class OrderAdmissionServiceTest {
     }
 
     private void current(ContractStatus status) {
-        when(contracts.lockByScope("merchant", "scope")).thenAnswer(call -> {
+        current(status, 1, 1);
+    }
+
+    private void current(ContractStatus status, int revision, long generation) {
+        when(contracts.lockByProduct("merchant", "scope")).thenAnswer(call -> {
             assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
             return Optional.of(new ContractRecord(
                     "contract",
@@ -174,7 +181,8 @@ class OrderAdmissionServiceTest {
                     "scope",
                     "plan",
                     status,
-                    1,
+                    generation,
+                    revision,
                     "sign",
                     "digest",
                     "admin",
@@ -193,7 +201,7 @@ class OrderAdmissionServiceTest {
                         "merchant",
                         "scope",
                         "contract",
-                        1,
+                        revision,
                         "plan",
                         1,
                         now.minusDays(1).atZone(BusinessTime.zone()).toInstant(),
@@ -213,7 +221,7 @@ class OrderAdmissionServiceTest {
     void admittedReplayDoesNotRecheckCurrentStatusOrRefreshTheRecoveryDeadline() {
         var policy = new ActivatedLimitPolicy("policy", 1, "b".repeat(64), "ACTIVE", now.minusDays(1));
         var configuration = AcquiringFixtures.configuration(AcquiringFixtures.values());
-        var terms = compiler.compile(AcquiringFixtures.validated(configuration), policy);
+        var terms = compiler.compile("scope", AcquiringFixtures.validated(configuration), policy);
         var original = new OrderAdmission(
                 "admission",
                 "order",
@@ -227,7 +235,7 @@ class OrderAdmissionServiceTest {
         when(admissions.findByOrder("order"))
                 .thenReturn(Optional.of(new StoredOrderAdmission(intent(100), original, 2, 1, "compiled")));
         when(codec.decode(any()))
-                .thenReturn(new CompiledAcquiringTerms(1, "contract", 1, "snapshot", terms, configuration.origins()));
+                .thenReturn(new CompiledAcquiringTerms(2, "contract", 1, "snapshot", terms, configuration.origins()));
         assertEquals(
                 now.minusHours(23),
                 service.authorize(command(100)).materializeBefore().toLocalDateTime());
@@ -274,7 +282,7 @@ class OrderAdmissionServiceTest {
     void validAdmissionFreezesTermsAndUsesThePlatformRecoveryWindow() {
         current(ContractStatus.NORMAL);
         var policy = new ActivatedLimitPolicy("policy", 1, "b".repeat(64), "ACTIVE", now.minusHours(1));
-        when(contracts.publication("contract", 1)).thenReturn(Optional.of(policy));
+        when(contracts.publication(any())).thenReturn(Optional.of(policy));
         var snapshot = contracts.snapshot(new ContractRecord(
                 "contract",
                 "merchant",
@@ -282,17 +290,20 @@ class OrderAdmissionServiceTest {
                 "plan",
                 ContractStatus.NORMAL,
                 1,
+                1,
                 "sign",
                 "digest",
                 "admin",
                 now,
                 now));
         var terms = compiler.compile(
-                AcquiringFixtures.validated(snapshot.items().get("acquiring").configuration()), policy);
+                "scope",
+                AcquiringFixtures.validated(snapshot.items().get("acquiring").configuration()),
+                policy);
         when(codec.encode(any())).thenReturn(new EncodedAcquiringTerms("c".repeat(64), "compiled-json"));
         when(codec.decode(any()))
                 .thenReturn(new CompiledAcquiringTerms(
-                        1,
+                        2,
                         "contract",
                         1,
                         snapshot.snapshotHash(),
@@ -340,6 +351,32 @@ class OrderAdmissionServiceTest {
             return null;
         });
         verifyNoInteractions(customer, admissions, contracts);
+    }
+
+    @Test
+    void newAdmissionUsesLockedRevisionAndRetryUsesTheOriginalEvenAfterAnotherActivation() {
+        current(ContractStatus.NORMAL, 3, 7);
+        var policy = new ActivatedLimitPolicy("policy", 1, "b".repeat(64), "ACTIVE", now.minusHours(1));
+        when(contracts.publication(any())).thenReturn(Optional.of(policy));
+        var frozen = new AtomicReference<CompiledAcquiringTerms>();
+        when(codec.encode(any())).thenAnswer(call -> {
+            frozen.set(call.getArgument(0));
+            return new EncodedAcquiringTerms("c".repeat(64), "compiled-v3");
+        });
+        when(codec.decode(any())).thenAnswer(call -> frozen.get());
+        var first = service.authorize(command(100));
+        assertEquals(3, first.revision());
+        assertEquals(7L, first.generation());
+        assertEquals("scope", first.terms().productId());
+        var saved = ArgumentCaptor.forClass(StoredOrderAdmission.class);
+        verify(admissions).insert(saved.capture());
+        when(admissions.findByOrder("order")).thenReturn(Optional.of(saved.getValue()));
+        Mockito.reset(customer, contracts);
+        current(ContractStatus.NORMAL, 4, 9);
+        var retry = service.authorize(command(100));
+        assertEquals(first, retry);
+        assertEquals(3, retry.revision());
+        verifyNoInteractions(customer, contracts);
     }
 
     private static final class UnitTransactions extends AbstractPlatformTransactionManager {

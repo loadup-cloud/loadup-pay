@@ -6,12 +6,16 @@ from pathlib import Path
 
 import yaml
 
-APPS = ("acquire", "productcenter", "payment")
+APPS = ("acquire", "productcenter", "payment", "cashier")
 PROFILES = (
     ("payment", "application-payment-alipay.yml"),
     ("payment", "application-payment-wechat.yml"),
 )
 EDGES = (
+    ("cashier", "acquire"),
+    ("cashier", "productcenter"),
+    ("cashier", "merchantcenter"),
+    ("cashier", "oauth2-server"),
     ("acquire", "productcenter"),
     ("acquire", "payment"),
     ("acquire", "realtime"),
@@ -23,6 +27,7 @@ EDGES = (
     ("payment", "realtime"),
 )
 EXTRA_CLIENTS = (
+    ("cashier", "wechat-oauth"),
     ("acquire", "payment-callback"),
     ("payment", "alipay"),
     ("payment", "wechat"),
@@ -190,6 +195,19 @@ def validate(loaded):
         raise BudgetError(
             "acquire.loadup.http.clients.productcenter.read-timeout: "
             "must exceed the productcenter -> merchantcenter acquire, connect and read timeouts"
+        )
+    cashier_preview = budgets["cashier", "productcenter"]["read-timeout"]
+    if inner >= cashier_preview:
+        raise BudgetError(
+            "cashier.loadup.http.clients.productcenter.read-timeout: "
+            "must exceed the productcenter -> merchantcenter acquire, connect and read timeouts"
+        )
+    acquire_total = sum(budgets["acquire", "productcenter"].values())
+    cashier_acquire = budgets["cashier", "acquire"]["read-timeout"]
+    if acquire_total >= cashier_acquire:
+        raise BudgetError(
+            "cashier.loadup.http.clients.acquire.read-timeout: "
+            "must exceed the acquire -> productcenter acquire, connect and read timeouts"
         )
     return outer - inner
 

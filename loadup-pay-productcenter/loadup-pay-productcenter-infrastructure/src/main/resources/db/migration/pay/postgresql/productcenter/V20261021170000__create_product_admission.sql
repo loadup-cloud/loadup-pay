@@ -7,7 +7,7 @@ CREATE TABLE product_order_admission
     updated_at            TIMESTAMP(6)             NOT NULL,
     order_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
-    product_scope_key     VARCHAR(128) COLLATE "C" NOT NULL,
+    product_id     VARCHAR(64) COLLATE "C" NOT NULL,
     request_digest        VARCHAR(64) COLLATE "C"  NOT NULL,
     amount_minor          BIGINT                   NOT NULL,
     currency              VARCHAR(3) COLLATE "C"   NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE product_contract_limit_publication
     CONSTRAINT ck_product_contract_limit_publication_state CHECK (state IN ('INIT', 'PUBLISHING', 'ACTIVE', 'FAILED')),
     CONSTRAINT ck_product_contract_limit_publication_activation CHECK (state <> 'ACTIVE' OR activated_at IS NOT NULL),
     payee_merchant_id          VARCHAR(64) COLLATE "C"  NULL,
-    product_scope_key          VARCHAR(128) COLLATE "C" NULL,
+    product_id          VARCHAR(64) COLLATE "C" NULL,
     snapshot_hash              VARCHAR(128) COLLATE "C" NULL,
     activation_payload         TEXT                     NULL,
     outbox_event_id            VARCHAR(64) COLLATE "C"  NULL,
@@ -70,20 +70,20 @@ CREATE TABLE product_contract_limit_publication
     publication_schema_version INT                      NOT NULL DEFAULT 0,
     CONSTRAINT ck_product_contract_limit_publication_schema_version CHECK (publication_schema_version IN (0, 1)),
     CONSTRAINT ck_product_contract_limit_publication_schema_payload CHECK (publication_schema_version = 0 OR (
-        publication_schema_version = 1 AND payee_merchant_id IS NOT NULL AND product_scope_key IS NOT NULL
+        publication_schema_version = 1 AND payee_merchant_id IS NOT NULL AND product_id IS NOT NULL
             AND snapshot_hash IS NOT NULL AND activation_payload IS NOT NULL AND requested_at IS NOT NULL
-            AND contract_revision = 1 AND policy_version = 1
+            AND contract_revision > 0 AND policy_version = 1
             AND ((state = 'INIT' AND outbox_event_id IS NULL AND activated_at IS NULL)
             OR (state = 'PUBLISHING' AND outbox_event_id IS NOT NULL AND activated_at IS NULL)
-            OR (state = 'ACTIVE' AND outbox_event_id IS NOT NULL AND activated_at IS NOT NULL))))
+            OR (state = 'ACTIVE' AND activated_at IS NOT NULL))))
 );
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_contract_revision
     ON product_contract_limit_publication (contract_id, contract_revision);
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_policy_version
-    ON product_contract_limit_publication (policy_id, policy_version);
+    ON product_contract_limit_publication (policy_id, policy_version) WHERE state <> 'ACTIVE' OR outbox_event_id IS NOT NULL;
 
-CREATE UNIQUE INDEX uk_product_contract_limit_publication_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id);
+CREATE UNIQUE INDEX uk_product_contract_limit_publication_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id) WHERE state <> 'ACTIVE' OR outbox_event_id IS NOT NULL;
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_outbox ON product_contract_limit_publication (outbox_event_id);

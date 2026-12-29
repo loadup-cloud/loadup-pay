@@ -26,6 +26,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
@@ -81,7 +82,9 @@ class PaymentAcceptanceCodecImplTest {
 
     static AcquiringTermsDTO terms() {
         return new AcquiringTermsDTO(
-                1,
+                2,
+                "scope",
+                new CheckoutTermsDTO(false, false, "DEFAULT", List.of()),
                 new OrderTermsDTO(600, 3600, UnpaidOrderAction.CLOSE, false, 0, 300),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
@@ -165,7 +168,7 @@ class PaymentAcceptanceCodecImplTest {
     @ParameterizedTest
     @ValueSource(strings = {"Asia/Shanghai", "UTC"})
     @ResourceLock(Resources.TIME_ZONE)
-    void restoresCheckedInPaymentV1Snapshot(String zone) throws Exception {
+    void restoresCheckedInPaymentV2Snapshot(String zone) throws Exception {
         var previous = TimeZone.getDefault();
         try {
             TimeZone.setDefault(TimeZone.getTimeZone(zone));
@@ -176,13 +179,13 @@ class PaymentAcceptanceCodecImplTest {
     }
 
     private void verifyHistoricalSnapshot(String zone) throws Exception {
-        // This payload follows Payment's v1 storage schema at b4436f22.
+        // This payload follows Payment's v2 storage schema with frozen checkout options.
         String payload;
-        try (var input = getClass().getResourceAsStream("/payment/payment-acceptance-v1.json")) {
+        try (var input = getClass().getResourceAsStream("/payment/payment-acceptance-v2.json")) {
             Assertions.assertNotNull(input);
             payload = new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
-        String expectedChecksum = "def249e244239906e8c3f441c802d49875453d6cb40d1a6e7c30220f7aed7b96";
+        String expectedChecksum = "8c716360369f87edd29cad804a020e17cd8c27f202681f60daaca95b30450fc2";
         assertEquals(expectedChecksum, codec.checksum(payload));
 
         var value = command();
@@ -274,7 +277,7 @@ class PaymentAcceptanceCodecImplTest {
         var variants = List.of(
                 mapper.writeValueAsString(value),
                 payload.replace(PaymentIntentSnapshot.FORMAT, "unsupported.intent.v99"),
-                payload.replace(PaymentIntentSnapshot.FORMAT, "pay.acquire.payment-intent.v1"),
+                payload.replace(PaymentIntentSnapshot.FORMAT, "pay.acquire.payment-intent.v2"),
                 payload.replace(
                         "\"amountMinor\":" + value.amountMinor(), "\"amountMinor\":" + value.amountMinor() + ".5"),
                 payload.replace(

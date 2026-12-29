@@ -161,6 +161,7 @@ public final class CommercialPolicyParser {
                             RefundCountRestorePolicy.valueOf(r.text("limit.refundCountRestore")),
                             limitRules),
                     new ChannelPolicy(capabilities, r.text("channel.routingProfileRef")),
+                    checkout(r, capabilities),
                     r.text("checkout.returnTargetCode"),
                     configuration);
             r.requireAllConsumed();
@@ -178,6 +179,32 @@ public final class CommercialPolicyParser {
         } catch (IllegalArgumentException | ArithmeticException failure) {
             throw unsupported();
         }
+    }
+
+    private static CheckoutPolicy checkout(Reader r, List<ChannelPolicy.Capability> capabilities) {
+        var options = new ArrayList<CheckoutPolicy.Option>();
+        for (PaymentBrand brand : List.of(PaymentBrand.ALIPAY, PaymentBrand.WECHAT)) {
+            for (PaymentMethod method : List.of(PaymentMethod.H5, PaymentMethod.JSAPI)) {
+                if (capabilities.stream()
+                        .noneMatch(c -> c.channel() == brand && c.methods().contains(method))) {
+                    continue;
+                }
+                String prefix = "checkout.option." + brand.name() + "." + method.name();
+                var visible = r.get(prefix + ".visible", ValueType.BOOLEAN, true);
+                Long priority = r.optionalInteger(prefix + ".priority");
+                options.add(new CheckoutPolicy.Option(
+                        brand,
+                        method,
+                        visible == null || Boolean.parseBoolean(visible.value()),
+                        priority == null ? 500 : Math.toIntExact(priority)));
+            }
+        }
+        var theme = r.optionalText("checkout.themeCode");
+        return new CheckoutPolicy(
+                r.optionalBool("checkout.staticQr.enabled"),
+                r.optionalBool("checkout.singleOptionAutoLaunch"),
+                theme == null ? "DEFAULT" : theme,
+                options);
     }
 
     private static final class Reader {

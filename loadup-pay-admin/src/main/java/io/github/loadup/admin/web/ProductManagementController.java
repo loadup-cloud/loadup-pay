@@ -18,11 +18,14 @@ package io.github.loadup.admin.web;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.productcenter.client.command.ContractActivateCommand;
+import io.github.loadup.productcenter.client.command.ContractAppendCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
+import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -77,5 +80,23 @@ public class ProductManagementController {
     @PreAuthorize("hasAuthority('contract:merchant:manage')")
     public SuccessResponse<MerchantContractDTO> status(@Valid @RequestBody ContractStatusCommand request) {
         return SuccessResponse.of(responses.required(() -> center.status(request)));
+    }
+
+    @PostMapping("/merchant-contracts/append")
+    @PreAuthorize("hasAuthority('contract:merchant:sign')")
+    public SuccessResponse<MerchantContractDTO> append(@Valid @RequestBody ContractAppendCommand request) {
+        return SuccessResponse.of(responses.required(() -> center.append(request)));
+    }
+
+    @PostMapping("/merchant-contracts/activate")
+    @PreAuthorize("hasAuthority('contract:merchant:manage')")
+    public SuccessResponse<MerchantContractDTO> activate(@Valid @RequestBody ContractActivateCommand request) {
+        return SuccessResponse.of(responses.required(() -> center.activate(request)));
+    }
+
+    @PostMapping("/merchant-contracts/history")
+    @PreAuthorize("hasAuthority('contract:merchant:read')")
+    public PageResponse<MerchantContractDTO> history(@Valid @RequestBody ContractHistoryQuery request) {
+        return PageResponse.of(responses.required(() -> center.history(request)));
     }
 }

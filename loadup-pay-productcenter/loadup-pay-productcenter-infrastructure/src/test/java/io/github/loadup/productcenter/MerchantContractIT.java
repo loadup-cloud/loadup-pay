@@ -32,6 +32,7 @@ import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 import io.github.loadup.merchantcenter.infrastructure.converter.MerchantStorageConverterImpl;
 import io.github.loadup.merchantcenter.infrastructure.repository.MerchantGatewayImpl;
 import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
+import io.github.loadup.productcenter.app.port.CurrentContractGateway;
 import io.github.loadup.productcenter.app.service.CatalogService;
 import io.github.loadup.productcenter.app.service.ContractPersistenceService;
 import io.github.loadup.productcenter.app.service.ContractResolveService;
@@ -55,6 +56,7 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -105,6 +107,7 @@ class MerchantContractIT {
                         "M001",
                         "Updated",
                         null,
+                        null,
                         "ENTERPRISE",
                         "SERVICES",
                         "CN",
@@ -135,9 +138,9 @@ class MerchantContractIT {
         var merchant = merchants.create(command(), "operator");
         String plan = plan();
         var sign = new ContractSignCommand(
-                merchant.id(), "store", plan, "request", Set.of("basic.scan"), Map.of(), null, null);
+                merchant.id(), productId, plan, "request", Set.of("basic.scan"), Map.of(), null, null);
         var signed = contracts.sign(sign, "operator");
-        var query = new ContractResolveQuery(merchant.id(), "store", "basic.scan", Map.of());
+        var query = new ContractResolveQuery(merchant.id(), productId, "basic.scan", Map.of());
         assertThat(runtime.resolve(query).allowed()).isTrue();
         var inactive = merchants.changeStatus(
                 new MerchantStatusCommand(merchant.id(), merchant.rowVersion(), "INACTIVE"), "operator");
@@ -157,6 +160,7 @@ class MerchantContractIT {
                         active.rowVersion(),
                         "M001",
                         "Retail",
+                        null,
                         null,
                         "ENTERPRISE",
                         "SERVICES",
@@ -178,6 +182,7 @@ class MerchantContractIT {
                 "M001",
                 "Retail",
                 null,
+                null,
                 "ENTERPRISE",
                 "RETAIL",
                 "CN",
@@ -195,6 +200,8 @@ class MerchantContractIT {
         return catalog.publish(new CatalogActionCommand(draft.id(), draft.rowVersion()), "operator")
                 .id();
     }
+
+    private String productId;
 
     private String plan() {
         String rule = publish(
@@ -231,6 +238,7 @@ class MerchantContractIT {
                         List.of(),
                         "exclusions",
                         List.of()));
+        productId = catalog.detail(product).productId();
         String bundle = publish(
                 "BUNDLE",
                 "BASIC",
@@ -239,7 +247,7 @@ class MerchantContractIT {
                         List.of(Map.of(
                                 "itemKey",
                                 "scan",
-                                "productId",
+                                "productVersionId",
                                 product,
                                 "required",
                                 true,
@@ -284,6 +292,11 @@ class MerchantContractIT {
         MerchantStorageConverterImpl.class
     })
     static class Application {
+        @Bean
+        CurrentContractGateway currentContracts() {
+            return Mockito.mock(CurrentContractGateway.class);
+        }
+
         @Bean
         MerchantFactsProvider merchantFacts(MerchantQueryFacade lookup) {
             return id -> lookup.find(id)

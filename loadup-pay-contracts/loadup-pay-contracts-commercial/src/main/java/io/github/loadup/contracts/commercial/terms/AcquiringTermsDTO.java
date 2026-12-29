@@ -44,6 +44,8 @@ import java.util.List;
  */
 public record AcquiringTermsDTO(
         @Schema(description = "Schema version") @Positive int schemaVersion,
+        @NotBlank @Size(max = 64) String productId,
+        @Valid @NotNull CheckoutTermsDTO checkout,
         @Schema(description = "Order") @Valid @NotNull OrderTermsDTO order,
         @Schema(description = "Payment") @Valid @NotNull PaymentTermsDTO payment,
         @Schema(description = "Fee") @Valid @NotNull FeeTermsDTO fee,

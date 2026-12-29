@@ -44,6 +44,7 @@ public class AdminUiController {
                 "/forms/{*page}",
                 "/workbench",
                 "/trades",
+                "/contracts",
                 "/users",
                 "/roles",
                 "/departments",

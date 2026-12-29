@@ -36,12 +36,13 @@ public class AcquiringTermsCompiler {
         this.converter = converter;
     }
 
-    public AcquiringTermsDTO compile(ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation) {
+    public AcquiringTermsDTO compile(
+            String productId, ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation) {
         try {
             if (!policy.limits().policyId().equals(activation.policyId())) {
                 throw new CommonException(UNSUPPORTED_POLICY);
             }
-            var terms = converter.toTerms(policy, activation);
+            var terms = converter.toTerms(productId, policy, activation);
             if (!validator.validate(terms).isEmpty()) {
                 throw new CommonException(UNSUPPORTED_POLICY);
             }

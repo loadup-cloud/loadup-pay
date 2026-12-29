@@ -1,0 +1,22 @@
+server:
+  port: 8091
+
+loadup:
+  http:
+    clients:
+      acquire:
+        base-url: ${ACQUIRE_BASE_URL:http://localhost:8082}
+        internal-service: true
+        allow-private-addresses: true
+      merchantcenter:
+        base-url: ${MERCHANTCENTER_BASE_URL:http://localhost:8083}
+        internal-service: true
+        allow-private-addresses: true
+      productcenter:
+        base-url: ${PRODUCTCENTER_BASE_URL:http://localhost:8085}
+        internal-service: true
+        allow-private-addresses: true
+      oauth2-server:
+        base-url: ${OAUTH2_SERVER_BASE_URL:http://localhost:8089}
+        internal-service: true
+        allow-private-addresses: true

@@ -152,6 +152,76 @@ spec:
   ports:
     - { name: http, port: 8080, targetPort: http }
 ---
+# Cashier Service - JWT-authenticated HTTP
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cashier
+  namespace: loadup-pay
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  progressDeadlineSeconds: 600
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: cashier }
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
+        prometheus.io/port: "8080"
+      labels: { app: cashier }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 100
+      containers:
+        - name: cashier
+          image: loadup-pay/cashier:bootstrap
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom:
+            - configMapRef:
+                name: cashier-config
+            - secretRef:
+                name: cashier-secret
+          env:
+            - name: METRICS_ENABLED
+              value: "true"
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 10"]
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            failureThreshold: 180
+            periodSeconds: 2
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ ALL ] }
+---
+# Cashier ClusterIP - HTTP only for client routing
+apiVersion: v1
+kind: Service
+metadata:
+  name: cashier
+  namespace: loadup-pay
+spec:
+  selector: { app: cashier }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
 # Customer Service - JWT-authenticated HTTP
 apiVersion: apps/v1
 kind: Deployment
@@ -702,7 +772,8 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
-                    "payment"
+                    "payment",
+                    "cashier"
                   ]
                 }
               ]
@@ -897,6 +968,7 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
+                    "cashier",
                     "productcenter",
                     "admin",
                     "oauth2-server"
@@ -933,6 +1005,115 @@ spec:
   "apiVersion": "networking.k8s.io/v1",
   "kind": "NetworkPolicy",
   "metadata": {
+    "name": "cashier-http-ingress",
+    "namespace": "loadup-pay"
+  },
+  "spec": {
+    "podSelector": {
+      "matchLabels": {
+        "app": "cashier"
+      }
+    },
+    "policyTypes": [
+      "Ingress"
+    ],
+    "ingress": [
+      {
+        "from": [
+          {
+            "namespaceSelector": {
+              "matchLabels": {
+                "kubernetes.io/metadata.name": "envoy-gateway-system"
+              }
+            },
+            "podSelector": {
+              "matchLabels": {
+                "app.kubernetes.io/name": "envoy",
+                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
+              }
+            }
+          },
+          {
+            "namespaceSelector": {
+              "matchLabels": {
+                "kubernetes.io/metadata.name": "observability"
+              }
+            },
+            "podSelector": {
+              "matchLabels": {
+                "loadup.io/metrics-scraper": "true"
+              }
+            }
+          }
+        ],
+        "ports": [
+          {
+            "protocol": "TCP",
+            "port": 8080
+          }
+        ]
+      }
+    ]
+  }
+}
+---
+# Cashier egress - DNS, required Pay services, Alloy OTLP and public WeChat OAuth HTTPS only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cashier-egress
+  namespace: loadup-pay
+spec:
+  podSelector:
+    matchLabels: { app: cashier }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: loadup-pay }
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [acquire, merchantcenter, oauth2-server, productcenter]
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: observability }
+          podSelector:
+            matchLabels: { loadup.io/metrics-scraper: "true" }
+      ports:
+        - { protocol: TCP, port: 4318 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "NetworkPolicy",
+  "metadata": {
     "name": "oauth2-server-http-ingress",
     "namespace": "loadup-pay"
   },
@@ -960,6 +1141,7 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
+                    "cashier",
                     "merchantcenter",
                     "productcenter",
                     "limitcenter",
@@ -1091,6 +1273,7 @@ spec:
                   "key": "app",
                   "operator": "In",
                   "values": [
+                    "cashier",
                     "acquire",
                     "admin"
                   ]

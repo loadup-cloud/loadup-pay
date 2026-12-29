@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/postgresql/merchantcenter/V20261010000001__create_merchant_profile.sql
--- SHA-256: 2cdc3e6bcc42c71aaf9ab34ce1987ea686e1b065e510149ef6b658971cda14b2
+-- SHA-256: f4faeb42c4893f4ce76714a0c347edcbf2c03599b6685e38f3069d9998cec3f1
 -- PostgreSQL initial schema.
 
 CREATE TABLE merchant_profile
@@ -55,6 +55,7 @@ CREATE TABLE merchant_profile
 
     merchant_code   VARCHAR(64) COLLATE "C"  NOT NULL,
     name            VARCHAR(200) COLLATE "C" NOT NULL,
+    logo_url        VARCHAR(512) COLLATE "C",
     short_name      VARCHAR(100) COLLATE "C",
     type            VARCHAR(32) COLLATE "C"  NOT NULL,
     industry        VARCHAR(64) COLLATE "C"  NOT NULL,

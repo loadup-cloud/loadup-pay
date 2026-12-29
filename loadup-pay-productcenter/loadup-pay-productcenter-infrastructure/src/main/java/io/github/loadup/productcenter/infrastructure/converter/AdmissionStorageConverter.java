@@ -52,7 +52,7 @@ public interface AdmissionStorageConverter {
     @Mapping(target = "id", source = "value.admission.id")
     @Mapping(target = "orderId", source = "value.intent.orderId")
     @Mapping(target = "payeeMerchantId", source = "value.intent.payeeMerchantId")
-    @Mapping(target = "productScopeKey", source = "value.intent.productScopeKey")
+    @Mapping(target = "productId", source = "value.intent.productId")
     @Mapping(target = "requestDigest", source = "value.intent.requestDigest")
     @Mapping(target = "amountMinor", source = "value.intent.amount.cent")
     @Mapping(target = "currency", source = "value.intent.amount.currencyValue")

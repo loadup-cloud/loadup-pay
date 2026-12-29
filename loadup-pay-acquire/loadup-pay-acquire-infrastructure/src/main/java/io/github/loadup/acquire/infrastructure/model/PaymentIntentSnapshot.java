@@ -59,7 +59,7 @@ public record PaymentIntentSnapshot(
         @DiagnosticHidden Admission admittedTerms,
         String subject,
         String payableUntil) {
-    public static final String FORMAT = "pay.acquire.payment-intent.v1";
+    public static final String FORMAT = "pay.acquire.payment-intent.v2";
 
     public PaymentIntentSnapshot {
         require(FORMAT.equals(format), INVALID_ARGUMENT);
@@ -132,8 +132,26 @@ public record PaymentIntentSnapshot(
         }
     }
 
+    public record Checkout(
+            boolean staticQrEnabled, boolean singleOptionAutoLaunch, String themeCode, List<Option> optionRules) {
+        public Checkout {
+            require(Set.of("DEFAULT", "COMPACT").contains(themeCode), INVALID_ARGUMENT);
+            optionRules = List.copyOf(optionRules);
+        }
+    }
+
+    public record Option(PaymentBrand channel, PaymentMethod method, boolean visible, int priority) {
+        public Option {
+            Objects.requireNonNull(channel);
+            Objects.requireNonNull(method);
+            require(priority >= 1 && priority <= 999, INVALID_ARGUMENT);
+        }
+    }
+
     public record Terms(
             int schemaVersion,
+            String productId,
+            Checkout checkout,
             OrderPolicy order,
             PaymentPolicy payment,
             FeePolicy fee,
@@ -144,7 +162,9 @@ public record PaymentIntentSnapshot(
             String routingProfileRef,
             String returnTargetCode) {
         public Terms {
-            require(schemaVersion == 1, INVALID_ARGUMENT);
+            require(schemaVersion == 2, INVALID_ARGUMENT);
+            DomainChecks.id(productId);
+            Objects.requireNonNull(checkout);
             Objects.requireNonNull(order);
             Objects.requireNonNull(payment);
             Objects.requireNonNull(fee);

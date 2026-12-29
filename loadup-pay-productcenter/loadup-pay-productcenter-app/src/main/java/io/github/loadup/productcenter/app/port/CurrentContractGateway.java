@@ -22,9 +22,16 @@ import java.util.Optional;
 
 /** Local primary-database access; no remote calls while the contract header is locked. */
 public interface CurrentContractGateway {
-    Optional<ContractRecord> lockByScope(String merchantId, String scopeKey);
+    Optional<ContractRecord> lockByProduct(String merchantId, String productId);
 
     MerchantContractRevision snapshot(ContractRecord header);
 
-    Optional<ActivatedLimitPolicy> publication(String contractId, int revision);
+    default MerchantContractRevision snapshot(ContractRecord header, int revision) {
+        if (revision != header.activeRevision()) {
+            throw new IllegalArgumentException("Unexpected contract revision");
+        }
+        return snapshot(header);
+    }
+
+    Optional<ActivatedLimitPolicy> publication(MerchantContractRevision snapshot);
 }

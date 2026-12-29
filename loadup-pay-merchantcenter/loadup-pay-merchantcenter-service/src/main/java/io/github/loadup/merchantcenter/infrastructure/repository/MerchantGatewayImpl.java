@@ -38,7 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** JDBC-backed implementation of the merchant gateway. */
 @Repository
 public class MerchantGatewayImpl implements MerchantGateway {
-    private static final String COLUMNS = "id, merchant_code, name, short_name, type, industry, country, "
+    private static final String COLUMNS = "id, merchant_code, name, short_name, logo_url, type, industry, country, "
             + "province, city, address, registration_no, contact_name, contact_phone, contact_email, status, "
             + "row_version, created_by, updated_by, created_at, updated_at";
     private final JdbcClient queries;
@@ -104,10 +104,10 @@ public class MerchantGatewayImpl implements MerchantGateway {
         }
         row.setUpdatedAt(now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_merchant_profile_code", """
-            INSERT INTO merchant_profile (id, merchant_code, name, short_name, type, industry, country,
+            INSERT INTO merchant_profile (id, merchant_code, name, short_name, logo_url, type, industry, country,
                 province, city, address, registration_no, contact_name, contact_phone, contact_email, status,
                 row_version, created_by, updated_by, created_at, updated_at)
-            VALUES (:id, :merchantCode, :name, :shortName, :type, :industry, :country, :province,
+            VALUES (:id, :merchantCode, :name, :shortName, :logoUrl, :type, :industry, :country, :province,
                 :city, :address, :registrationNo, :contactName, :contactPhone, :contactEmail, :status,
                 :rowVersion, :createdBy, :updatedBy, :createdAt, :updatedAt)
             """, new BeanPropertySqlParameterSource(row));
@@ -134,7 +134,7 @@ public class MerchantGatewayImpl implements MerchantGateway {
         }
         params.addValue("expected", expected);
         int changed = jdbc.update("""
-            UPDATE merchant_profile SET name = :name, short_name = :shortName,
+            UPDATE merchant_profile SET name = :name, short_name = :shortName, logo_url = :logoUrl,
                 type = :type, industry = :industry, country = :country, province = :province, city = :city,
                 address = :address, registration_no = :registrationNo, contact_name = :contactName,
                 contact_phone = :contactPhone, contact_email = :contactEmail, status = :status,

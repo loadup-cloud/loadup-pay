@@ -83,7 +83,7 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                 "ORDER",
                 command.payeeMerchantId(),
                 command.merchantOrderNo(),
-                command.productScopeKey(),
+                command.productId(),
                 Long.toString(command.amountMinor()),
                 command.currency(),
                 command.subject(),
@@ -135,7 +135,7 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                 "CHECKOUT",
                 command.payeeMerchantId(),
                 command.merchantOrderNo(),
-                command.productScopeKey(),
+                command.productId(),
                 Long.toString(command.amountMinor()),
                 command.currency(),
                 command.subject(),
@@ -199,7 +199,7 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                 "DIRECT_PAY",
                 command.payeeMerchantId(),
                 command.merchantOrderNo(),
-                command.productScopeKey(),
+                command.productId(),
                 Long.toString(command.amountMinor()),
                 command.currency(),
                 command.subject(),
@@ -235,7 +235,7 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
             if (value == null
                     || !validator.validate(value).isEmpty()
                     || value.terms() == null
-                    || value.terms().schemaVersion() != 1
+                    || value.terms().schemaVersion() != 2
                     || value.decision() != AdmissionDecision.ADMITTED) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }

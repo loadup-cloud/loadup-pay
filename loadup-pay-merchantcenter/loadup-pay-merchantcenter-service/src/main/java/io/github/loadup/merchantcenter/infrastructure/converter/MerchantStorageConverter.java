@@ -33,6 +33,7 @@ public interface MerchantStorageConverter {
 
     @Mapping(target = "merchantCode", source = "info.merchantCode")
     @Mapping(target = "name", source = "info.name")
+    @Mapping(target = "logoUrl", source = "info.logoUrl")
     @Mapping(target = "shortName", source = "info.shortName")
     @Mapping(target = "type", source = "info.type")
     @Mapping(target = "industry", source = "info.industry")

@@ -26,7 +26,7 @@ import java.util.Objects;
  * Signed revision of a merchant contract.
  *
  * @param merchantId merchant id
- * @param scopeKey scope key the contract applies to
+ * @param productId scope key the contract applies to
  * @param contractId contract id
  * @param revision revision number
  * @param planCode sales plan code
@@ -38,7 +38,7 @@ import java.util.Objects;
  */
 public record MerchantContractRevision(
         String merchantId,
-        String scopeKey,
+        String productId,
         String contractId,
         int revision,
         String planCode,
@@ -49,7 +49,7 @@ public record MerchantContractRevision(
         Map<String, ResolvedContractItem> items) {
     public MerchantContractRevision {
         merchantId = ContractChecks.code(merchantId);
-        scopeKey = ContractChecks.code(scopeKey);
+        productId = ContractChecks.code(productId);
         contractId = ContractChecks.code(contractId);
         revision = ContractChecks.version(revision);
         planCode = ContractChecks.code(planCode);

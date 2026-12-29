@@ -113,7 +113,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
         var actor = authorize(command, "pay:product:publish");
         var stored = transactions.writeLocal(() -> {
             DomainChecks.id(command.payeeMerchantId());
-            DomainChecks.text(command.productScopeKey(), 128);
+            DomainChecks.text(command.productId(), 64);
             DomainChecks.id(command.expectedContractId());
             DomainChecks.text(command.expectedSnapshotHash(), 128);
             var prior = publications.findByContract(command.expectedContractId(), command.expectedRevision());
@@ -121,10 +121,10 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
                 return replayOriginal(prior.get(), command);
             }
             var header = contracts
-                    .lockByScope(command.payeeMerchantId(), command.productScopeKey())
+                    .lockByProduct(command.payeeMerchantId(), command.productId())
                     .orElseThrow(() -> new CommonException(NOT_FOUND));
             if (!header.merchantId().equals(command.payeeMerchantId())
-                    || !header.scopeKey().equals(command.productScopeKey())
+                    || !header.productId().equals(command.productId())
                     || !header.id().equals(command.expectedContractId())) {
                 throw new CommonException(IDEMPOTENCY_CONFLICT);
             }
@@ -136,7 +136,9 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
             if (header.status() != ContractStatus.NORMAL) {
                 throw new CommonException(CONTRACT_NOT_ADMITTING);
             }
-            var snapshot = contracts.snapshot(header);
+            var snapshot = command.expectedRevision() == header.activeRevision()
+                    ? contracts.snapshot(header)
+                    : contracts.snapshot(header, command.expectedRevision());
             if (snapshot.revision() != command.expectedRevision()
                     || !snapshot.snapshotHash().equals(command.expectedSnapshotHash())) {
                 throw new CommonException(IDEMPOTENCY_CONFLICT);
@@ -153,8 +155,39 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
             var activation = compiler.compile(
                     command.payeeMerchantId(),
                     policies.parse(selected.getFirst().configuration()).limits());
-            if (publications.findByMerchant(command.payeeMerchantId()).isPresent()
-                    || publications.findByPolicy(activation.policyId()).isPresent()) {
+            var owner = publications.findByMerchant(command.payeeMerchantId());
+            if (owner.isPresent()) {
+                var source = owner.get();
+                if (!"ACTIVE".equals(source.state())
+                        || !source.policyId().equals(activation.policyId())
+                        || source.policyVersion() != activation.policyVersion()
+                        || !source.policyHash().equals(activation.policyHash())) {
+                    throw new CommonException(POLICY_PUBLICATION_CONFLICT);
+                }
+                codec.decode(source);
+                // Only the original publication owns a Task. Reuse cannot reset balances or dispatch another
+                // activation.
+                var reused = new PolicyPublication(
+                        ids.generate(),
+                        header.id(),
+                        snapshot.revision(),
+                        snapshot.snapshotHash(),
+                        command.payeeMerchantId(),
+                        command.productId(),
+                        source.policyId(),
+                        source.policyVersion(),
+                        source.policyHash(),
+                        source.activationPayload(),
+                        "ACTIVE",
+                        null,
+                        LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS),
+                        source.activatedAt(),
+                        1,
+                        0);
+                publications.insert(reused);
+                return reused;
+            }
+            if (publications.findByPolicy(activation.policyId()).isPresent()) {
                 throw new CommonException(POLICY_PUBLICATION_CONFLICT);
             }
             var now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
@@ -164,7 +197,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
                     snapshot.revision(),
                     snapshot.snapshotHash(),
                     command.payeeMerchantId(),
-                    command.productScopeKey(),
+                    command.productId(),
                     activation.policyId(),
                     activation.policyVersion(),
                     activation.policyHash(),
@@ -193,7 +226,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
                 command.expectedRevision(),
                 command.expectedSnapshotHash(),
                 command.payeeMerchantId(),
-                command.productScopeKey());
+                command.productId());
         codec.decode(stored);
         return stored;
     }
@@ -294,6 +327,9 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
     }
 
     private LimitPolicyPublicationDTO present(PolicyPublication stored) {
+        if ("ACTIVE".equals(stored.state()) && stored.outboxEventId() == null) {
+            return converter.toDTO(stored, "REUSED", null);
+        }
         var queue = queue(stored);
         if (queue.isPresent()) {
             var task = queue.get();
@@ -310,6 +346,7 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
     }
 
     private Optional<TaskExecution> queue(PolicyPublication stored) {
+        if (stored.outboxEventId() == null) return Optional.empty();
         return outbox.find(stored.outboxEventId()).map(task -> {
             if (!stored.id().equals(task.bizId())
                     || !stored.outboxEventId().equals(task.id())

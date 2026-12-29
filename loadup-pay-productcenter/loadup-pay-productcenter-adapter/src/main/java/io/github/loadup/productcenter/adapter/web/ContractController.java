@@ -21,6 +21,8 @@ import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
+import io.github.loadup.productcenter.client.command.ContractActivateCommand;
+import io.github.loadup.productcenter.client.command.ContractAppendCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
@@ -30,6 +32,7 @@ import io.github.loadup.productcenter.client.facade.CatalogFacade;
 import io.github.loadup.productcenter.client.facade.ContractResolveFacade;
 import io.github.loadup.productcenter.client.facade.MerchantContractFacade;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
+import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
 import io.github.loadup.productcenter.client.query.ContractResolveQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 import io.swagger.v3.oas.annotations.Operation;
@@ -144,5 +147,28 @@ public class ContractController {
     @Operation(summary = "Resolve signed capabilities; transaction facts must be validated by the caller")
     public ServiceResult<ContractDecisionDTO> resolve(@Valid @RequestBody ContractResolveQuery query) {
         return ServiceResult.success(runtime.resolve(query));
+    }
+
+    @PostMapping("/merchant-contracts/append")
+    @PreAuthorize("hasAuthority('pay:admin:contract:merchant:sign')" + ADMIN_SERVICE)
+    @Operation(summary = "Append merchant contract revisions")
+    public ServiceResult<MerchantContractDTO> append(
+            @Valid @RequestBody ContractAppendCommand request, Authentication actor) {
+        return ServiceResult.success(contracts.append(request, actor.getName()));
+    }
+
+    @PostMapping("/merchant-contracts/activate")
+    @PreAuthorize("hasAuthority('pay:admin:contract:merchant:manage')" + ADMIN_SERVICE)
+    @Operation(summary = "Activate merchant contract revisions")
+    public ServiceResult<MerchantContractDTO> activate(
+            @Valid @RequestBody ContractActivateCommand request, Authentication actor) {
+        return ServiceResult.success(contracts.activate(request, actor.getName()));
+    }
+
+    @PostMapping("/merchant-contracts/history")
+    @PreAuthorize("hasAuthority('pay:admin:contract:merchant:read')" + ADMIN_SERVICE)
+    @Operation(summary = "History merchant contract revisions")
+    public ServiceResult<PageDTO<MerchantContractDTO>> history(@Valid @RequestBody ContractHistoryQuery request) {
+        return ServiceResult.success(contracts.history(request));
     }
 }

@@ -29,7 +29,7 @@ import java.time.LocalDateTime;
 public record AdmissionIntent(
         String orderId,
         String payeeMerchantId,
-        String productScopeKey,
+        String productId,
         String requestDigest,
         Money amount,
         LocalDateTime requestedDueAt,
@@ -37,7 +37,7 @@ public record AdmissionIntent(
     public AdmissionIntent {
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
-        DomainChecks.text(productScopeKey, 128);
+        DomainChecks.text(productId, 64);
         require(requestDigest != null && requestDigest.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
         require(callerScopeHash != null && callerScopeHash.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
         PaymentAmounts.cnyAmount(amount);

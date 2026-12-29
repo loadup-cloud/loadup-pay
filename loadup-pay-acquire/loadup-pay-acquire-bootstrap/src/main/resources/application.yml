@@ -140,11 +140,6 @@ loadup:
         - /favicon.ico
         - /assets/**
         - /static/**
-        - /checkout
-        - /checkout.js
-        - /checkout-core.mjs
-        - /checkout-bridge.mjs
-        - /checkout.css
         - /api/acquire/channel-callbacks/**
     response-headers:
       rules:
@@ -161,7 +156,8 @@ loadup:
           headers:
             Cache-Control: no-store
         - paths:
-            - /api/cashier/**
+            - /api/internal/v1/acquire/cashier/**
+            - /api/internal/v1/acquire/checkout/static/create
           headers:
             Cache-Control: no-store
             Referrer-Policy: no-referrer

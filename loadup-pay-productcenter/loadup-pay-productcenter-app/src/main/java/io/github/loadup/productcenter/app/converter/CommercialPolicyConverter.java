@@ -18,6 +18,7 @@ package io.github.loadup.productcenter.app.converter;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
 import io.github.loadup.contracts.commercial.terms.NotificationTermsDTO;
@@ -26,6 +27,7 @@ import io.github.loadup.contracts.commercial.terms.PaymentTermsDTO;
 import io.github.loadup.contracts.commercial.terms.RefundTermsDTO;
 import io.github.loadup.productcenter.app.model.ActivatedLimitPolicy;
 import io.github.loadup.productcenter.domain.policy.ChannelPolicy;
+import io.github.loadup.productcenter.domain.policy.CheckoutPolicy;
 import io.github.loadup.productcenter.domain.policy.FeePolicy;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
 import io.github.loadup.productcenter.domain.policy.NotificationPolicy;
@@ -39,7 +41,9 @@ import org.mapstruct.Mapping;
 /** Maps validated commercial policies to activation commands and client DTOs. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CommercialPolicyConverter {
-    @Mapping(target = "schemaVersion", constant = "1")
+    @Mapping(target = "schemaVersion", constant = "2")
+    @Mapping(target = "productId", source = "productId")
+    @Mapping(target = "checkout", source = "policy.checkout")
     @Mapping(target = "order", source = "policy.order")
     @Mapping(target = "payment", source = "policy.payment")
     @Mapping(target = "fee", source = "policy.fee")
@@ -49,7 +53,7 @@ public interface CommercialPolicyConverter {
     @Mapping(target = "capabilities", source = "policy.channels.capabilities")
     @Mapping(target = "routingProfileRef", source = "policy.channels.routingProfileRef")
     @Mapping(target = "returnTargetCode", source = "policy.returnTargetCode")
-    AcquiringTermsDTO toTerms(ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation);
+    AcquiringTermsDTO toTerms(String productId, ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation);
 
     OrderTermsDTO toOrder(OrderPolicy policy);
 
@@ -71,4 +75,8 @@ public interface CommercialPolicyConverter {
     @Mapping(target = "amountRestore", source = "policy.amountRestore")
     @Mapping(target = "countRestore", source = "policy.countRestore")
     LimitPolicyRefDTO toLimitReference(LimitPolicy policy, ActivatedLimitPolicy activation);
+
+    CheckoutTermsDTO toCheckout(CheckoutPolicy checkout);
+
+    CheckoutTermsDTO.Option toOption(CheckoutPolicy.Option option);
 }

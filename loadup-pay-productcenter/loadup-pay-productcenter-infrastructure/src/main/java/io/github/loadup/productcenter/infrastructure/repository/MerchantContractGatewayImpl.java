@@ -64,10 +64,11 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         return new ContractRecord(
                 row.getId(),
                 row.getMerchantId(),
-                row.getScopeKey(),
+                row.getProductId(),
                 row.getPlanVersionId(),
                 ContractStatus.valueOf(row.getStatus()),
                 row.getGeneration(),
+                row.getActiveRevision(),
                 row.getRequestKey(),
                 row.getRequestDigest(),
                 row.getCreatedBy(),
@@ -80,6 +81,10 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 row.getId(),
                 row.getContractId(),
                 row.getRevision(),
+                row.getPlanVersionId(),
+                row.getRequestKey(),
+                row.getRequestDigest(),
+                row.getSignedBy(),
                 row.getSnapshot(),
                 row.getSnapshotHash(),
                 row.getCreatedAt(),
@@ -90,10 +95,11 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         return new ContractRecord(
                 rs.getString("id"),
                 rs.getString("merchant_id"),
-                rs.getString("scope_key"),
+                rs.getString("product_id"),
                 rs.getString("plan_version_id"),
                 ContractStatus.valueOf(rs.getString("status")),
                 rs.getLong("generation"),
+                rs.getInt("active_revision"),
                 rs.getString("request_key"),
                 rs.getString("request_digest"),
                 rs.getString("created_by"),
@@ -121,22 +127,22 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
     }
 
     @Override
-    public Optional<ContractRecord> findByScope(String merchant, String key) {
+    public Optional<ContractRecord> findByProduct(String merchant, String key) {
         return queries.sql("""
             SELECT * FROM product_merchant_contract
-            WHERE merchant_id = :merchant_id AND scope_key = :scope_key
+            WHERE merchant_id = :merchant_id AND product_id = :product_id
             """)
                 .param("merchant_id", required(merchant))
-                .param("scope_key", required(key))
+                .param("product_id", required(key))
                 .query(MerchantContractRow.class)
                 .optional()
                 .map(MerchantContractGatewayImpl::toContract);
     }
 
     @Override
-    public Optional<ContractRecord> lockByScope(String merchant, String key) {
+    public Optional<ContractRecord> lockByProduct(String merchant, String key) {
         return find(
-                "merchant_id = :merchant AND scope_key = :key FOR UPDATE",
+                "merchant_id = :merchant AND product_id = :key FOR UPDATE",
                 new MapSqlParameterSource()
                         .addValue("merchant", required(merchant))
                         .addValue("key", required(key)));
@@ -174,7 +180,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         LocalDateTime now = LocalDateTime.now(clock);
         var args = new MapSqlParameterSource("id", record.id())
                 .addValue("merchant", record.merchantId())
-                .addValue("scope", record.scopeKey())
+                .addValue("scope", record.productId())
                 .addValue("plan", record.planVersionId())
                 .addValue("status", record.status().name())
                 .addValue("generation", record.generation())
@@ -186,12 +192,12 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         int inserted;
         try {
             inserted = JdbcInsert.ifAbsent(jdbc, "uk_product_merchant_contract_request", """
-                INSERT INTO product_merchant_contract (id, merchant_id, scope_key, plan_version_id, status, generation,
+                INSERT INTO product_merchant_contract (id, merchant_id, product_id, plan_version_id, status, generation,
                     request_key, request_digest, created_by, created_at, updated_at)
                 VALUES (:id, :merchant, :scope, :plan, :status, :generation, :key, :digest, :actor, :created, :updated)
                 """, args);
         } catch (DuplicateKeyException failure) {
-            if (JdbcInsert.violates(failure, "uk_product_merchant_contract_scope")) {
+            if (JdbcInsert.violates(failure, "uk_product_merchant_contract_product")) {
                 throw new CommonException(ContractResultCodeEnum.CONFLICT, failure);
             }
             throw failure;
@@ -202,16 +208,25 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         if (inserted != 1) {
             throw new IllegalStateException("Unexpected contract insert count");
         }
+        insertRevision(revision, now);
+    }
+
+    private void insertRevision(ContractRevisionRecord revision, LocalDateTime now) {
         var rev = new MapSqlParameterSource("id", required(revision.id()))
                 .addValue("contract", revision.contractId())
                 .addValue("revision", revision.revision())
+                .addValue("plan", revision.planVersionId())
+                .addValue("key", revision.requestKey())
+                .addValue("digest", revision.requestDigest())
+                .addValue("actor", revision.signedBy())
                 .addValue("snapshot", revision.snapshot())
                 .addValue("hash", revision.snapshotHash())
                 .addValue("created", revision.createdAt() == null ? now : revision.createdAt())
                 .addValue("updated", now);
         if (jdbc.update("""
             INSERT INTO product_merchant_contract_revision (id, contract_id, revision, snapshot, snapshot_hash,
-                created_at, updated_at) VALUES (:id, :contract, :revision, :snapshot, :hash, :created, :updated)
+                plan_version_id, request_key, request_digest, signed_by, created_at, updated_at)
+                VALUES (:id, :contract, :revision, :snapshot, :hash, :plan, :key, :digest, :actor, :created, :updated)
             """, rev) != 1) {
             throw new IllegalStateException("Unexpected contract revision insert count");
         }
@@ -238,7 +253,7 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
         var sql = new StringBuilder(" FROM product_merchant_contract");
         var args = new MapSqlParameterSource();
         if (merchant != null && !merchant.isBlank()) {
-            sql.append(" AND merchant_id = :merchant");
+            sql.append(" WHERE merchant_id = :merchant");
             args.addValue("merchant", merchant);
         }
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + sql, args, Long.class);
@@ -248,5 +263,117 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 args,
                 MerchantContractGatewayImpl::contract);
         return new PageResult<>(rows, total == null ? 0 : total, page, size);
+    }
+
+    @Override
+    public Optional<ContractRecord> lock(String id) {
+        return find("id = :id FOR UPDATE", new MapSqlParameterSource("id", required(id)));
+    }
+
+    @Override
+    public Optional<ContractRevisionRecord> signedRequest(String id, String key) {
+        return queries.sql("""
+                SELECT * FROM product_merchant_contract_revision
+                WHERE contract_id = :id AND request_key = :key
+                """)
+                .param("id", required(id))
+                .param("key", required(key))
+                .query(ContractRevisionRow.class)
+                .optional()
+                .map(MerchantContractGatewayImpl::toRevision);
+    }
+
+    @Override
+    public int nextRevision(String id) {
+        return queries.sql("""
+                SELECT MAX(revision) + 1 FROM product_merchant_contract_revision WHERE contract_id = :id
+                """).param("id", required(id)).query(Integer.class).single();
+    }
+
+    @Override
+    public PageResult<ContractRevisionRecord> history(String id, int page, int size) {
+        long total = queries.sql("SELECT COUNT(*) FROM product_merchant_contract_revision WHERE contract_id = :id")
+                .param("id", required(id))
+                .query(Long.class)
+                .single();
+        var versions = queries
+                .sql("""
+                SELECT * FROM product_merchant_contract_revision WHERE contract_id = :id
+                ORDER BY revision DESC LIMIT :size OFFSET :offset
+                """)
+                .param("id", id)
+                .param("size", size)
+                .param("offset", (page - 1L) * size)
+                .query(ContractRevisionRow.class)
+                .list()
+                .stream()
+                .map(MerchantContractGatewayImpl::toRevision)
+                .toList();
+        return new PageResult<>(versions, total, page, size);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void append(ContractRecord header, ContractRevisionRecord revision) {
+        var now = LocalDateTime.now(clock);
+        if (!header.id().equals(revision.contractId())
+                || queries.sql("""
+                UPDATE product_merchant_contract SET generation = generation + 1, updated_at = :now
+                WHERE id = :id AND generation = :generation AND status = 'NORMAL'
+                """)
+                                .param("id", header.id())
+                                .param("now", now)
+                                .param("generation", header.generation())
+                                .update()
+                        != 1) {
+            throw new CommonException(ContractResultCodeEnum.CONFLICT);
+        }
+        insertRevision(revision, now);
+    }
+
+    @Override
+    public Optional<String> activationDigest(String id, String key) {
+        return queries.sql("""
+                SELECT request_digest FROM product_contract_activation WHERE contract_id = :id AND request_key = :key
+                """)
+                .param("id", required(id))
+                .param("key", required(key))
+                .query(String.class)
+                .optional();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void activate(
+            ContractRecord header,
+            ContractRevisionRecord revision,
+            String receiptId,
+            String requestKey,
+            String digest,
+            String actor) {
+        var now = LocalDateTime.now(clock);
+        var args = new MapSqlParameterSource("id", header.id())
+                .addValue("prior", header.activeRevision())
+                .addValue("target", revision.revision())
+                .addValue("generation", header.generation())
+                .addValue("plan", revision.planVersionId())
+                .addValue("now", now)
+                .addValue("receipt", receiptId)
+                .addValue("key", requestKey)
+                .addValue("digest", digest)
+                .addValue("actor", actor);
+        if (!header.id().equals(revision.contractId()) || jdbc.update("""
+                UPDATE product_merchant_contract SET active_revision = :target, plan_version_id = :plan,
+                    generation = generation + 1, updated_at = :now
+                WHERE id = :id AND generation = :generation AND active_revision = :prior
+                    AND status = 'NORMAL' AND active_revision < :target
+                """, args) != 1 || jdbc.update("""
+                INSERT INTO product_contract_activation
+                    (id, contract_id, generation, previous_revision, active_revision, request_key,
+                     request_digest, activated_by, created_at, updated_at)
+                VALUES (:receipt, :id, :generation + 1, :prior, :target, :key, :digest, :actor, :now, :now)
+                """, args) != 1) {
+            throw new CommonException(ContractResultCodeEnum.CONFLICT);
+        }
     }
 }

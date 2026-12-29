@@ -7,6 +7,7 @@ CREATE TABLE merchant_profile
 
     merchant_code   VARCHAR(64) COLLATE "C"  NOT NULL,
     name            VARCHAR(200) COLLATE "C" NOT NULL,
+    logo_url        VARCHAR(512) COLLATE "C",
     short_name      VARCHAR(100) COLLATE "C",
     type            VARCHAR(32) COLLATE "C"  NOT NULL,
     industry        VARCHAR(64) COLLATE "C"  NOT NULL,

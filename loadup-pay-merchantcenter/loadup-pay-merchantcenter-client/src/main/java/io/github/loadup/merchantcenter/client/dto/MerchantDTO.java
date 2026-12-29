@@ -19,6 +19,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.masking.MaskType;
 import io.github.loadup.commons.masking.Masked;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
 
 /**
@@ -50,6 +51,9 @@ public record MerchantDTO(
         @Schema(description = "Merchant code") String merchantCode,
         @Schema(description = "Name") String name,
         @Schema(description = "Short name") String shortName,
+
+        @Schema(description = "Public HTTPS brand image, empty to clear") @Size(max = 512) String logoUrl,
+
         @Schema(description = "Type") String type,
         @Schema(description = "Industry") String industry,
 

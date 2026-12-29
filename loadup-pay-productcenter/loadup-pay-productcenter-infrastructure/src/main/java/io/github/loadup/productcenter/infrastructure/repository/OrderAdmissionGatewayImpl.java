@@ -85,10 +85,10 @@ public class OrderAdmissionGatewayImpl implements OrderAdmissionGateway {
         int count = JdbcInsert.ifAbsent(
                 jdbc, "uk_product_order_admission_order", """
             INSERT INTO product_order_admission (id, created_at, updated_at, order_id, payee_merchant_id,
-                product_scope_key, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
+                product_id, request_digest, amount_minor, currency, requested_due_at, caller_scope_hash,
                 contract_id, contract_revision, contract_generation, merchant_fact_version, authorization_version,
                 state, reason_code, admitted_at, materialize_before, snapshot_hash, compiled_terms_hash, compiled_terms)
-            VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId, :productScopeKey,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId, :productId,
                 :requestDigest, :amountMinor, :currency, :requestedDueAt, :callerScopeHash, :contractId,
                 :contractRevision, :contractGeneration, :merchantFactVersion, :authorizationVersion, :state,
                 :reasonCode, :admittedAt, :materializeBefore, :snapshotHash, :compiledTermsHash, :compiledTerms)

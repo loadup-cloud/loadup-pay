@@ -72,6 +72,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.commercial.terms.UnpaidOrderAction;
 import io.github.loadup.contracts.event.acquire.AcquireOrderState;
 import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
+import io.github.loadup.contracts.payment.ChannelPaymentWindow;
 import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.H5SceneType;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
@@ -695,7 +696,10 @@ class PaymentInitiationServiceTest {
 
     @Test
     void shortCloseWindowRejectsOnlyNewReservations() {
-        order.set(order(AcquireOrderState.INIT, UnpaidOrderAction.CLOSE, NOW.plusSeconds(61)));
+        order.set(order(
+                AcquireOrderState.INIT,
+                UnpaidOrderAction.CLOSE,
+                NOW.plusSeconds(ChannelPaymentWindow.MIN_START_SECONDS)));
         var first = command("original", 4000);
         var id = service(clock(NOW)).startPayment(first).paymentId();
         var late = service(clock(NOW.plusSeconds(1)));
@@ -816,8 +820,18 @@ class PaymentInitiationServiceTest {
                 old.snapshotId(),
                 old.admissionPayload(),
                 old.payloadHash()));
+        when(payment.prepareInput(any()))
+                .thenReturn(new PaymentInputDTO(
+                        "opaque-subject-input", "a".repeat(64), BusinessTime.external(NOW.plusMinutes(5))));
+        doAnswer(call -> {
+                    StoredPaymentAllocation prepared = call.getArgument(1);
+                    saved.put(prepared.allocation().actionKey(), prepared);
+                    return null;
+                })
+                .when(allocations)
+                .attachInput(any(), any());
         var principal = new PaymentInitiationPrincipal(OWNER, "merchant/" + OWNER, (stored, creating) -> {});
-        var command = h5Command("subject", 4000, new NoInteractionDTO());
+        var command = h5Command("subject", 4000, new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP));
         operations(clock(NOW)).start(principal, command);
         var frozen = commands.get(saved.get("subject").allocation().paymentId());
         assertEquals("商品".repeat(21), frozen.subject());

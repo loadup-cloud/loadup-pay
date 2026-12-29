@@ -19,6 +19,7 @@ import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
 import io.github.loadup.contracts.commercial.terms.NotificationTermsDTO;
@@ -92,4 +93,12 @@ public interface PaymentIntentSnapshotConverter {
     default OffsetDateTime deadline(String value) {
         return value == null ? null : OffsetDateTime.parse(value);
     }
+
+    PaymentIntentSnapshot.Checkout toSnapshot(CheckoutTermsDTO value);
+
+    CheckoutTermsDTO toDTO(PaymentIntentSnapshot.Checkout value);
+
+    PaymentIntentSnapshot.Option toSnapshot(CheckoutTermsDTO.Option value);
+
+    CheckoutTermsDTO.Option toDTO(PaymentIntentSnapshot.Option value);
 }

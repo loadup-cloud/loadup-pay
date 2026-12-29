@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -28,6 +29,38 @@ def executable_jar(path) -> bool:
             return b"Spring-Boot-Classes: BOOT-INF/classes/" in jar.read("META-INF/MANIFEST.MF")
     except (BadZipFile, KeyError):
         return False
+
+
+def cashier_ui_files(dist: Path) -> set[str]:
+    pages = {"collect.html", "checkout.html"}
+    assets = {path.relative_to(dist).as_posix() for path in (dist / "assets").rglob("*") if path.is_file()}
+    for page in pages:
+        source = dist / page
+        if not source.is_file():
+            common.fail(f"Cashier frontend is missing {page}.")
+        html = source.read_text(encoding="utf-8")
+        links = set(re.findall(r'(?:src|href)="/(assets/[^"]+)"', html))
+        if not links <= assets or not all(
+            any(re.fullmatch(r"assets/[^/]+-[A-Za-z0-9_-]{8,}[.]" + ext, link) for link in links)
+            for ext in ("js", "css")
+        ):
+            common.fail(f"Cashier frontend has missing or unversioned assets in {page}.")
+    return pages | assets
+
+
+def build_cashier_ui() -> Path:
+    frontend = Path(
+        os.environ.get("CASHIER_FRONTEND_DIR", common.PAY_ROOT / "loadup-pay-cashier" / "loadup-pay-cashier-ui")
+    ).resolve()
+    if not (frontend / "pnpm-lock.yaml").is_file():
+        common.fail(
+            f"Cashier frontend checkout is missing: {frontend}. Set CASHIER_FRONTEND_DIR."
+        )
+    common.require_command("pnpm")
+    common.run(["pnpm", "install", "--frozen-lockfile"], cwd=frontend)
+    common.run(["pnpm", "run", "build"], cwd=frontend)
+    dist = frontend / "dist"
+    return dist
 
 
 def build_admin_ui() -> Path:
@@ -65,7 +98,14 @@ def main(argv=None):
         if image_exists(image):
             common.fail(f"Image tag already exists: {image}. Choose a new tag or deploy with SKIP_BUILD=1.")
     projects = ",".join(common.bootstrap_project(app) for app in apps)
-    admin_resources = [f"-Dadmin.ui.dist={build_admin_ui()}"] if "admin" in apps else []
+    frontend_resources = []
+    cashier_files = set()
+    if "admin" in apps:
+        frontend_resources.append(f"-Dadmin.ui.dist={build_admin_ui()}")
+    if "cashier" in apps:
+        cashier_dist = build_cashier_ui()
+        cashier_files = cashier_ui_files(cashier_dist)
+        frontend_resources.append(f"-Dcashier.ui.dist={cashier_dist}")
     common.run(
         [
             "mvnd",
@@ -78,7 +118,7 @@ def main(argv=None):
             "-Dmaven.test.skip=true",
             "-Dspotless.skip=true",
             "-Dspotbugs.skip=true",
-            *admin_resources,
+            *frontend_resources,
             *args,
         ],
         cwd=common.PAY_ROOT,
@@ -94,6 +134,17 @@ def main(argv=None):
             with ZipFile(jars[0]) as archive:
                 if "BOOT-INF/classes/static/index.html" not in archive.namelist():
                     common.fail("Admin executable JAR is missing the frontend index.html.")
+        if app == "cashier":
+            expected = {
+                f"BOOT-INF/classes/static/{name}" for name in cashier_files
+            }
+            with ZipFile(jars[0]) as archive:
+                missing = sorted(expected - set(archive.namelist()))
+                if missing:
+                    common.fail(
+                        "Cashier executable JAR is missing frontend assets: "
+                        + ", ".join(missing)
+                    )
         os.chmod(jars[0], 0o644)
         image = f"{common.image_prefix()}/{app}:{os.environ['IMAGE_TAG']}"
         common.run(

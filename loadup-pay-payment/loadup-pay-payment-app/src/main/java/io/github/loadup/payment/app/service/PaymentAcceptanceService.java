@@ -271,7 +271,7 @@ public class PaymentAcceptanceService implements PaymentAcceptanceFacade, Paymen
                 || !command.payeeMerchantId().equals(admitted.payeeMerchantId())
                 || !command.currency().equals(admitted.currency())
                 || command.amountMinor() > admitted.orderAmountMinor()
-                || admitted.terms().schemaVersion() != 1) {
+                || admitted.terms().schemaVersion() != 2) {
             throw new CommonException(INVALID_ARGUMENT);
         }
         var choice = command.choice();

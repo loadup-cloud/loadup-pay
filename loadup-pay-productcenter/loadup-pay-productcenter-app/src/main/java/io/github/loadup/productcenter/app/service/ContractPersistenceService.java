@@ -35,15 +35,16 @@ public class ContractPersistenceService implements ContractPersistenceFacade {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<ContractPersistenceHeader> lockByScope(String merchant, String scope) {
-        return gateway.lockByScope(merchant, scope)
+    public Optional<ContractPersistenceHeader> lockByProduct(String merchant, String scope) {
+        return gateway.lockByProduct(merchant, scope)
                 .map(row -> new ContractPersistenceHeader(
                         row.id(),
                         row.merchantId(),
-                        row.scopeKey(),
+                        row.productId(),
                         row.planVersionId(),
                         row.status().name(),
                         row.generation(),
+                        row.activeRevision(),
                         row.requestKey(),
                         row.requestDigest(),
                         row.createdBy(),

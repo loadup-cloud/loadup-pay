@@ -21,6 +21,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
@@ -168,7 +169,9 @@ final class FinancialPersistenceFixtures {
 
     static AcquiringTermsDTO terms() {
         return new AcquiringTermsDTO(
-                1,
+                2,
+                "scope",
+                new CheckoutTermsDTO(false, false, "DEFAULT", List.of()),
                 new OrderTermsDTO(600L, 3600L, UnpaidOrderAction.CLOSE, false, 0L, 300L),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),

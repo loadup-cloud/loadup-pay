@@ -20,6 +20,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.masking.MaskType;
 import io.github.loadup.commons.masking.Masked;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
+import java.net.URI;
 import java.util.Objects;
 
 /**
@@ -43,6 +44,7 @@ public record MerchantBasicInfo(
         String merchantCode,
         String name,
         String shortName,
+        String logoUrl,
         MerchantType type,
         String industry,
         String country,
@@ -68,6 +70,21 @@ public record MerchantBasicInfo(
         bounded(merchantCode, 64);
         bounded(name, 200);
         bounded(shortName, 100);
+        bounded(logoUrl, 512);
+        if (logoUrl != null && !logoUrl.isEmpty()) {
+            try {
+                var uri = URI.create(logoUrl);
+                if (!"https".equals(uri.getScheme())
+                        || uri.getHost() == null
+                        || uri.getRawUserInfo() != null
+                        || uri.getRawFragment() != null
+                        || uri.getRawQuery() != null) {
+                    throw new CommonException(MerchantResultCodeEnum.INVALID_MERCHANT_FIELD);
+                }
+            } catch (IllegalArgumentException failure) {
+                throw new CommonException(MerchantResultCodeEnum.INVALID_MERCHANT_FIELD, failure);
+            }
+        }
         bounded(industry, 64);
         bounded(country, 2);
         bounded(province, 64);

@@ -325,12 +325,14 @@ VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql
--- SHA-256: ef7a8f6713795171e5a23097b533c668e2fa2c7e70739c391542cf5bce909b1e
+-- SHA-256: 0cf883bc7c750084394248bd0349d7a3362eb94e238ce824371e194678d0b820
 -- Operator trade queries: one visible menu entry plus the API capability. No role receives them automatically.
 INSERT INTO upms_permission (id, permission_name, permission_code, permission_type, resource_path, http_method,
                              visible, sort_order, created_at, updated_at)
 VALUES ('trade-query-menu', '交易查询', 'menu:trade-query', 1, '/trades', NULL,
         TRUE, 9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('checkout-contract-menu', '收单合约', 'menu:checkout-contract', 1, '/contracts', NULL,
+        TRUE, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('trade-query-read', 'Read trade projections', 'pay:realtime:trade:read', 3, NULL, 'POST',
         TRUE, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql

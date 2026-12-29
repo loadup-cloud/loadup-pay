@@ -22,6 +22,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
+import io.github.loadup.productcenter.app.port.CurrentContractGateway;
 import io.github.loadup.productcenter.app.service.CatalogService;
 import io.github.loadup.productcenter.app.service.ContractPersistenceService;
 import io.github.loadup.productcenter.app.service.ContractResolveService;
@@ -32,6 +33,8 @@ import io.github.loadup.productcenter.app.support.ContractMappingSupport;
 import io.github.loadup.productcenter.app.support.MerchantFacts;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
+import io.github.loadup.productcenter.client.command.ContractActivateCommand;
+import io.github.loadup.productcenter.client.command.ContractAppendCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
@@ -53,6 +56,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -135,12 +139,12 @@ class ContractPersistenceIT {
                                 "merchant", "other", plan, "request", Set.of("basic.scan"), Map.of(), null, null),
                         "operator"))
                 .isInstanceOf(CommonException.class);
-        assertThat(runtime.resolve(new ContractResolveQuery("merchant", "store", "basic.scan", Map.of()))
+        assertThat(runtime.resolve(new ContractResolveQuery("merchant", productId, "basic.scan", Map.of()))
                         .allowed())
                 .isTrue();
         var suspended = contracts.changeStatus(
                 new ContractStatusCommand(signed.id(), signed.generation(), "SUSPENDED"), "operator");
-        assertThat(runtime.resolve(new ContractResolveQuery("merchant", "store", "basic.scan", Map.of()))
+        assertThat(runtime.resolve(new ContractResolveQuery("merchant", productId, "basic.scan", Map.of()))
                         .reason())
                 .isEqualTo("SUSPENDED");
         assertThatThrownBy(() -> contracts.changeStatus(
@@ -181,28 +185,32 @@ class ContractPersistenceIT {
     @Test
     void failedSigningLeavesNoHeaderAndRetirementDoesNotRewriteExistingTerms() {
         String plan = plan();
-        var invalid =
-                new ContractSignCommand("merchant", "store", plan, "invalid", Set.of("missing"), Map.of(), null, null);
+        var invalid = new ContractSignCommand(
+                "merchant", productId, plan, "invalid", Set.of("missing"), Map.of(), null, null);
         assertThatThrownBy(() -> contracts.sign(invalid, "operator")).isInstanceOf(CommonException.class);
         var signed = contracts.sign(command(plan, "valid"), "operator");
         var version = catalog.detail(plan);
         catalog.retire(new CatalogActionCommand(plan, version.rowVersion()), "operator");
         assertThat(contracts.detail(signed.id()).snapshotHash()).isEqualTo(signed.snapshotHash());
-        assertThat(runtime.resolve(new ContractResolveQuery("merchant", "store", "basic.scan", Map.of()))
+        assertThat(runtime.resolve(new ContractResolveQuery("merchant", productId, "basic.scan", Map.of()))
                         .allowed())
                 .isTrue();
     }
 
     private ContractSignCommand command(String plan, String request) {
-        return new ContractSignCommand("merchant", "store", plan, request, Set.of("basic.scan"), Map.of(), null, null);
+        return new ContractSignCommand(
+                "merchant", productId, plan, request, Set.of("basic.scan"), Map.of(), null, null);
     }
 
     private CatalogVersionDTO product() {
         return publish("PRODUCT", "SCAN", productDefinition());
     }
 
+    private String productId;
+
     private String plan() {
         var product = product();
+        productId = product.productId();
         var bundle = publish("BUNDLE", "BASIC", bundleDefinition(product.id()));
         return publish(
                         "SALES_PLAN",
@@ -252,14 +260,14 @@ class ContractPersistenceIT {
                 List.of());
     }
 
-    private Map<String, Object> bundleDefinition(String productId) {
+    private Map<String, Object> bundleDefinition(String productVersionId) {
         return Map.of(
                 "items",
                 List.of(Map.of(
                         "itemKey",
                         "scan",
-                        "productId",
-                        productId,
+                        "productVersionId",
+                        productVersionId,
                         "required",
                         true,
                         "defaultSelected",
@@ -285,9 +293,43 @@ class ContractPersistenceIT {
     })
     static class Application {
         @Bean
+        CurrentContractGateway currentContracts() {
+            return Mockito.mock(CurrentContractGateway.class);
+        }
+
+        @Bean
         MerchantFactsProvider verifiedMerchants() {
             return merchant -> new MerchantProfileDTO(
                     merchant, true, Map.of("merchant.industry", new ValueDTO("STRING", "RETAIL")));
         }
+    }
+
+    @Test
+    void productIdentitySurvivesCatalogVersions() {
+        var first =
+                catalog.save(new CatalogSaveCommand(null, null, "PRODUCT", "CODE", 1, productDefinition()), "operator");
+        var second =
+                catalog.save(new CatalogSaveCommand(null, null, "PRODUCT", "CODE", 2, productDefinition()), "operator");
+        assertThat(first.productId()).isNotBlank().isEqualTo(second.productId());
+        assertThat(first.id()).isNotEqualTo(second.id());
+    }
+
+    @Test
+    void activatingAnAppendedVersionPreservesTheOriginalSigningReceipt() {
+        var plan = plan();
+        var original = command(plan, "original");
+        var first = contracts.sign(original, "operator");
+        var append = new ContractAppendCommand(first.id(), first.generation(), 1, command(plan, "next"));
+        var next = contracts.append(append, "operator");
+        assertThat(next.revision()).isEqualTo(2);
+        assertThat(contracts.append(append, "operator").snapshotHash()).isEqualTo(next.snapshotHash());
+        assertThat(contracts.detail(first.id()).snapshotHash()).isEqualTo(first.snapshotHash());
+        var stale = new ContractActivateCommand(first.id(), first.generation(), 1, 2, "stale");
+        assertThatThrownBy(() -> contracts.activate(stale, "operator")).isInstanceOf(CommonException.class);
+        var activate = new ContractActivateCommand(first.id(), next.generation(), 1, 2, "enable");
+        assertThat(contracts.activate(activate, "operator").activeRevision()).isEqualTo(2);
+        assertThat(contracts.activate(activate, "operator").revision()).isEqualTo(2);
+        assertThat(contracts.detail(first.id()).snapshotHash()).isEqualTo(next.snapshotHash());
+        assertThat(contracts.sign(original, "operator").snapshotHash()).isEqualTo(first.snapshotHash());
     }
 }

@@ -117,8 +117,16 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
 
     @Override
     public CheckoutDTO checkout(CheckoutCreateCommand command) {
+        return checkout(command, actor("pay:acquire:checkout"));
+    }
+
+    @Override
+    public CheckoutDTO staticCheckout(CheckoutCreateCommand command) {
+        return checkout(command, actor("pay:acquire:static"));
+    }
+
+    private CheckoutDTO checkout(CheckoutCreateCommand command, AcquireActor actor) {
         validate(command);
-        var actor = actor("pay:acquire:checkout");
         TransactionGuard.requireAbsent(INVALID_STATE);
         return transactions.guarded(() -> {
             if (command.returnTargetCode() != null) {
@@ -160,7 +168,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             boolean allowCreate) {
         DomainChecks.id(command.payeeMerchantId());
         DomainChecks.id(command.merchantOrderNo());
-        DomainChecks.text(command.productScopeKey(), 128);
+        DomainChecks.text(command.productId(), 64);
         if (!ChannelPaymentSubject.validOriginal(command.subject())) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -214,6 +222,10 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
         // Product replays the original decision for this stable order id, even after contract stop.
         var admission = product.authorize(converter.toAdmissionCommand(intent, command));
         validateAdmission(intent, admission);
+        if (admission.decision() == AdmissionDecision.ADMITTED
+                && !command.productId().equals(admission.terms().productId())) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
         String payload = admission.decision() == AdmissionDecision.ADMITTED ? codec.encodeAdmission(admission) : null;
         String checksum = payload == null ? null : codec.checksum(payload);
         var complete = transactions.writeLocal(() -> {
@@ -429,7 +441,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             if (value.decision() != AdmissionDecision.ADMITTED
                     || !"ALLOW".equals(value.reasonCode())
                     || value.terms() == null
-                    || value.terms().schemaVersion() != 1
+                    || value.terms().schemaVersion() != 2
                     || value.revision() == null
                     || value.revision() < 1
                     || value.generation() == null

@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
+import io.github.loadup.productcenter.app.port.CurrentContractGateway;
 import io.github.loadup.productcenter.app.service.CatalogService;
 import io.github.loadup.productcenter.app.service.ContractPersistenceService;
 import io.github.loadup.productcenter.app.service.ContractResolveService;
@@ -34,7 +35,9 @@ import io.github.loadup.productcenter.infrastructure.repository.CatalogGatewayIm
 import io.github.loadup.productcenter.infrastructure.repository.MerchantContractGatewayImpl;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -78,5 +81,10 @@ class ProductContractAssemblyTest {
         CatalogGatewayImpl.class,
         MerchantContractGatewayImpl.class
     })
-    static class ContractComponents {}
+    static class ContractComponents {
+        @Bean
+        CurrentContractGateway currentContracts() {
+            return Mockito.mock(CurrentContractGateway.class);
+        }
+    }
 }

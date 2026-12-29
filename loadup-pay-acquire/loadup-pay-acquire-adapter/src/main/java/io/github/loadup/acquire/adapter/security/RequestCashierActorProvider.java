@@ -38,11 +38,11 @@ public class RequestCashierActorProvider implements CashierActorProvider {
 
     @Override
     public CashierActor current() {
-        String authorization = single("Authorization", 128, true);
+        String authorization = single("X-Checkout-Authorization", 128, true);
         if (!authorization.startsWith("Bearer ")) {
             throw new CommonException(SESSION_UNAUTHORIZED);
         }
-        return authentication.authenticate(authorization.substring(7), single("Origin", 512, false));
+        return authentication.authenticate(authorization.substring(7), single("X-Checkout-Origin", 512, false));
     }
 
     private String single(String name, int maximum, boolean required) {

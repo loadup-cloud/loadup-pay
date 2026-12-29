@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 import render
-from common import PAY_APPS
+from common import DATABASE_APPS as PAY_APPS
 from render_deploy import replica_count, rolling_surge
 
 
@@ -28,6 +28,8 @@ def deployment_surges():
         if resource.get("kind") != "Deployment":
             continue
         name = resource["metadata"]["name"]
+        if name == "cashier":
+            continue
         if name in surges:
             raise SystemExit(f"Duplicate Deployment for application: {name}")
         surges[name] = rolling_surge(resource)

@@ -26,7 +26,7 @@ import java.util.Map;
  *
  * @param id contract id
  * @param merchantId merchant id
- * @param scopeKey product scope key
+ * @param productId product identifier
  * @param planVersionId plan version id
  * @param status contract status
  * @param generation contract generation
@@ -43,7 +43,7 @@ import java.util.Map;
  *
  * @param id resource identifier
  * @param merchantId merchant identifier
- * @param scopeKey scope key
+ * @param productId scope key
  * @param planVersionId plan version id
  * @param status current lifecycle status
  * @param generation generation
@@ -58,10 +58,11 @@ import java.util.Map;
 public record MerchantContractDTO(
         @Schema(description = "Resource identifier") String id,
         @Schema(description = "Merchant identifier") String merchantId,
-        @Schema(description = "Scope key") String scopeKey,
+        @Schema(description = "Product identifier") String productId,
         @Schema(description = "Plan version id") String planVersionId,
         @Schema(description = "Current lifecycle status") String status,
         @Schema(description = "Generation") long generation,
+        int activeRevision,
 
         @Schema(description = "Creation time in the application local time zone")
         LocalDateTime createdAt,

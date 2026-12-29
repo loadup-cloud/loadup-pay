@@ -25,7 +25,9 @@ INSERT INTO upms_role_permission (id, role_id, permission_id, created_at, update
 SELECT 'pay-sandbox-' || md5(r.id || ':' || p.id), r.id, p.id, now(), now()
 FROM upms_role r CROSS JOIN upms_permission p
 WHERE r.role_code = 'ROLE_SUPER_ADMIN'
-  AND p.id IN ('trade-query-menu', 'trade-query-read')
+  AND p.id IN ('trade-query-menu', 'trade-query-read', 'checkout-contract-menu', 'merchant-read', 'merchant-write',
+    'contract-catalog-read', 'contract-catalog-write', 'contract-catalog-publish', 'contract-merchant-read',
+    'contract-merchant-sign', 'contract-merchant-manage', 'limit-policy-publish')
 ON CONFLICT DO NOTHING;
 
 COMMIT;

@@ -25,7 +25,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
-import java.util.Set;
+import java.util.List;
 
 /**
  * Session-safe cashier view of an order and its frozen payment limits.
@@ -75,10 +75,12 @@ public record CashierOrderDTO(
 
         @Schema(description = "State") AcquireOrderState state,
         @Schema(description = "Progress") PaymentProgress progress,
-        @Schema(description = "Choices") Set<@Valid PaymentChoiceDTO> choices,
+        @Schema(description = "Choices") List<@Valid PaymentChoiceDTO> choices,
+        String themeCode,
+        boolean singleOptionAutoLaunch,
         @Schema(description = "Session expires at") OffsetDateTime sessionExpiresAt) {
     public CashierOrderDTO {
-        choices = choices == null ? Set.of() : Set.copyOf(choices);
+        choices = choices == null ? List.of() : List.copyOf(choices);
         sessionExpiresAt = BusinessTime.normalize(sessionExpiresAt);
     }
 

@@ -30,7 +30,7 @@ import java.util.Locale;
  *
  * @param payeeMerchantId payee merchant id
  * @param merchantOrderNo merchant order number
- * @param productScopeKey product scope key
+ * @param productId product identifier
  * @param amountMinor order amount in CNY minor units
  * @param currency currency code; defaults to {@code CNY}
  * @param subject order subject
@@ -41,7 +41,7 @@ public record AcquireOrderCreateCommand(
 
         @Schema(description = "Merchant order no") @NotBlank @Size(max = 64) String merchantOrderNo,
 
-        @Schema(description = "Product scope key") @NotBlank @Size(max = 128) String productScopeKey,
+        @Schema(description = "Product identifier") @NotBlank @Size(max = 64) String productId,
 
         @Schema(description = "Amount minor") @Positive long amountMinor,
 

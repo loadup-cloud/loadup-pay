@@ -110,4 +110,14 @@ public class CatalogVersionRow extends BaseDO {
     public void setUpdatedBy(String value) {
         this.updatedBy = value;
     }
+
+    private String productId;
+
+    public String getProductId() {
+        return productId;
+    }
+
+    public void setProductId(String value) {
+        this.productId = value;
+    }
 }

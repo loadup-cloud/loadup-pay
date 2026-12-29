@@ -69,6 +69,8 @@ def bootstrap(container, config):
 def seed_merchant_clients(container, config, client_id, merchant_id):
     merchant_password = secret_file(config / "oauth2-server/sandbox-merchant-secret", generate=True)
     rows = [
+        registration("cashier-static", bcrypt(manage_config.env_file(config / "cashier/secret.env")["CASHIER_STATIC_CLIENT_SECRET"]),
+                     ["pay:acquire:static", "pay:product:admit"], "acquire", "cashier-static", merchant_id),
         registration(client_id, bcrypt(merchant_password),
                      ["pay:acquire:checkout", "pay:product:admit", "pay:acquire:refund:create"], "acquire", client_id, merchant_id),
     ]

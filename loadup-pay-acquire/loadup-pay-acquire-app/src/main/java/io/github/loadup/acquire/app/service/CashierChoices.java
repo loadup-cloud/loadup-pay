@@ -21,8 +21,13 @@ import io.github.loadup.acquire.app.port.CashierCapabilities;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.domain.model.StoredAcquireOrder;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -39,23 +44,49 @@ public class CashierChoices {
     }
 
     public Set<PaymentChoiceDTO> choices(StoredAcquireOrder order, LocalDateTime at) {
+        var original = admitted(order);
         if (order.order().availableToPayMinor(at, order.admission().waitSeconds()) == 0) {
             return Set.of();
         }
-        var original = admissions.decodeAdmission(order.admissionPayload(), order.payloadHash());
-        if (original == null
-                || !original.orderId().equals(order.order().id())
-                || !original.payeeMerchantId().equals(order.order().payeeMerchantId())
-                || !original.admissionId().equals(order.admission().admissionId())
-                || !original.requestDigest().equals(order.admission().requestDigest())
-                || original.terms() == null
-                || original.terms().order().waitSeconds() != order.admission().waitSeconds()) {
-            throw new CommonException(SNAPSHOT_INVALID);
-        }
         return hosted.choices().stream()
+                .filter(choice -> original.terms().checkout().visible(choice.channel(), choice.method()))
                 .filter(choice -> original.terms().capabilities().stream()
                         .anyMatch(capability -> capability.channel() == choice.channel()
                                 && capability.methods().contains(choice.method())))
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public CheckoutTermsDTO settings(StoredAcquireOrder order) {
+        CheckoutTermsDTO settings = admitted(order).terms().checkout();
+        if (settings == null) throw new CommonException(SNAPSHOT_INVALID);
+        return settings;
+    }
+
+    private OrderAdmissionDTO admitted(StoredAcquireOrder order) {
+        var original = admissions.decodeAdmission(order.admissionPayload(), order.payloadHash());
+        if (original == null
+                || !Objects.equals(original.orderId(), order.order().id())
+                || !Objects.equals(original.payeeMerchantId(), order.order().payeeMerchantId())
+                || !Objects.equals(original.admissionId(), order.admission().admissionId())
+                || !Objects.equals(original.requestDigest(), order.admission().requestDigest())
+                || original.terms() == null
+                || original.terms().order() == null
+                || original.terms().checkout() == null
+                || original.terms().order().waitSeconds() != order.admission().waitSeconds()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
+        return original;
+    }
+
+    public static List<PaymentChoiceDTO> ordered(Set<PaymentChoiceDTO> choices, CheckoutTermsDTO checkout) {
+        return choices.stream()
+                .sorted(Comparator.comparingInt((PaymentChoiceDTO choice) -> checkout.optionRules().stream()
+                                .filter(o -> o.channel() == choice.channel() && o.method() == choice.method())
+                                .mapToInt(CheckoutTermsDTO.Option::priority)
+                                .findFirst()
+                                .orElse(500))
+                        .thenComparing(o -> o.channel().name())
+                        .thenComparing(o -> o.method().name()))
+                .toList();
     }
 }

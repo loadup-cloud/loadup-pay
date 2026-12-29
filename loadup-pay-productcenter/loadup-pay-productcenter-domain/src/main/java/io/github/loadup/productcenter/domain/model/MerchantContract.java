@@ -27,7 +27,7 @@ import java.util.Objects;
  * Merchant contract with its ordered revisions.
  *
  * @param merchantId merchant id
- * @param scopeKey scope key the contract applies to
+ * @param productId scope key the contract applies to
  * @param contractId contract id
  * @param status contract status
  * @param generation optimistic-lock generation
@@ -35,14 +35,14 @@ import java.util.Objects;
  */
 public record MerchantContract(
         String merchantId,
-        String scopeKey,
+        String productId,
         String contractId,
         ContractStatus status,
         long generation,
         List<MerchantContractRevision> revisions) {
     public MerchantContract {
         merchantId = ContractChecks.code(merchantId);
-        scopeKey = ContractChecks.code(scopeKey);
+        productId = ContractChecks.code(productId);
         contractId = ContractChecks.code(contractId);
         Objects.requireNonNull(status, "status");
         if (generation < 1) {
@@ -58,7 +58,7 @@ public record MerchantContract(
         MerchantContractRevision previous = null;
         for (var revision : revisions) {
             if (!revision.merchantId().equals(merchantId)
-                    || !revision.scopeKey().equals(scopeKey)
+                    || !revision.productId().equals(productId)
                     || !revision.contractId().equals(contractId)) {
                 throw new CommonException(ContractResultCodeEnum.CONTRACT_IDENTITY_MISMATCH);
             }

@@ -35,6 +35,7 @@ public interface MerchantConverter {
 
     @Mapping(target = "merchantCode", source = "update.merchantCode")
     @Mapping(target = "name", source = "update.name")
+    @Mapping(target = "logoUrl", expression = "java(update.logoUrl() == null ? previous.logoUrl() : update.logoUrl())")
     @Mapping(target = "shortName", source = "update.shortName")
     @Mapping(target = "type", source = "update.type")
     @Mapping(target = "industry", source = "update.industry")
@@ -58,6 +59,7 @@ public interface MerchantConverter {
 
     @Mapping(target = "merchantCode", source = "info.merchantCode")
     @Mapping(target = "name", source = "info.name")
+    @Mapping(target = "logoUrl", source = "info.logoUrl")
     @Mapping(target = "shortName", source = "info.shortName")
     @Mapping(target = "type", source = "info.type")
     @Mapping(target = "industry", source = "info.industry")

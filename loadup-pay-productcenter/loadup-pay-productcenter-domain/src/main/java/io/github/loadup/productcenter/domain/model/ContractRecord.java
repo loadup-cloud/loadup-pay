@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
  *
  * @param id contract id
  * @param merchantId merchant id
- * @param scopeKey scope key the contract applies to
+ * @param productId scope key the contract applies to
  * @param planVersionId sales plan version the contract was signed from
  * @param status contract status
  * @param generation optimistic-lock generation
@@ -35,10 +35,11 @@ import java.time.LocalDateTime;
 public record ContractRecord(
         String id,
         String merchantId,
-        String scopeKey,
+        String productId,
         String planVersionId,
         ContractStatus status,
         long generation,
+        int activeRevision,
         String requestKey,
         String requestDigest,
         String createdBy,

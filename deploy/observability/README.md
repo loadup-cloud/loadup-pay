@@ -66,7 +66,7 @@ kubectl -n observability port-forward svc/prometheus-server 9090:80
 在 Prometheus 中执行：
 
 ```promql
-up{job="loadup-pay"}            # 共八个声明抓取注解的应用，滚动时可能各有多个 Pod
+up{job="loadup-pay"}            # 共九个声明抓取注解的应用，滚动时可能各有多个 Pod
 up{job="kubelet"}               # 单节点应为 1
 up{job="cadvisor"}              # 单节点应为 1
 up{job="kube-state-metrics"}    # 应为 1
@@ -95,7 +95,7 @@ Tempo 的 `Logs for this span` 按 trace ID 查询 `loadup-pay` 命名空间日�
 
 ## 应用配置
 
-Kubernetes 环境通过 `common.env` 设置 `METRICS_ENABLED=true`。单独运行支持 Prometheus 的应用时，可设置此变量并访问 `/actuator/prometheus`。当前八个应用声明 Prometheus 抓取注解。OAuth2 Server 的 Actuator 配置暴露健康检查。
+Kubernetes 环境通过 `common.env` 设置 `METRICS_ENABLED=true`。单独运行支持 Prometheus 的应用时，可设置此变量并访问 `/actuator/prometheus`。当前九个应用声明 Prometheus 抓取注解，Cashier 包含在内；OAuth2 Server 的 Actuator 配置只暴露健康检查。
 
 dev 通过 [公共配置](../config/dev/common.env) 将链路发往 Alloy 的 OTLP HTTP 入口，并以 1.0 的概率采样。test/prod 当前未配置导出端点。修改环境变量后按新版本 ConfigMap 滚动发布。
 

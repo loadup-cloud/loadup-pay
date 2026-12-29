@@ -19,7 +19,7 @@ import verify
 
 class RolloutTest(unittest.TestCase):
     def budget(self, pool=10, max_connections=1000, reserved=20, replicas=None):
-        apps = {name: {"pool": pool} for name in common.PAY_APPS}
+        apps = {name: {"pool": pool} for name in common.DATABASE_APPS}
         for name, value in (replicas or {}).items():
             apps[name]["maxReplicas"] = value
         return {"primary": {"maxConnections": max_connections, "reserved": reserved, "applications": apps}}
@@ -98,7 +98,7 @@ class RolloutTest(unittest.TestCase):
 
     @patch.dict(os.environ, APP_ENV="prod")
     def test_capacity_includes_surge_and_rejects_incomplete_assignment(self):
-        apps = {name: {"pool": 10} for name in common.PAY_APPS}
+        apps = {name: {"pool": 10} for name in common.DATABASE_APPS}
         config = {"primary": {"maxConnections": 320, "reserved": 20, "applications": apps}}
         self.assertEqual(connection_budget.calculate(config)["primary"]["remaining"], 0)
         apps["payment"]["maxReplicas"] = 4
@@ -126,7 +126,7 @@ class RolloutTest(unittest.TestCase):
 
     @patch.dict(os.environ, APP_ENV="test")
     def test_budget_applies_limits_per_physical_instance(self):
-        apps = list(common.PAY_APPS)
+        apps = list(common.DATABASE_APPS)
         config = {
             "primary": {"maxConnections": 130, "reserved": 20,
                         "applications": {name: {"pool": 10} for name in apps[:4]}},
@@ -253,6 +253,152 @@ class RolloutTest(unittest.TestCase):
                     deploy.apply_all(manifest, Path(release), common.PAY_APPS)
                     self.assertEqual(run.call_count, len(common.PAY_APPS))
                     self.assertEqual(check.call_count, len(common.PAY_APPS))
+
+    def test_cashier_egress_policy_is_scoped_and_rendered(self):
+        for env in ("dev", "test", "prod"):
+            with self.subTest(env=env), patch.dict(os.environ, APP_ENV=env):
+                resources = json.loads(render_deploy.render(
+                    render.source_manifest(), "all", "loadup-pay", "test-01", "v1", "v1"
+                ))["items"]
+                policies = {
+                    resource["metadata"]["name"]: resource
+                    for resource in resources
+                    if resource["kind"] == "NetworkPolicy"
+                }
+                expected = {f"{app}-http-ingress" for app in common.PAY_APPS} | {"cashier-egress"}
+                self.assertEqual(set(policies), expected)
+                egress = policies["cashier-egress"]["spec"]
+                self.assertEqual(egress["podSelector"], {"matchLabels": {"app": "cashier"}})
+                self.assertEqual(egress["policyTypes"], ["Egress"])
+                self.assertEqual(len(egress["egress"]), 4)
+                dns, internal, observability, public = egress["egress"]
+                self.assertEqual(
+                    dns["to"],
+                    [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}}}],
+                )
+                self.assertEqual(
+                    {(port["protocol"], port["port"]) for port in dns["ports"]},
+                    {("UDP", 53), ("TCP", 53)},
+                )
+                peer = internal["to"][0]
+                self.assertEqual(
+                    peer["namespaceSelector"],
+                    {"matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}},
+                )
+                self.assertEqual(
+                    set(peer["podSelector"]["matchExpressions"][0]["values"]),
+                    {"acquire", "merchantcenter", "oauth2-server", "productcenter"},
+                )
+                self.assertEqual(internal["ports"], [{"protocol": "TCP", "port": 8080}])
+                self.assertEqual(
+                    observability["to"][0]["podSelector"],
+                    {"matchLabels": {"loadup.io/metrics-scraper": "true"}},
+                )
+                self.assertEqual(observability["ports"], [{"protocol": "TCP", "port": 4318}])
+                self.assertEqual(public["ports"], [{"protocol": "TCP", "port": 443}])
+                self.assertEqual(public["to"][0]["ipBlock"]["cidr"], "0.0.0.0/0")
+                self.assertIn("10.0.0.0/8", public["to"][0]["ipBlock"]["except"])
+                rendered = json.dumps(egress)
+                for forbidden in ("payment", "limitcenter", "realtime", "notificationcenter", "5432", "6379"):
+                    self.assertNotIn(forbidden, rendered)
+
+        with patch.dict(os.environ, APP_ENV="test"):
+            cashier = json.loads(render_deploy.render(
+                render.source_manifest(), "cashier", "loadup-pay", "test-01", "v1", "v1"
+            ))["items"]
+            self.assertEqual(
+                {(resource["kind"], resource["metadata"]["name"]) for resource in cashier},
+                {
+                    ("Namespace", "loadup-pay"),
+                    ("NetworkPolicy", "cashier-http-ingress"),
+                    ("NetworkPolicy", "cashier-egress"),
+                    ("PodDisruptionBudget", "cashier"),
+                    ("Deployment", "cashier"),
+                    ("Service", "cashier"),
+                },
+            )
+            payment = json.loads(render_deploy.render(
+                render.source_manifest(), "payment", "loadup-pay", "test-01", "v1", "v1"
+            ))["items"]
+            self.assertEqual(
+                {resource["metadata"]["name"] for resource in payment if resource["kind"] == "NetworkPolicy"},
+                {"payment-http-ingress"},
+            )
+
+    @patch.dict(os.environ, APP_ENV="test")
+    def test_render_rejects_cashier_egress_policy_drift(self):
+        def mutate(change):
+            resources = copy.deepcopy(render.source_manifest())
+            policy = next(resource for resource in resources
+                          if resource.get("kind") == "NetworkPolicy"
+                          and resource["metadata"]["name"] == "cashier-egress")
+            change(resources, policy)
+            return resources
+
+        def allow_payment(resources, policy):
+            policy["spec"]["egress"][1]["to"][0]["podSelector"]["matchExpressions"][0]["values"].append("payment")
+
+        cases = {
+            "missing": lambda resources, policy: resources.remove(policy),
+            "duplicate": lambda resources, policy: resources.append(copy.deepcopy(policy)),
+            "namespace": lambda resources, policy: policy["metadata"].update(namespace="other"),
+            "policy_types": lambda resources, policy: policy["spec"].update(policyTypes=["Ingress"]),
+            "allow_payment": allow_payment,
+            "database_port": lambda resources, policy: policy["spec"]["egress"][1]["ports"].append(
+                {"protocol": "TCP", "port": 5432}
+            ),
+            "http_public": lambda resources, policy: policy["spec"]["egress"][3]["ports"].__setitem__(
+                0, {"protocol": "TCP", "port": 80}
+            ),
+            "private_public": lambda resources, policy: policy["spec"]["egress"][3]["to"][0]["ipBlock"][
+                "except"
+            ].remove("10.0.0.0/8"),
+            "observability_port": lambda resources, policy: policy["spec"]["egress"][2].update(ports=[]),
+        }
+        for label, change in cases.items():
+            with self.subTest(case=label), self.assertRaises(SystemExit):
+                render_deploy.render(mutate(change), "all", "loadup-pay", "test-01", "v1", "v1")
+
+        renamed = copy.deepcopy(render.source_manifest())
+        policy = next(resource for resource in renamed
+                      if resource.get("kind") == "NetworkPolicy"
+                      and resource["metadata"]["name"] == "cashier-egress")
+        policy["metadata"]["name"] = "payment-egress"
+        policy["spec"]["podSelector"] = {"matchLabels": {"app": "payment"}}
+        with self.assertRaisesRegex(SystemExit, "Unexpected application NetworkPolicy"):
+            render_deploy.render(renamed, "all", "loadup-pay", "test-01", "v1", "v1")
+
+    @patch.dict(os.environ, APP_ENV="test")
+    def test_apply_all_batches_cashier_egress_with_cashier(self):
+        manifest = render_deploy.render(render.source_manifest(), "all", "loadup-pay", "test-01", "v1", "v1")
+        with tempfile.TemporaryDirectory() as release, patch.object(common, "run") as run, \
+                patch.object(deploy, "verify") as check, patch.object(common, "kube_context", return_value="test"):
+            deploy.apply_all(manifest, Path(release), ["cashier"])
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(check.call_count, 2)
+            first = json.loads((Path(release) / "oauth2-server.json").read_text())
+            self.assertEqual(
+                {(resource["kind"], resource["metadata"]["name"]) for resource in first["items"]},
+                {
+                    ("Namespace", "loadup-pay"),
+                    ("NetworkPolicy", "oauth2-server-http-ingress"),
+                    ("PodDisruptionBudget", "oauth2-server"),
+                    ("Deployment", "oauth2-server"),
+                    ("Service", "oauth2-server"),
+                },
+            )
+            application = json.loads((Path(release) / "application.json").read_text())
+            names = {(resource["kind"], resource["metadata"]["name"]) for resource in application["items"]}
+            self.assertEqual(
+                names,
+                {
+                    ("NetworkPolicy", "cashier-http-ingress"),
+                    ("NetworkPolicy", "cashier-egress"),
+                    ("PodDisruptionBudget", "cashier"),
+                    ("Deployment", "cashier"),
+                    ("Service", "cashier"),
+                },
+            )
 
     @patch.dict(os.environ, APP_ENV="test")
     def test_duplicate_endpoints_and_terminating_pods_do_not_satisfy_readiness(self):

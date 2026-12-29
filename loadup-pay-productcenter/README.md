@@ -36,3 +36,7 @@ Admin BFF 使用面向 ProductCenter 的 SERVICE 令牌管理目录及合约。A
 | 应用编排 | [README](loadup-pay-productcenter-app/README.md) | [ARCHITECTURE](loadup-pay-productcenter-app/ARCHITECTURE.md) |
 | 领域模型 | [README](loadup-pay-productcenter-domain/README.md) | [ARCHITECTURE](loadup-pay-productcenter-domain/ARCHITECTURE.md) |
 | 基础设施 | [README](loadup-pay-productcenter-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-productcenter-infrastructure/ARCHITECTURE.md) |
+
+## 收单合约版本
+
+Admin 使用 /api/merchantmng/product/merchant-contracts 下的 sign、append、history、activate。创建版本提交 contractId、expectedGeneration、baseRevision 和完整 terms。生效操作提交 expectedActiveRevision、targetRevision、requestKey 与合约编号及预期代次。未启用版本不参与新订单。收银台条款和产品编号见 [接入说明](../loadup-pay-cashier/README.md)。

@@ -8,7 +8,7 @@ python3 -m pip install -r scripts/requirements.txt
 
 | 入口 | 用途 |
 | --- | --- |
-| `python3 scripts/build.py [all|应用]` | 构建选定 Pay 应用的 JAR 和本地镜像。Maven 从本地仓库或已配置的远端解析依赖 |
+| `python3 scripts/build.py [all|应用]` | 构建选定 Pay 应用的 JAR 和本地镜像。构建 Admin 和 Cashier 时先用 pnpm 构建前端并校验 JAR 内资源；Maven 从本地仓库或已配置的远端解析依赖 |
 | `python3 scripts/up.py [all|应用]` | 准备版本化配置，再构建和发布 |
 | `python3 scripts/configmap.py <动作> [all|应用]` | 检查配置、计算版本、创建快照，以及查看或删除指定版本 |
 | `python3 scripts/render.py [all|应用]` | 离线输出绑定了镜像和配置版本的发布清单 |
@@ -40,7 +40,7 @@ APP_ENV=dev python3 scripts/configmap.py check payment
 APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py payment
 ```
 
-单独构建时可指定 `IMAGE_TAG`。发布已有镜像时使用 `SKIP_BUILD=1`，并指定已创建的配置版本。
+构建 Admin 需要同级 `loadup-admin` 前端工程，构建 Cashier 需要 `loadup-pay-cashier/loadup-pay-cashier-ui`；可用 `ADMIN_FRONTEND_DIR`、`CASHIER_FRONTEND_DIR` 覆盖位置。单独构建时可指定 `IMAGE_TAG`。发布已有镜像时使用 `SKIP_BUILD=1`，并指定已创建的配置版本。
 
 ```bash
 IMAGE_TAG=pay-dev-002 python3 scripts/build.py payment

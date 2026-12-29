@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,8 +19,52 @@ KEY_STORE_FILES = {
     "oauth2-server": "oauth2-server.p12",
     "payment": "payment-input.p12",
 }
-SERVICE_CALLERS = {"admin", "productcenter", "limitcenter", "payment", "acquire"}
+SERVICE_CALLERS = {"cashier", "admin", "productcenter", "limitcenter", "payment", "acquire"}
+STORAGE_KEY_PREFIXES = (
+    "SPRING_DATASOURCE_",
+    "SPRING_FLYWAY_",
+    "SPRING_JDBC_",
+    "SPRING_DATA_REDIS_",
+    "SPRING_REDIS_",
+    "LOADUP_DATABASE_",
+    "LOADUP_REDIS_",
+    "DEPLOYMENT_DATABASE_",
+    "JDBC_",
+    "DATASOURCE_",
+    "HIKARI_",
+    "REDIS_",
+)
+CASHIER_ORIGIN = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?\Z")
+CASHIER_PRODUCT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
+DEPLOYMENT_CODE = re.compile(r"[a-z][a-z0-9-]{0,63}\Z")
+WECHAT_APP_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 
+
+def storage_key(key):
+    return key.startswith(STORAGE_KEY_PREFIXES)
+
+
+def valid_cashier_origin(value):
+    if not CASHIER_ORIGIN.fullmatch(value):
+        return False
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return (
+        parts.scheme == "https"
+        and bool(host)
+        and host != "example.com"
+        and not host.endswith(".example.com")
+        and parts.username is None
+        and parts.password is None
+        and not parts.path
+        and not parts.query
+        and not parts.fragment
+        and (port is None or 1 <= port <= 65535)
+    )
 
 
 def fail(message):
@@ -91,15 +136,22 @@ def names(app):
 
 
 def local_resources(app, directory):
-    config = env_file(directory.parent / "common.env")
+    common_config = env_file(directory.parent / "common.env")
     app_config = env_file(directory / "config.env")
-    config.update(app_config)
     secret = env_file(directory / "secret.env")
+    if app == "cashier":
+        common_config = {key: value for key, value in common_config.items() if not storage_key(key)}
+        for key in [*app_config, *secret]:
+            if storage_key(key):
+                fail(f"Cashier must not configure database, Flyway or Redis settings: {key}")
+    config = {**common_config, **app_config}
     if app == "admin":
         secret.pop("KMS_KEYSTORE_PASSWORD", None)
     prefix = "AUTHSERVER" if app == "oauth2-server" else app.upper().replace("-", "_")
     required_config = [f"{prefix}_{suffix}" for suffix in
                        ("JDBC_URL", "JDBC_USERNAME")]
+    if app == "cashier":
+        required_config = ["DEPLOYMENT_CODE", "CASHIER_PUBLIC_ORIGIN", "STATIC_QR_PRODUCT_ID"]
     if not config.get(f"{prefix}_JWT_ISSUER_URI", config.get("JWT_ISSUER_URI", "")).strip():
         fail(f"Missing JWT_ISSUER_URI in common.env or {prefix}_JWT_ISSUER_URI for {app}.")
     if app not in {"admin", "oauth2-server"}:
@@ -107,7 +159,26 @@ def local_resources(app, directory):
         jwk_set = config.get(f"{prefix}_JWT_JWK_SET_URI", config.get("JWT_JWK_SET_URI", ""))
         if public_key or not jwk_set:
             fail(f"AuthServer migration requires JWKS verification, without legacy public-key files: {app}.")
-    if os.environ.get("APP_ENV", directory.parent.name) == "prod":
+    if app == "cashier":
+        if not DEPLOYMENT_CODE.fullmatch(config.get("DEPLOYMENT_CODE", "").strip()):
+            fail("Cashier requires a canonical lowercase DEPLOYMENT_CODE.")
+        if not valid_cashier_origin(config.get("CASHIER_PUBLIC_ORIGIN", "").strip()):
+            fail("Cashier requires an explicit HTTPS CASHIER_PUBLIC_ORIGIN without path or credentials.")
+        if not CASHIER_PRODUCT.fullmatch(config.get("STATIC_QR_PRODUCT_ID", "").strip()):
+            fail("Cashier requires a valid STATIC_QR_PRODUCT_ID.")
+        if any(key in config for key in (
+            "CASHIER_WECHAT_OAUTH_SECRET",
+            "CASHIER_STATIC_CLIENT_SECRET",
+            "SERVICE_AUTH_CLIENT_SECRET",
+        )):
+            fail("Cashier credentials belong in secret.env.")
+        app_id = config.get("CASHIER_WECHAT_OAUTH_APP_ID", "").strip()
+        wechat_secret = secret.get("CASHIER_WECHAT_OAUTH_SECRET", "").strip()
+        if bool(app_id) != bool(wechat_secret):
+            fail("Cashier requires CASHIER_WECHAT_OAUTH_APP_ID and CASHIER_WECHAT_OAUTH_SECRET together.")
+        if app_id and not WECHAT_APP_ID.fullmatch(app_id):
+            fail("Cashier requires a valid CASHIER_WECHAT_OAUTH_APP_ID.")
+    if app != "cashier" and os.environ.get("APP_ENV", directory.parent.name) == "prod":
         login = config.get(f"{prefix}_JDBC_USERNAME", "").strip()
         if config.get("SPRING_FLYWAY_ENABLED") != "false" or any(
                 key.startswith("SPRING_FLYWAY_") and key != "SPRING_FLYWAY_ENABLED"
@@ -116,7 +187,12 @@ def local_resources(app, directory):
         if login.lower() in {"admin", "postgres"} or login.lower().endswith(("_owner", "_migrator")):
             fail(f"Production {app} requires a dedicated runtime login.")
     required_secret = [f"{prefix}_JDBC_PASSWORD"]
+    if app == "cashier":
+        required_secret = ["CASHIER_STATIC_CLIENT_SECRET"]
+    if app == "productcenter":
+        required_config.append("STATIC_QR_PRODUCT_ID")
     if app == "acquire":
+        required_config.append("STATIC_QR_PRODUCT_ID")
         page = config.get("ACQUIRE_CHECKOUT_PAGE_URL", "")
         if not re.fullmatch(r"https://[A-Za-z0-9.-]+/checkout", page) or re.match(
                 r"https://example[.]com[.]?[:/]", page, re.I):
@@ -171,9 +247,13 @@ def local_resources(app, directory):
 
 def resolve_versions(apps, directory):
     values = {app: local_resources(app, directory / app) for app in apps}
+    products = {config["STATIC_QR_PRODUCT_ID"] for app, (config, *_) in values.items()
+                if app in {"cashier", "acquire", "productcenter"}}
+    if len(products) > 1:
+        fail("Cashier, Acquire and ProductCenter must use the same STATIC_QR_PRODUCT_ID.")
     if os.environ.get("APP_ENV", directory.name) == "prod":
         logins = [data[0][("AUTHSERVER" if app == "oauth2-server" else app.upper()) + "_JDBC_USERNAME"].strip()
-                  for app, data in values.items()]
+                  for app, data in values.items() if app != "cashier"]
         if len(logins) != len(set(logins)):
             fail("Production applications must use distinct runtime logins.")
     versions = []

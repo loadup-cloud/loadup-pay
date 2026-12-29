@@ -83,8 +83,14 @@ public class CatalogService implements CatalogFacade {
                         || previous.version() != command.version())) {
             throw new CommonException(ContractResultCodeEnum.DRAFT_NOT_EDITABLE);
         }
+        String productId = null;
+        if (kind == CatalogKind.PRODUCT) {
+            gateway.lockProductCode(code);
+            productId = gateway.productIdentity(code).orElseGet(ids::generate);
+        }
         CatalogEntry entry = new CatalogEntry(
                 previous == null ? ids.generate() : previous.id(),
+                productId,
                 kind,
                 code,
                 command.version(),
@@ -129,6 +135,7 @@ public class CatalogService implements CatalogFacade {
         }
         var updated = new CatalogEntry(
                 entry.id(),
+                entry.productId(),
                 entry.kind(),
                 entry.code(),
                 entry.version(),

@@ -92,15 +92,25 @@ def apply_all(manifest: str, release_dir: Path, apps: list[str]) -> None:
     for app in apps:
         if app == "oauth2-server":
             continue
+        expected_policies = set(render_deploy.policy_names(app))
         selected = [
             item
             for item in remaining
-            if item["metadata"]["name"] in {app, f"{app}-http-ingress"}
+            if (item["kind"] == "NetworkPolicy" and item["metadata"]["name"] in expected_policies)
+            or (item["kind"] != "NetworkPolicy" and item["metadata"]["name"] == app)
         ]
         required = {"NetworkPolicy", "Deployment", "Service"}
         if render_deploy.replica_count(app) > 1:
             required.add("PodDisruptionBudget")
-        if len(selected) != len(required) or {item["kind"] for item in selected} != required:
+        selected_policies = {
+            item["metadata"]["name"] for item in selected if item["kind"] == "NetworkPolicy"
+        }
+        expected_size = len(required) - 1 + len(expected_policies)
+        if (
+            len(selected) != expected_size
+            or {item["kind"] for item in selected} != required
+            or selected_policies != expected_policies
+        ):
             common.fail(f"Incomplete rollout resources for {app}")
         application = release_dir / "application.json"
         application.write_text(json.dumps({"apiVersion": "v1", "kind": "List", "items": selected}), encoding="utf-8")

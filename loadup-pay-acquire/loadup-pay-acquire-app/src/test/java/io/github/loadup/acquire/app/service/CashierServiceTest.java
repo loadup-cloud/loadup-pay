@@ -123,14 +123,17 @@ class CashierServiceTest {
             null,
             AcquireOrderState.PENDING,
             null,
-            Set.of(choice),
+            List.of(choice),
+            "DEFAULT",
+            false,
             null);
 
     @BeforeEach
     void setup() {
         when(orders.findOrder("order")).thenReturn(Optional.of(stored));
         when(choices.choices(eq(stored), any())).thenReturn(Set.of(choice));
-        when(inputs.prepare(actor, choice)).thenReturn(new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP));
+        when(inputs.prepare(actor, "merchant", choice))
+                .thenReturn(new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP));
         when(summaries.summary(new IdQuery("order"))).thenReturn(summary);
         when(initiation.start(any(), any()))
                 .thenReturn(new PaymentStartDTO("order", "payment", "allocation", PaymentState.INIT, null, 0));
@@ -174,6 +177,7 @@ class CashierServiceTest {
         principal.getValue().authorize(stored, true);
         verify(access).authorize(actor, OWNER, stored, true);
         assertInstanceOf(H5SceneInteractionDTO.class, command.getValue().interaction());
+        verify(inputs).prepare(actor, "merchant", choice);
         String json = JsonUtil.toJson(result);
         assertFalse(json.contains("terminalEvidenceId"));
         assertFalse(json.contains("allocation"));
@@ -265,7 +269,7 @@ class CashierServiceTest {
         assertThrows(
                 CommonException.class,
                 () -> service.startPayment(new CashierPaymentStartCommand("other", "action", 1000, choice)));
-        when(inputs.prepare(actor, choice)).thenThrow(new CommonException(UNSUPPORTED_CAPABILITY));
+        when(inputs.prepare(actor, "merchant", choice)).thenThrow(new CommonException(UNSUPPORTED_CAPABILITY));
         assertThrows(
                 CommonException.class,
                 () -> service.startPayment(new CashierPaymentStartCommand("order", "action", 1000, choice)));

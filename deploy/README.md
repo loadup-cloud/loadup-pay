@@ -1,11 +1,11 @@
 # Pay 部署
 
-部署脚本从 `pay.yml` 渲染九个应用的 NetworkPolicy、Deployment 和 Service，并将镜像与配置版本写入 Pod 模板。请使用渲染脚本生成清单。 [部署架构](ARCHITECTURE.md)
+部署脚本从 `pay.yml` 渲染十个应用的 NetworkPolicy、Deployment 和 Service，并将镜像与配置版本写入 Pod 模板。请使用渲染脚本生成清单。 [部署架构](ARCHITECTURE.md)
 
 ## 发布
 
 1. 准备 Java 25、Maven Daemon、Docker、kubectl 和 Python 依赖，确认目标集群及匹配的 Framework、Modules 和 Testify 制品。 [脚本要求](../scripts/README.md)
-2. 为每个应用创建空的 PostgreSQL 数据库或 schema。首次启动时由 Flyway 初始化。开发环境可用建库脚本，随后按需导入沙箱基础数据。 [部署 SQL](sql/README.md) · [支付宝沙箱](sql/sandbox/README.md)
+2. 为除 Cashier 外的九个数据库应用创建空的 PostgreSQL 数据库或 schema。首次启动时由 Flyway 初始化。开发环境可用建库脚本，随后按需导入沙箱基础数据。 [部署 SQL](sql/README.md) · [支付宝沙箱](sql/sandbox/README.md)
 3. 选择 `APP_ENV`，准备环境变量、Secret、签名文件与 OAuth 客户端注册。test/prod 需要显式设置 `KUBE_CONTEXT`。 [环境配置](config/README.md) · [OAuth 客户端配置](config/README.md#oauth2-server-签名与客户端)
 4. 从 Pay 仓库根目录检查配置并发布。将 `all` 换为应用名可缩小范围。全量发布先等待 OAuth server 就绪，再更新其他应用。
 
@@ -56,10 +56,10 @@ APP_ENV=dev 为单副本，test 各应用两副本，prod 的 payment、acquire�
 
 ### PostgreSQL 连接预算
 
-在 Pay 仓库执行 `APP_ENV=prod python3 scripts/connection_budget.py plan.json`。`APP_ENV` 必须显式为 dev、test 或 prod，不设默认值。脚本依赖 PyYAML（见 `scripts/requirements.txt`），读取真实 `deploy/pay.yml` 校验全部九个应用的 Deployment，不连接集群、不读取地址或密码，也不改写清单。
+在 Pay 仓库执行 `APP_ENV=prod python3 scripts/connection_budget.py plan.json`。`APP_ENV` 必须显式为 dev、test 或 prod，不设默认值。脚本依赖 PyYAML（见 `scripts/requirements.txt`），读取真实 `deploy/pay.yml` 校验全部九个数据库应用的 Deployment（Cashier 无连接池，不参与预算），不连接集群、不读取地址或密码，也不改写清单。
 
-每个 Deployment 必须声明 `strategy.type=RollingUpdate`、整数 `maxUnavailable: 0` 和整数 `maxSurge: 1`。缺失、百分比、布尔或其他取值，以及 Deployment 缺失、重复或策略漂移都会使全量渲染和预算校验同时失败。全量渲染覆盖全部九个应用；指定单个应用时，渲染和部署只校验所选应用的清单，不覆盖其余应用。连接预算脚本不受发布范围影响，始终读取真实清单校验全部九个应用。峰值使用清单实际返回的 maxSurge（当前为 1），而不是脚本内硬编码的增量。
+每个 Deployment 必须声明 `strategy.type=RollingUpdate`、整数 `maxUnavailable: 0` 和整数 `maxSurge: 1`。缺失、百分比、布尔或其他取值，以及 Deployment 缺失、重复或策略漂移都会使全量渲染和预算校验同时失败。全量渲染覆盖全部十个应用；指定单个应用时，渲染和部署只校验所选应用的清单，不覆盖其余应用。连接预算脚本不受发布范围影响，始终读取真实清单校验全部九个数据库应用。峰值使用清单实际返回的 maxSurge（当前为 1），而不是脚本内硬编码的增量。
 
-输入 JSON 按物理实例分组，每组提供 maxConnections、reserved 和 applications。后者按应用名填写连接池上限 pool 和可选的 maxReplicas，九个应用各在且仅在一个实例中出现一次。拒绝重复的 JSON 键，避免静默覆盖预算；解析失败只提示错误类别，不回显配置内容。不要填写地址和密码。
+输入 JSON 按物理实例分组，每组提供 maxConnections、reserved 和 applications。后者按应用名填写连接池上限 pool 和可选的 maxReplicas，九个数据库应用各在且仅在一个实例中出现一次；Cashier 不作为条目填写。拒绝重复的 JSON 键，避免静默覆盖预算；解析失败只提示错误类别，不回显配置内容。不要填写地址和密码。
 
 例如单个应用的配置为 `"payment": {"pool": 10, "maxReplicas": 3}`。每个应用按 (最大副本数 + 渲染时实际 maxSurge) × pool 计入峰值，覆盖滚动发布的重叠副本。未指定 maxReplicas 时取渲染副本数，低于渲染基线会被拒绝。reserved 应包含迁移、监控、运维、其他业务和终止中连接的余量。任一实例 remaining 小于零时命令失败。放行前核对生效值；该预算是按清单副本数与实际 maxSurge 推算的规划峰值，不代表运行时峰值已经验证。reserved 只是规划预留，实际峰值还可能受运行时重试、连接泄漏和终止中连接影响，发布后仍需对账。

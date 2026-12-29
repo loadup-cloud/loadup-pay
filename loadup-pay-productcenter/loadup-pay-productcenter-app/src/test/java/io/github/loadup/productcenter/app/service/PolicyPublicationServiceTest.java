@@ -71,6 +71,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -136,13 +137,14 @@ class PolicyPublicationServiceTest {
         when(codec.decode(any())).thenReturn(activation);
         when(outbox.submit(any())).thenReturn("event");
         queue("PENDING");
-        when(contracts.lockByScope("merchant", "scope"))
+        when(contracts.lockByProduct("merchant", "scope"))
                 .thenReturn(Optional.of(new ContractRecord(
                         "contract",
                         "merchant",
                         "scope",
                         "plan",
                         ContractStatus.NORMAL,
+                        1,
                         1,
                         "sign",
                         "digest",
@@ -414,5 +416,30 @@ class PolicyPublicationServiceTest {
         verify(publications, never()).insert(any());
         verify(outbox, never()).submit(ArgumentMatchers.any(TaskSubmission.class));
         verifyNoInteractions(client);
+    }
+
+    @Test
+    void newRevisionReusesOriginalActivationWithoutSubmittingOrLookingUpAnotherTask() {
+        var next = new MerchantContractRevision(
+                snapshot.merchantId(),
+                snapshot.productId(),
+                snapshot.contractId(),
+                2,
+                snapshot.planCode(),
+                snapshot.planVersion(),
+                snapshot.signedAt(),
+                snapshot.effectiveFrom(),
+                null,
+                snapshot.items());
+        when(contracts.snapshot(any(), ArgumentMatchers.eq(2))).thenReturn(next);
+        when(publications.findByMerchant("merchant"))
+                .thenReturn(Optional.of(pending().acknowledge("event", now)));
+        var result =
+                service.publish(new LimitPolicyPublishCommand("merchant", "scope", "contract", 2, next.snapshotHash()));
+        assertEquals("ACTIVE", result.state());
+        assertEquals("REUSED", result.deliveryStatus());
+        assertEquals(2, result.contractRevision());
+        Assertions.assertNull(result.outboxEventId());
+        verifyNoInteractions(outbox, client);
     }
 }

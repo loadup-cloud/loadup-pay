@@ -6,6 +6,10 @@
 !loadup-pay-admin/
 !loadup-pay-admin/target/
 !loadup-pay-admin/target/loadup-pay-admin-*.jar
+!loadup-pay-cashier/
+!loadup-pay-cashier/loadup-pay-cashier-bootstrap/
+!loadup-pay-cashier/loadup-pay-cashier-bootstrap/target/
+!loadup-pay-cashier/loadup-pay-cashier-bootstrap/target/loadup-pay-cashier-bootstrap-*.jar
 !loadup-pay-merchantcenter/
 !loadup-pay-merchantcenter/loadup-pay-merchantcenter-bootstrap/
 !loadup-pay-merchantcenter/loadup-pay-merchantcenter-bootstrap/target/

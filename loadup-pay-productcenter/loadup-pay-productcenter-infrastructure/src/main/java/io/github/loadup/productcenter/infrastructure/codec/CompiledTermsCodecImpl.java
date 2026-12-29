@@ -60,8 +60,9 @@ public class CompiledTermsCodecImpl implements CompiledTermsCodec {
         try {
             var decoded = codec.read(value.compiledTerms(), CompiledAcquiringTerms.class);
             var reference = value.admission().contract();
-            if (decoded.compilerVersion() != 1
-                    || decoded.terms().schemaVersion() != 1
+            if (decoded.compilerVersion() != 2
+                    || !value.intent().productId().equals(decoded.terms().productId())
+                    || decoded.terms().schemaVersion() != 2
                     || !decoded.contractId().equals(reference.contractId())
                     || decoded.revision() != reference.revision()
                     || !decoded.snapshotHash().equals(reference.snapshotHash())

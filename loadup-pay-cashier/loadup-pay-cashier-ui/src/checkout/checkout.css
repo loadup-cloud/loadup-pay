@@ -1,0 +1,154 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #182c3c;
+    background: #f3f6f8;
+}
+
+body {
+    margin: 0;
+    padding: 40px 20px;
+}
+
+main {
+    margin: 0 auto;
+    max-width: 520px;
+    padding: 28px;
+    background: white;
+    border: 1px solid #dce4e9;
+    border-radius: 16px;
+}
+
+.eyebrow {
+    color: #58717d;
+    font-size: 14px;
+}
+
+h1 {
+    margin-top: 0;
+}
+
+h2 {
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid #edf1f4;
+}
+
+dt {
+    flex-shrink: 0;
+    color: #536b78;
+}
+
+dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+button {
+    margin-top: 16px;
+    border: 0;
+    border-radius: 8px;
+    background: #175e79;
+    color: white;
+    padding: 12px 20px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+#message {
+    line-height: 1.6;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+form, #payment-operation {
+    margin-top: 24px;
+    padding-top: 8px;
+    border-top: 1px solid #edf1f4;
+}
+
+label {
+    display: block;
+    margin: 16px 0 8px;
+    font-weight: 600;
+}
+
+input, select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid #b8c9d2;
+    border-radius: 8px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+input[readonly], select:disabled {
+    background: #f3f6f8;
+}
+
+button, .primary-link {
+    min-height: 44px;
+    font: inherit;
+}
+
+.primary-link {
+    display: inline-block;
+    box-sizing: border-box;
+    margin: 16px 12px 0 0;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: #fff;
+    background: #175e79;
+    text-decoration: none;
+}
+
+.secondary {
+    background: #edf3f6;
+    color: #175e79;
+}
+
+.hint {
+    font-size: 14px;
+    color: #536b78;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+:focus-visible {
+    outline: 3px solid #c17b12;
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    body {
+        padding: 16px 10px;
+    }
+
+    main {
+        padding: 20px 16px;
+    }
+
+    button, .primary-link {
+        width: 100%;
+        text-align: center;
+    }
+}
+body[data-theme="COMPACT"] main { max-width: 26rem; margin: 1rem auto; padding: 1rem; }
+body[data-theme="COMPACT"] h1 { font-size: 1.25rem; }

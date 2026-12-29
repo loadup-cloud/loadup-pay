@@ -34,7 +34,7 @@ public record PolicyPublication(
         int contractRevision,
         String snapshotHash,
         String payeeMerchantId,
-        String productScopeKey,
+        String productId,
         String policyId,
         int policyVersion,
         String policyHash,
@@ -50,10 +50,10 @@ public record PolicyPublication(
         DomainChecks.id(contractId);
         DomainChecks.text(snapshotHash, 128);
         DomainChecks.id(payeeMerchantId);
-        DomainChecks.text(productScopeKey, 128);
+        DomainChecks.text(productId, 64);
         DomainChecks.id(policyId);
         require(
-                contractRevision == 1 && policyVersion == 1 && publicationSchemaVersion == 1 && rowVersion >= 0,
+                contractRevision > 0 && policyVersion == 1 && publicationSchemaVersion == 1 && rowVersion >= 0,
                 INVALID_ARGUMENT);
         require(policyHash != null && policyHash.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
         DomainChecks.text(activationPayload, 65536);
@@ -62,7 +62,7 @@ public record PolicyPublication(
         require(Set.of("INIT", "PUBLISHING", "ACTIVE").contains(state), INVALID_STATE);
         if ("INIT".equals(state)) {
             require(outboxEventId == null && activatedAt == null, INVALID_STATE);
-        } else {
+        } else if (!"ACTIVE".equals(state) || outboxEventId != null) {
             DomainChecks.id(outboxEventId);
         }
         if ("ACTIVE".equals(state)) {
@@ -94,17 +94,13 @@ public record PolicyPublication(
                         && contractRevision == revision
                         && snapshotHash.equals(hash)
                         && payeeMerchantId.equals(merchant)
-                        && productScopeKey.equals(scope),
+                        && productId.equals(scope),
                 CONFLICT);
     }
 
     public void requireSameIntent(PolicyPublication other) {
         requireSource(
-                other.contractId,
-                other.contractRevision,
-                other.snapshotHash,
-                other.payeeMerchantId,
-                other.productScopeKey);
+                other.contractId, other.contractRevision, other.snapshotHash, other.payeeMerchantId, other.productId);
         require(
                 id.equals(other.id)
                         && policyId.equals(other.policyId)
@@ -123,7 +119,7 @@ public record PolicyPublication(
                 contractRevision,
                 snapshotHash,
                 payeeMerchantId,
-                productScopeKey,
+                productId,
                 policyId,
                 policyVersion,
                 policyHash,

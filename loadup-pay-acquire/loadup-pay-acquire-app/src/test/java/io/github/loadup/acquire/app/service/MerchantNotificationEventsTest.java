@@ -113,6 +113,8 @@ class MerchantNotificationEventsTest {
                 true, targetRef, signingIdentityRef, 1000, 1, BigDecimal.valueOf(2), 60, 5, 3600);
         var enabledTerms = new AcquiringTermsDTO(
                 terms.schemaVersion(),
+                terms.productId(),
+                terms.checkout(),
                 terms.order(),
                 terms.payment(),
                 terms.fee(),

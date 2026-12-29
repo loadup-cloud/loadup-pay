@@ -45,13 +45,13 @@ class RequestCashierActorProviderTest {
 
     @BeforeEach
     void setup() {
-        header("Authorization");
-        header("Origin");
+        header("X-Checkout-Authorization");
+        header("X-Checkout-Origin");
     }
 
     @Test
     void passesOnlyExplicitCapabilityHeadersIntoAuthenticationAndIgnoresRequestParameters() {
-        header("Authorization", "Bearer opaque-capability");
+        header("X-Checkout-Authorization", "Bearer opaque-capability");
         var actor = new CashierActor("session", "order", LocalDateTime.of(2026, 10, 21, 12, 5));
         when(authentication.authenticate("opaque-capability", null)).thenReturn(actor);
         assertSame(actor, provider.current());
@@ -60,11 +60,11 @@ class RequestCashierActorProviderTest {
 
     @Test
     void duplicateAuthorizationOrOriginHeadersCannotSelectAnotherIdentity() {
-        header("Authorization", "Bearer one", "Bearer two");
+        header("X-Checkout-Authorization", "Bearer one", "Bearer two");
         assertThrows(CommonException.class, provider::current);
         verifyNoInteractions(authentication);
-        header("Authorization", "Bearer one");
-        header("Origin", "https://a.example", "https://b.example");
+        header("X-Checkout-Authorization", "Bearer one");
+        header("X-Checkout-Origin", "https://a.example", "https://b.example");
         assertThrows(CommonException.class, provider::current);
         verifyNoInteractions(authentication);
     }
@@ -77,9 +77,9 @@ class RequestCashierActorProviderTest {
 
     @Test
     void unsupportedAuthorizationSchemeOrOversizedHeadersAreRejectedWithoutEcho() {
-        header("Authorization", "Basic synthetic-secret");
+        header("X-Checkout-Authorization", "Basic synthetic-secret");
         assertThrows(CommonException.class, provider::current);
-        header("Authorization", "Bearer " + "a".repeat(129));
+        header("X-Checkout-Authorization", "Bearer " + "a".repeat(129));
         assertThrows(CommonException.class, provider::current);
         verifyNoInteractions(authentication);
     }

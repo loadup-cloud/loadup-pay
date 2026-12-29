@@ -36,6 +36,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
@@ -87,7 +88,9 @@ class PaymentInitiationPersistenceTest {
 
     static AcquiringTermsDTO terms() {
         return new AcquiringTermsDTO(
-                1,
+                2,
+                "scope",
+                new CheckoutTermsDTO(false, false, "DEFAULT", List.of()),
                 new OrderTermsDTO(600, 3600, UnpaidOrderAction.CLOSE, false, 0, 300),
                 new PaymentTermsDTO(1, Long.MAX_VALUE, null, true),
                 new FeeTermsDTO(new BigDecimal("0.003"), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
@@ -155,9 +158,9 @@ class PaymentInitiationPersistenceTest {
     }
 
     @Test
-    void readsAndWritesThePreviousV1Snapshot() throws IOException {
+    void readsAndWritesTheFrozenV2Snapshot() throws IOException {
         String legacy;
-        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/acquire/payment-intent-v1.json"))) {
+        try (var stream = Objects.requireNonNull(getClass().getResourceAsStream("/acquire/payment-intent-v2.json"))) {
             legacy = new String(stream.readAllBytes(), StandardCharsets.UTF_8).stripTrailing();
         }
         var original = stored(legacy, hashes.checksum(legacy));
@@ -290,7 +293,7 @@ class PaymentInitiationPersistenceTest {
         var variants = List.of(
                 mapper.writeValueAsString(value),
                 payload.replace(PaymentIntentSnapshot.FORMAT, "unsupported.intent.v99"),
-                payload.replace(PaymentIntentSnapshot.FORMAT, "pay.payment.intent.v1"),
+                payload.replace(PaymentIntentSnapshot.FORMAT, "pay.payment.intent.v2"),
                 payload.replace(
                         "\"amountMinor\":" + value.amountMinor(), "\"amountMinor\":" + value.amountMinor() + ".5"),
                 payload.replace(

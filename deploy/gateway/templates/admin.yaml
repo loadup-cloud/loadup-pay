@@ -31,7 +31,7 @@ spec:
         request: 30s
         backendRequest: 30s
     - matches:
-        {{- range list "/" "/index.html" "/admin-config.json" "/workbench" "/trades" "/users" "/roles" "/departments" "/permissions" "/audit" "/dictionaries" "/notifications" "/approval" "/files" "/transfer" }}
+        {{- range list "/" "/index.html" "/admin-config.json" "/workbench" "/trades" "/contracts" "/users" "/roles" "/departments" "/permissions" "/audit" "/dictionaries" "/notifications" "/approval" "/files" "/transfer" }}
         - path: { type: Exact, value: {{ . | quote }} }
           method: GET
         {{- end }}

@@ -95,6 +95,9 @@ def check_lifecycle(table, columns, body, report):
                 table == "product_merchant_contract" and name == "generation"):
             if not re.search(rf"\b{name}\s*>\s*0\b", body):
                 report(f"DB018 expected positive {name}")
+        elif table == "acquire_order_contract_snapshot" and name == "schema_version":
+            if not re.search(r"\bschema_version\s*=\s*2\b", body):
+                report("DB018 expected frozen order terms schema version 2")
         elif not re.search(rf"\b{name}\s*(?:>=?\s*(?:[01]\b|source_version\b)|= 1\b|in \(0, 1\))", body):
             report(f"DB018 missing version bound on {name}")
 

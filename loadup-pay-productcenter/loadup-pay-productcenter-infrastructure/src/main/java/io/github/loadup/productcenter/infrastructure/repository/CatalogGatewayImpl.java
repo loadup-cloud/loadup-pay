@@ -56,6 +56,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
 
     private static MapSqlParameterSource params(CatalogEntry entry) {
         return new MapSqlParameterSource("id", required(entry.id()))
+                .addValue("productId", entry.productId())
                 .addValue("kind", entry.kind().name())
                 .addValue("code", entry.code())
                 .addValue("version", entry.version())
@@ -68,6 +69,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
     private static CatalogEntry toEntry(CatalogVersionRow row) {
         return new CatalogEntry(
                 row.getId(),
+                row.getProductId(),
                 CatalogKind.valueOf(row.getKind()),
                 row.getCode(),
                 row.getVersion(),
@@ -82,6 +84,7 @@ public class CatalogGatewayImpl implements CatalogGateway {
     private static CatalogEntry map(ResultSet rs, int row) throws SQLException {
         return new CatalogEntry(
                 rs.getString("id"),
+                rs.getString("product_id"),
                 CatalogKind.valueOf(rs.getString("kind")),
                 rs.getString("code"),
                 rs.getInt("version"),
@@ -121,9 +124,9 @@ public class CatalogGatewayImpl implements CatalogGateway {
                 .addValue("createdAt", entry.createdAt() == null ? now : entry.createdAt())
                 .addValue("updatedAt", now);
         int count = JdbcInsert.ifAbsent(jdbc, "uk_product_contract_catalog_version_kind_code_version", """
-            INSERT INTO product_contract_catalog_version (id, kind, code, version, status, row_version,
+            INSERT INTO product_contract_catalog_version (id, product_id, kind, code, version, status, row_version,
                 content, updated_by, created_at, updated_at)
-            VALUES (:id, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,
+            VALUES (:id, :productId, :kind, :code, :version, :status, :rowVersion, :content, :updatedBy,
                 :createdAt, :updatedAt)
             """, args);
         if (count == 0) {
@@ -166,5 +169,24 @@ public class CatalogGatewayImpl implements CatalogGateway {
                 args,
                 CatalogGatewayImpl::map);
         return new PageResult<>(rows, total == null ? 0 : total, page, size);
+    }
+
+    @Override
+    public Optional<String> productIdentity(String code) {
+        return queries.sql("""
+                SELECT DISTINCT product_id FROM product_contract_catalog_version
+                WHERE kind = 'PRODUCT' AND code = :code
+                """)
+                .param("code", required(code))
+                .query(String.class)
+                .optional();
+    }
+
+    @Override
+    public void lockProductCode(String code) {
+        queries.sql("SELECT pg_advisory_xact_lock(hashtextextended(:code, 0))")
+                .param("code", required(code))
+                .query((rs, row) -> Boolean.TRUE)
+                .single();
     }
 }

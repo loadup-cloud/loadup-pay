@@ -27,7 +27,7 @@ import java.time.OffsetDateTime;
  * @param contractRevision source contract revision
  * @param snapshotHash framework source snapshot hash
  * @param payeeMerchantId payee merchant id
- * @param productScopeKey source product scope
+ * @param productId source product scope
  * @param policyId immutable limit policy id
  * @param policyVersion immutable limit policy revision
  * @param policyHash canonical policy SHA-256
@@ -45,7 +45,7 @@ import java.time.OffsetDateTime;
  * @param contractRevision source contract revision
  * @param snapshotHash framework source snapshot hash
  * @param payeeMerchantId payee merchant
- * @param productScopeKey source product scope
+ * @param productId source product scope
  * @param policyId immutable limit policy id
  * @param policyVersion immutable limit policy revision
  * @param policyHash canonical policy SHA-256
@@ -64,7 +64,7 @@ public record LimitPolicyPublicationDTO(
         String snapshotHash,
 
         @Schema(description = "Payee merchant") String payeeMerchantId,
-        @Schema(description = "Source product scope") String productScopeKey,
+        @Schema(description = "Source product scope") String productId,
         @Schema(description = "Immutable limit policy") String policyId,
 
         @Schema(description = "Immutable limit policy revision")
@@ -81,7 +81,7 @@ public record LimitPolicyPublicationDTO(
         @Schema(description = "Stable framework Outbox identifier")
         String outboxEventId,
 
-        @Schema(description = "Outbox PENDING, RUNNING, SUCCEEDED or FAILED status")
+        @Schema(description = "Outbox PENDING, RUNNING, SUCCEEDED, FAILED or REUSED without a new task")
         String deliveryStatus,
 
         @Schema(description = "Delivery attempts while the task is retained")

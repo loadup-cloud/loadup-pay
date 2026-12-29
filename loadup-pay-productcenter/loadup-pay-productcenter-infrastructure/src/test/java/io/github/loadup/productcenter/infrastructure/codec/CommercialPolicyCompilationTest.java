@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class CommercialPolicyCompilationTest {
     @Test
-    void parsedPolicyRetainsTheFixedPublicSnapshotAndCanonicalV1Hash() throws Exception {
+    void parsedPolicyRetainsTheFixedPublicSnapshotAndCanonicalV2Hash() throws Exception {
         try (var validation = Validation.buildDefaultValidatorFactory();
                 var context = new AnnotationConfigApplicationContext(CommercialPolicyConverterImpl.class)) {
             var mapper = JsonMapper.builder().build();
@@ -54,19 +54,20 @@ class CommercialPolicyCompilationTest {
             var compiler = new AcquiringTermsCompiler(
                     validation.getValidator(), context.getBean(CommercialPolicyConverter.class));
             var terms = compiler.compile(
+                    "scope",
                     policy,
                     new ActivatedLimitPolicy(
                             "policy", 1, "a".repeat(64), "ACTIVE", LocalDateTime.of(2026, 10, 21, 0, 0)));
             var codec = new CompiledTermsCodecImpl(new ContractCodec(mapper), mapper, validation.getValidator());
             var encoded = codec.encode(new CompiledAcquiringTerms(
-                    1, "contract", 1, "snapshot", terms, policy.source().origins()));
+                    2, "contract", 1, "snapshot", terms, policy.source().origins()));
             assertEquals(mapper.readTree(resource("compiled.json")), mapper.readTree(encoded.json()));
             assertEquals(resource("compiled.sha256").strip(), encoded.hash());
         }
     }
 
     private String resource(String name) throws Exception {
-        try (var stream = getClass().getResourceAsStream("/commercial-policy-v1/" + name)) {
+        try (var stream = getClass().getResourceAsStream("/commercial-policy-v2/" + name)) {
             return new String(Objects.requireNonNull(stream).readAllBytes(), StandardCharsets.UTF_8);
         }
     }

@@ -21,10 +21,12 @@ import io.github.loadup.acquire.client.dto.CashierPaymentDTO;
 import io.github.loadup.acquire.client.dto.CashierPaymentRecoveryDTO;
 import io.github.loadup.acquire.client.facade.CashierFacade;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,7 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Cashier checkout capability payment endpoints. */
 @RestController
-@RequestMapping("/api/cashier/payments")
+@InternalApi
+@PreAuthorize("hasAuthority('pay:acquire:cashier') and authentication.credentials.subject == 'cashier'"
+        + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'")
+@RequestMapping("/api/internal/v1/acquire/cashier/payments")
 @Tag(name = "Checkout capability payments")
 public class CashierPaymentController {
     private final CashierFacade facade;
@@ -43,22 +48,21 @@ public class CashierPaymentController {
 
     @PostMapping("/start")
     @Operation(summary = "Reserve one manual amount using a fixed action key within the original checkout session")
-    public SuccessResponse<CashierPaymentDTO> start(@Valid @RequestBody CashierPaymentStartCommand command) {
-        return SuccessResponse.of(facade.startPayment(command));
+    public ServiceResult<CashierPaymentDTO> start(@Valid @RequestBody CashierPaymentStartCommand command) {
+        return ServiceResult.success(facade.startPayment(command));
     }
 
     @PostMapping("/progress")
     @Operation(summary = "Read and converge only a payment created by this original checkout session; id is paymentId")
-    public SuccessResponse<CashierPaymentDTO> progress(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(facade.paymentProgress(query));
+    public ServiceResult<CashierPaymentDTO> progress(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(facade.paymentProgress(query));
     }
 
     @PostMapping("/recover")
     @Operation(
             summary = "Resolve the original action after a lost response without reserving money or replacing payer"
                     + " input")
-    public SuccessResponse<CashierPaymentRecoveryDTO> recover(
-            @Valid @RequestBody CashierPaymentRecoverCommand command) {
-        return SuccessResponse.of(facade.recoverPayment(command));
+    public ServiceResult<CashierPaymentRecoveryDTO> recover(@Valid @RequestBody CashierPaymentRecoverCommand command) {
+        return ServiceResult.success(facade.recoverPayment(command));
     }
 }

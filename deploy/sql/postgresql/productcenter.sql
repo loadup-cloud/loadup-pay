@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
--- SHA-256: b168b41ae0f7bcba11245397c56a3661ed04ebf253cafda19b4d4b5dad27babb
+-- SHA-256: eac95529607fe1b7d742512301b8dbd1ba5db8c163243890edfe895b00a7552f
 -- PostgreSQL initial schema.
 
 CREATE TABLE product_contract_catalog_version
@@ -62,6 +62,7 @@ CREATE TABLE product_contract_catalog_version
     id          VARCHAR(64) COLLATE "C"  NOT NULL
         CONSTRAINT pk_product_contract_catalog_version PRIMARY KEY,
 
+    product_id  VARCHAR(64) COLLATE "C" NULL,
     kind        VARCHAR(32) COLLATE "C"  NOT NULL,
     code        VARCHAR(128) COLLATE "C" NOT NULL,
     version     INT                      NOT NULL,
@@ -72,11 +73,15 @@ CREATE TABLE product_contract_catalog_version
     updated_by  VARCHAR(256) COLLATE "C" NOT NULL,
     created_at  TIMESTAMP(6)             NOT NULL,
     updated_at  TIMESTAMP(6)             NOT NULL,
+    CONSTRAINT ck_product_contract_catalog_version_product CHECK ((kind = 'PRODUCT') = (product_id IS NOT NULL)),
     CONSTRAINT ck_product_contract_catalog_version_number CHECK (version > 0),
     CONSTRAINT ck_product_contract_catalog_version_status CHECK (status IN ('DRAFT', 'PUBLISHED', 'RETIRED'))
 );
 
 CREATE UNIQUE INDEX uk_product_contract_catalog_version_kind_code_version ON product_contract_catalog_version (kind, code, version);
+
+CREATE UNIQUE INDEX uk_product_contract_catalog_version_product_version
+    ON product_contract_catalog_version (product_id, version) WHERE kind = 'PRODUCT';
 
 CREATE INDEX ix_product_contract_catalog_version_page
     ON product_contract_catalog_version (kind, status, updated_at);
@@ -87,7 +92,8 @@ CREATE TABLE product_merchant_contract
         CONSTRAINT pk_product_merchant_contract PRIMARY KEY,
 
     merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
-    scope_key       VARCHAR(128) COLLATE "C" NOT NULL,
+    product_id       VARCHAR(64) COLLATE "C" NOT NULL,
+    active_revision INT NOT NULL DEFAULT 1,
     plan_version_id VARCHAR(64) COLLATE "C"  NOT NULL,
     status          VARCHAR(32) COLLATE "C"  NOT NULL,
     generation      BIGINT                   NOT NULL,
@@ -96,11 +102,11 @@ CREATE TABLE product_merchant_contract
     created_by      VARCHAR(256) COLLATE "C" NOT NULL,
     created_at      TIMESTAMP(6)             NOT NULL,
     updated_at      TIMESTAMP(6)             NOT NULL,
-    CONSTRAINT ck_product_merchant_contract_generation CHECK (generation > 0),
+    CONSTRAINT ck_product_merchant_contract_generation CHECK (generation > 0 AND active_revision > 0),
     CONSTRAINT ck_product_merchant_contract_status CHECK (status IN ('NORMAL', 'SUSPENDED', 'TERMINATED'))
 );
 
-CREATE UNIQUE INDEX uk_product_merchant_contract_scope ON product_merchant_contract (merchant_id, scope_key);
+CREATE UNIQUE INDEX uk_product_merchant_contract_product ON product_merchant_contract (merchant_id, product_id);
 
 CREATE UNIQUE INDEX uk_product_merchant_contract_request ON product_merchant_contract (request_key);
 
@@ -112,6 +118,10 @@ CREATE TABLE product_merchant_contract_revision
         CONSTRAINT pk_product_merchant_contract_revision PRIMARY KEY,
 
     contract_id   VARCHAR(64) COLLATE "C"  NOT NULL,
+    plan_version_id VARCHAR(64) COLLATE "C" NOT NULL,
+    request_key   VARCHAR(128) COLLATE "C" NOT NULL,
+    request_digest VARCHAR(64) COLLATE "C" NOT NULL,
+    signed_by     VARCHAR(128) COLLATE "C" NOT NULL,
     revision      INT                      NOT NULL,
     snapshot      TEXT                     NOT NULL,
     snapshot_hash VARCHAR(128) COLLATE "C" NOT NULL,
@@ -121,10 +131,31 @@ CREATE TABLE product_merchant_contract_revision
 );
 
 CREATE UNIQUE INDEX uk_product_merchant_contract_revision_number ON product_merchant_contract_revision (contract_id, revision);
+
+CREATE UNIQUE INDEX uk_product_merchant_contract_revision_request
+    ON product_merchant_contract_revision (contract_id, request_key);
+
+CREATE TABLE product_contract_activation
+(
+    id VARCHAR(64) COLLATE "C" NOT NULL CONSTRAINT pk_product_contract_activation PRIMARY KEY,
+    contract_id VARCHAR(64) COLLATE "C" NOT NULL,
+    generation BIGINT NOT NULL,
+    previous_revision INT NOT NULL,
+    active_revision INT NOT NULL,
+    request_key VARCHAR(128) COLLATE "C" NOT NULL,
+    request_digest VARCHAR(64) COLLATE "C" NOT NULL,
+    activated_by VARCHAR(128) COLLATE "C" NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT ck_product_contract_activation_revision CHECK
+        (generation > 1 AND previous_revision > 0 AND active_revision > previous_revision)
+);
+CREATE UNIQUE INDEX uk_product_contract_activation_generation ON product_contract_activation (contract_id, generation);
+CREATE UNIQUE INDEX uk_product_contract_activation_request ON product_contract_activation (contract_id, request_key);
 -- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
 
 -- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261021170000__create_product_admission.sql
--- SHA-256: c455934b14ab0c24a0d5de0e2c7761610d4ce63d6c37d15b53603182cfa5d1d8
+-- SHA-256: 31318d324913984b5ce6fd501c5b4563814948376cf0eb198ecf931e6dbf27a7
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE product_order_admission
@@ -134,7 +165,7 @@ CREATE TABLE product_order_admission
     updated_at            TIMESTAMP(6)             NOT NULL,
     order_id              VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C"  NOT NULL,
-    product_scope_key     VARCHAR(128) COLLATE "C" NOT NULL,
+    product_id     VARCHAR(64) COLLATE "C" NOT NULL,
     request_digest        VARCHAR(64) COLLATE "C"  NOT NULL,
     amount_minor          BIGINT                   NOT NULL,
     currency              VARCHAR(3) COLLATE "C"   NOT NULL,
@@ -189,7 +220,7 @@ CREATE TABLE product_contract_limit_publication
     CONSTRAINT ck_product_contract_limit_publication_state CHECK (state IN ('INIT', 'PUBLISHING', 'ACTIVE', 'FAILED')),
     CONSTRAINT ck_product_contract_limit_publication_activation CHECK (state <> 'ACTIVE' OR activated_at IS NOT NULL),
     payee_merchant_id          VARCHAR(64) COLLATE "C"  NULL,
-    product_scope_key          VARCHAR(128) COLLATE "C" NULL,
+    product_id          VARCHAR(64) COLLATE "C" NULL,
     snapshot_hash              VARCHAR(128) COLLATE "C" NULL,
     activation_payload         TEXT                     NULL,
     outbox_event_id            VARCHAR(64) COLLATE "C"  NULL,
@@ -197,21 +228,21 @@ CREATE TABLE product_contract_limit_publication
     publication_schema_version INT                      NOT NULL DEFAULT 0,
     CONSTRAINT ck_product_contract_limit_publication_schema_version CHECK (publication_schema_version IN (0, 1)),
     CONSTRAINT ck_product_contract_limit_publication_schema_payload CHECK (publication_schema_version = 0 OR (
-        publication_schema_version = 1 AND payee_merchant_id IS NOT NULL AND product_scope_key IS NOT NULL
+        publication_schema_version = 1 AND payee_merchant_id IS NOT NULL AND product_id IS NOT NULL
             AND snapshot_hash IS NOT NULL AND activation_payload IS NOT NULL AND requested_at IS NOT NULL
-            AND contract_revision = 1 AND policy_version = 1
+            AND contract_revision > 0 AND policy_version = 1
             AND ((state = 'INIT' AND outbox_event_id IS NULL AND activated_at IS NULL)
             OR (state = 'PUBLISHING' AND outbox_event_id IS NOT NULL AND activated_at IS NULL)
-            OR (state = 'ACTIVE' AND outbox_event_id IS NOT NULL AND activated_at IS NOT NULL))))
+            OR (state = 'ACTIVE' AND activated_at IS NOT NULL))))
 );
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_contract_revision
     ON product_contract_limit_publication (contract_id, contract_revision);
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_policy_version
-    ON product_contract_limit_publication (policy_id, policy_version);
+    ON product_contract_limit_publication (policy_id, policy_version) WHERE state <> 'ACTIVE' OR outbox_event_id IS NOT NULL;
 
-CREATE UNIQUE INDEX uk_product_contract_limit_publication_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id);
+CREATE UNIQUE INDEX uk_product_contract_limit_publication_initial_policy_merchant ON product_contract_limit_publication (payee_merchant_id) WHERE state <> 'ACTIVE' OR outbox_event_id IS NOT NULL;
 
 CREATE UNIQUE INDEX uk_product_contract_limit_publication_outbox ON product_contract_limit_publication (outbox_event_id);
 -- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261021170000__create_product_admission.sql

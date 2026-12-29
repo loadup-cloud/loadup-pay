@@ -18,8 +18,10 @@ package io.github.loadup.acquire.adapter.web;
 import io.github.loadup.acquire.client.dto.CashierOrderDTO;
 import io.github.loadup.acquire.client.facade.CashierSummaryFacade;
 import io.github.loadup.commons.request.query.IdQuery;
-import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.components.webmvc.InternalApi;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,7 +29,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Cashier order summary endpoint. */
 @RestController
-@RequestMapping("/api/cashier/order")
+@InternalApi
+@PreAuthorize("hasAuthority('pay:acquire:cashier') and authentication.credentials.subject == 'cashier'"
+        + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'")
+@RequestMapping("/api/internal/v1/acquire/cashier/order")
 public class CashierSummaryController {
     private final CashierSummaryFacade facade;
 
@@ -36,7 +41,7 @@ public class CashierSummaryController {
     }
 
     @PostMapping("/summary")
-    public SuccessResponse<CashierOrderDTO> summary(@Valid @RequestBody IdQuery query) {
-        return SuccessResponse.of(facade.summary(query));
+    public ServiceResult<CashierOrderDTO> summary(@Valid @RequestBody IdQuery query) {
+        return ServiceResult.success(facade.summary(query));
     }
 }

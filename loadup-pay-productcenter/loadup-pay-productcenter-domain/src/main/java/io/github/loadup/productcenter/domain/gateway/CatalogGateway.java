@@ -27,6 +27,10 @@ public interface CatalogGateway {
 
     Optional<CatalogEntry> lock(String id);
 
+    void lockProductCode(String code);
+
+    Optional<String> productIdentity(String code);
+
     void insert(CatalogEntry entry);
 
     void update(CatalogEntry entry, long expectedRowVersion);

@@ -87,6 +87,7 @@ CREATE INDEX ix_acquire_order_due ON acquire_order (state, order_due_at, id);
 
 CREATE TABLE acquire_order_contract_snapshot
 (
+    product_id          VARCHAR(64) COLLATE "C"  NOT NULL,
     id                  VARCHAR(64) COLLATE "C"  NOT NULL,
     created_at          TIMESTAMP(6)             NOT NULL,
     updated_at          TIMESTAMP(6)             NOT NULL,
@@ -102,7 +103,7 @@ CREATE TABLE acquire_order_contract_snapshot
     admission_digest    VARCHAR(64) COLLATE "C"  NOT NULL,
     CONSTRAINT pk_acquire_order_contract_snapshot PRIMARY KEY (id),
     CONSTRAINT ck_acquire_order_contract_snapshot_contract_revision
-        CHECK (contract_revision > 0 AND contract_generation > 0 AND schema_version = 1)
+        CHECK (contract_revision > 0 AND contract_generation > 0 AND schema_version = 2)
 );
 
 CREATE UNIQUE INDEX uk_acquire_order_contract_snapshot_order ON acquire_order_contract_snapshot (order_id);

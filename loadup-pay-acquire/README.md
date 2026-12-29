@@ -33,7 +33,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 | `/api/acquire/payments/{start,refresh,recover}` | `pay:acquire:payment:start/refresh/recover` |
 | `/api/acquire/payments/direct-pay` | create/read/payment:start/payment:recover 的组合权限 |
 | `/api/acquire/payments/direct-pay/recover` | `pay:acquire:direct-pay:recover` 及 create/read/payment:recover |
-| `/api/cashier/order/summary`、`/api/cashier/payments/{start,progress,recover}` | 对应订单会话 capability，不接受商户身份替代 |
+| `/api/internal/v1/acquire/cashier/order/summary`、`/api/internal/v1/acquire/cashier/payments/{start,progress,recover}` | Cashier 服务身份和对应订单会话 |
 | `/api/acquire/notifications/{detail,page}` | `pay:acquire:notification:read`，当前实际 merchant_id |
 | `/api/acquire/notifications/{wake,wakes,redeliver}` | 配置的运维 SERVICE，具有 `pay:acquire:notification:manage` |
 | `/api/acquire/operations/recovery/tasks/{detail,retry}` | `pay:acquire:recovery:read/retry`，配置的运维 SERVICE |
@@ -91,8 +91,9 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 会话管理详情按查询时刻返回状态。达到 `expiresAt` 时，未终结会话显示为 `EXPIRED`，已完成或取消的会话保留原状态。撤销标记独立返回，查询不写库，版本号不变。
 
-- 启用 `acquire-cashier` profile，并以 `ACQUIRE_CASHIER_H5_CHANNELS` 开通已验证的 H5 渠道；choices 与原冻结合约相交，默认目录为空。
-- 页面与 cashier API 同源，不开放 CORS；须配置可信代理还原实际客户端 IP。JSAPI 动作桥接模块可复用，托管后端的渠道身份/OAuth 尚未接通。
+- 钱包 UA、网页授权和 H5 拉起由 [Cashier](../loadup-pay-cashier/README.md) 处理，Acquire 根据原订单快照校验付款。
+- 内部接口要求 Cashier 服务身份以及单独的原付款会话凭证。
+- 页面与 cashier API 同源，不开放 CORS；须配置可信代理还原实际客户端 IP。客户端 UA 仅作兼容性筛选，不能授予支付权限。
 - 商户异步通知按 `loadup.modules.acquire.merchant-notifications` 配置已审核 targets、signing-identities、KMS 版本及命名 HTTP 客户端；不能由订单提供任意 URL。签名、ACK、重试及人工唤醒约束见架构文档。
 - 商户通知列表只读取投递元数据，保留原有筛选、分页和排序。详情、投递和重试仍读取完整记录。列表与详情的响应均不包含通知正文。
 - 人工唤醒超时后请使用相同身份和原请求参数重试。发送许可登记前若租约不足，Task 会按技术重试策略处理，不消耗商户通知次数。技术重试耗尽时需检查失败任务和剩余投递窗口。

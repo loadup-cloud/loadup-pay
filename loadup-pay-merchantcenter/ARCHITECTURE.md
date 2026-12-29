@@ -20,3 +20,7 @@ Admin 在 UPMS 校验操作员权限，使用面向 MerchantCenter 的 SERVICE J
 - GlobalUnique claim 与业务写入使用同一数据源、同一事务；失败一起回滚。重复请求返回首次结果，即使资源后来被撤销，下一次资格判断仍读取最新状态。幂等记录不设置TTL，不删除或复用幂等键。
 - 关系与授权使用 参数化 Spring JDBC 读写；当前单租户部署使用配置的默认 schema，表内不保存租户列；不提供运行时跨租户路由，显式维护时间、状态和版本。MapStruct
   使用框架共享配置。
+
+## 商户品牌
+
+主档持有 logoUrl。受限品牌接口只返回名称与 HTTPS 图片地址。页面和钱包交互由 [Cashier](../loadup-pay-cashier/ARCHITECTURE.md) 处理。

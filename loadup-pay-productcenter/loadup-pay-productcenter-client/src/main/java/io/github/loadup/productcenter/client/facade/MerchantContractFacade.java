@@ -16,9 +16,14 @@
 package io.github.loadup.productcenter.client.facade;
 
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.productcenter.client.command.ContractActivateCommand;
+import io.github.loadup.productcenter.client.command.ContractAppendCommand;
 import io.github.loadup.productcenter.client.command.ContractSignCommand;
 import io.github.loadup.productcenter.client.command.ContractStatusCommand;
+import io.github.loadup.productcenter.client.dto.CheckoutPreviewDTO;
 import io.github.loadup.productcenter.client.dto.MerchantContractDTO;
+import io.github.loadup.productcenter.client.query.CheckoutPreviewQuery;
+import io.github.loadup.productcenter.client.query.ContractHistoryQuery;
 import io.github.loadup.productcenter.client.query.MerchantContractPageQuery;
 
 /** Merchant contract lifecycle: preview, sign, inspect and change status. */
@@ -32,4 +37,12 @@ public interface MerchantContractFacade {
     PageDTO<MerchantContractDTO> page(MerchantContractPageQuery query);
 
     MerchantContractDTO changeStatus(ContractStatusCommand command, String actor);
+
+    MerchantContractDTO append(ContractAppendCommand request, String actor);
+
+    MerchantContractDTO activate(ContractActivateCommand request, String actor);
+
+    PageDTO<MerchantContractDTO> history(ContractHistoryQuery request);
+
+    CheckoutPreviewDTO checkoutPreview(CheckoutPreviewQuery query);
 }

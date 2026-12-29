@@ -30,9 +30,9 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 ## 运行配置
 
 - Admin 的交易查询使用 `admin.default.realtime` SERVICE 注册，经集群内 Realtime Service 内部接口 `/api/internal/v1/realtime/trades/**` 调用，受 UPMS 的 `pay:realtime:trade:read` 权限控制，不绑定固定商户；无需配置网关地址或 TLS 信任。
-- Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`。收银台启用 `ALIPAY` H5。
+- Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`；Admin 和 Cashier 的 `CASHIER_PUBLIC_ORIGIN` 使用同源 `https://cashier.k8s.orb.local`，其中 Cashier 还用于固定微信 OAuth 回跳。沙箱合约启用 `checkout.staticQr.enabled` 和 `ALIPAY` H5，静态码入口为 `/collect?merchantId=20261209010000000000000000000001`（沙箱商户 ID；`PAY-ALIPAY-SANDBOX` 为商户编码），Cashier、Acquire、ProductCenter 的 `STATIC_QR_PRODUCT_ID` 均配置为 `alipay-sandbox`。
 - Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置本次可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../config/README.md#退款与渠道回调授权)
-- 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productScopeKey=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。
+- 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productId=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。
 
 ## 验证导入和交易
 
@@ -43,3 +43,5 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 ### 未付款到期验收
 
 新种子的 `order.unpaidAction` 为 `CLOSE`。已有种子因防重不会被覆盖，需同步更新沙箱产品、合约快照及额度发布引用的快照摘要，保留历史订单冻结条款。创建两笔短有效期 H5 订单，取得跳转链接后不付款，等待截止时间、60 秒沙箱宽限和后台轮询。核对订单与付款为 `CLOSED`、付款分配为 `RELEASED`、实付和占用均为零，每笔只有一条额度释放回执，日、周、月和累计金额及次数占用恢复到建单前水平。详见 [支付宝沙箱 H5 到期关单](../../../loadup-pay-payment/loadup-pay-payment-channel/ARCHITECTURE.md#支付宝沙箱-h5-到期关单)。
+
+沙箱固定产品 ID 为 alipay-sandbox。初始化前准备 cashier/secret.env 的 SERVICE_AUTH_CLIENT_SECRET 和 CASHIER_STATIC_CLIENT_SECRET。seed.py 为 cashier-static 注册静态创单权限，merchantcenter.sql 只对沙箱商户授予 CREATE_ORDER。使用新空库脚本，不能直接用旧快照覆盖已有交易。

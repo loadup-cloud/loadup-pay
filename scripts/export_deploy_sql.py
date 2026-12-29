@@ -8,7 +8,7 @@ import re
 
 import yaml
 
-from common import PAY_APPS, PAY_ROOT, bootstrap_project, fail
+from common import DATABASE_APPS as PAY_APPS, PAY_ROOT, bootstrap_project, fail
 
 
 VENDORS = ("postgresql",)

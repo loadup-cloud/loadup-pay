@@ -28,7 +28,7 @@ import java.util.Set;
  * Signs or previews a merchant contract from a plan version.
  *
  * @param merchantId merchant id
- * @param scopeKey product scope key
+ * @param productId product identifier
  * @param planVersionId plan version id
  * @param requestKey idempotency key
  * @param selectedItems selected item keys
@@ -39,7 +39,7 @@ import java.util.Set;
 public record ContractSignCommand(
         @Schema(description = "Merchant identifier") @NotBlank @Size(max = 64) String merchantId,
 
-        @Schema(description = "Scope key") @NotBlank @Size(max = 128) String scopeKey,
+        @Schema(description = "Product identifier") @NotBlank @Size(max = 64) String productId,
 
         @Schema(description = "Plan version id") @NotBlank String planVersionId,
 

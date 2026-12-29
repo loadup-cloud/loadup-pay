@@ -23,7 +23,7 @@ import org.springframework.data.relational.core.mapping.Table;
 @Table("product_merchant_contract")
 public class MerchantContractRow extends BaseDO {
     private String merchantId;
-    private String scopeKey;
+    private String productId;
     private String planVersionId;
     private String status;
     private long generation;
@@ -36,7 +36,7 @@ public class MerchantContractRow extends BaseDO {
     public MerchantContractRow(
             String id,
             String merchantId,
-            String scopeKey,
+            String productId,
             String planVersionId,
             String status,
             long generation,
@@ -47,7 +47,7 @@ public class MerchantContractRow extends BaseDO {
             LocalDateTime updatedAt) {
         setId(id);
         this.merchantId = merchantId;
-        this.scopeKey = scopeKey;
+        this.productId = productId;
         this.planVersionId = planVersionId;
         this.status = status;
         this.generation = generation;
@@ -66,12 +66,12 @@ public class MerchantContractRow extends BaseDO {
         this.merchantId = value;
     }
 
-    public String getScopeKey() {
-        return scopeKey;
+    public String getProductId() {
+        return productId;
     }
 
-    public void setScopeKey(String value) {
-        this.scopeKey = value;
+    public void setProductId(String value) {
+        this.productId = value;
     }
 
     public String getPlanVersionId() {
@@ -120,5 +120,15 @@ public class MerchantContractRow extends BaseDO {
 
     public void setCreatedBy(String value) {
         this.createdBy = value;
+    }
+
+    private int activeRevision;
+
+    public int getActiveRevision() {
+        return activeRevision;
+    }
+
+    public void setActiveRevision(int value) {
+        this.activeRevision = value;
     }
 }

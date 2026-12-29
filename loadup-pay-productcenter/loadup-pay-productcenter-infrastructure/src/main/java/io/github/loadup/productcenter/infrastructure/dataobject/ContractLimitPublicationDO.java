@@ -33,7 +33,7 @@ public class ContractLimitPublicationDO extends BaseDO {
     private LocalDateTime activatedAt;
     private Long rowVersion;
     private String payeeMerchantId;
-    private String productScopeKey;
+    private String productId;
     private String snapshotHash;
 
     @DiagnosticHidden
@@ -115,12 +115,12 @@ public class ContractLimitPublicationDO extends BaseDO {
         this.payeeMerchantId = payeeMerchantId;
     }
 
-    public String getProductScopeKey() {
-        return productScopeKey;
+    public String getProductId() {
+        return productId;
     }
 
-    public void setProductScopeKey(String productScopeKey) {
-        this.productScopeKey = productScopeKey;
+    public void setProductId(String productId) {
+        this.productId = productId;
     }
 
     public String getSnapshotHash() {

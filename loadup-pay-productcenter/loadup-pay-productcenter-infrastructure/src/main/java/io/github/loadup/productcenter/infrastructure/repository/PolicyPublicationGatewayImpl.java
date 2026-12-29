@@ -39,7 +39,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     public static final String COLUMNS = "id, created_at, updated_at, contract_id, contract_revision, policy_id,"
-            + " policy_version, policy_hash, state, activated_at, row_version, payee_merchant_id, product_scope_key,"
+            + " policy_version, policy_hash, state, activated_at, row_version, payee_merchant_id, product_id,"
             + " snapshot_hash, activation_payload, outbox_event_id, requested_at, publication_schema_version";
     private final JdbcClient queries;
     private final NamedParameterJdbcTemplate jdbc;
@@ -108,7 +108,7 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
     public Optional<PolicyPublication> findByMerchant(String merchant) {
         return read(() -> Optional.ofNullable(queries.sql("""
             SELECT * FROM product_contract_limit_publication
-            WHERE payee_merchant_id = :payee_merchant_id
+            WHERE payee_merchant_id = :payee_merchant_id AND (state <> 'ACTIVE' OR outbox_event_id IS NOT NULL)
             """)
                 .param("payee_merchant_id", merchant)
                 .query(ContractLimitPublicationDO.class)
@@ -118,12 +118,12 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
 
     @Override
     public Optional<PolicyPublication> findByPolicy(String policy) {
-        return read(() -> Optional.ofNullable(
-                queries.sql("SELECT * FROM product_contract_limit_publication WHERE policy_id = :policy_id")
-                        .param("policy_id", policy)
-                        .query(ContractLimitPublicationDO.class)
-                        .optional()
-                        .orElse(null)));
+        return read(() -> Optional.ofNullable(queries.sql(
+                        "SELECT * FROM product_contract_limit_publication WHERE policy_id = :policy_id AND (state <> 'ACTIVE' OR outbox_event_id IS NOT NULL)")
+                .param("policy_id", policy)
+                .query(ContractLimitPublicationDO.class)
+                .optional()
+                .orElse(null)));
     }
 
     private Optional<PolicyPublication> read(Supplier<Optional<ContractLimitPublicationDO>> lookup) {
@@ -148,10 +148,10 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
             int changed = jdbc.update("""
                 INSERT INTO product_contract_limit_publication (id, created_at, updated_at, contract_id,
                     contract_revision, policy_id, policy_version, policy_hash, state, activated_at, row_version,
-                    payee_merchant_id, product_scope_key, snapshot_hash, activation_payload, outbox_event_id,
+                    payee_merchant_id, product_id, snapshot_hash, activation_payload, outbox_event_id,
                     requested_at, publication_schema_version)
                 VALUES (:id, :createdAt, :updatedAt, :contractId, :contractRevision, :policyId,
-                    :policyVersion, :policyHash, :state, :activatedAt, :rowVersion, :payeeMerchantId, :productScopeKey,
+                    :policyVersion, :policyHash, :state, :activatedAt, :rowVersion, :payeeMerchantId, :productId,
                     :snapshotHash, :activationPayload, :outboxEventId, :requestedAt, :publicationSchemaVersion)
                 """, new BeanPropertySqlParameterSource(row));
             if (changed != 1) {
@@ -181,7 +181,7 @@ public class PolicyPublicationGatewayImpl implements PolicyPublicationGateway {
             UPDATE product_contract_limit_publication SET contract_id = :contractId, contract_revision = :contractRevision,
                 policy_id = :policyId, policy_version = :policyVersion, policy_hash = :policyHash, state = :state,
                 activated_at = :activatedAt, row_version = :rowVersion, payee_merchant_id = :payeeMerchantId,
-                product_scope_key = :productScopeKey, snapshot_hash = :snapshotHash, activation_payload = :activationPayload,
+                product_id = :productId, snapshot_hash = :snapshotHash, activation_payload = :activationPayload,
                 outbox_event_id = :outboxEventId, requested_at = :requestedAt,
                 publication_schema_version = :publicationSchemaVersion, updated_at = :updatedAt
             WHERE id = :id AND row_version = :expected

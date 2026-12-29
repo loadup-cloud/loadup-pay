@@ -62,9 +62,10 @@ public interface ContractConverter {
 
     @Mapping(target = "id", source = "header.id")
     @Mapping(target = "merchantId", source = "header.merchantId")
-    @Mapping(target = "scopeKey", source = "header.scopeKey")
+    @Mapping(target = "productId", source = "header.productId")
     @Mapping(target = "planVersionId", source = "header.planVersionId")
     @Mapping(target = "status", source = "header.status")
+    @Mapping(target = "activeRevision", source = "header.activeRevision")
     @Mapping(target = "generation", source = "header.generation")
     @Mapping(target = "createdAt", source = "header.createdAt")
     @Mapping(target = "updatedAt", source = "header.updatedAt")

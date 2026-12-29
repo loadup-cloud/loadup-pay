@@ -77,4 +77,44 @@ public class ContractRevisionRow extends BaseDO {
     public void setSnapshotHash(String value) {
         this.snapshotHash = value;
     }
+
+    private String planVersionId;
+
+    public String getPlanVersionId() {
+        return planVersionId;
+    }
+
+    public void setPlanVersionId(String value) {
+        this.planVersionId = value;
+    }
+
+    private String requestKey;
+
+    public String getRequestKey() {
+        return requestKey;
+    }
+
+    public void setRequestKey(String value) {
+        this.requestKey = value;
+    }
+
+    private String requestDigest;
+
+    public String getRequestDigest() {
+        return requestDigest;
+    }
+
+    public void setRequestDigest(String value) {
+        this.requestDigest = value;
+    }
+
+    private String signedBy;
+
+    public String getSignedBy() {
+        return signedBy;
+    }
+
+    public void setSignedBy(String value) {
+        this.signedBy = value;
+    }
 }

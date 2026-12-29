@@ -16,3 +16,6 @@ deploy/config/**/gateway-ca.crt
 deploy/config/*/*/secret.env.pending
 
 __pycache__/
+
+node_modules/
+loadup-pay-cashier/loadup-pay-cashier-ui/dist/

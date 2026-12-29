@@ -11,17 +11,34 @@ from common import PAY_APPS
 from manage_config import KEY_STORE_FILES
 
 APPS = set(PAY_APPS)
-INTERNAL_APPS = {"payment", "limitcenter", "oauth2-server", "merchantcenter", "productcenter", "notificationcenter"}
+INTERNAL_APPS = {"merchantcenter", "payment", "limitcenter", "oauth2-server", "productcenter", "notificationcenter"}
 INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
+EGRESS_APPS = {"cashier"}
+CASHIER_EGRESS_PEERS = ["acquire", "merchantcenter", "oauth2-server", "productcenter"]
+PUBLIC_HTTPS_EXCEPT = [
+    "0.0.0.0/8",
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.0.0.0/24",
+    "192.168.0.0/16",
+    "198.18.0.0/15",
+    "224.0.0.0/4",
+    "240.0.0.0/4",
+]
 CALLERS = {
-    "merchantcenter": ["productcenter", "admin", "oauth2-server"],
-    "productcenter": ["acquire", "admin"],
+    "cashier": [],
+    "merchantcenter": ["cashier", "productcenter", "admin", "oauth2-server"],
+    "productcenter": ["cashier", "acquire", "admin"],
     "admin": [],
     "limitcenter": ["productcenter", "payment", "acquire"],
     "payment": ["acquire", "limitcenter", "admin"],
-    "acquire": ["payment"],
+    "acquire": ["payment", "cashier"],
     "realtime": ["acquire", "payment", "admin"],
     "oauth2-server": [
+        "cashier",
         "merchantcenter",
         "productcenter",
         "limitcenter",
@@ -76,6 +93,75 @@ def http_ingress_spec(app):
         "policyTypes": ["Ingress"],
         "ingress": [{"from": open_peers(app), "ports": [{"protocol": "TCP", "port": 8080}]}],
     }
+
+
+def egress_spec(app):
+    if app != "cashier":
+        raise SystemExit(f"{app}: unexpected egress policy")
+    return {
+        "podSelector": {"matchLabels": {"app": "cashier"}},
+        "policyTypes": ["Egress"],
+        "egress": [
+            {
+                "to": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
+                        }
+                    }
+                ],
+                "ports": [
+                    {"protocol": "UDP", "port": 53},
+                    {"protocol": "TCP", "port": 53},
+                ],
+            },
+            {
+                "to": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}
+                        },
+                        "podSelector": {
+                            "matchExpressions": [
+                                {
+                                    "key": "app",
+                                    "operator": "In",
+                                    "values": list(CASHIER_EGRESS_PEERS),
+                                }
+                            ]
+                        },
+                    }
+                ],
+                "ports": [{"protocol": "TCP", "port": 8080}],
+            },
+            {
+                "to": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {"kubernetes.io/metadata.name": "observability"}
+                        },
+                        "podSelector": {"matchLabels": {"loadup.io/metrics-scraper": "true"}},
+                    }
+                ],
+                "ports": [{"protocol": "TCP", "port": 4318}],
+            },
+            {
+                "to": [
+                    {
+                        "ipBlock": {
+                            "cidr": "0.0.0.0/0",
+                            "except": list(PUBLIC_HTTPS_EXCEPT),
+                        }
+                    }
+                ],
+                "ports": [{"protocol": "TCP", "port": 443}],
+            },
+        ],
+    }
+
+
+def policy_names(app):
+    return [f"{app}-http-ingress"] + ([f"{app}-egress"] if app in EGRESS_APPS else [])
 
 
 def rolling_surge(deployment):
@@ -144,7 +230,9 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
     selected = APPS if scope == "all" else {scope}
 
     output = []
-    deployments, services, policies = set(), set(), set()
+    deployments, services = set(), set()
+    seen_policies = set()
+    expected_policies = {name for app in selected for name in policy_names(app)}
     for resource in resources:
         kind = resource["kind"]
         name = resource["metadata"]["name"]
@@ -153,20 +241,34 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
         elif kind == "Service" and name in {f"{app}-headless" for app in selected}:
             raise SystemExit("HTTP applications must not expose a legacy headless service")
         elif kind == "NetworkPolicy":
-            app = name.removesuffix("-http-ingress")
-            if name != f"{app}-http-ingress" or app not in APPS:
+            if name.endswith("-http-ingress"):
+                app = name.removesuffix("-http-ingress")
+                if app not in APPS:
+                    raise SystemExit("Unexpected application NetworkPolicy")
+                if app not in selected:
+                    continue
+                expected_spec = http_ingress_spec(app)
+                failure = (
+                    "HTTP ingress policy must match the declared caller, gateway and monitoring boundaries"
+                )
+            elif name.endswith("-egress"):
+                app = name.removesuffix("-egress")
+                if app not in EGRESS_APPS:
+                    raise SystemExit("Unexpected application NetworkPolicy")
+                if app not in selected:
+                    continue
+                expected_spec = egress_spec(app)
+                failure = "Cashier egress policy must match the declared internal, DNS, monitoring and HTTPS boundaries"
+            else:
                 raise SystemExit("Unexpected application NetworkPolicy")
-            if app in selected:
-                if (
-                    app in policies
-                    or resource["metadata"].get("namespace") != "loadup-pay"
-                    or resource["spec"] != http_ingress_spec(app)
-                ):
-                    raise SystemExit(
-                        "HTTP ingress policy must match the declared caller, gateway and monitoring boundaries"
-                    )
-                policies.add(app)
-                output.append(resource)
+            if (
+                name in seen_policies
+                or resource["metadata"].get("namespace") != "loadup-pay"
+                or resource["spec"] != expected_spec
+            ):
+                raise SystemExit(failure)
+            seen_policies.add(name)
+            output.append(resource)
         elif name in selected and kind in {"Deployment", "Service"}:
             if resource["metadata"].get("namespace") != "loadup-pay":
                 raise SystemExit("Unexpected resource namespace")
@@ -254,7 +356,7 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
     if (
         deployments != selected
         or services != selected
-        or policies != selected
+        or seen_policies != expected_policies
         or sum(resource["kind"] == "Namespace" for resource in output) != 1
     ):
         raise SystemExit("Incomplete application manifest")

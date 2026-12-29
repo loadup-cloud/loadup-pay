@@ -18,7 +18,7 @@ Acquire 持有创单意图、订单、冻结合约、付款占用与结果回执
 
 本地 payload_hash 校验持久副本，不能冒充 productcenter 的 compiled_terms_hash。远端调用位于本地写事务之外；上下文绑定 helper 不等于只读事务。运行详情使用独立 REPEATABLE_READ 只读快照，写操作重新加锁核验。
 
-发起、冻结意图和恢复均使用 Acquire 本地的 `PaymentAcceptanceRequest`。持久化适配器通过原 `pay.acquire.payment-intent.v1` 快照读写，HTTP 适配器才构造 Payment 的 `PaymentExecuteCommand`。HTTP 路径、错误码和幂等标识保持不变。架构测试约束 Acquire app 对该远端命令的依赖。`PaymentAcceptanceHttpClient` 为每次同步 Payment 调用绑定 8s 调用方总预算（`HttpTemplate.withDeadline`），覆盖连接池等待、建连与完整响应读取；超时或传输失败映射依赖不可用且不自动重试，已白名单业务错误码保持不变，结果未知保留占用并由恢复任务按原 paymentId 查证。
+发起、冻结意图和恢复均使用 Acquire 本地的 `PaymentAcceptanceRequest`。持久化适配器通过原 `pay.acquire.payment-intent.v2` 快照读写，HTTP 适配器才构造 Payment 的 `PaymentExecuteCommand`。HTTP 路径、错误码和幂等标识保持不变。架构测试约束 Acquire app 对该远端命令的依赖。`PaymentAcceptanceHttpClient` 为每次同步 Payment 调用绑定 8s 调用方总预算（`HttpTemplate.withDeadline`），覆盖连接池等待、建连与完整响应读取；超时或传输失败映射依赖不可用且不自动重试，已白名单业务错误码保持不变，结果未知保留占用并由恢复任务按原 paymentId 查证。
 
 ## 创单与原付款意图
 
@@ -102,7 +102,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 - 金额使用 BigInt 整数分；缺少安全数字解析时拒绝不精确大整数。服务端复核金额、次数和状态。
 - 回复丢失先 recover，已知原 paymentId 再 progress；只有 A3 收敛终态才清理动作。轮询默认 3 秒、每轮最多 30 次，后台标签暂停，人工刷新可续一轮；不以超时/返回页面判定成功失败。
 - 同源脚本/样式/API、CSP、no-store、no-referrer 与 textContent；收银台 API 的 `Cache-Control: no-store` 和 `Referrer-Policy: no-referrer` 由宿主 `loadup.webmvc.response-headers` 统一提供，页面与静态响应由 Controller 控制响应头；支付链接只打开原验证的未过期 HTTPS URL，链接 referrer 为 strict-origin。跨标签/设备不承诺全局恢复。
-- JSAPI 桥接只允许固定方法/参数，原生回调只触发查询，不作资金证明；托管后端渠道身份/OAuth 接线尚未完成。
+- JSAPI 桥接只允许固定方法/参数，原生回调只触发查询，不作资金证明；微信静态码在 Cashier通过 wechat-oauth 换取 OpenID，浏览器不能指定付款身份。摘要和新付款共同校验客户端、部署能力与冻结合约。授权码失效时核对原付款，不能依据前端返回重建付款。
 
 ## 退款业务与余额
 
@@ -190,6 +190,6 @@ handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。�
 
 ## 能力限制与待验收
 
-未完成：首次输入准备在途与地址变更恢复、目标发布前开通验证/紧急吊销迁移、历史密钥保留清理、旧库任务补登记、恢复任务列表/告警、JSAPI 渠道身份/OAuth。无跨设备会话恢复或跨原通知窗口补发。
+未完成：首次输入准备在途与地址变更恢复、目标发布前开通验证/紧急吊销迁移、历史密钥保留清理、旧库任务补登记、恢复任务列表/告警、支付宝 JSAPI 身份接入。无跨设备会话恢复或跨原通知窗口补发。
 
 待验收：A0/A1/A2/A3 与费用/Task/任务的 PostgreSQL 原子回滚和并发；乱序/重复资金事实；关闭/延期/旧任务围栏；凭证/会话密钥轮换；真实浏览器存储、CSP、可信代理与渠道交互；商户签名/ACK；进程中断、失败重试和端到端恢复。测试入口见 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md)。

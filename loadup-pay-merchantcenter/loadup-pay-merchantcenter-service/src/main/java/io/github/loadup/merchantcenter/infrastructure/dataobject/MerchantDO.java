@@ -180,4 +180,14 @@ public class MerchantDO extends BaseDO {
     public String toString() {
         return ToStringAsJson.reflectionToString(this);
     }
+
+    private String logoUrl;
+
+    public String getLogoUrl() {
+        return logoUrl;
+    }
+
+    public void setLogoUrl(String value) {
+        this.logoUrl = value;
+    }
 }

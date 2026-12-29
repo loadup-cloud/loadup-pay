@@ -18,6 +18,7 @@ NAMESPACE = "loadup-pay"
 PAY_APPS = (
     "oauth2-server",
     "admin",
+    "cashier",
     "merchantcenter",
     "productcenter",
     "limitcenter",
@@ -26,6 +27,9 @@ PAY_APPS = (
     "realtime",
     "notificationcenter",
 )
+
+
+DATABASE_APPS = tuple(app for app in PAY_APPS if app != "cashier")
 
 
 def fail(message: str) -> NoReturn:

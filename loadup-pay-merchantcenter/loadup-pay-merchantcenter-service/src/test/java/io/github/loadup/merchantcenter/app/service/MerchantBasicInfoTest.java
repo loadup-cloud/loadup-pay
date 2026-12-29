@@ -58,6 +58,7 @@ class MerchantBasicInfoTest {
                 code,
                 "Retail",
                 null,
+                null,
                 MerchantType.ENTERPRISE,
                 "RETAIL",
                 "CN",

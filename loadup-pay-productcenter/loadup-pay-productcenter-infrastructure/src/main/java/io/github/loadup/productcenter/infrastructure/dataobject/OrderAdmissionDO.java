@@ -26,7 +26,7 @@ import org.springframework.data.relational.core.mapping.Table;
 public class OrderAdmissionDO extends BaseDO {
     private String orderId;
     private String payeeMerchantId;
-    private String productScopeKey;
+    private String productId;
     private String requestDigest;
     private Long amountMinor;
     private String currency;
@@ -63,12 +63,12 @@ public class OrderAdmissionDO extends BaseDO {
         payeeMerchantId = value;
     }
 
-    public String getProductScopeKey() {
-        return productScopeKey;
+    public String getProductId() {
+        return productId;
     }
 
-    public void setProductScopeKey(String value) {
-        productScopeKey = value;
+    public void setProductId(String value) {
+        productId = value;
     }
 
     public String getRequestDigest() {

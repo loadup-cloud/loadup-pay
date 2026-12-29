@@ -1,0 +1,124 @@
+spring:
+  threads:
+    virtual:
+      enabled: false
+  task:
+    execution:
+      propagate-context: true
+  lifecycle:
+    timeout-per-shutdown-phase: 75s
+  application:
+    name: cashier
+server:
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      group:
+        readiness:
+          include:
+            - readinessState
+      probes:
+        enabled: true
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: ${METRICS_ENABLED:false}
+  metrics:
+    enable:
+      all: ${METRICS_ENABLED:false}
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        loadup.http.calls: true
+        loadup.http.pool.acquire: true
+      slo:
+        loadup.http.calls: 10ms,25ms,50ms,100ms,250ms,500ms,1s,2s,4s,8s,16s
+        loadup.http.pool.acquire: 1ms,2ms,5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s,2s
+
+loadup:
+  deployment:
+    code: ${DEPLOYMENT_CODE:}
+  http:
+    clients:
+      wechat-oauth:
+        base-url: https://api.weixin.qq.com
+        connect-timeout: 750ms
+        acquire-timeout: 250ms
+        read-timeout: 2s
+        max-connections: 20
+        max-connections-per-route: 20
+        max-response-bytes: 16384
+      merchantcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 3s
+        max-connections: 20
+        max-connections-per-route: 20
+      productcenter:
+        acquire-timeout: 250ms
+        connect-timeout: 750ms
+        read-timeout: 5s
+        max-connections: 20
+        max-connections-per-route: 20
+      oauth2-server:
+        connect-timeout: 500ms
+        acquire-timeout: 250ms
+        read-timeout: 2s
+        max-connections: 20
+        max-connections-per-route: 20
+      acquire:
+        connect-timeout: 500ms
+        acquire-timeout: 250ms
+        read-timeout: 10s
+        max-connections: 20
+        max-connections-per-route: 20
+  webmvc:
+    deployment-code:
+      excluded-paths: [/actuator/health, /actuator/health/**, /actuator/info, /actuator/prometheus, /error, /, /index.html, /favicon.ico, /assets/**, /collect, /collect.html, /checkout, /checkout.html, /cashier-config.json]
+    response-headers:
+      rules:
+        - paths: [/collect, /collect.html, /checkout, /checkout.html, /cashier-config.json, /api/collect/**, /api/cashier/**]
+          headers:
+            Cache-Control: no-store
+            Referrer-Policy: no-referrer
+            X-Content-Type-Options: nosniff
+        - paths: [/collect, /collect.html]
+          headers:
+            Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        - paths: [/checkout, /checkout.html]
+          headers:
+            Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        - paths: [/assets/**]
+          headers:
+            Cache-Control: "public, max-age=31536000, immutable"
+            X-Content-Type-Options: nosniff
+    request-body:
+      max-size: 64KB
+  security:
+    resource-server:
+      enabled: true
+      issuer-uri: ${JWT_ISSUER_URI:}
+      audience: ${spring.application.name}
+      jwk-set-uri: ${JWT_JWK_SET_URI:}
+    service-auth:
+      token-uri: ${SERVICE_AUTH_TOKEN_URI:http://oauth2-server:8080/oauth2/token}
+      allow-insecure-http: ${SERVICE_AUTH_ALLOW_INSECURE_HTTP:false}
+      client-secret: ${SERVICE_AUTH_CLIENT_SECRET}
+      registrations:
+        acquire:
+          scopes: [pay:acquire:cashier]
+        merchantcenter:
+          scopes: [pay:merchant:brand:read]
+        productcenter:
+          scopes: [pay:product:checkout:preview]

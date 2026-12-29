@@ -25,6 +25,7 @@ import io.github.loadup.contracts.commercial.ContractReference;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.contracts.commercial.terms.ChannelCapabilityDTO;
+import io.github.loadup.contracts.commercial.terms.CheckoutTermsDTO;
 import io.github.loadup.contracts.commercial.terms.FeeRefundPolicy;
 import io.github.loadup.contracts.commercial.terms.FeeTermsDTO;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
@@ -73,7 +74,9 @@ class CompiledTermsCodecImplTest {
 
     private AcquiringTermsDTO terms(String rate, List<ChannelCapabilityDTO> capabilities) {
         return new AcquiringTermsDTO(
-                1,
+                2,
+                "scope",
+                new CheckoutTermsDTO(false, false, "DEFAULT", List.of()),
                 new OrderTermsDTO(600, 3600, UnpaidOrderAction.KEEP_PENDING, false, 0, 300),
                 new PaymentTermsDTO(1, 100000, null, true),
                 new FeeTermsDTO(new BigDecimal(rate), 0, RoundingMode.HALF_UP, 0, null, FeeRefundPolicy.NO_RETURN),
@@ -101,7 +104,7 @@ class CompiledTermsCodecImplTest {
 
     private CompiledAcquiringTerms compiled(AcquiringTermsDTO terms, String contract) {
         return new CompiledAcquiringTerms(
-                1,
+                2,
                 contract,
                 1,
                 "original-snapshot",

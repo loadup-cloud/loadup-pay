@@ -162,7 +162,7 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
             var snapshot =
                     jdbc
                             .query("""
-                                SELECT id, created_at, updated_at, order_id, contract_id, contract_revision, contract_generation,
+                                SELECT id, created_at, updated_at, order_id, product_id, contract_id, contract_revision, contract_generation,
                                        snapshot_hash, compiled_terms_hash, schema_version, configuration, payload_hash, admission_digest
                                 FROM acquire_order_contract_snapshot WHERE id = :id AND order_id = :order
                                 """, snapshotArgs, BeanPropertyRowMapper.newInstance(OrderContractSnapshotDO.class))
@@ -193,7 +193,9 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
                 default -> throw new CommonException(SNAPSHOT_INVALID);
             }
             var admission = codec.decodeAdmission(snapshot.getConfiguration(), snapshot.getPayloadHash());
-            if (!digest.equals(intent.requestDigest())
+            if (!command.productId().equals(snapshot.getProductId())
+                    || !command.productId().equals(admission.terms().productId())
+                    || !digest.equals(intent.requestDigest())
                     || !id.equals(admission.orderId())
                     || !row.getPayeeMerchantId().equals(admission.payeeMerchantId())
                     || !row.getPayeeMerchantId().equals(command.payeeMerchantId())
@@ -250,13 +252,16 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
         }
         var now = LocalDateTime.now(clock);
         var snapshot = converter.toSnapshotDO(value);
+        snapshot.setProductId(codec.decodeAdmission(value.admissionPayload(), value.payloadHash())
+                .terms()
+                .productId());
         snapshot.setCreatedAt(now);
         snapshot.setUpdatedAt(now);
         int snapshotCount = jdbc.update("""
-            INSERT INTO acquire_order_contract_snapshot (id, created_at, updated_at, order_id, contract_id,
+            INSERT INTO acquire_order_contract_snapshot (id, created_at, updated_at, order_id, product_id, contract_id,
                 contract_revision, contract_generation, snapshot_hash, compiled_terms_hash, schema_version, configuration,
                 payload_hash, admission_digest)
-            VALUES (:id, :createdAt, :updatedAt, :orderId, :contractId, :contractRevision,
+            VALUES (:id, :createdAt, :updatedAt, :orderId, :productId, :contractId, :contractRevision,
                 :contractGeneration, :snapshotHash, :compiledTermsHash, :schemaVersion, :configuration, :payloadHash, :admissionDigest)
             """, new BeanPropertySqlParameterSource(snapshot));
         if (snapshotCount != 1) {

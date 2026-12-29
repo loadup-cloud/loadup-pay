@@ -95,6 +95,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
     private final Validator validator;
     private final IdGenerator ids;
     private final Clock clock;
+    private final String staticProduct;
     private final long materializeSeconds;
     private final TransactionTemplate transaction;
     private final OrderAdmissionPolicy policy = new OrderAdmissionPolicy();
@@ -111,7 +112,9 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             IdGenerator ids,
             Clock clock,
             @Value("${loadup.modules.productcenter.materialize-seconds:300}") long materializeSeconds,
+            @Value("${STATIC_QR_PRODUCT_ID:}") String staticProduct,
             PlatformTransactionManager transactionManager) {
+        this.staticProduct = staticProduct;
         if (materializeSeconds < 1 || materializeSeconds > 86400) {
             throw new IllegalArgumentException("Product materialization window must be between 1 and 86400 seconds");
         }
@@ -155,7 +158,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             AdmissionIntent intent = new AdmissionIntent(
                     command.orderId(),
                     command.payeeMerchantId(),
-                    command.productScopeKey(),
+                    command.productId(),
                     command.requestDigest(),
                     PaymentAmounts.cnyAmount(command.amountMinor(), command.currency()),
                     command.requestedDueAt() == null ? null : BusinessTime.local(command.requestedDueAt()),
@@ -163,6 +166,13 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             var prior = admissions.findByOrder(intent.orderId());
             if (prior.isPresent()) {
                 return replay(prior.get(), intent);
+            }
+            boolean staticQr = actor.permissions().contains("pay:acquire:static");
+            if (staticQr != "cashier-static".equals(actor.principalId())
+                    || staticQr
+                            && (!"MERCHANT_APP".equals(actor.principalType())
+                                    || !staticProduct.equals(intent.productId()))) {
+                throw new CommonException(ACTION_FORBIDDEN);
             }
             var eligibility = customer.authorizeNewOrder(intent.payeeMerchantId());
             var merchant = eligibility.decision();
@@ -173,7 +183,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
                     if (first.isPresent()) {
                         return checked(first.get(), intent);
                     }
-                    var header = contracts.lockByScope(intent.payeeMerchantId(), intent.productScopeKey());
+                    var header = contracts.lockByProduct(intent.payeeMerchantId(), intent.productId());
                     // Serialize against both status changes and another admission waiting on
                     // this contract.
                     var afterLock = admissions.findByOrder(intent.orderId());
@@ -188,7 +198,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
                     } else if (header.isEmpty()) {
                         decision = denied(admissionId, intent, "CONTRACT_NOT_FOUND", merchant);
                     } else {
-                        decision = decide(admissionId, intent, header.get(), eligibility, merchant, at, now);
+                        decision = decide(admissionId, intent, header.get(), eligibility, merchant, at, now, staticQr);
                     }
                     admissions.insert(decision);
                     return decision;
@@ -212,15 +222,19 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             AdmissionEligibility eligibility,
             MerchantEligibilityFacts merchant,
             Instant at,
-            LocalDateTime now) {
+            LocalDateTime now,
+            boolean staticQr) {
         if (!header.merchantId().equals(intent.payeeMerchantId())
-                || !header.scopeKey().equals(intent.productScopeKey())) {
+                || !header.productId().equals(intent.productId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         if (header.status() != ContractStatus.NORMAL) {
             return denied(id, intent, "CONTRACT_NOT_ADMISSIBLE", merchant);
         }
         MerchantContractRevision snapshot = contracts.snapshot(header);
+        if (snapshot.revision() != header.activeRevision()) {
+            throw new CommonException(SNAPSHOT_INVALID);
+        }
         var selected = snapshot.items().entrySet().stream()
                 .filter(entry -> entry.getValue().configuration().values().containsKey("trade.amountModel"))
                 .toList();
@@ -230,7 +244,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
         var item = selected.getFirst();
         var view = new MerchantContract(
                 header.merchantId(),
-                header.scopeKey(),
+                header.productId(),
                 header.id(),
                 header.status(),
                 header.generation(),
@@ -240,18 +254,21 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
         if (!runtime.allowed()) {
             return denied(id, intent, "CONTRACT_" + runtime.reason().name(), merchant);
         }
-        ActivatedLimitPolicy publication =
-                contracts.publication(header.id(), snapshot.revision()).orElse(null);
+        ActivatedLimitPolicy publication = contracts.publication(snapshot).orElse(null);
         if (publication == null || !publication.activeAt(now)) {
             return denied(id, intent, "POLICY_NOT_ACTIVE", merchant);
         }
-        AcquiringTermsDTO terms = compiler.compile(policies.parse(runtime.configuration()), publication);
+        AcquiringTermsDTO terms =
+                compiler.compile(intent.productId(), policies.parse(runtime.configuration()), publication);
+        if (staticQr && !terms.checkout().staticQrEnabled()) {
+            return denied(id, intent, "STATIC_QR_DISABLED", merchant);
+        }
         if (!policy.acceptsRequestedDeadline(
                 intent, now, terms.order().maxWaitSeconds(), terms.order().unpaidAction())) {
             return denied(id, intent, "ORDER_DEADLINE_INVALID", merchant);
         }
         EncodedAcquiringTerms compiled = codec.encode(new CompiledAcquiringTerms(
-                1,
+                2,
                 header.id(),
                 snapshot.revision(),
                 snapshot.snapshotHash(),

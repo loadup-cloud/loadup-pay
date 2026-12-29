@@ -36,6 +36,7 @@ import java.util.Map;
  */
 public record CatalogVersionDTO(
         @Schema(description = "Resource identifier") String id,
+        String productId,
         @Schema(description = "Task or catalog category") String kind,
         @Schema(description = "Business code") String code,
         @Schema(description = "Version") int version,

@@ -31,6 +31,12 @@ import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 import jakarta.validation.Valid;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,6 +47,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/merchantmng")
 public class MerchantManagementController {
+    private static final Pattern ORIGIN = Pattern.compile("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?");
+
     private final MerchantManagementHttpService center;
     private final ManagementResponses responses;
 
@@ -104,5 +112,36 @@ public class MerchantManagementController {
     public SuccessResponse<MerchantActionGrantDTO> revokeGrant(
             @Valid @RequestBody MerchantActionGrantRevokeCommand request) {
         return SuccessResponse.of(responses.required(() -> center.revokeGrant(request)));
+    }
+
+    @PostMapping("/merchants/collection-url")
+    @PreAuthorize("hasAuthority('merchant:read')")
+    public SuccessResponse<String> collectionUrl(
+            @Valid @RequestBody IdQuery request, @Value("${CASHIER_PUBLIC_ORIGIN:}") String origin) {
+        if (!validOrigin(origin)) {
+            throw new IllegalStateException("Public cashier origin unavailable");
+        }
+        var merchant = responses.required(() -> center.detail(request));
+        return SuccessResponse.of(
+                origin + "/collect?merchantId=" + URLEncoder.encode(merchant.id(), StandardCharsets.UTF_8));
+    }
+
+    private static boolean validOrigin(String value) {
+        if (value == null || !ORIGIN.matcher(value).matches()) return false;
+        try {
+            URI uri = URI.create(value);
+            String host = uri.getHost();
+            if (!"https".equals(uri.getScheme()) || host == null || host.isBlank()) return false;
+            int port = uri.getPort();
+            return !host.toLowerCase(Locale.ROOT).endsWith(".example.com")
+                    && !"example.com".equalsIgnoreCase(host)
+                    && uri.getRawUserInfo() == null
+                    && (uri.getRawPath() == null || uri.getRawPath().isEmpty())
+                    && uri.getRawQuery() == null
+                    && uri.getRawFragment() == null
+                    && (port == -1 || (port >= 1 && port <= 65535));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 }

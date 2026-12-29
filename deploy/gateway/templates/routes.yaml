@@ -13,10 +13,14 @@ spec:
         - type: RequestRedirect
           requestRedirect: { scheme: https, statusCode: 308 }
 {{- $routes := list
-    (dict "name" "acquire" "service" "acquire" "paths" (list "/api/acquire" "/api/cashier") "limit" "1Mi" "timeout" "15s")
+    (dict "name" "collect" "service" "cashier" "paths" (list "/collect" "/cashier-config.json") "limit" "1Ki" "timeout" "10s" "static" true)
+    (dict "name" "collect-api" "service" "cashier" "paths" (list "/api/collect/profile" "/api/collect/checkout") "limit" "4Ki" "timeout" "15s" "exact" true)
+    (dict "name" "cashier-api" "service" "cashier" "paths" (list "/api/cashier/order/summary" "/api/cashier/payments/start" "/api/cashier/payments/progress" "/api/cashier/payments/recover") "limit" "16Ki" "timeout" "15s" "exact" true)
+    (dict "name" "acquire" "service" "acquire" "paths" (list "/api/acquire") "limit" "1Mi" "timeout" "15s")
     (dict "name" "channel-callbacks" "service" "acquire" "paths" (list "/api/acquire/channel-callbacks") "limit" "64Ki" "timeout" "15s")
     (dict "name" "realtime" "service" "realtime" "paths" (list "/api/realtime/trades") "limit" "1Mi" "timeout" "15s")
-    (dict "name" "checkout" "service" "acquire" "paths" (list "/checkout" "/checkout.js" "/checkout.css" "/checkout-core.mjs" "/checkout-bridge.mjs") "limit" "1Ki" "timeout" "10s" "static" true)
+    (dict "name" "cashier-assets" "service" "cashier" "paths" (list "/assets") "limit" "1Ki" "timeout" "10s" "assets" true)
+    (dict "name" "checkout" "service" "cashier" "paths" (list "/checkout") "limit" "1Ki" "timeout" "10s" "static" true)
 }}
 {{- if not .Values.admin.hostname }}
 {{- $routes = concat $routes (list
@@ -44,7 +48,7 @@ spec:
     - matches:
         {{- range $path := $route.paths }}
         - path: { type: {{ if or $route.static $route.exact }}Exact{{ else }}PathPrefix{{ end }}, value: {{ $path | quote }} }
-          method: {{ if $route.static }}GET{{ else }}POST{{ end }}
+          method: {{ if or $route.static $route.assets }}GET{{ else }}POST{{ end }}
         {{- end }}
       backendRefs:
         - name: {{ $route.service }}
@@ -53,6 +57,13 @@ spec:
         - type: RequestHeaderModifier
           requestHeaderModifier:
             remove:
+              - x-checkout-authorization
+              - x-checkout-origin
+              - x-checkout-options
+              - x-checkout-ip
+              - x-checkout-payer
+              - x-checkout-app
+              - x-checkout-merchant
               - x-envoy-retry-on
               - x-envoy-retry-grpc-on
               - x-envoy-max-retries

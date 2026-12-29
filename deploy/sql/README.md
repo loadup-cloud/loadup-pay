@@ -1,6 +1,6 @@
 # Pay 部署 SQL
 
-本目录包含本地 PostgreSQL [建库脚本](init-local-databases.sql)，以及 9 个 Pay 应用在 [PostgreSQL](postgresql/) 上的独立空 schema 初始化脚本。文件名与部署应用名一致。
+本目录包含本地 PostgreSQL [建库脚本](init-local-databases.sql)，以及 9 个数据库应用在 [PostgreSQL](postgresql/) 上的独立空 schema 初始化脚本；Cashier 无数据库，不在其中。文件名与部署应用名一致。
 
 开发和测试环境由 Flyway 根据应用的 `spring.flyway.locations` 初始化 schema。需要离线验证或手动建表时，可对单独的空 schema 执行对应脚本。脚本按 Flyway 版本顺序包含应用及其 Framework、Modules 依赖的迁移，执行时不写入 Flyway 历史。生成器只导出 PostgreSQL，并把组件迁移中的 `${taskTablePrefix}`、`${sequenceTablePrefix}` 按 `spring.flyway.placeholders` 的默认值 `loadup_` 展开。
 
@@ -30,7 +30,7 @@ Flyway 初始化完成后，可恢复支付宝沙箱的商户、合约、额度�
 
 ## 生产账号与初始化
 
-开发和测试保留启动时 Flyway。生产模板设置 `SPRING_FLYWAY_ENABLED=false`，九个应用各自使用专用登录名及固定 schema。先由独立迁移账号按应用 Flyway locations 初始化，或仅在全新空库导入对应部署快照。两种方式不要叠加。使用已有库时由迁移负责人核对旧数据、备份、校验和和升级路径。运行账号不持有迁移凭据。先完成结构和授权验收，再发布引用新配置的 Pod。
+开发和测试保留启动时 Flyway。生产模板设置 `SPRING_FLYWAY_ENABLED=false`，九个数据库应用各自使用专用登录名及固定 schema；Cashier 不配置数据库登录名、schema 或 Flyway。先由独立迁移账号按应用 Flyway locations 初始化，或仅在全新空库导入对应部署快照。两种方式不要叠加。使用已有库时由迁移负责人核对旧数据、备份、校验和和升级路径。运行账号不持有迁移凭据。先完成结构和授权验收，再发布引用新配置的 Pod。
 
 由 DBA 预建专用、无成员关系的 LOGIN，禁止超级用户、建库、建角色、复制、绕过 RLS 及 schema 所有权。按应用替换下列示例标识符。生成器只输出 SQL，不连接数据库，不创建登录或密码。基于部署快照，Task 和 Sequence 使用默认 loadup_ 前缀。自定义前缀部署先核对实际对象。
 

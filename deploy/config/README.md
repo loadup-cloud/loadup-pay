@@ -9,6 +9,8 @@ deploy/config/dev/
   oauth2-server/secret.env       # 数据库密码、KeyStore 密码，忽略提交
   oauth2-server/oauth2-server.p12 # 交易令牌签名密钥，仅挂载 OAuth server，忽略提交
   admin/admin.p12                  # 操作员登录签名密钥，仅挂载 Admin，忽略提交
+  cashier/config.env
+  cashier/secret.env             # 服务令牌和静态码专用创单密钥，可选微信 OAuth 凭证
   acquire/config.env
   acquire/secret.env             # 业务密钥、数据库密码、本应用 SERVICE_AUTH_CLIENT_SECRET
   ...                           # 其他应用配置
@@ -20,11 +22,11 @@ Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDI
 
 `common.env` 设置 `TZ=Asia/Shanghai` 并注入全部应用容器；JVM 默认时区、`BusinessTime` 与 JDBC 会话时区因此一致。部署必须保留该变量，不得让容器退回 UTC；个别环境确需其他本地时区时在该环境覆盖同名变量。
 
-每个应用配置对应的 JDBC 地址、用户名与密码。OAuth2 Server 使用 `AUTHSERVER_JDBC_*`，其余应用以各自 `application.yml` 为准。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。服务令牌由 OAuth2 Server 按需签发。
+九个数据库应用各自配置对应的 JDBC 地址、用户名与密码。OAuth2 Server 使用 `AUTHSERVER_JDBC_*`，其余数据库应用以各自 `application.yml` 为准。Cashier 不配置数据库、Redis、Flyway 或 JDBC；`common.env` 中的存储键不会注入 Cashier，其 `config.env` 或 `secret.env` 出现这些键会被拒绝。共用 JWT_ISSUER_URI、JWT_JWK_SET_URI；入站 audience 取 `spring.application.name`，出站目标按应用名约定 `http://<app>:8080`，因此不再需要 `<APP>_JWT_AUDIENCE` 或 `*_BASE_URL`。特殊地址在应用配置中单独覆盖。服务令牌由 OAuth2 Server 按需签发。
 
 ## 服务调用凭证
 
-admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
+admin、productcenter、limitcenter、payment、acquire、cashier 配置 `SERVICE_AUTH_CLIENT_SECRET`，并在 OAuth server 数据库预置对应 RegisteredClient。共用 `SERVICE_AUTH_TOKEN_URI`。test/prod 使用 HTTPS，dev 显式允许本地 HTTP。
 
 在 OAuth server 为业务服务登记 `<caller>.default.<audience>`，令牌身份设为调用服务，audience 设为被调用服务。为每个注册授予对应应用 `loadup.security.service-auth.registrations.<audience>.scopes` 中列出的权限。
 
@@ -35,6 +37,7 @@ admin、productcenter、limitcenter、payment、acquire 配置 `SERVICE_AUTH_CLI
 | limitcenter | payment | [LimitCenter application.yml](../../loadup-pay-limitcenter/loadup-pay-limitcenter-bootstrap/src/main/resources/application.yml) |
 | productcenter | limitcenter、merchantcenter | [ProductCenter application.yml](../../loadup-pay-productcenter/loadup-pay-productcenter-bootstrap/src/main/resources/application.yml) |
 | admin | merchantcenter、productcenter、payment、oauth2-server、realtime | [Admin application.yml](../../loadup-pay-admin/src/main/resources/application.yml) |
+| cashier | acquire、merchantcenter、productcenter | [Cashier application.yml](../../loadup-pay-cashier/loadup-pay-cashier-bootstrap/src/main/resources/application.yml) |
 
 Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable|expire|rotate`。到 OAuth server 的内部调用使用 `admin.default.oauth2-server`。OAuth server 校验服务身份、目标受众和管理 scope。创建或轮换响应丢失时先查询详情，再显式轮换。
 
@@ -62,9 +65,17 @@ LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，�
 
 在目标环境的 `oauth2-server/` 放置 `oauth2-server.p12`，包含 `AUTHSERVER_SIGNING_KEY` 指定的 RSA alias。在同目录的 `secret.env` 提供 `AUTHSERVER_JDBC_PASSWORD` 与 `KMS_KEYSTORE_PASSWORD`。发布工具仅将签名文件挂载到 OAuth2 Server。dev 的 `up.py oauth2-server` 和 `up.py all` 会准备缺失的 KeyStore 与调用方配置，保留现有凭证。
 
-各调用方的 `SERVICE_AUTH_CLIENT_SECRET` 须与数据库中对应的 RegisteredClient 匹配。发布之前完成客户端注册，应用启动只读取数据库配置。 [OAuth2 Server](../../loadup-pay-oauth2-server/README.md) · [开发沙箱初始化](../sql/sandbox/README.md)
+各调用方的 `SERVICE_AUTH_CLIENT_SECRET` 须与数据库中对应的 RegisteredClient 匹配。发布之前完成客户端注册，应用启动只读取数据库配置。静态码入口的独立 `MERCHANT_APP` 客户端 `cashier-static` 使用 Cashier `secret.env` 中的 `CASHIER_STATIC_CLIENT_SECRET`，令牌只申请 `pay:acquire:static pay:product:admit`，受众覆盖 `acquire`、`productcenter` 和 `merchantcenter`。 [OAuth2 Server](../../loadup-pay-oauth2-server/README.md) · [开发沙箱初始化](../sql/sandbox/README.md)
 
-每套部署为各应用显式提供 `DEPLOYMENT_CODE` 与 `DEPLOYMENT_DATABASE_SCHEMA`，并使用匹配的数据库角色。运行角色仅授予业务所需权限，核心事实表不授予 DELETE，归档另定保留策略。快照生效、轮转与回退见 [部署架构](../ARCHITECTURE.md#配置快照与滚动发布)。
+## Cashier 专用配置
+
+`cashier/config.env` 必填 `DEPLOYMENT_CODE`、HTTPS 源 `CASHIER_PUBLIC_ORIGIN`（无路径、查询或凭据，拒绝示例域名）和 `STATIC_QR_PRODUCT_ID`；后者须与 Acquire、ProductCenter 配置一致。`JWT_ISSUER_URI`、`JWT_JWK_SET_URI` 来自 `common.env`，Cashier 作为资源服务启用 JWKS 验签，拒绝旧公钥文件配置。
+
+`cashier/secret.env` 必填 `SERVICE_AUTH_CLIENT_SECRET`（服务令牌）和 `CASHIER_STATIC_CLIENT_SECRET`（`cashier-static` 创单）；服务令牌获取地址使用 `common.env` 的 `SERVICE_AUTH_TOKEN_URI`。不要把凭证放入 `config.env`。启用微信 JSAPI 时，同时提供 `CASHIER_WECHAT_OAUTH_APP_ID`（`config.env`）与 `CASHIER_WECHAT_OAUTH_SECRET`（`secret.env`），两者须同时存在或同时留空。
+
+Cashier 不接受任何数据库、Flyway、JDBC 或 Redis 配置。`configmap.py check cashier` 会过滤继承自 `common.env` 的存储键，并拒绝 Cashier 自有配置文件中的同类键。
+
+每套部署为各应用显式提供 `DEPLOYMENT_CODE`；九个数据库应用同时提供 `DEPLOYMENT_DATABASE_SCHEMA` 并使用匹配的数据库角色，Cashier 不配置数据库 schema 或角色。运行角色仅授予业务所需权限，核心事实表不授予 DELETE，归档另定保留策略。快照生效、轮转与回退见 [部署架构](../ARCHITECTURE.md#配置快照与滚动发布)。
 
 ## Payment 安全输入密钥库
 

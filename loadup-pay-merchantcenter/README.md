@@ -8,7 +8,7 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再通过目标受众的 
 
 - 内部管理：`/api/internal/v1/merchantcenter/management/**`。
 - 商户摘要：`/api/internal/v1/merchantcenter/profiles/detail`；交易资格：`/api/internal/v1/merchantcenter/eligibility/authorize`。
-- 公网网关不将请求路由到 center。
+- 品牌接口 `/api/internal/v1/merchantcenter/brands/detail` 仅供 Cashier 读取有效商户的公开名称与 Logo。简称为空时返回名称。部署和二维码见 [收银台](../loadup-pay-cashier/README.md)。
 
 ## 构建与发布
 

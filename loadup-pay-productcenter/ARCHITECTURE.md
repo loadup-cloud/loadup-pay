@@ -19,7 +19,7 @@ flowchart LR
 
 ## 合约编译与持久化
 
-- 读取productcenter 自有数据源中的 product_merchant_contract 和 product_merchant_contract_revision。当前签约只产生不可变 revision
+- product_merchant_contract 按 merchant_id、product_id 唯一。签约创建首版，后续追加独立快照。启用时锁头、校验 generation 和 active_revision 并保存审计。创单按同一锁读取生效指针，按订单号重放时直接使用原准入。
   1，本适配明确支持该形态，不臆造在线改版接口。
 - 从 revision 中要求恰好一个包含 trade.amountModel 参数的收单条目，并复用 ContractRuntimeResolver
   判断签约使用条件；不任意挑选多条收单能力中的第一条。
@@ -48,13 +48,13 @@ materialize-seconds 默认300，允许1..86400；它是平台创建意图恢复�
 
 上表为 Admin BFF 路径。Admin 校验 UPMS 权限后，以 SERVICE 令牌调用 `/api/internal/v1/productcenter/management/limit-publications/{publish,detail,replay}`。中心校验 scope 以及 sub 和 service_id 的一致性。
 
-publish要求payeeMerchantId、productScopeKey、expectedContractId、expectedRevision=1、expectedSnapshotHash。它锁本地合约行，核对预期不可变快照，拒绝停止或已到期合约；尚未到生效时间可预先准备额度，订单准入仍检查原生效时间。额度从该revision唯一收单条目的冻结配置生成，不接受HTTP提交任意阈值/规则或“已经激活”。完整收单标量配置先通过 CommercialPolicyParser 的闭集与商业约束验证，再由 LimitPolicyCompiler 只消费额度片段生成命令。
+发布需要 payeeMerchantId、productId、expectedContractId、expectedRevision 和 expectedSnapshotHash。锁定合约头后按指定版本读取不可变快照。
 
-首批固定contractRevision=1、policyVersion=1，每个商户只有一个初始发布绑定；同policy也不能给另一合约重新绑定。limit.policyRef必须是该商户独占且稳定的策略ID，不同商户不能共用同一个ID。当前不提供改版、重签迁移、多产品共享发布或父级聚合的管理协议。八个DAY/WEEK/MONTH/LIFETIME ×
+首期额度策略固定 policyVersion=1。同一商户在多个产品或合约版本间可复用完全一致的 ACTIVE 策略，无需再发 Task。规则、版本或策略编号不同则拒绝复用，保留当前生效合约。
 AMOUNT/PAYMENT_COUNT规则始终存在，未启用的规则enforcement=false、metering=true，阈值未配时为0。stable
 ruleScope只绑定协议v1和payee（UTF-8长度分帧SHA-256），不含policyId/version或contractId，避免换策略引用重新生成商户终生计数范围。后续规则升级须沿用稳定身份并走独立显式版本协议。
 
-本地READ_COMMITTED事务中一起保存INIT意图、框架Task事件并更新为PUBLISHING；Task只带publicationId，不带令牌或完整商业载荷。原命令重试校验源contract/revision/hash/merchant/scope，返回原发布和event，不重发新意图；合约锁等待后重查，数据库唯一键作为最终约束。唯一键/瞬时冲突整事务回滚后最多重试3次。初始占位INIT不会单独提交。
+本地READ_COMMITTED事务中一起保存INIT意图、框架Task事件并更新为PUBLISHING；Task只带publicationId，不带令牌或完整商业载荷。复用已激活策略的版本返回 REUSED，不创建或查找新任务。原命令重试校验源 contractId、revision、snapshotHash、merchantId 和 productId，返回原发布记录，不重发新意图；合约锁等待后重查，数据库唯一键作为最终约束。唯一键/瞬时冲突整事务回滚后最多重试3次。初始占位INIT不会单独提交。
 
 框架Task提交后领取，处理器验证type/schemaVersion/businessId及本地event绑定，读取并重新校验冻结的激活命令/规范化hash。限额HTTP调用在本地事务之外，使用独立服务身份；不是转发发布请求的操作者JWT。激活调用预算取当前任务剩余租约扣除 250ms 本地提交预留，缺失租约拒绝，剩余租约不足时不发起 HTTP 并以依赖不可用失败供任务退避重投；预算经 `HttpTemplate.withDeadline` 传递到具名 `limitcenter` 客户端，超时取消在途请求且不自动重试。只接受成功响应信封，且ACK的policyId/version/hash与原意图完全相同、激活时间有效，随后短事务CAS写ACTIVE。远端成功后、本地ACK提交前崩溃，可重投相同版本/hash获得原激活时刻；并发重复ACK幂等。ACK不更改本地合约经营状态，暂停/到期仍禁止新单。
 

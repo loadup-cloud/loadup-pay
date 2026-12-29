@@ -100,12 +100,13 @@ public class CashierService implements CashierFacade {
         if (!actor.orderId().equals(command.orderId())) {
             throw new CommonException(SESSION_UNAUTHORIZED);
         }
-        String owner = transactions.guarded(() -> {
-            var order = orders.findOrder(actor.orderId()).orElseThrow(() -> new CommonException(SESSION_UNAUTHORIZED));
-            access.read(actor, order, "PAYMENT_START");
-            return order.callerScopeHash();
+        var loadedOrder = transactions.guarded(() -> {
+            var loaded = orders.findOrder(actor.orderId()).orElseThrow(() -> new CommonException(SESSION_UNAUTHORIZED));
+            access.read(actor, loaded, "PAYMENT_START");
+            return loaded;
         });
-        var interaction = inputs.prepare(actor, command.choice());
+        var owner = loadedOrder.callerScopeHash();
+        var interaction = inputs.prepare(actor, loadedOrder.order().payeeMerchantId(), command.choice());
         var result = initiation.start(
                 new PaymentInitiationPrincipal(owner, "checkout/" + actor.sessionId(), (order, creating) -> {
                     access.authorize(actor, owner, order, creating);

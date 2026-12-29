@@ -39,7 +39,7 @@ final class SnapshotDigest {
         var writer = new SnapshotDigest();
         writer.token("contract-terms-v1");
         writer.token(revision.merchantId());
-        writer.token(revision.scopeKey());
+        writer.token(revision.productId());
         writer.token(revision.contractId());
         writer.token(Integer.toString(revision.revision()));
         writer.token(revision.planCode());

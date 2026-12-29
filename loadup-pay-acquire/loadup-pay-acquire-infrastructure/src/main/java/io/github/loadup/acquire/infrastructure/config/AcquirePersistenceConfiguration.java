@@ -23,8 +23,7 @@ import org.springframework.core.env.Environment;
 
 /** Registers acquire persistence and checkout configuration properties. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({CheckoutProperties.class, MerchantNotificationProperties.class, CashierProperties.class
-})
+@EnableConfigurationProperties({CheckoutProperties.class, MerchantNotificationProperties.class})
 public class AcquirePersistenceConfiguration {
     @Bean
     public PaymentTransportProperties paymentTransportProperties(Environment environment) {

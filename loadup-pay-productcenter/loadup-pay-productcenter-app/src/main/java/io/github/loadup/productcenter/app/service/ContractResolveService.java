@@ -57,7 +57,7 @@ public class ContractResolveService implements ContractResolveFacade {
 
     public ContractDecisionDTO resolve(ContractResolveQuery query) {
         ContractIdentity.code(query.merchantId(), 64);
-        ContractIdentity.code(query.scopeKey(), 128);
+        ContractIdentity.code(query.productId(), 64);
         ContractIdentity.code(query.itemKey(), 256);
         Map<String, TypedValue> values = new HashMap<>(facts.load(query.merchantId()));
         if (query.transactionFacts() == null || query.transactionFacts().size() > 256) {
@@ -71,12 +71,12 @@ public class ContractResolveService implements ContractResolveFacade {
         });
         // Read authoritative state after external fact loading; do not use asynchronous caches for
         // revocation.
-        var header = gateway.findByScope(query.merchantId(), query.scopeKey())
+        var header = gateway.findByProduct(query.merchantId(), query.productId())
                 .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
         var snapshot = contracts.snapshot(header);
         var view = new MerchantContract(
                 header.merchantId(),
-                header.scopeKey(),
+                header.productId(),
                 header.id(),
                 header.status(),
                 header.generation(),
