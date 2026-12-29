@@ -106,7 +106,10 @@ public class RefundExecutionAcceptanceService {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
             String id = ids.generate();
-            String channelNo = DigestUtils.sha256("refund/" + id).substring(0, 32);
+            String channelNo = ChannelOrderNumber.refund(
+                    claim.identity().channel(),
+                    clock,
+                    DigestUtils.sha256("refund/" + id).substring(0, 32));
             var amount = PaymentAmounts.cnyAmount(command.amountMinor(), command.currency());
             var prepared = new PreparedChannelRefund(
                     claim.identity(), id, channelNo, amount, claim.amount(), claim.channelTransactionNo());

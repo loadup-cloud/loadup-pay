@@ -35,6 +35,7 @@ class RequestCashierCapabilitiesTest {
     private static final PaymentChoiceDTO ALIPAY_JSAPI = new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.JSAPI);
     private static final PaymentChoiceDTO WECHAT_H5 = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     private static final PaymentChoiceDTO WECHAT_JSAPI = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.JSAPI);
+    private static final PaymentChoiceDTO UNION_QR = new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.QR_CODE);
     private static final PaymentChoiceDTO UNION_H5 = new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.H5);
 
     private static RequestCashierCapabilities capabilities(String userAgent, boolean wechatTicket) {
@@ -51,20 +52,21 @@ class RequestCashierCapabilitiesTest {
         assertEquals(Set.of(), capabilities("MicroMessenger/8", false).choices());
         assertEquals(
                 Set.of(WECHAT_JSAPI), capabilities("MicroMessenger/8", true).choices());
-        assertEquals(Set.of(), capabilities("UnionPay/9", false).choices());
+        assertEquals(Set.of(UNION_H5), capabilities("UnionPay/9", false).choices());
         assertEquals(Set.of(), capabilities("AlipayClient/10 UnionPay/9", false).choices());
     }
 
     @Test
     void normalBrowsersUseTheNarrowedMobileOrDesktopMatrix() {
         assertEquals(
-                Set.of(ALIPAY_H5, WECHAT_H5),
+                Set.of(ALIPAY_H5, WECHAT_H5, UNION_H5),
                 capabilities("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)", false).choices());
         assertEquals(
-                Set.of(ALIPAY_H5),
+                Set.of(ALIPAY_H5, UNION_QR),
                 capabilities("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0)", false)
                         .choices());
-        assertEquals(Set.of(ALIPAY_H5), capabilities("Unknown/1", false).choices());
+        assertEquals(
+                Set.of(ALIPAY_H5, UNION_QR), capabilities("Unknown/1", false).choices());
         assertEquals(
                 Set.of(), capabilities("MicroMessenger/8 AlipayClient/10", true).choices());
     }
@@ -72,7 +74,9 @@ class RequestCashierCapabilitiesTest {
     @Test
     void displayAndSubmissionBothRejectForgedAndConflictingMarkers() {
         for (PaymentChoiceDTO choice : List.of(ALIPAY_H5, ALIPAY_JSAPI, WECHAT_H5, WECHAT_JSAPI, UNION_H5)) {
-            assertFalse(WalletEnvironment.supported("UnionPay/9").contains(choice));
+            assertEquals(
+                    choice.equals(UNION_H5),
+                    WalletEnvironment.supported("UnionPay/9").contains(choice));
             assertFalse(WalletEnvironment.supported("MicroMessenger/8 AlipayClient/10")
                     .contains(choice));
         }

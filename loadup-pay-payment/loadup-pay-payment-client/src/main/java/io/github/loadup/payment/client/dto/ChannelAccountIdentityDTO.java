@@ -26,8 +26,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
+    @JsonSubTypes.Type(value = UnionpayAccountIdentityDTO.class, name = "UNIONPAY_V1"),
     @JsonSubTypes.Type(value = AlipayAccountIdentityDTO.class, name = "ALIPAY_V1"),
     @JsonSubTypes.Type(value = WechatAccountIdentityDTO.class, name = "WECHAT_V1")
 })
 @Schema(description = "Immutable channel account identity; secrets are referenced, never supplied inline")
-public sealed interface ChannelAccountIdentityDTO permits AlipayAccountIdentityDTO, WechatAccountIdentityDTO {}
+public sealed interface ChannelAccountIdentityDTO
+        permits UnionpayAccountIdentityDTO, AlipayAccountIdentityDTO, WechatAccountIdentityDTO {}

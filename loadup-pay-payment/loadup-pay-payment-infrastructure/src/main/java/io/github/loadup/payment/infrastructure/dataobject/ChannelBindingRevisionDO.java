@@ -42,8 +42,17 @@ public class ChannelBindingRevisionDO extends BaseDO {
     private Boolean paymentCodeEnabled;
     private Boolean jsapiEnabled;
     private Boolean h5Enabled;
+    private Boolean qrCodeEnabled;
     private String callerServiceId;
     private LocalDateTime publishedAt;
+
+    public Boolean getQrCodeEnabled() {
+        return qrCodeEnabled;
+    }
+
+    public void setQrCodeEnabled(Boolean value) {
+        qrCodeEnabled = value;
+    }
 
     public String getBindingId() {
         return bindingId;

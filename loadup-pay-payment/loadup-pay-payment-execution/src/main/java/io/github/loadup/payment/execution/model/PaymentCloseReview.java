@@ -26,6 +26,7 @@ import java.util.Optional;
 public enum PaymentCloseReview {
     ALIPAY_EXPIRED_H5_NOT_FOUND(PaymentBrand.ALIPAY),
     ALIPAY_EXPIRED_NOT_FOUND(PaymentBrand.ALIPAY),
+    UNIONPAY_EXPIRED_NOT_FOUND(PaymentBrand.UNIONPAY),
     WECHAT_EXPIRED_NOT_FOUND(PaymentBrand.WECHAT),
     ALIPAY_CLOSED_UNCONFIRMED(PaymentBrand.ALIPAY),
     ALIPAY_CLOSED_WITH_PAYMENT_DATE(PaymentBrand.ALIPAY);

@@ -70,9 +70,10 @@ public class PaymentChannelRequestFactory {
         return create(prepared, false);
     }
 
-    public ChannelPaymentRequest createLocalAlipayH5(PreparedChannelPayment prepared) {
+    public ChannelPaymentRequest createLocalH5(PreparedChannelPayment prepared) {
         if (prepared == null
-                || prepared.identity().channel() != PaymentBrand.ALIPAY
+                || (prepared.identity().channel() != PaymentBrand.ALIPAY
+                        && prepared.identity().channel() != PaymentBrand.UNIONPAY)
                 || prepared.method() != PaymentMethod.H5) {
             throw new CommonException(INVALID_ARGUMENT);
         }
@@ -93,7 +94,7 @@ public class PaymentChannelRequestFactory {
                     ? PaymentExecutionBindings.observable(accepted, stored).requireActive()
                     : PaymentExecutionBindings.submissionRequest(accepted, stored);
             var attempt = stored.attempt();
-            // Direct Alipay WAP signs locally from the frozen trade; no warmed payer input is used.
+            // Direct Alipay and UnionPay H5 sign locally from the frozen trade; no warmed payer input is used.
             if (localH5 && attempt.binding().accessMode() != AccessMode.DIRECT) {
                 throw new CommonException(INVALID_ARGUMENT);
             }

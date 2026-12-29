@@ -35,7 +35,6 @@ import io.github.loadup.payment.domain.model.PaymentAttemptState;
 import io.github.loadup.payment.domain.model.StoredPaymentAction;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.codec.ChannelActionCodec;
-import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentExecution;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
@@ -91,9 +90,7 @@ public class PaymentActionService {
         }
         boolean local = result.observation() == null;
         if (local
-                ? receiptId != null
-                        || !(result.action() instanceof AlipayH5ChannelAction)
-                        || !(original instanceof PreparedChannelPayment)
+                ? receiptId != null || !result.action().locallySigned() || !(original instanceof PreparedChannelPayment)
                 : receiptId == null || result.observation().kind() != ChannelPaymentOutcome.Kind.ACCEPTED) {
             throw new CommonException(INVALID_ARGUMENT);
         }

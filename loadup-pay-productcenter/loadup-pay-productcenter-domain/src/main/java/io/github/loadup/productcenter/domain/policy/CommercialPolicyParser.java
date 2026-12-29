@@ -104,6 +104,12 @@ public final class CommercialPolicyParser {
                     for (PaymentMethod method : PaymentMethod.values()) {
                         if (r.optionalBool(
                                 "channel." + channel.name() + "." + mode.name() + "." + method.name() + ".enabled")) {
+                            if (channel == PaymentBrand.UNIONPAY
+                                    ? mode != AccessMode.DIRECT
+                                            || method != PaymentMethod.H5 && method != PaymentMethod.QR_CODE
+                                    : method == PaymentMethod.QR_CODE) {
+                                throw unsupported();
+                            }
                             methods.add(method);
                         }
                     }
@@ -187,8 +193,8 @@ public final class CommercialPolicyParser {
 
     private static CheckoutPolicy checkout(Reader r, List<ChannelPolicy.Capability> capabilities) {
         var options = new ArrayList<CheckoutPolicy.Option>();
-        for (PaymentBrand brand : List.of(PaymentBrand.ALIPAY, PaymentBrand.WECHAT)) {
-            for (PaymentMethod method : List.of(PaymentMethod.H5, PaymentMethod.JSAPI)) {
+        for (PaymentBrand brand : List.of(PaymentBrand.ALIPAY, PaymentBrand.WECHAT, PaymentBrand.UNIONPAY)) {
+            for (PaymentMethod method : List.of(PaymentMethod.H5, PaymentMethod.JSAPI, PaymentMethod.QR_CODE)) {
                 if (capabilities.stream()
                         .noneMatch(c -> c.channel() == brand && c.methods().contains(method))) {
                     continue;

@@ -26,6 +26,8 @@ import java.util.Set;
 public final class WalletEnvironment {
     private WalletEnvironment() {}
 
+    private static final PaymentChoiceDTO UNION_H5 = new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.H5);
+    private static final PaymentChoiceDTO UNION_QR = new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.QR_CODE);
     private static final PaymentChoiceDTO ALIPAY_H5 = new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5);
     private static final PaymentChoiceDTO WECHAT_H5 = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5);
     private static final PaymentChoiceDTO WECHAT_JSAPI = new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.JSAPI);
@@ -37,9 +39,9 @@ public final class WalletEnvironment {
             return Set.of(WECHAT_JSAPI);
         }
         if (wallets.contains(PaymentBrand.ALIPAY)) return Set.of(ALIPAY_H5);
-        if (wallets.contains(PaymentBrand.UNIONPAY)) return Set.of();
-        if (isMobile(ua)) return Set.of(ALIPAY_H5, WECHAT_H5);
-        return Set.of(ALIPAY_H5);
+        if (wallets.contains(PaymentBrand.UNIONPAY)) return Set.of(UNION_H5);
+        if (isMobile(ua)) return Set.of(ALIPAY_H5, WECHAT_H5, UNION_H5);
+        return Set.of(ALIPAY_H5, UNION_QR);
     }
 
     private static Set<PaymentBrand> wallets(String userAgent) {

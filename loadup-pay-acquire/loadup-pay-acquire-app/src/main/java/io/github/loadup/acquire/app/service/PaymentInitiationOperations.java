@@ -313,7 +313,7 @@ public class PaymentInitiationOperations {
                 // The v1 digest already commits the interaction kind. Only an exact NONE digest
                 // proves input was
                 // intentionally absent.
-                boolean inputless = choice.method() == PaymentMethod.H5
+                boolean inputless = (choice.method() == PaymentMethod.H5 || choice.method() == PaymentMethod.QR_CODE)
                         && allocation
                                 .requestDigest()
                                 .equals(digest(
@@ -484,6 +484,7 @@ public class PaymentInitiationOperations {
 
     static void validateInteraction(PaymentChoiceDTO choice, PaymentInteractionDTO interaction) {
         boolean valid = switch (choice.method()) {
+            case QR_CODE -> interaction instanceof NoInteractionDTO;
             case H5 ->
                 interaction instanceof NoInteractionDTO
                         || (interaction instanceof H5SceneInteractionDTO scene

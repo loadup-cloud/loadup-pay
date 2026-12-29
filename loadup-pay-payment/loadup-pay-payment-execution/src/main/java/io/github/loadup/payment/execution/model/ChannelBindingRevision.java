@@ -50,6 +50,11 @@ public record ChannelBindingRevision(
         boolean valid = channel == identity.channel() && accessMode == identity.accessMode();
         DomainViolation.require(valid, DomainViolation.Reason.INVALID_ARGUMENT);
         capabilities = Set.copyOf(capabilities);
+        DomainViolation.require(
+                channel == PaymentBrand.UNIONPAY
+                        ? Set.of(PaymentMethod.H5, PaymentMethod.QR_CODE).containsAll(capabilities)
+                        : !capabilities.contains(PaymentMethod.QR_CODE),
+                DomainViolation.Reason.INVALID_ARGUMENT);
         DomainViolation.require(!capabilities.isEmpty(), DomainViolation.Reason.INVALID_ARGUMENT);
     }
 

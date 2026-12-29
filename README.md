@@ -19,7 +19,7 @@
 
 本地端口以各应用的 `local` profile 为准。Admin 和 NotificationCenter 沿用 8080，同时在本机启动时需分配不同端口。Kubernetes 中各应用统一监听 8080。
 
-共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝和微信协议见 [Payment Channel](loadup-pay-payment/loadup-pay-payment-channel/README.md)。Cashier 页面源码独立在 [收银台前端](loadup-pay-cashier/loadup-pay-cashier-ui/README.md)，使用 React、Vite 和 TypeScript，构建产物打包进 Cashier Bootstrap JAR。
+共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝、微信和银联云闪付协议见 [Payment Channel](loadup-pay-payment/loadup-pay-payment-channel/README.md)。Cashier 页面源码独立在 [收银台前端](loadup-pay-cashier/loadup-pay-cashier-ui/README.md)，使用 React、Vite 和 TypeScript，构建产物打包进 Cashier Bootstrap JAR。
 
 ## 快速开始
 

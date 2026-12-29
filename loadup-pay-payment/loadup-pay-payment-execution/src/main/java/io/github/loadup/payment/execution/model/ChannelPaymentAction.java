@@ -21,7 +21,16 @@ import java.time.OffsetDateTime;
 
 /** A payer interaction action, not financial success evidence. */
 public sealed interface ChannelPaymentAction
-        permits AlipayJsapiChannelAction, AlipayH5ChannelAction, WechatJsapiChannelAction, WechatH5ChannelAction {
+        permits UnionpayQrChannelAction,
+                UnionpayH5ChannelAction,
+                AlipayJsapiChannelAction,
+                AlipayH5ChannelAction,
+                WechatJsapiChannelAction,
+                WechatH5ChannelAction {
+    default boolean locallySigned() {
+        return this instanceof AlipayH5ChannelAction || this instanceof UnionpayH5ChannelAction;
+    }
+
     PaymentBrand channel();
 
     PaymentMethod method();

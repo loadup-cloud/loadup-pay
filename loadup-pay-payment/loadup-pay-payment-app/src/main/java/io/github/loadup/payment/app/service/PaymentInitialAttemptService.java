@@ -94,7 +94,11 @@ public class PaymentInitialAttemptService {
                 accepted.payment().amount(),
                 binding,
                 original.choice().method(),
-                UUID.randomUUID().toString().replace("-", ""));
+                ChannelOrderNumber.payment(
+                        binding.channel(),
+                        clock,
+                        original.choice().method(),
+                        UUID.randomUUID().toString().replace("-", "")));
         var stored = converter.toStored(
                 attempt,
                 accepted.payment().limitOperationId(),

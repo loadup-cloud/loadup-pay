@@ -74,7 +74,7 @@ class PaymentChannelAutoConfigurationTest {
     }
 
     @Test
-    void discoversBothVendorsAndCoreFromTheSharedAutoConfigurationDescriptor() {
+    void discoversAllVendorsAndCoreFromTheSharedAutoConfigurationDescriptor() {
         var classLoader = getClass().getClassLoader();
         var channelConfigurations = ImportCandidates.load(AutoConfiguration.class, classLoader).getCandidates().stream()
                 .filter(name -> name.startsWith("io.github.loadup.payment.channel."))
@@ -84,7 +84,10 @@ class PaymentChannelAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(channelConfigurations))
                 .withPropertyValues(
-                        "loadup.payment.channel.alipay.enabled=true", "loadup.payment.channel.wechat.enabled=true")
+                        "loadup.payment.channel.alipay.enabled=true",
+                        "loadup.payment.channel.wechat.enabled=true",
+                        "loadup.payment.channel.unionpay.enabled=true",
+                        "loadup.payment.channel.unionpay.base-url=https://gateway.test.95516.com")
                 .withBean(ResilienceRegistries.class, PaymentChannelAutoConfigurationTest::registries)
                 .withBean(HttpTemplate.class, () -> mock(HttpTemplate.class))
                 .withBean(KmsTemplate.class, () -> mock(KmsTemplate.class))
@@ -99,15 +102,21 @@ class PaymentChannelAutoConfigurationTest {
                             .hasSingleBean(ChannelRecoveryConcurrency.class);
                     assertThat(context.getBeansOfType(ChannelProvider.class).values())
                             .extracting(ChannelProvider::channel)
-                            .containsExactlyInAnyOrder(PaymentBrand.ALIPAY, PaymentBrand.WECHAT);
+                            .containsExactlyInAnyOrder(PaymentBrand.ALIPAY, PaymentBrand.WECHAT, PaymentBrand.UNIONPAY);
                     assertThat(context.getBeansOfType(ChannelNotificationProvider.class)
                                     .values())
                             .extracting(ChannelNotificationProvider::channel)
-                            .containsExactlyInAnyOrder(PaymentBrand.ALIPAY, PaymentBrand.WECHAT);
+                            .containsExactlyInAnyOrder(PaymentBrand.ALIPAY, PaymentBrand.WECHAT, PaymentBrand.UNIONPAY);
                     assertThat(context.getBeansOfType(ChannelActionTypeCodec.class)
                                     .values())
                             .extracting(ChannelActionTypeCodec::kind)
-                            .containsExactlyInAnyOrder("ALIPAY_JSAPI", "ALIPAY_H5", "WECHAT_JSAPI", "WECHAT_H5");
+                            .containsExactlyInAnyOrder(
+                                    "ALIPAY_JSAPI",
+                                    "ALIPAY_H5",
+                                    "WECHAT_JSAPI",
+                                    "WECHAT_H5",
+                                    "UNIONPAY_QR",
+                                    "UNIONPAY_H5");
                 });
     }
 

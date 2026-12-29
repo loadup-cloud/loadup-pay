@@ -22,5 +22,7 @@ public enum PaymentMethod {
     /** In-app JavaScript bridge invocation. */
     JSAPI,
     /** Mobile web page flow. */
-    H5
+    H5,
+    /** Payer scans a merchant-presented dynamic QR code. */
+    QR_CODE
 }

@@ -92,7 +92,7 @@ loadup:
             Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         - paths: [/checkout, /checkout.html]
           headers:
-            Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            Content-Security-Policy: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action https://gateway.95516.com https://gateway.test.95516.com; frame-ancestors 'none'"
         - paths: [/assets/**]
           headers:
             Cache-Control: "public, max-age=31536000, immutable"

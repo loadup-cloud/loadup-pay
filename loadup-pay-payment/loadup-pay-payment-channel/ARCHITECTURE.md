@@ -5,7 +5,7 @@
 channel 和原冻结绑定决定策略。
 
 契约按支付收单语义建模。`ChannelPaymentIdentity` 的 payment/attempt、`PreparedChannelPayment` 的 executionEpoch、
-支付宝/微信账户身份和动作类型均属于支付收单语义，新增厂商需要同时扩展 API 表示契约。
+支付宝、微信和银联账户身份和动作类型均属于支付收单语义，新增厂商需要同时扩展 API 表示契约。
 
 ## 包与依赖
 
@@ -16,6 +16,7 @@ Payment infrastructure 依赖 `loadup-pay-payment-channel`。单个 JAR 按职�
 | `api` | 内部 Facade、Provider SPI 与厂商动作编解码 SPI |
 | `core` | Facade 实现、不可变策略注册表、结果核验与恢复并发控制 |
 | `alipay` | 支付宝协议、签名验签、凭证及支付、退款和通知适配 |
+| `unionpay` | 银联全渠道直连，按绑定修订选择 KMS 签名密钥和固定验签证书 |
 | `wechat` | 微信协议、签名验签、凭证及支付、退款、通知和账单适配 |
 
 `core` 和厂商适配器各自依赖 `api`。Payment domain/app 通过自己的执行端口使用 `loadup-pay-payment-execution`。
@@ -28,6 +29,7 @@ flowchart LR
     F --> R[Provider 注册表]
     R --> A[支付宝适配器]
     R --> W[微信适配器]
+    R --> U[银联直连适配器]
     A --> T[LoadUp HTTP / KMS]
     W --> T
 ```
@@ -58,7 +60,7 @@ binder codec 与 AutoConfiguration，不修改 core 的 switch 或工厂。
 
 ### 自动配置顺序
 
-同一个 `AutoConfiguration.imports` 登记公共逻辑、支付宝和微信三个自动配置。厂商自动配置按各自的 `enabled` 属性注册
+同一个 `AutoConfiguration.imports` 登记公共逻辑、支付宝、微信和银联四个自动配置。厂商自动配置按各自的 `enabled` 属性注册
 Provider 与 `ChannelActionTypeCodec` Bean。core 通过 `ObjectProvider` 收集策略，`ChannelRecoveryConcurrency` 通过构造器依赖
 `ResilienceRegistries`。
 
@@ -107,7 +109,7 @@ bootstrap 随 Payment 基础设施加载渠道 JAR。付款、退款和回调均
 支付宝已有付款码/JSAPI、查询、关闭、退款和回调策略源码；直连 H5 源码已补，服务商 H5 待补。微信已条件注册直连/服务商
 JSAPI/H5、查询/关闭及普通退款 Provider，支付通知已有原字节验签/解密与 Y3 接线，退款通知也已接独立退款结果流程；V2
 付款码已接入首提、查单、撤销及资金冲突登记，异常退回需人工核对。H5 的场景映射、固定 operation 与官方跳转 URL 校验属于微信插件；payment
-只传类型化输入和保存统一动作。银联待确定产品和接入机构后增加独立插件。当前支持范围与待验收项见各 binder 接入文档。
+只传类型化输入和保存统一动作。银联插件实现直连主扫和手机网页支付。当前支持范围与待验收项见各 binder 接入文档。
 
 加密通知的定位阶段需要可信原绑定：Notification Facade 的 identify (context,input) 先获得服务端 endpointRef
 固定的上下文；微信在验签/解密后提取订单号，支付宝继续解析自身 form。定位结果只用于寻找原 attempt，后续仍需 target
@@ -191,3 +193,11 @@ Payment 在联网前提交 `CLOSING`，保存原 attempt 和执行版本。若�
 3. 单次查无交易、系统异常、超时或证据冲突均不足以释放。60 秒是本地沙箱容错参数，支付宝未承诺该时间后查无交易即为终态。生产环境仍须取得原交易待付款及渠道关单成功的证据。
 
 Acquire 是否关闭订单由原订单的合约快照决定。新沙箱种子使用 `CLOSE`，存量 `KEEP_PENDING` 订单可在子付款释放后继续保留订单状态。
+
+## 银联直连的交易证据
+
+Payment 在首次出网前把上海时间的 14 位 txnTime、产品标识 H/Q/R 和随机后缀固化到 32 位订单号中。H 表示网页、Q 表示主扫、R 表示退货。退货使用独立订单号和原付款 queryId，reqReserved 携带原付款渠道单号。恢复只查询原交易。
+
+主扫请求经后台接口取得验签后的 qrCode，按受理回执保存。H5 的签名表单按 LOCAL_SIGNED 保存。两种动作都受原付款截止时间约束，提交动作不确认收款。ACP 按键排序，以 UTF-8 原文的 SHA-256 十六进制摘要调用 KMS RSA-SHA256。回包用绑定配置中的银联证书验签，报文携带的证书不能替换信任来源。
+
+通知仅用于定位并触发查询。查单核对原商户、单号、发送时间、类型、金额、币种和流水号，仅在 respCode 和 origRespCode 都为 00 时确认成功。traceTime 使用原交易年份并处理跨年。退货同步受理须继续查询。失败、超时及无法核实的回应保留未知状态。关单入口只查原单，消费撤销可能退回已付款项，不能用于释放未付款占用。H5 在本地签名后、动作提交前中断时，沿原单重建未发布的表单。关单时若在付款锁内确认表单从未发布，可按本地证据收尾。已发布的动作到期后，验签查单返回 34 且无流水和原交易应答码时，按尝试登记冲突并进入有限重试与人工核对。此时不释放占用。尚无银联账单适配。

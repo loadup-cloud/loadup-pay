@@ -76,11 +76,14 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.PaymentObservation;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.UnionpayAccountIdentity;
+import io.github.loadup.payment.execution.model.UnionpayH5ChannelAction;
 import io.github.loadup.payment.execution.model.WechatCodepaySignal;
 import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -446,14 +449,43 @@ class PaymentExecutionServiceTest {
                 null,
                 new AlipayH5ChannelAction(
                         url, AttemptFixtures.command().payableUntil().withNano(0)));
-        when(channels.restoreAlipayH5Action(original)).thenAnswer(call -> {
+        when(channels.restoreLocalH5Action(original)).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             return artifact;
         });
 
         service.progress("payment");
 
-        verify(channels).restoreAlipayH5Action(original);
+        verify(channels).restoreLocalH5Action(original);
+        verifyNoMoreInteractions(channels);
+        verifyNoInteractions(submission, closing);
+        verify(results).recordSubmission(original, artifact);
+    }
+
+    @Test
+    void interruptedUnionpayH5RebuildsOnlyTheOriginalLocalForm() {
+        var route = new ChannelBindingRevision(
+                "binding-revision",
+                "merchant",
+                PaymentBrand.UNIONPAY,
+                AccessMode.DIRECT,
+                "a".repeat(64),
+                "credential",
+                "v1",
+                new UnionpayAccountIdentity("777290000000000"),
+                Set.of(PaymentMethod.H5));
+        stored.set(interrupted(route, PaymentMethod.H5));
+        var original = conversions.toPrepared(stored.get());
+        var form = new UnionpayH5ChannelAction(
+                "https://gateway.test.95516.com/gateway/api/frontTransReq.do",
+                Map.of("signature", "example"),
+                AttemptFixtures.command().payableUntil().withNano(0));
+        var artifact = new ChannelPaymentSubmission(original.identity(), original.amount(), null, form);
+        when(channels.restoreLocalH5Action(original)).thenReturn(artifact);
+
+        service.progress("payment");
+
+        verify(channels).restoreLocalH5Action(original);
         verifyNoMoreInteractions(channels);
         verifyNoInteractions(submission, closing);
         verify(results).recordSubmission(original, artifact);

@@ -21,11 +21,11 @@ const paymentStates = new Set<PaymentState>([
   'CLOSED',
 ])
 const finalStates = new Set<PaymentState>(['SUCCEEDED', 'FAILED', 'CLOSED'])
-const channels = new Set<Channel>(['ALIPAY', 'WECHAT'])
+const channels = new Set<Channel>(['ALIPAY', 'WECHAT', 'UNIONPAY'])
 const themes = new Set<Theme>(['DEFAULT', 'COMPACT'])
 
-export type Channel = 'ALIPAY' | 'WECHAT'
-export type Method = 'H5' | 'JSAPI'
+export type Channel = 'ALIPAY' | 'WECHAT' | 'UNIONPAY'
+export type Method = 'H5' | 'JSAPI' | 'QR_CODE'
 export type OrderState = 'INIT' | 'PENDING' | 'CLOSING' | 'CLOSED' | 'PAID'
 export type PaymentState =
   | 'INIT'
@@ -37,7 +37,7 @@ export type PaymentState =
   | 'CLOSED'
 export type Theme = 'DEFAULT' | 'COMPACT'
 export type RecoveryState = 'NOT_OBSERVED' | 'INPUT_REQUIRED' | 'RESOLVED'
-export type ActionType = 'REDIRECT' | 'INVOKE_JSAPI' | 'WAIT' | 'NONE'
+export type ActionType = 'FORM_POST' | 'DISPLAY_QR' | 'REDIRECT' | 'INVOKE_JSAPI' | 'WAIT' | 'NONE'
 
 export interface Choice {
   readonly channel: Channel
@@ -196,7 +196,7 @@ export function choice(value: unknown): Choice {
   require(
     isObject(value) &&
       channels.has(value.channel as Channel) &&
-      (value.method === 'H5' || (value.method === 'JSAPI' && value.channel === 'WECHAT')),
+      (value.method === 'H5' || (value.method === 'QR_CODE' && value.channel === 'UNIONPAY') || (value.method === 'JSAPI' && value.channel === 'WECHAT')),
     'UNSUPPORTED_CHOICE',
   )
   return Object.freeze({ channel: value.channel as Channel, method: value.method as Method })
@@ -423,12 +423,15 @@ export function payment(
   if (value.action != null) {
     require(
       isObject(value.action) &&
-        ['REDIRECT', 'INVOKE_JSAPI', 'WAIT', 'NONE'].includes(value.action.type as string),
+        ['FORM_POST', 'DISPLAY_QR', 'REDIRECT', 'INVOKE_JSAPI', 'WAIT', 'NONE'].includes(value.action.type as string),
     )
     if (value.action.type === 'INVOKE_JSAPI') {
       invocation(value.action as PaymentAction, operation.choice)
     }
-    if (value.action.type === 'REDIRECT') require(operation.choice.method === 'H5')
+    if (value.action.type === 'REDIRECT') {
+      require(operation.choice.method === 'H5' && operation.choice.channel !== 'UNIONPAY')
+    }
+    unionAction(value.action as PaymentAction, operation.choice)
   }
   return Object.freeze({
     ...value,
@@ -514,6 +517,43 @@ function actionExpiry(action: PaymentAction): number {
   const value = Date.parse(action.expiresAt)
   require(Number.isFinite(value))
   return value
+}
+
+export type UnionAction =
+  | { type: 'DISPLAY_QR'; qrCode: string }
+  | { type: 'FORM_POST'; gateway: string; fields: Readonly<Record<string, string>> }
+
+export function unionAction(
+  action: PaymentAction | null,
+  selected?: Choice,
+  now = Date.now(),
+): UnionAction | null {
+  if (!action || (action.type !== 'DISPLAY_QR' && action.type !== 'FORM_POST')) return null
+  const data = action.data
+  require(selected?.channel === 'UNIONPAY' && isObject(data) && data.type === action.type)
+  const expiry = actionExpiry(action)
+  if (action.type === 'DISPLAY_QR') {
+    require(selected.method === 'QR_CODE' && typeof data.qrCode === 'string' && /^[!-~]{1,1024}$/.test(data.qrCode))
+    return expiry <= now ? null : { type: action.type, qrCode: data.qrCode }
+  }
+  require(selected.method === 'H5' && (
+    data.gateway === 'https://gateway.95516.com/gateway/api/frontTransReq.do' ||
+    data.gateway === 'https://gateway.test.95516.com/gateway/api/frontTransReq.do'
+  ))
+  // Keep ACP "version" as a signed string, separate from numeric payment versions.
+  require(Array.isArray(data.fields) && data.fields.length <= 32)
+  const fields: Record<string, string> = Object.create(null)
+  for (const field of data.fields) {
+    require(isObject(field) && typeof field.name === 'string' &&
+      /^[a-zA-Z][a-zA-Z0-9]{0,63}$/.test(field.name) && !Object.hasOwn(fields, field.name) &&
+      typeof field.value === 'string' && field.value.length <= 4096)
+    fields[field.name] = field.value
+  }
+  require(fields.version === '5.1.0' && fields.txnType === '01' && fields.txnSubType === '01' &&
+    typeof fields.signature === 'string' && fields.signature.length > 0)
+  return expiry <= now ? null : {
+    type: action.type, gateway: data.gateway, fields: Object.freeze(fields),
+  }
 }
 
 function exactFields(value: unknown, fields: readonly string[]): void {

@@ -21,7 +21,8 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 /**
  * Typed account semantics shared by bindings and providers, independent of payment orchestration.
  */
-public sealed interface ChannelAccountIdentity permits AlipayAccountIdentity, WechatAccountIdentity {
+public sealed interface ChannelAccountIdentity
+        permits UnionpayAccountIdentity, AlipayAccountIdentity, WechatAccountIdentity {
     PaymentBrand channel();
 
     AccessMode accessMode();

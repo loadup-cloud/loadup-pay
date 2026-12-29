@@ -9,7 +9,7 @@
 1. 在 MerchantCenter 维护商户名称、简称和 HTTPS Logo，授予专用 MERCHANT_APP `cashier-static` 对该商户的 CREATE_ORDER。授权令牌仅申请 `pay:acquire:static pay:product:admit`，受众覆盖 Acquire、ProductCenter 和 MerchantCenter。
 2. 在 Admin 的「收单合约」发布产品、套餐和销售计划。套餐引用 `productVersionId`，签约使用产品跨版本不变的 `productId`。开启合约参数 `checkout.staticQr.enabled`、对应渠道能力和额度发布。静态产品编号配置到 Cashier、Acquire、ProductCenter 的 `STATIC_QR_PRODUCT_ID`。
 3. 配置部署编号、JWT、服务令牌地址及 `SERVICE_AUTH_CLIENT_SECRET`。专用创单密钥使用 `CASHIER_STATIC_CLIENT_SECRET`。微信 JSAPI 另配 `CASHIER_WECHAT_OAUTH_APP_ID` 和 `CASHIER_WECHAT_OAUTH_SECRET`，支付账号和授权 AppID 需匹配。Cashier 的 `CASHIER_PUBLIC_ORIGIN` 使用交易域名并用于固定微信 OAuth 回跳，Admin 用同一变量生成静态码入口，Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 使用同源 `/checkout`。
-4. 打开 `/collect?merchantId=M1001`。普通移动浏览器仅显示合约允许的支付宝或微信 H5，桌面浏览器仅支持支付宝 H5，支付宝内仅显示支付宝 H5，微信内仅允许已授权的微信 JSAPI。云闪付暂不接入。
+4. 打开 `/collect?merchantId=M1001`。普通手机浏览器按合约显示支付宝、微信和云闪付 H5。桌面浏览器可选支付宝 H5 或云闪付动态二维码。支付宝和云闪付内仅展示各自 H5，微信内仅允许已授权的微信 JSAPI。银联配置见 [Payment 渠道](../loadup-pay-payment/loadup-pay-payment-channel/README.md#银联云闪付直连)。
 
 ## 版本与重试
 

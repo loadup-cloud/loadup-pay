@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/postgresql/payment/V20261022020000__payment_acceptance.sql
--- SHA-256: 7051d1cea1f748c133b6a4374be65dbd6c1d5a12da53c67ece53cfd78d451240
+-- SHA-256: f1e97d9b006447be9dfd39418e88ebb61c3783d8b03225c459a6ad64a761bd3a
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE payment_parent_gate
@@ -236,7 +236,7 @@ CREATE TABLE payment_channel_merchant_binding
     current_revision    INT                     NOT NULL,
     priority            INT                     NOT NULL,
     row_version         BIGINT                  NOT NULL,
-    CONSTRAINT ck_payment_channel_merchant_binding_channel CHECK (channel IN ('ALIPAY', 'WECHAT')),
+    CONSTRAINT ck_payment_channel_merchant_binding_channel CHECK (channel IN ('ALIPAY', 'WECHAT', 'UNIONPAY')),
     CONSTRAINT ck_payment_channel_merchant_binding_access_mode CHECK (access_mode IN ('DIRECT', 'SERVICE_PROVIDER')),
     CONSTRAINT ck_payment_channel_merchant_binding_state CHECK (state IN ('ACTIVE', 'SUSPENDED', 'REVOKED')),
     CONSTRAINT ck_payment_channel_merchant_binding_current_revision
@@ -267,12 +267,13 @@ CREATE TABLE payment_channel_binding_revision
     identity_hash        VARCHAR(64) COLLATE "C"  NOT NULL,
     payment_code_enabled BOOLEAN                  NOT NULL,
     jsapi_enabled        BOOLEAN                  NOT NULL,
+    qr_code_enabled      BOOLEAN                  NOT NULL,
     h5_enabled           BOOLEAN                  NOT NULL,
     caller_service_id    VARCHAR(64) COLLATE "C"  NOT NULL,
     published_at         TIMESTAMP(6)             NOT NULL,
-    CONSTRAINT ck_payment_channel_binding_revision_number CHECK (revision > 0 AND channel IN ('ALIPAY', 'WECHAT')),
+    CONSTRAINT ck_payment_channel_binding_revision_number CHECK (revision > 0 AND channel IN ('ALIPAY', 'WECHAT', 'UNIONPAY')),
     CONSTRAINT ck_payment_channel_binding_revision_access_mode CHECK (access_mode IN ('DIRECT', 'SERVICE_PROVIDER')),
-    CONSTRAINT ck_payment_channel_binding_revision_payment_code_enabled CHECK (payment_code_enabled OR jsapi_enabled OR h5_enabled)
+    CONSTRAINT ck_payment_channel_binding_revision_payment_code_enabled CHECK (payment_code_enabled OR jsapi_enabled OR h5_enabled OR qr_code_enabled)
 );
 
 CREATE UNIQUE INDEX uk_payment_channel_binding_revision_number ON payment_channel_binding_revision (binding_id, revision);
@@ -337,7 +338,7 @@ CREATE TABLE payment_attempt
     row_version               BIGINT                   NOT NULL DEFAULT 0,
     CONSTRAINT ck_payment_attempt_attempt_no
         CHECK (attempt_no > 0 AND amount_minor > 0 AND currency = 'CNY' AND row_version >= 0),
-    CONSTRAINT ck_payment_attempt_method CHECK (method IN ('PAYMENT_CODE', 'JSAPI', 'H5')),
+    CONSTRAINT ck_payment_attempt_method CHECK (method IN ('PAYMENT_CODE', 'JSAPI', 'H5', 'QR_CODE')),
     CONSTRAINT ck_payment_attempt_state
         CHECK (state IN ('INIT', 'SUBMITTING', 'PENDING', 'UNKNOWN', 'SUCCEEDED', 'FAILED', 'CLOSED')),
     CONSTRAINT ck_payment_attempt_execution_epoch
@@ -639,8 +640,8 @@ CREATE TABLE payment_action
     action_payload      TEXT                    NOT NULL,
     payload_hash        VARCHAR(64) COLLATE "C" NOT NULL,
     CONSTRAINT ck_payment_action_source
-        CHECK ((source = 'CHANNEL_RECEIPT' AND receipt_id IS NOT NULL AND action_kind <> 'ALIPAY_H5')
-        OR (source = 'LOCAL_SIGNED' AND receipt_id IS NULL AND action_kind = 'ALIPAY_H5' AND
+        CHECK ((source = 'CHANNEL_RECEIPT' AND receipt_id IS NOT NULL AND action_kind NOT IN ('ALIPAY_H5', 'UNIONPAY_H5'))
+        OR (source = 'LOCAL_SIGNED' AND receipt_id IS NULL AND action_kind IN ('ALIPAY_H5', 'UNIONPAY_H5') AND
             source_digest = payload_hash)),
     CONSTRAINT ck_payment_action_amount_minor CHECK (amount_minor > 0 AND execution_epoch > 0 AND currency = 'CNY')
 );

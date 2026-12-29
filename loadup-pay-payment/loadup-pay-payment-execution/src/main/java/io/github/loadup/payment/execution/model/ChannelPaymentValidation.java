@@ -46,6 +46,7 @@ public record ChannelPaymentValidation(
         boolean matches = switch (method) {
             case PAYMENT_CODE -> input instanceof ChannelPaymentCodeInput;
             case JSAPI -> input instanceof ChannelPayerIdentityInput payer && payer.channel() == identity.channel();
+            case QR_CODE -> input instanceof NoChannelInput;
             case H5 -> input instanceof NoChannelInput || input instanceof ChannelH5Input;
             default -> false;
         };

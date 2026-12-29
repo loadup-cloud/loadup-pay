@@ -117,7 +117,7 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
         var row = jdbc.query("""
             SELECT id, created_at, updated_at, binding_id, revision, payee_merchant_id, channel, access_mode,
                    account_scope_hash, credential_reference, credential_version, identity_payload, identity_hash,
-                   payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at
+                   payment_code_enabled, jsapi_enabled, h5_enabled, qr_code_enabled, caller_service_id, published_at
             FROM payment_channel_binding_revision WHERE id = :id
             """, args, BeanPropertyRowMapper.newInstance(ChannelBindingRevisionDO.class)).stream()
                 .findFirst()
@@ -130,6 +130,7 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
             var capabilities = EnumSet.noneOf(PaymentMethod.class);
             capability(capabilities, PaymentMethod.PAYMENT_CODE, row.getPaymentCodeEnabled());
             capability(capabilities, PaymentMethod.JSAPI, row.getJsapiEnabled());
+            capability(capabilities, PaymentMethod.QR_CODE, row.getQrCodeEnabled());
             capability(capabilities, PaymentMethod.H5, row.getH5Enabled());
             var binding = converter.toBinding(row, identity, capabilities);
             if (!binding.accountScopeHash().equals(codec.accountScopeHash(binding.channel(), identity))) {
@@ -282,10 +283,10 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
                 jdbc, "uk_payment_channel_binding_revision_number", """
             INSERT INTO payment_channel_binding_revision (id, created_at, updated_at, binding_id, revision,
                 payee_merchant_id, channel, access_mode, account_scope_hash, credential_reference, credential_version,
-                identity_payload, identity_hash, payment_code_enabled, jsapi_enabled, h5_enabled, caller_service_id, published_at)
+                identity_payload, identity_hash, payment_code_enabled, jsapi_enabled, h5_enabled, qr_code_enabled, caller_service_id, published_at)
             VALUES (:id, :createdAt, :updatedAt, :bindingId, :revision, :payeeMerchantId, :channel,
                 :accessMode, :accountScopeHash, :credentialReference, :credentialVersion, :identityPayload, :identityHash,
-                :paymentCodeEnabled, :jsapiEnabled, :h5Enabled, :callerServiceId, :publishedAt)
+                :paymentCodeEnabled, :jsapiEnabled, :h5Enabled, :qrCodeEnabled, :callerServiceId, :publishedAt)
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Channel binding revision already exists");

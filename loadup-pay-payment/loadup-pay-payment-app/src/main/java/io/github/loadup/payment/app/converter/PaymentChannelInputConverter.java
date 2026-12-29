@@ -18,11 +18,14 @@ package io.github.loadup.payment.app.converter;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.payment.AlipayJsapiActionDTO;
 import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
+import io.github.loadup.contracts.payment.FormPostActionDTO;
 import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentActionDTO;
+import io.github.loadup.contracts.payment.PaymentActionType;
 import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentInteractionDTO;
+import io.github.loadup.contracts.payment.QrActionDTO;
 import io.github.loadup.contracts.payment.RedirectActionDTO;
 import io.github.loadup.contracts.payment.WechatJsapiActionDTO;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
@@ -38,6 +41,8 @@ import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
 import io.github.loadup.payment.execution.model.ChannelPaymentValidation;
 import io.github.loadup.payment.execution.model.NoChannelInput;
 import io.github.loadup.payment.execution.model.PreparedChannelPayment;
+import io.github.loadup.payment.execution.model.UnionpayH5ChannelAction;
+import io.github.loadup.payment.execution.model.UnionpayQrChannelAction;
 import io.github.loadup.payment.execution.model.WechatH5ChannelAction;
 import io.github.loadup.payment.execution.model.WechatJsapiChannelAction;
 import org.mapstruct.Mapper;
@@ -82,6 +87,17 @@ public interface PaymentChannelInputConverter {
             return null;
         }
         return switch (value) {
+            case UnionpayQrChannelAction qr ->
+                new PaymentActionDTO(PaymentActionType.DISPLAY_QR, qr.expiresAt(), new QrActionDTO(qr.qrCode()));
+            case UnionpayH5ChannelAction form ->
+                new PaymentActionDTO(
+                        PaymentActionType.FORM_POST,
+                        form.expiresAt(),
+                        new FormPostActionDTO(
+                                form.gateway(),
+                                form.fields().entrySet().stream()
+                                        .map(entry -> new FormPostActionDTO.Field(entry.getKey(), entry.getValue()))
+                                        .toList()));
             case AlipayH5ChannelAction h5 -> toAlipayH5Action(h5);
             case AlipayJsapiChannelAction alipay -> toAlipayAction(alipay);
             case WechatJsapiChannelAction wechat -> toWechatAction(wechat);

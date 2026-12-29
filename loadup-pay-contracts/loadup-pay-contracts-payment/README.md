@@ -42,3 +42,7 @@ var amount = PaymentAmounts.cnyAmount(1250L, "CNY"); // 12.50 元
 ```
 
 [本模块架构](ARCHITECTURE.md) · [Pay 契约导航](../README.md)
+
+## 银联直连动作
+
+`{"channel":"UNIONPAY","method":"QR_CODE"}` 与 `{"channel":"UNIONPAY","method":"H5"}` 均传 NONE 交互。主扫返回 `DISPLAY_QR`，由收银台将 `data.qrCode` 原样编码。H5 返回 `FORM_POST`，仅向固定银联网关 `data.gateway` 提交 `data.fields` 中的 name/value 对。保留字符串原值和签名，禁止把交易参数附在 URL 上。动作过期后停止展示并查询原付款。

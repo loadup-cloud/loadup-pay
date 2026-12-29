@@ -55,7 +55,6 @@ import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
 import io.github.loadup.payment.execution.error.ChannelResultCodeEnum;
 import io.github.loadup.payment.execution.error.ChannelSubmissionRejected;
-import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentSubmission;
 import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
@@ -205,10 +204,11 @@ public class PaymentExecutionService {
                 }
             } else if (work.restoreLocalH5()) {
                 var prepared = conversions.toPrepared(work.attempt());
-                var restored = channels.restoreAlipayH5Action(prepared);
+                var restored = channels.restoreLocalH5Action(prepared);
                 if (restored == null
                         || restored.observation() != null
-                        || !(restored.action() instanceof AlipayH5ChannelAction)) {
+                        || restored.action() == null
+                        || !restored.action().locallySigned()) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
                 results.recordSubmission(prepared, restored);
@@ -279,11 +279,12 @@ public class PaymentExecutionService {
                     || locked.gate().gate().state() == GateState.FENCED
                     || !instant.isBefore(payableUntil.toInstant())
                     || (!rejectUnsubmitted && needsWechatClose(stored, payableUntil, instant));
-            // Alipay H5 only signs a URL locally. Under the payment lock, a missing action
-            // proves the URL never became visible to a payer, even after the submission marker.
+            // Direct Alipay and UnionPay H5 only sign locally. Under the payment lock, a missing action
+            // proves the action never became visible to a payer, even after the submission marker.
             boolean unexposedH5 = stored != null
                     && stored.attempt().executionEpoch() > 0
-                    && stored.attempt().binding().channel() == PaymentBrand.ALIPAY
+                    && (stored.attempt().binding().channel() == PaymentBrand.ALIPAY
+                            || stored.attempt().binding().channel() == PaymentBrand.UNIONPAY)
                     && stored.attempt().binding().accessMode() == AccessMode.DIRECT
                     && stored.attempt().method() == PaymentMethod.H5
                     && actions.find(stored.attempt().id()).isEmpty();

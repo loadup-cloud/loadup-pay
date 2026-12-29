@@ -43,6 +43,7 @@ public record ChannelPaymentRequest(
             case JSAPI ->
                 input instanceof ChannelPayerIdentityInput payer
                         && payer.channel() == payment.identity().channel();
+            case QR_CODE -> input instanceof NoChannelInput;
             case H5 -> input instanceof NoChannelInput || input instanceof ChannelH5Input;
             default -> false;
         };

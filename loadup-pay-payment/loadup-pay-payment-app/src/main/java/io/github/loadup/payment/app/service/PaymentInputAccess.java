@@ -182,7 +182,8 @@ public class PaymentInputAccess {
     }
 
     private boolean requiresInput(PaymentExecuteCommand command) {
-        if (command.choice().method() == PaymentMethod.H5 && command.preparedInputRef() == null) {
+        if ((command.choice().method() == PaymentMethod.H5 || command.choice().method() == PaymentMethod.QR_CODE)
+                && command.preparedInputRef() == null) {
             return false;
         }
         if (command.preparedInputRef() == null) {

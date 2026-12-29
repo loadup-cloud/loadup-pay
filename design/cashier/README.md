@@ -55,7 +55,7 @@ flowchart LR
 
 ## 选型与范围
 
-首期以一个 Spring Boot 应用交付页面和同源 API。收银台页面源码独立工程化为 `loadup-pay-cashier-ui`，采用 React、Vite 和 TypeScript，构建产物随 Cashier Bootstrap JAR 发布，初期不单独部署前端容器。网关保留 /collect、/checkout 和 /api/cashier 原地址。收款码始终只编码 /collect?merchantId=M1001。标准静态码路径绑定固定产品 ID，按商户 ID 和产品 ID 唯一定位合约头。同商户可签多个不同产品，每份合约可有多个独立版本，支持微信、支付宝与浏览器。云闪付本期跳过。
+首期以一个 Spring Boot 应用交付页面和同源 API。收银台页面源码独立工程化为 `loadup-pay-cashier-ui`，采用 React、Vite 和 TypeScript，构建产物随 Cashier Bootstrap JAR 发布，初期不单独部署前端容器。网关保留 /collect、/checkout 和 /api/cashier 原地址。收款码始终只编码 /collect?merchantId=M1001。标准静态码路径绑定固定产品 ID，按商户 ID 和产品 ID 唯一定位合约头。同商户可签多个不同产品，每份合约可有多个独立版本，支持微信、支付宝、云闪付与浏览器。
 
 代价是增加一个应用和付款路径的一跳 HTTP。收益是 MerchantCenter 退出公网，页面和 OAuth 可以单独发布，Acquire 无需因客户端样式调整重启。若独立运行预算尚未达标，可先在同一进程完成适配层分离，仍执行相同的合约和无库边界。
 

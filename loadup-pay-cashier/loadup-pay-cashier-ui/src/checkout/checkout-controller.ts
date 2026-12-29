@@ -1,6 +1,8 @@
 import { createBridgePayments, type BridgeResult } from './checkout-bridge'
 import {
   actionKey,
+  unionAction,
+  type UnionAction,
   attachPayment,
   CheckoutError,
   choice,
@@ -62,6 +64,7 @@ export interface CheckoutView {
   readonly paymentStatus: string
   readonly bridgeVisible: boolean
   readonly bridgeDisabled: boolean
+  readonly union: UnionAction | null
   readonly launchVisible: boolean
   readonly launchHref: string | null
   readonly refreshDisabled: boolean
@@ -100,6 +103,7 @@ const paymentStates: Record<PaymentState, string> = {
 const channelNames: Record<Channel, string> = {
   ALIPAY: '支付宝',
   WECHAT: '微信',
+  UNIONPAY: '云闪付',
 }
 
 const initialMessage = '正在读取订单…'
@@ -132,6 +136,7 @@ export function initialCheckoutView(): CheckoutView {
     paymentStatus: initialPaymentStatus,
     bridgeVisible: false,
     bridgeDisabled: false,
+    union: null,
     launchVisible: false,
     launchHref: null,
     refreshDisabled: true,
@@ -139,7 +144,7 @@ export function initialCheckoutView(): CheckoutView {
 }
 
 function selectedName(value: Choice): string {
-  return `${channelNames[value.channel]} · ${value.method === 'JSAPI' ? '客户端内支付' : '网页支付'}`
+  return `${channelNames[value.channel]} · ${value.method === 'QR_CODE' ? '扫码支付' : value.method === 'JSAPI' ? '客户端内支付' : '网页支付'}`
 }
 
 function errorCode(error: unknown): string {
@@ -170,6 +175,7 @@ export class CheckoutController {
   private pollCount = 0
   private expiryTimer: ReturnType<typeof setTimeout> | undefined
   private action: PaymentAction | null = null
+  private union: UnionAction | null = null
   private launchHref: string | null = null
   private bridgeController: AbortController | null = null
   private renderedActionKey: string | null = null
@@ -278,6 +284,7 @@ export class CheckoutController {
       paymentStatus: this.paymentStatus,
       bridgeVisible: this.bridgeVisible,
       bridgeDisabled: this.busy || this.unavailable || this.recoveryBlocked,
+      union: this.unavailable || this.recoveryBlocked ? null : this.union,
       launchVisible: this.launchHref !== null,
       launchHref: this.launchHref,
       refreshDisabled: this.busy,
@@ -326,8 +333,10 @@ export class CheckoutController {
   private paintAction(value: PaymentAction | null) {
     clearTimeout(this.expiryTimer)
     let href: string | null = null
+    this.union = null
     let native = null
     if (!this.unavailable && value != null) {
+      this.union = unionAction(value, this.operation?.choice)
       href = redirect(value)
       if (value.type === 'INVOKE_JSAPI') native = invocation(value, this.operation?.choice)
     }
@@ -340,7 +349,7 @@ export class CheckoutController {
     this.action = value
     this.launchHref = href
     this.bridgeVisible = native !== null
-    if (href === null && native === null) {
+    if (href === null && native === null && this.union === null) {
       this.publish()
       return
     }
@@ -354,7 +363,7 @@ export class CheckoutController {
       } catch (error) {
         this.failure(error)
       }
-      if (this.launchHref === null && !this.bridgeVisible && this.operation) {
+      if (this.launchHref === null && !this.bridgeVisible && !this.union && this.operation) {
         this.notice('支付动作已到期，请刷新核对原付款；不要另建付款重复尝试。')
       }
     }, delay)
@@ -492,6 +501,10 @@ export class CheckoutController {
       this.notice(
         finalPayment(result)
           ? '正在核对付款对订单的影响，请稍候。'
+          : this.union?.type === 'DISPLAY_QR'
+            ? '请使用云闪付扫描二维码，付款后请等待结果确认。'
+            : this.union?.type === 'FORM_POST'
+              ? '请前往银联确认付款，返回后请核对订单状态。'
           : this.bridgeVisible
             ? '支付资料已准备好，请点击唤起客户端支付；返回后将继续核对结果。'
             : this.launchHref !== null
@@ -704,6 +717,15 @@ export class CheckoutController {
       } else {
         this.schedulePoll()
       }
+    }
+  }
+
+  submitUnion(event: { preventDefault(): void }) {
+    if (this.unavailable || this.recoveryBlocked ||
+        unionAction(this.action, this.operation?.choice)?.type !== 'FORM_POST') {
+      event.preventDefault()
+      this.paintAction(null)
+      this.notice('支付动作已到期，请刷新核对原付款。')
     }
   }
 

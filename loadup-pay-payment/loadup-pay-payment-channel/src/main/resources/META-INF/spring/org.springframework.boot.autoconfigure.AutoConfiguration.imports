@@ -1,3 +1,4 @@
 io.github.loadup.payment.channel.alipay.config.AlipayPaymentChannelAutoConfiguration
 io.github.loadup.payment.channel.core.config.PaymentChannelAutoConfiguration
 io.github.loadup.payment.channel.wechat.config.WechatPaymentChannelAutoConfiguration
+io.github.loadup.payment.channel.unionpay.UnionpayAutoConfiguration

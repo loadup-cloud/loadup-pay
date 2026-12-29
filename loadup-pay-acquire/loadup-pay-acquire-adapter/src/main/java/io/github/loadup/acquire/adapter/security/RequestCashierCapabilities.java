@@ -58,6 +58,8 @@ public class RequestCashierCapabilities implements CashierCapabilities {
             Choice parsed = switch (token) {
                 case "WECHAT.JSAPI" -> Choice.WECHAT_JSAPI;
                 case "WECHAT.H5" -> Choice.WECHAT_H5;
+                case "UNIONPAY.H5" -> Choice.UNION_H5;
+                case "UNIONPAY.QR_CODE" -> Choice.UNION_QR;
                 case "ALIPAY.H5" -> Choice.ALIPAY_H5;
                 default -> throw new CommonException(UNSUPPORTED_CAPABILITY);
             };
@@ -67,6 +69,8 @@ public class RequestCashierCapabilities implements CashierCapabilities {
     }
 
     private enum Choice {
+        UNION_H5(new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.H5)),
+        UNION_QR(new PaymentChoiceDTO(PaymentBrand.UNIONPAY, PaymentMethod.QR_CODE)),
         ALIPAY_H5(new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5)),
         WECHAT_H5(new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5)),
         WECHAT_JSAPI(new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.JSAPI));

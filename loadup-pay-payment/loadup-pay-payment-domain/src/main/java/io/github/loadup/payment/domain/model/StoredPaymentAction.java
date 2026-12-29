@@ -23,7 +23,6 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.money.Money;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.contracts.payment.PaymentAmounts;
-import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentIdentity;
 import java.time.LocalDateTime;
@@ -49,13 +48,11 @@ public record StoredPaymentAction(
         Objects.requireNonNull(action);
         require(amount.getCent() > 0 && executionEpoch > 0 && action.channel() == identity.channel(), INVALID_ARGUMENT);
         Objects.requireNonNull(source);
-        require(
-                (source == PaymentActionSource.LOCAL_SIGNED) == (action instanceof AlipayH5ChannelAction),
-                INVALID_ARGUMENT);
+        require((source == PaymentActionSource.LOCAL_SIGNED) == (action.locallySigned()), INVALID_ARGUMENT);
         if (source == PaymentActionSource.CHANNEL_RECEIPT) {
             DomainChecks.id(receiptId);
         } else {
-            require(receiptId == null && action instanceof AlipayH5ChannelAction, INVALID_ARGUMENT);
+            require(receiptId == null && action.locallySigned(), INVALID_ARGUMENT);
         }
         require(sourceDigest != null && sourceDigest.matches("[0-9a-f]{64}"), INVALID_ARGUMENT);
         Objects.requireNonNull(issuedAt);

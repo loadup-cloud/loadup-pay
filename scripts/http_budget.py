@@ -10,6 +10,7 @@ APPS = ("acquire", "merchantcenter", "payment", "cashier")
 PROFILES = (
     ("payment", "application-payment-alipay.yml"),
     ("payment", "application-payment-wechat.yml"),
+    ("payment", "application-payment-unionpay.yml"),
 )
 EDGES = (
     ("cashier", "acquire"),
@@ -29,6 +30,7 @@ EXTRA_CLIENTS = (
     ("cashier", "wechat-oauth"),
     ("acquire", "payment-callback"),
     ("payment", "alipay"),
+    ("payment", "unionpay"),
     ("payment", "wechat"),
     ("payment", "wechat-v2"),
     ("payment", "wechat-bill-download"),

@@ -23,6 +23,10 @@ public enum PaymentActionType {
     WAIT,
     /** Redirect the payer to an external page. */
     REDIRECT,
+    /** Render the authenticated QR payload locally. */
+    DISPLAY_QR,
+    /** POST signed fields to a fixed payment gateway. */
+    FORM_POST,
     /** Invoke the channel's JavaScript bridge. */
     INVOKE_JSAPI
 }

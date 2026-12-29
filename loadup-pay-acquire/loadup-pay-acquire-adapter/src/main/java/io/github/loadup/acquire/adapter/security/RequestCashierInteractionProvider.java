@@ -24,8 +24,10 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.payment.ChannelIdentityInteractionDTO;
 import io.github.loadup.contracts.payment.H5SceneInteractionDTO;
 import io.github.loadup.contracts.payment.H5SceneType;
+import io.github.loadup.contracts.payment.NoInteractionDTO;
 import io.github.loadup.contracts.payment.PayerClientIp;
 import io.github.loadup.contracts.payment.PayerIdentityType;
+import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentMethod;
@@ -50,6 +52,7 @@ public class RequestCashierInteractionProvider implements CashierInteractionProv
         if (!options.choices().contains(choice)) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
+        if (choice.channel() == PaymentBrand.UNIONPAY) return new NoInteractionDTO();
         if (choice.method() == PaymentMethod.JSAPI) {
             String payer = singleHeader("X-Checkout-Payer", 128);
             String app = singleHeader("X-Checkout-App", 64);

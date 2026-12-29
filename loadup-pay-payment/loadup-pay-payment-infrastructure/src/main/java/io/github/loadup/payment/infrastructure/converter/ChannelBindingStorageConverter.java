@@ -72,6 +72,10 @@ public interface ChannelBindingStorageConverter {
             expression =
                     "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.JSAPI))")
     @Mapping(
+            target = "qrCodeEnabled",
+            expression =
+                    "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.QR_CODE))")
+    @Mapping(
             target = "h5Enabled",
             expression =
                     "java(value.binding().capabilities().contains(io.github.loadup.contracts.payment.PaymentMethod.H5))")

@@ -31,6 +31,7 @@ public enum PaymentInteractionKind {
             return false;
         }
         return switch (method) {
+            case QR_CODE -> this == NONE;
             case H5 -> this == NONE || this == H5_SCENE;
             case PAYMENT_CODE -> this == PAYMENT_CODE;
             case JSAPI -> this == CHANNEL_IDENTITY;

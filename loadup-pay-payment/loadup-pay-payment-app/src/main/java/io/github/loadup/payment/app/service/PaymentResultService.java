@@ -48,7 +48,6 @@ import io.github.loadup.payment.domain.model.PaymentReceiptDisposition;
 import io.github.loadup.payment.domain.model.PaymentResultAnomaly;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
-import io.github.loadup.payment.execution.model.AlipayH5ChannelAction;
 import io.github.loadup.payment.execution.model.ChannelPaymentExecution;
 import io.github.loadup.payment.execution.model.ChannelPaymentOutcome;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
@@ -405,7 +404,8 @@ public class PaymentResultService {
         }
         if (submission.observation() == null) {
             if (!(original instanceof PreparedChannelPayment)
-                    || !(submission.action() instanceof AlipayH5ChannelAction)) {
+                    || submission.action() == null
+                    || !submission.action().locallySigned()) {
                 throw new CommonException(INVALID_ARGUMENT);
             }
             return transactions.guarded(() -> {

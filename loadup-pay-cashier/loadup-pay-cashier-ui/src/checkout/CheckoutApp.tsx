@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
 import { flushSync } from 'react-dom'
 import { CheckoutController, initialCheckoutView } from './checkout-controller'
 
@@ -141,6 +142,24 @@ export function CheckoutApp() {
       >
         唤起客户端支付
       </button>
+      {view.union?.type === 'DISPLAY_QR' && (
+        <figure>
+          <QRCodeSVG value={view.union.qrCode} size={240} marginSize={4} level="M" />
+          <figcaption>打开云闪付扫一扫</figcaption>
+        </figure>
+      )}
+      {view.union?.type === 'FORM_POST' && (
+        <form
+          method="post"
+          action={view.union.gateway}
+          onSubmit={(event) => controllerRef.current?.submitUnion(event)}
+        >
+          {Object.entries(view.union.fields).map(([name, value]) => (
+            <input type="hidden" key={name} name={name} value={value} />
+          ))}
+          <button type="submit">前往云闪付支付</button>
+        </form>
+      )}
       <a
         className="primary-link"
         hidden={!view.launchVisible}

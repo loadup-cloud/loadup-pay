@@ -1,0 +1,26 @@
+# Supply immutable account mappings separately. Sandbox by default.
+loadup:
+  payment:
+    channel:
+      unionpay:
+        enabled: true
+        base-url: ${PAYMENT_UNIONPAY_BASE_URL:https://gateway.test.95516.com}
+  http:
+    enabled: true
+    clients:
+      unionpay:
+        base-url: ${loadup.payment.channel.unionpay.base-url}
+        connect-timeout: 750ms
+        acquire-timeout: 250ms
+        read-timeout: 3s
+        max-connections: 50
+        max-connections-per-route: 20
+        max-request-bytes: 65536
+        max-response-bytes: 65536
+        operations:
+          back:
+            method: POST
+            path: /gateway/api/backTransReq.do
+          query:
+            method: POST
+            path: /gateway/api/queryTrans.do

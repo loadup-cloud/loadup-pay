@@ -21,6 +21,7 @@ import io.github.loadup.payment.client.dto.AlipayAccountIdentityDTO;
 import io.github.loadup.payment.client.dto.ChannelAccountIdentityDTO;
 import io.github.loadup.payment.client.dto.ChannelBindingChangeDTO;
 import io.github.loadup.payment.client.dto.ChannelBindingDTO;
+import io.github.loadup.payment.client.dto.UnionpayAccountIdentityDTO;
 import io.github.loadup.payment.client.dto.WechatAccountIdentityDTO;
 import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
@@ -28,6 +29,7 @@ import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
 import io.github.loadup.payment.execution.model.AlipayAccountIdentity;
 import io.github.loadup.payment.execution.model.ChannelAccountIdentity;
 import io.github.loadup.payment.execution.model.ChannelBindingRevision;
+import io.github.loadup.payment.execution.model.UnionpayAccountIdentity;
 import io.github.loadup.payment.execution.model.WechatAccountIdentity;
 import java.time.LocalDateTime;
 import org.mapstruct.Mapper;
@@ -36,6 +38,10 @@ import org.mapstruct.Mapping;
 /** Maps channel identities, binding revisions and change receipts to their client types. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface ChannelBindingConverter {
+    UnionpayAccountIdentity toIdentity(UnionpayAccountIdentityDTO value);
+
+    UnionpayAccountIdentityDTO toIdentityDTO(UnionpayAccountIdentity value);
+
     AlipayAccountIdentity toIdentity(AlipayAccountIdentityDTO value);
 
     WechatAccountIdentity toIdentity(WechatAccountIdentityDTO value);
@@ -46,6 +52,7 @@ public interface ChannelBindingConverter {
 
     default ChannelAccountIdentity toIdentity(ChannelAccountIdentityDTO value) {
         return switch (value) {
+            case UnionpayAccountIdentityDTO unionpay -> toIdentity(unionpay);
             case AlipayAccountIdentityDTO alipay -> toIdentity(alipay);
             case WechatAccountIdentityDTO wechat -> toIdentity(wechat);
         };
@@ -53,6 +60,7 @@ public interface ChannelBindingConverter {
 
     default ChannelAccountIdentityDTO toIdentityDTO(ChannelAccountIdentity value) {
         return switch (value) {
+            case UnionpayAccountIdentity unionpay -> toIdentityDTO(unionpay);
             case AlipayAccountIdentity alipay -> toIdentityDTO(alipay);
             case WechatAccountIdentity wechat -> toIdentityDTO(wechat);
         };

@@ -20,6 +20,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
+    @JsonSubTypes.Type(value = FormPostActionDTO.class, name = "FORM_POST"),
+    @JsonSubTypes.Type(value = QrActionDTO.class, name = "DISPLAY_QR"),
     @JsonSubTypes.Type(value = NoActionDTO.class, name = "NONE"),
     @JsonSubTypes.Type(value = WaitActionDTO.class, name = "WAIT"),
     @JsonSubTypes.Type(value = RedirectActionDTO.class, name = "REDIRECT"),
@@ -33,4 +35,10 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  * action types require a new permitted subtype and a matching JSON type name.
  */
 public sealed interface PaymentActionDataDTO
-        permits NoActionDTO, WaitActionDTO, RedirectActionDTO, WechatJsapiActionDTO, AlipayJsapiActionDTO {}
+        permits FormPostActionDTO,
+                QrActionDTO,
+                NoActionDTO,
+                WaitActionDTO,
+                RedirectActionDTO,
+                WechatJsapiActionDTO,
+                AlipayJsapiActionDTO {}
