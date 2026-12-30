@@ -72,4 +72,9 @@ public class ManagementHttpConfiguration {
         return http.authenticatedServiceClient(
                 "payment", RoutingManagementHttpService.class, () -> tokens.token("admin", "payment"));
     }
+
+    @Bean
+    public NotificationInboxHttpService notificationInboxHttp(HttpTemplate http) {
+        return http.serviceClient("notificationcenter", NotificationInboxHttpService.class);
+    }
 }

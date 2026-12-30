@@ -1,0 +1,3 @@
+channel:
+- POST /api/acquire/channel-callbacks/{endpointRef}
+- POST /api/acquire/channel-callbacks/{endpointRef}/refund

@@ -1,0 +1,33 @@
+{{- range $key, $entry := .Values.gateways }}
+{{- $gateway := printf "loadup-pay-%s" $key }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ $gateway }}-proxy
+  namespace: loadup-pay
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        {{- if $.Values.orbStackSni }}
+        name: {{ $gateway }}-local
+        {{- end }}
+        type: {{ $entry.serviceType }}
+        {{- with $entry.annotations }}
+        annotations: {{ . | toJson }}
+        {{- end }}
+      envoyDeployment:
+        replicas: {{ $entry.replicas }}
+  telemetry:
+    accessLog:
+      settings:
+        - format:
+            type: Text
+            text: |
+              [%START_TIME%] route=%ROUTE_NAME% upstream=%UPSTREAM_CLUSTER% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% received=%BYTES_RECEIVED% sent=%BYTES_SENT% duration_ms=%DURATION%
+          sinks:
+            - type: File
+              file: { path: /dev/stdout }
+{{- end }}

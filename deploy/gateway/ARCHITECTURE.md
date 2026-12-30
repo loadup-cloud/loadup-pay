@@ -1,47 +1,41 @@
-# Pay Gateway 架构
+# Pay 入口边界
 
-Envoy Gateway 终止 HTTPS 并按域名和路径转发到 Admin、NotificationCenter、Acquire、Realtime 和 Cashier。网关端口 80 对交易域名返回 308。应用继续校验 JWT、部署范围和业务权限。 [安装与配置](README.md) · [Gateway 与 TLS 定义](templates/gateway.yaml)
+[发布手册](README.md) · [应用网络策略](../ARCHITECTURE.md#http-入站网络策略)
+
+平台维护控制器、CRD 和共享 GatewayClass `loadup-envoy`。业务 Chart 在 loadup-pay 中为每个入口生成一个 Gateway、一个独立 EnvoyProxy 和一份 ClientTrafficPolicy。保持 mergeGateways 关闭。默认每套两个代理副本，本地各一个。
 
 ```mermaid
 flowchart LR
-    U["交易域名 HTTPS"] --> G["Envoy 交易监听器"]
-    G --> C["Cashier 页面与会话 API"]
-    G --> A["Acquire 收单与渠道回调"]
-    G --> R["Realtime 商户查询"]
-    G -.未设置管理域名时的指定路径.-> B["Admin"]
-    M["独立管理域名 HTTPS"] --> P["管理路由与可选来源限制"]
-    P --> B
-    P --> N["NotificationCenter 收件箱"]
-    A --> I["内部 Service DNS"]
-    C --> I
+    Browser[收银台用户] --> C[loadup-pay-cashier] --> Cashier
+    Operator[受信管理网络] --> D[loadup-pay-admin] --> Admin
+    Merchant[商户 JWT] --> A[loadup-pay-api] --> Acquire
+    Channel[渠道签名] --> B[loadup-pay-callback] --> Acquire
+    Admin --> Realtime
+    Admin --> NotificationCenter
+    Acquire --> Payment
 ```
 
-Gateway 通过同命名空间的 Service 访问端口 8080。代理 Pod 位于 `envoy-gateway-system`，路由被接受后还需满足应用侧 NetworkPolicy。内部交易调用不经过公网监听器。
+## OrbStack 端口共享
 
-## 交易域名
+本地独有的 pay-local-sni 是 TCP 转发器。它将 80 转到收银台，将 443 按 SNI 转到四个稳定的 Service DNS 名称，不解密 TLS、不解析交易报文。四个 Gateway 独立终止 TLS。转发器是本地共享故障点，默认环境不生成。
 
-| HTTP 入口 | 后端 | 缓存上限 | 请求/后端超时 |
-| --- | --- | --- | --- |
-| POST `/api/acquire` | Acquire | 1 MiB | 15s |
-| POST `/api/cashier/order/summary`、`/api/cashier/payments/start`、`/api/cashier/payments/progress`、`/api/cashier/payments/recover` 精确匹配 | Cashier | 16 KiB | 15s |
-| POST `/api/acquire/channel-callbacks` | Acquire | 64 KiB | 15s |
-| POST `/api/realtime/trades` | Realtime | 1 MiB | 15s |
-| GET `/collect`、`/cashier-config.json` 精确匹配 | Cashier | 1 KiB | 10s |
-| POST `/api/collect/profile`、`/api/collect/checkout` 精确匹配 | Cashier | 4 KiB | 15s |
-| GET `/checkout` 精确匹配 | Cashier | 1 KiB | 10s |
-| GET `/assets` 前缀匹配 | Cashier | 1 KiB | 10s |
+Admin 链路使用 externalTrafficPolicy Local 与 PROXY v2 保留客户端 IP。envoy-gateway-system 中的 pay-local-admin-proxy 策略仅允许来自 loadup-pay 的转发器 Pod 到 Admin 代理 10443，防止其他 Pod 直接提供来源头。该规则依赖 CNI 执行 NetworkPolicy，切换控制器部署模式或容器端口时必须复核。生产环境不启用此本地选项。
 
-未配置独立管理域名时，同一个交易域名还转发指定的 Admin POST 路径，包括登录、商户、产品、交易查询、OAuth 客户端管理及 Payment 恢复任务。路径与边界以模板为准。 [交易域名路由](templates/routes.yaml)
+## 路由归属
 
-## 管理域名
+| 白名单文件 | 契约与限制 |
+| --- | --- |
+| [cashier](routes/cashier.yaml) | GET 页面及静态资源，POST 收款与会话 API。仅此入口允许 HTTP 跳转 |
+| [admin](routes/admin.yaml) | 页面、身份与审计、交易管理和收件箱按方法和路径分组。整个 Gateway 强制 CIDR 默认拒绝，应用继续鉴权 |
+| [api](routes/api.yaml) | 仅精确 POST。Acquire 负责 JWT、商户归属、权限、额度与幂等。通知仅 detail 和 page，不开放运维恢复和重投 |
+| [callback](routes/callback.yaml) | 只接受 POST /api/acquire/channel-callbacks/{endpointRef} 及其 /refund 路径。保留原始报文与签名头，Acquire 负责 ACK、幂等和向 Payment 转发 |
 
-配置 `admin.hostname` 后，Admin 的页面、静态资源和 `/api` 默认转到 Admin Service。仅 `/api/inbox` 下五个明确列出的 POST 接口转到 NotificationCenter，由该服务校验 Admin 用户令牌。管理 API 请求及后端超时为 30 秒，页面和静态资源为 10 秒。配置 `admin.allowedCIDRs` 时生成允许指定网段的 SecurityPolicy。Admin 的操作员交易查询由 BFF 通过集群内部 Service DNS 直接调用 Realtime 内部接口，不经过 Gateway；交易域名的 `/api/realtime/trades` 只用于公开商户查询。 [管理域名路由](templates/admin.yaml) · [Admin 交易查询](../../loadup-pay-admin/README.md#交易查询)
+两个 Acquire 入口独立扩缩容，仍共享应用线程、连接和数据库容量。NetworkPolicy 约束到 Service 后端 Pod 的 TCP 8080，路径边界由 HTTPRoute 和应用授权维护。内部服务继续使用集群 DNS。禁止直接发布内部 API、Actuator、Realtime、Payment 和 NotificationCenter。
 
-## 流量治理
+## 变更和治理
 
-- 交易域名按显式路径及方法匹配。网关后端限定在同一命名空间，内部应用通过 Service DNS 直连，Actuator 通过集群内网访问。
-- `BackendTrafficPolicy` 为匹配路由设置有界请求缓存和按代理副本计算的本地限流，默认 `requestsPerSecond=100`。限制在传输层以 413/429 返回。
-- 路由移除 Envoy 重试、hedge 与超时控制头，并清除外部传入的 `X-Checkout-*` 内部头。配置保持原授权头、渠道验签头、追踪上下文与请求字节，业务重试由已有幂等和任务恢复流程执行。渠道回调经 Acquire 转发，成功 ACK 由 Payment 按渠道协议提供。
-- 访问日志按模板记录静态路由名、状态、字节和耗时。应用业务审计在负责服务落库。
+新增接口时在对应文件写入方法与完整路径。固定路径精确匹配，花括号表示一个非空路径段，模板生成首尾锚定的正则。仅页面和静态目录使用 /** 前缀标记。每组最多 64 项，每条 rule 最多 16 项。新增分组需同步 values 和 schema。每个分组独立生成 HTTPRoute 与 BackendTrafficPolicy。
 
-[网关配置默认值](values.yaml) · [HTTP 入站策略](../ARCHITECTURE.md#http-入站网络策略)
+[入口参数](values.yaml) 分开配置副本、连接缓冲、接收和空闲超时。traffic 内每组配置请求与后端超时、请求体上限和每副本本地速率。默认页面 10s、管理 API 30s、交易与回调 15s。回调体上限 64Ki，商户与管理 API 为 1Mi。默认每路由每副本 100 请求/秒，扩容及拆分会改变总容量，不能当作商户配额或压测结论。
+
+所有入口拒绝编码斜杠，在路由前清除 x-envoy-* 和 x-checkout-*。日志只保留时间、路由、上游集群、状态、标志、字节和耗时。网关不配置自动重试，超时后由业务沿用原交易身份查证。

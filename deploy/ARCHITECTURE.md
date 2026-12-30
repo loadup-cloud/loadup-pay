@@ -35,9 +35,9 @@ dev 全量渲染输出 Namespace、十个应用的入站 NetworkPolicy、Cashier
 | Payment | Acquire、LimitCenter、Admin |
 | Acquire | Payment、Cashier |
 | Realtime | Acquire、Payment、Admin |
-| NotificationCenter | `loadup-pay` 命名空间内的 Pod |
+| NotificationCenter | Admin（收件箱代理）。新增内部调用方时须在 CALLERS 和清单中显式授权 |
 
-Admin、Acquire、Realtime、NotificationCenter 和 Cashier 另外接受 `envoy-gateway-system` 中归属于 `loadup-pay/loadup-pay` Gateway 的 Envoy 代理。应用选择器同一条目中的 namespace 与 Pod 标签须同时匹配。变更 Gateway Namespace Mode、`mergeGateways` 或代理标签时，同步核对这些选择器。 [Gateway 架构](gateway/ARCHITECTURE.md)
+Cashier 与 Admin 分别只接受 `envoy-gateway-system` 中归属于 `loadup-pay/loadup-pay-cashier` 与 `loadup-pay/loadup-pay-admin` 的入口代理，内部调用与采集授权另计；Acquire 接受 `loadup-pay/loadup-pay-callback` 的回调代理与 `loadup-pay/loadup-pay-api` 的商户 API 代理。Realtime、Payment 与 NotificationCenter 不接受入口代理。应用选择器同一条目中的 namespace 与 Pod 标签须同时匹配。变更 Gateway Namespace Mode、每 Gateway 的 EnvoyProxy、`mergeGateways` 或代理标签时，同步核对这些选择器。 [Gateway 架构](gateway/ARCHITECTURE.md)
 
 ## Cashier 出口网络策略
 

@@ -32,7 +32,7 @@
 3. 按应用 README 配置 JWT、出站服务凭证与所需渠道、KMS 或存储参数。OAuth2 Server 的客户端注册先由运维流程或开发沙箱种子准备。 [环境配置](deploy/config/README.md) · [支付宝沙箱](deploy/sql/sandbox/README.md)
 4. 按模块 README 启动单个应用，或使用发布脚本部署到 Kubernetes。需要编译时使用 `clean`，清理生成代码和旧迁移资源。 [应用部署](deploy/README.md) · [脚本](scripts/README.md)
 
-公开路由、TLS 与独立管理域名见 [Gateway](deploy/gateway/README.md)，指标、日志、链路和看板见 [观测栈](deploy/observability/README.md)。
+收银台、管理端、直连 API 和渠道回调四套独立网关的路由与 TLS见 [Gateway](deploy/gateway/README.md)，指标、日志、链路和看板见 [观测栈](deploy/observability/README.md)。
 
 ## CI 与 Framework 制品
 

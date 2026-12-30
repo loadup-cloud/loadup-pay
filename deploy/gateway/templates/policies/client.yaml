@@ -1,0 +1,34 @@
+{{- range $key, $entry := .Values.gateways }}
+{{- $gateway := printf "loadup-pay-%s" $key }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: {{ $gateway }}-client
+  namespace: loadup-pay
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ $gateway }}
+  {{- if and $.Values.orbStackSni (eq $key "admin") }}
+  proxyProtocol:
+    optional: false
+  {{- end }}
+  path:
+    escapedSlashesAction: RejectRequest
+  headers:
+    earlyRequestHeaders:
+      removeOnMatch:
+        - type: Prefix
+          value: x-envoy-
+        - type: Prefix
+          value: x-checkout-
+  connection:
+    bufferLimit: {{ $entry.bufferLimit }}
+  timeout:
+    http:
+      requestHeadersReceivedTimeout: 10s
+      requestReceivedTimeout: {{ $entry.receiveTimeout }}
+      streamIdleTimeout: {{ $entry.idleTimeout }}
+{{- end }}

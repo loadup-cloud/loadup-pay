@@ -1,0 +1,78 @@
+{{- if .Values.orbStackSni }}
+{{- range $key, $entry := .Values.gateways }}
+{{- if or (ne $entry.serviceType "ClusterIP") (ne $entry.hostname (printf "%s.k8s.orb.local" $key)) }}
+{{- fail "OrbStack SNI requires local hostnames and ClusterIP gateways" }}
+{{- end }}
+{{- end }}
+# Single-node OrbStack has just one pair of host ports. Forward TLS without decrypting it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pay-local-sni
+  namespace: loadup-pay
+data:
+  envoy.yaml: |
+{{ include "pay.localSni" . | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pay-local-sni
+  namespace: loadup-pay
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pay-local-sni }
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include "pay.localSni" . | sha256sum }}
+      labels: { app: pay-local-sni }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: sni
+          image: docker.io/envoyproxy/envoy:distroless-v1.39.5@sha256:9d84a586119a27b50437dbb01eccd4722832741539b1ed53c8e9d6da6067a6e0
+          command: ["envoy", "-c", "/config/envoy.yaml", "--concurrency", "1"]
+          readinessProbe:
+            tcpSocket: { port: 8443 }
+            periodSeconds: 2
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: pay-local-sni }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pay-local-sni
+  namespace: loadup-pay
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector: { app: pay-local-sni }
+  ports:
+    - { name: tls, port: 443, targetPort: 8443 }
+    - { name: http, port: 80, targetPort: 8080 }
+---
+# Only the local TCP forwarder may supply the Admin PROXY header.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pay-local-admin-proxy
+  namespace: envoy-gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      gateway.envoyproxy.io/owning-gateway-namespace: loadup-pay
+      gateway.envoyproxy.io/owning-gateway-name: loadup-pay-admin
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: loadup-pay }
+          podSelector:
+            matchLabels: { app: pay-local-sni }
+      ports: [{ protocol: TCP, port: 10443 }]
+{{- end }}

@@ -24,6 +24,6 @@ Flyway 从 framework/postgresql/task、framework/postgresql/sequence、modules/p
 
 ## 身份与网络
 
-入口要求已验证的 JWT。提交和查询按 SERVICE 身份及 scope 授权，查询绑定原调用服务；平台管理员按角色操作，收件箱从已认证主体取得接收人。部署标识由框架入口校验。NetworkPolicy 允许 Pay 命名空间与指定采集器访问应用端口，入口仍执行应用授权。 [部署架构](../deploy/ARCHITECTURE.md#http-入站网络策略)
+入口要求已验证的 JWT。提交和查询按 SERVICE 身份及 scope 授权，查询绑定原调用服务；平台管理员按角色操作，收件箱从已认证主体取得接收人，并由 Admin 同源 BFF 转发操作员原令牌后进入内部 Service。部署标识由框架入口校验。NetworkPolicy 允许 Pay 命名空间与指定采集器访问应用端口，不接受入口 Gateway 代理，入口仍执行应用授权。 [部署架构](../deploy/ARCHITECTURE.md#http-入站网络策略)
 
 [Gotone 架构](../../loadup-modules/loadup-modules-gotone/ARCHITECTURE.md) · [Inbox 架构](../../loadup-modules/loadup-modules-inbox/ARCHITECTURE.md)

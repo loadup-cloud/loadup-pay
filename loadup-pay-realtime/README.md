@@ -15,12 +15,12 @@
 | `/api/internal/v1/realtime/projections/order` | acquire；`pay:realtime:projection:order` |
 | `/api/internal/v1/realtime/projections/payment` | payment；`pay:realtime:projection:payment` |
 | `/api/internal/v1/realtime/projections/{refund,refund-summary,refund-request}` | Acquire SERVICE；分别使用 `pay:realtime:projection:refund`、`pay:realtime:projection:refund-summary`、`pay:realtime:projection:refund-request` |
-| `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 公开 Web 查询；商户主体或 SERVICE 主体，`pay:realtime:trade:read` |
+| `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | Web 形态查询；商户主体或 SERVICE 主体，`pay:realtime:trade:read`；入口 Gateway 不暴露 |
 | `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` | 内部 SERVICE 查询（Admin）；`pay:realtime:trade:read` |
 
 投影生产方必须匹配 SERVICE 的 sub 和 service_id。查询依据已验证的主体：商户令牌强制限定到令牌 `merchant_id`；具备权限的 SERVICE 令牌可全局查询，并用可选 `payeeMerchantId` 缩小范围。完整类型见 [HTTP 契约](ARCHITECTURE.md#loadup-pay-realtime-client-实现)。
 
-公开查询 `/api/realtime/trades/**` 使用 Web `SuccessResponse`/`PageResponse`/`FailureResponse`；内部查询 `/api/internal/v1/realtime/trades/**` 使用 `@InternalApi` 的 `ServiceResult<DTO>` 或 `ServiceResult<PageDTO<...>>`，只允许 SERVICE 主体，且不经过 Gateway。下文订单和退款查询示例沿用公开路径，内部接口的查询参数与 DTO 语义相同。
+`/api/realtime/trades/**` 使用 Web `SuccessResponse`/`PageResponse`/`FailureResponse`，入口 Gateway 不暴露该路径；`/api/internal/v1/realtime/trades/**` 使用 `@InternalApi` 的 `ServiceResult<DTO>` 或 `ServiceResult<PageDTO<...>>`，只允许 SERVICE 主体，且不经过 Gateway。下文订单和退款查询示例沿用 Web 路径，内部接口的查询参数与 DTO 语义相同。
 
 ## 订单查询
 
@@ -65,7 +65,7 @@ Maven 坐标：`io.github.loadup-cloud:loadup-pay-realtime-bootstrap:0.0.1-SNAPS
 
 启动需提供 `REALTIME_JDBC_URL`、`REALTIME_JDBC_USERNAME`、`REALTIME_JDBC_PASSWORD`、`JWT_ISSUER_URI`、`JWT_JWK_SET_URI`、`DEPLOYMENT_CODE` 和 `DEPLOYMENT_DATABASE_SCHEMA`。入站 audience 默认取应用名 `realtime`。Flyway 仅扫描 `db/migration/pay/postgresql/realtime`。`REALTIME_ACQUIRE_SERVICE_ID` 和 `REALTIME_PAYMENT_SERVICE_ID` 默认分别为 `acquire`、`payment`，用于限制投影生产方身份。
 
-内部投影 POST 接口：`/api/internal/v1/realtime/projections/{order,payment,refund,refund-summary,refund-request}`；订单由 Acquire 投影，支付由 Payment 投影，退款子单/汇总/主单由 Acquire 投影。内部交易查询 POST 接口：`/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`，仅允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。公开读接口：`/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`。投影方使用服务凭证，不转发商户令牌；查询依据真实认证主体，商户令牌限定到自身 merchant_id，具备权限的 SERVICE 令牌可全局查询并按可选商户过滤。此读模型不提供资金裁定或可付余额。
+内部投影 POST 接口：`/api/internal/v1/realtime/projections/{order,payment,refund,refund-summary,refund-request}`；订单由 Acquire 投影，支付由 Payment 投影，退款子单/汇总/主单由 Acquire 投影。内部交易查询 POST 接口：`/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`，仅允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Web 形态读接口：`/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`，入口 Gateway 不暴露。投影方使用服务凭证，不转发商户令牌；查询依据真实认证主体，商户令牌限定到自身 merchant_id，具备权限的 SERVICE 令牌可全局查询并按可选商户过滤。此读模型不提供资金裁定或可付余额。
 
 运行和 HTTP 边界见 [bootstrap 架构](ARCHITECTURE.md#loadup-pay-realtime-bootstrap-实现)、[Realtime 服务架构](ARCHITECTURE.md#loadup-pay-realtime-service-实现)及[Pay 总体架构](../ARCHITECTURE.md)。
 
@@ -75,7 +75,7 @@ Maven 坐标：`io.github.loadup-cloud:loadup-pay-realtime-client:0.0.1-SNAPSHOT
 
 本模块定义 Realtime 投影接收和交易查询所需的 Facade、DTO、查询对象、结果码、`RealtimeHttpService` 与 `MerchantTradeQueryHttpService`。acquire/payment 投影生产方依赖本模块提交完整事件信封；查询调用方依赖本模块请求交易读模型。调用方需配置 Realtime 服务地址和目标 audience 对应的服务令牌；商户主体被限定到自身 merchant_id，具备权限的 SERVICE 主体可全局查询并用可选 payeeMerchantId 过滤。
 
-投影 API 为 POST `/api/internal/v1/realtime/projections/{order,payment,refund,refund-summary,refund-request}`；退款子单、汇总和退款主单由 Acquire 提交投影，支付投影由 Payment 提交。公开交易查询为 POST `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`；Admin 等内部调用使用 `MerchantTradeQueryHttpService` 定义的 POST `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`。内部投影和内部交易查询接口均通过 `@InternalApi` 返回 `ServiceResult`（交易查询分页为 `ServiceResult<PageDTO<...>>`），业务失败为 HTTP 200 `ServiceResult`，系统失败 5xx，认证/授权失败 401/403；内部交易查询仅允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Java Facade 返回 DTO 并以 `CommonException` 表达业务失败。业务事实和来源版本定义见 `loadup-pay-contracts-events`。
+投影 API 为 POST `/api/internal/v1/realtime/projections/{order,payment,refund,refund-summary,refund-request}`；退款子单、汇总和退款主单由 Acquire 提交投影，支付投影由 Payment 提交。Web 形态交易查询为 POST `/api/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`，入口 Gateway 不暴露；Admin 等内部调用使用 `MerchantTradeQueryHttpService` 定义的 POST `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}`。内部投影和内部交易查询接口均通过 `@InternalApi` 返回 `ServiceResult`（交易查询分页为 `ServiceResult<PageDTO<...>>`），业务失败为 HTTP 200 `ServiceResult`，系统失败 5xx，认证/授权失败 401/403；内部交易查询仅允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Java Facade 返回 DTO 并以 `CommonException` 表达业务失败。业务事实和来源版本定义见 `loadup-pay-contracts-events`。
 
 客户端请求、响应与 ACK 约束见[HTTP 契约架构](ARCHITECTURE.md#loadup-pay-realtime-client-实现)、[Realtime 服务架构](ARCHITECTURE.md)和[Pay 总体架构](../ARCHITECTURE.md)。
 

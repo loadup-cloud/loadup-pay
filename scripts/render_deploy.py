@@ -11,10 +11,13 @@ from common import PAY_APPS
 from manage_config import KEY_STORE_FILES
 
 APPS = set(PAY_APPS)
-INTERNAL_APPS = {"merchantcenter", "payment", "limitcenter", "oauth2-server", "productcenter", "notificationcenter"}
-INTERNAL_NAMESPACE_APPS = {"notificationcenter"}
 EGRESS_APPS = {"cashier"}
 CASHIER_EGRESS_PEERS = ["acquire", "merchantcenter", "oauth2-server"]
+GATEWAY_CALLERS = {
+    "cashier": ["loadup-pay-cashier"],
+    "admin": ["loadup-pay-admin"],
+    "acquire": ["loadup-pay-callback", "loadup-pay-api"],
+}
 PUBLIC_HTTPS_EXCEPT = [
     "0.0.0.0/8",
     "10.0.0.0/8",
@@ -48,15 +51,13 @@ CALLERS = {
         "notificationcenter",
         "admin",
     ],
-    "notificationcenter": [],
+    "notificationcenter": ["admin"],
 }
 
 
 def open_peers(app):
     peers = []
-    if app in INTERNAL_NAMESPACE_APPS:
-        peers.append({"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}}})
-    elif CALLERS[app]:
+    if CALLERS[app]:
         peers.append(
             {
                 "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}},
@@ -65,7 +66,7 @@ def open_peers(app):
                 },
             }
         )
-    if app not in INTERNAL_APPS or app == "notificationcenter":
+    for gateway in GATEWAY_CALLERS.get(app, []):
         peers.append(
             {
                 "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},
@@ -73,7 +74,7 @@ def open_peers(app):
                     "matchLabels": {
                         "app.kubernetes.io/name": "envoy",
                         "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                        "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay",
+                        "gateway.envoyproxy.io/owning-gateway-name": gateway,
                     }
                 },
             }

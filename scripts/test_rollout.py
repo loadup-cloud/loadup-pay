@@ -255,7 +255,7 @@ class RolloutTest(unittest.TestCase):
                     self.assertEqual(check.call_count, len(common.PAY_APPS))
 
     @patch.dict(os.environ, APP_ENV="test")
-    def test_notification_ingress_allows_only_declared_gateway_and_admin_peer(self):
+    def test_gateway_ingress_is_pinned_to_four_gateway_boundaries(self):
         resources = render.source_manifest()
         rendered = json.loads(render_deploy.render(
             resources, "all", "loadup-pay", "test-01", "v1", "v1"
@@ -264,15 +264,30 @@ class RolloutTest(unittest.TestCase):
             resource["metadata"]["name"]: resource["spec"]
             for resource in rendered if resource["kind"] == "NetworkPolicy"
         }
+        expected_gateways = {
+            "cashier": {"loadup-pay-cashier"},
+            "admin": {"loadup-pay-admin"},
+            "acquire": {"loadup-pay-callback", "loadup-pay-api"},
+        }
+        for app in common.PAY_APPS:
+            with self.subTest(app=app):
+                peers = policies[f"{app}-http-ingress"]["ingress"][0]["from"]
+                gateway_names = {
+                    peer["podSelector"]["matchLabels"]["gateway.envoyproxy.io/owning-gateway-name"]
+                    for peer in peers
+                    if peer.get("namespaceSelector") == {
+                        "matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}
+                    } and peer.get("podSelector", {}).get("matchLabels", {}).get(
+                        "app.kubernetes.io/name"
+                    ) == "envoy"
+                }
+                self.assertEqual(gateway_names, expected_gateways.get(app, set()))
+
         notification_peers = policies["notificationcenter-http-ingress"]["ingress"][0]["from"]
-        self.assertIn({
-            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},
-            "podSelector": {"matchLabels": {
-                "app.kubernetes.io/name": "envoy",
-                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay",
-            }},
-        }, notification_peers)
+        self.assertEqual(notification_peers[0]["podSelector"]["matchExpressions"], [
+            {"key": "app", "operator": "In", "values": ["admin"]},
+        ])
+
         admin_peers = policies["admin-http-ingress"]["ingress"][0]["from"]
         self.assertIn({
             "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}},
@@ -281,13 +296,19 @@ class RolloutTest(unittest.TestCase):
             ]},
         }, admin_peers)
 
-        for name, peer_index in (("notificationcenter-http-ingress", 1), ("admin-http-ingress", 0)):
+        for name, gateway in (("cashier-http-ingress", "loadup-pay-cashier"),
+                              ("admin-http-ingress", "loadup-pay-admin"),
+                              ("acquire-http-ingress", "loadup-pay-api"),
+                              ("acquire-http-ingress", "loadup-pay-callback")):
             for mutation in ("remove", "broaden"):
                 with self.subTest(policy=name, mutation=mutation):
                     drifted = copy.deepcopy(render.source_manifest())
                     policy = next(resource for resource in drifted if resource.get("kind") == "NetworkPolicy"
                                   and resource["metadata"]["name"] == name)
                     peers = policy["spec"]["ingress"][0]["from"]
+                    peer_index = next(index for index, peer in enumerate(peers) if
+                                      peer.get("podSelector", {}).get("matchLabels", {}).get(
+                                          "gateway.envoyproxy.io/owning-gateway-name") == gateway)
                     if mutation == "remove":
                         del peers[peer_index]
                     else:

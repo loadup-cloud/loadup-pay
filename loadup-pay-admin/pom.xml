@@ -54,6 +54,10 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-modules-inbox-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-pay-merchantcenter-client</artifactId>
         </dependency>
         <dependency>

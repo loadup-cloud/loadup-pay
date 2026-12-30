@@ -198,9 +198,11 @@ def local_resources(app, directory):
                 r"https://example[.]com[.]?[:/]", page, re.I):
             fail("Acquire requires an explicit HTTPS ACQUIRE_CHECKOUT_PAGE_URL ending in /checkout.")
         if os.environ.get("APP_ENV", directory.parent.name) == "dev":
-            gateway = (ROOT / "deploy/gateway/values-local.yaml").read_text()
-            host = re.search(r"^hostname: +([^\s]+)", gateway, re.M)
-            if not host or page != f"https://{host.group(1)}/checkout":
+            import yaml
+
+            gateway = yaml.safe_load((ROOT / "deploy/gateway/values-local.yaml").read_text())
+            host = gateway["gateways"]["cashier"]["hostname"]
+            if not host or page != f"https://{host}/checkout":
                 fail("Checkout URL must match the local gateway hostname.")
         required_secret.append("ACQUIRE_CHECKOUT_SECRET")
         if len(secret.get("ACQUIRE_CHECKOUT_SECRET", "").strip().encode()) < 32:

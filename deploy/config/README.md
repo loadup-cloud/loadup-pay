@@ -16,7 +16,7 @@ deploy/config/dev/
   ...                           # 其他应用配置
 ```
 
-Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDIENCE=admin`。业务服务使用 OAuth server 签发的目标受众令牌。OAuth 管理地址可通过 `OAUTH_MANAGEMENT_BASE_URL` 覆盖。
+Admin 在各自 `config.env` 中配置 UPMS 登录令牌的 issuer 和 `JWT_AUDIENCE=admin`。业务服务使用 OAuth server 签发的目标受众令牌。OAuth 管理地址可通过 `OAUTH_MANAGEMENT_BASE_URL` 覆盖；内部 NotificationCenter 地址可通过 `NOTIFICATIONCENTER_BASE_URL` 覆盖。
 
 环境文件使用字面 KEY=value，不加 shell 引号、不展开变量、不执行命令。应用 config.env 覆盖 common.env；普通参数和 secret.env 不得重名。
 
@@ -53,7 +53,9 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 
 Admin 通过 `admin.default.realtime` 的 SERVICE 令牌查询交易投影，scope `pay:realtime:trade:read` 由 Admin application.yml 的 registrations 声明。Realtime 对商户主体限定 merchant_id，对具备权限的 SERVICE 主体允许跨商户查询和可选 `payeeMerchantId` 过滤；Admin 不绑定固定商户。UPMS 角色需授予 `pay:realtime:trade:read` 才能访问 Admin 的交易查询接口。
 
-Admin 通过集群 Service DNS 直接调用 realtime 内部接口 `/api/internal/v1/realtime/trades/**`，不经过 Gateway。`loadup.http.clients.realtime` 使用命名客户端默认地址 `http://realtime:8080`，无需配置网关地址或信任证书；Gateway 只公开商户查询 `/api/realtime/trades/**`。
+Admin 通过集群 Service DNS 直接调用 realtime 内部接口 `/api/internal/v1/realtime/trades/**`，不经过 Gateway。`loadup.http.clients.realtime` 使用命名客户端默认地址 `http://realtime:8080`，无需配置网关地址或信任证书；入口 Gateway 不暴露 realtime。
+
+Admin 的 `/api/inbox/**` 同源 BFF 把操作员原始令牌转发到集群内 NotificationCenter，不使用 Admin SERVICE 令牌，因此无需登记 `admin.default.notificationcenter`。NotificationCenter 独立校验 Admin issuer、audience 与操作员身份；入口 Gateway 不再直接转发 NotificationCenter。
 
 LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，至少 32 个 UTF-8 字节。Payment 安全输入还需要独立的加密密钥库，见下节。
 
@@ -104,4 +106,4 @@ keytool -genseckey -alias payment-input -keyalg AES -keysize 256 \
 | 具有退款权限的商户 | acquire | `pay:acquire:refund:create` |
 | 商户与 Admin SERVICE 查询 | realtime | `pay:realtime:trade:read` |
 
-Payment 的 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 需要设置 `channel` 和已发布的 `binding-revision-id`。渠道通知地址指向网关的 `/api/acquire/channel-callbacks/<endpointRef>`，使用独立退款通知的渠道加上 `/refund`。如果环境配置覆盖 Acquire 的部署头排除列表，保留 `/api/acquire/channel-callbacks/**`。回调转发客户端使用 Acquire 的部署标识及 SERVICE 凭证。
+Payment 的 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 需要设置 `channel` 和已发布的 `binding-revision-id`。渠道通知地址指向独立回调域名 `callback.hostname` 的 `/api/acquire/channel-callbacks/<endpointRef>`，使用独立退款通知的渠道加上 `/refund`；不要使用交易域名。商户直连 API 使用独立 `api.hostname` 的订单、付款、退款、关闭、会话撤销和通知查询 POST 接口，不经过 Cashier。如果环境配置覆盖 Acquire 的部署头排除列表，保留 `/api/acquire/channel-callbacks/**`。回调转发客户端使用 Acquire 的部署标识及 SERVICE 凭证。

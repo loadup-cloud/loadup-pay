@@ -236,7 +236,7 @@ loadup:
             signing-key-version: 1
             cert-id: "123456789"
             verification-certificate: /run/secrets/unionpay/acp-sign.cer
-            back-url: https://pay.example.org/api/acquire/channel-callbacks/acp-demo
+            back-url: https://callback.example.org/api/acquire/channel-callbacks/acp-demo
             front-url: https://merchant.example.org/payment/return
 ```
 

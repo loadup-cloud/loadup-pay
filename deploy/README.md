@@ -16,7 +16,7 @@ flowchart TD
     G -->|否| I["暂停切流，检查事件与旧版本兼容性"]
 ```
 
-从 Pay 仓库根目录操作。先记录 Git 提交、目标集群、命名空间 `loadup-pay`、应用范围和上一次成功发布的镜像与配置版本。应用和 [Gateway Helm release](gateway/README.md) 分开发布，变更域名或回调入口时同时记录网关 revision。
+从 Pay 仓库根目录操作。先记录 Git 提交、目标集群、命名空间 `loadup-pay`、应用范围和上一次成功发布的镜像与配置版本。平台先安装共享 `loadup-envoy` GatewayClass。使用 `python3 scripts/gateway.py deploy/gateway/values-local.yaml` 离线核对四个入口与应用 NetworkPolicy。test/prod 发布 Acquire 前必须已有 `loadup-pay-cashier-pages` 路由。应用和 [Gateway Helm release](gateway/README.md) 分开发布，变更域名或回调入口时同时记录网关 revision。
 
 **多节点前置检查**　[工作负载模板](pay.yml) 使用 `imagePullPolicy: Never`。[部署脚本](../scripts/deploy.py) 检查本地镜像，无法保证每台可调度节点都有该镜像。使用唯一标签，先确认所有候选节点的容器运行时都有相同镜像及摘要，再滚动发布。出现 `ErrImageNeverPull` 时核对 Pod 所在节点、镜像全名和运行时缓存。未建立镜像分发能力前，不应将本地发布结果作为多节点可用的依据。
 
@@ -76,7 +76,7 @@ APP_ENV=dev SKIP_BUILD=1 IMAGE_TAG=previous CONFIG_VERSION=cfg-previous SECRET_V
 
 | 内容 | 文档 |
 | --- | --- |
-| 公网交易入口、独立管理域名与 TLS | [Gateway 接入](gateway/README.md) · [Gateway 架构](gateway/ARCHITECTURE.md) |
+| 收银台、独立管理域名、商户直连 API、回调域名与 TLS | [Gateway 接入](gateway/README.md) · [Gateway 架构](gateway/ARCHITECTURE.md) |
 | 指标、日志、链路与 Grafana 看板 | [观测栈接入](observability/README.md) · [观测栈架构](observability/ARCHITECTURE.md) |
 | 退款、渠道回调与权限 | [环境配置](config/README.md#退款与渠道回调授权) |
 

@@ -42,7 +42,7 @@ flowchart LR
 ## 统一术语与运行边界
 
 - 应用名使用上表十个名称；Maven 目录使用 `loadup-pay-*`。`CustomerHttpService` 等现存 Java 类型、迁移文件名与错误码按源码保留，不据此推导额外服务。
-- `/api/merchantmng/**`、`/api/productmng/**` 和 `/api/trades/**` 由网关路由到 Admin；`/api/realtime/trades` 由网关路由到 realtime；`/collect`、`/checkout`、`/api/cashier/**` 和公开 `/api/collect/**` 由网关路由到 cashier。Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 直接调用 realtime Service，不经过网关；内部 API 不对外公开。
+- 收银台与管理端各自使用独立 Gateway 和 EnvoyProxy，分别路由到 cashier 与 admin；`/collect`、`/checkout`、`/api/cashier/**` 和公开 `/api/collect/**` 属于收银台入口，`/api/merchantmng/**`、`/api/productmng/**` 与 `/api/trades/**` 由管理端后台处理。商户直连 API 使用独立 API Gateway 把订单、付款、退款、订单关闭、会话撤销和通知查询转发到 Acquire；渠道回调由独立回调 Gateway 只转发 `/api/acquire/channel-callbacks/**` 到 Acquire，两者都不经过 Cashier。Realtime、Payment 和 NotificationCenter 不作为入口网关后端；Admin 的操作员交易查询通过集群内部 `/api/internal/v1/realtime/trades` 调用 realtime Service，不经过网关。
 - Pay 数据库基线为 PostgreSQL。业务时间列使用 `timestamp(6) without time zone`，JSON 文本使用 `TEXT`；JVM、业务 Clock 与数据库会话采用一致的本地时区。商户主档和合约归 merchantcenter，目录归 productcenter。
 - 一套部署服务一个租户，`loadup.database.schema` 固定连接 schema，`loadup.deployment.code` 固定部署标识；JWT 提供主体、audience 与权限，不要求也不携带 `tenant_id`。业务表无租户列，不存在运行时动态 schema 路由。
 - admin/UPMS 负责操作员登录；oauth2-server 负责 SERVICE/MERCHANT_APP/MERCHANT 的 client_credentials。内部调用通过 OAuth2 客户端获取短期令牌，不挂载预签发服务 JWT 文件。
@@ -200,7 +200,7 @@ GlobalUnique 和 Task 的幂等插入使用指定业务唯一键的 `ON CONFLICT
 
 ## 平台入口与观测
 
-Gateway 以交易域名发布 Acquire、收银台和 Realtime，可为 Admin 分配独立管理域名。内部应用走 Kubernetes Service DNS，入站以 NetworkPolicy 限制来源。Alloy 在集群内采集 Actuator 指标、Kubernetes 日志与 OTLP 链路。 [网关架构](deploy/gateway/ARCHITECTURE.md) · [HTTP 入站策略](deploy/ARCHITECTURE.md#http-入站网络策略) · [观测架构](deploy/observability/ARCHITECTURE.md)
+收银台与 Admin 各使用独立 Gateway；独立商户 API Gateway 发布 Acquire 的直连 API；独立回调 Gateway 只发布渠道回调子树。内部应用和 Realtime、Payment、NotificationCenter 走 Kubernetes Service DNS，入站以 NetworkPolicy 限制来源。Alloy 在集群内采集 Actuator 指标、Kubernetes 日志与 OTLP 链路。 [网关架构](deploy/gateway/ARCHITECTURE.md) · [HTTP 入站策略](deploy/ARCHITECTURE.md#http-入站网络策略) · [观测架构](deploy/observability/ARCHITECTURE.md)
 
 ## 线程模型
 

@@ -184,6 +184,12 @@ loadup:
       realtime:
         max-request-bytes: 65536
         max-response-bytes: 1048576
+      # The operator token is forwarded so inbox rows remain scoped to the signed-in user.
+      notificationcenter:
+        base-url: ${NOTIFICATIONCENTER_BASE_URL:http://notificationcenter:8080}
+        allow-private-addresses: true
+        max-request-bytes: 65536
+        max-response-bytes: 1048576
   modules:
     audit:
       web:

@@ -1,0 +1,13 @@
+pages:
+- GET /collect
+- GET /checkout
+- GET /cashier-config.json
+- GET /assets/**
+collect:
+- POST /api/collect/profile
+- POST /api/collect/checkout
+payments:
+- POST /api/cashier/order/summary
+- POST /api/cashier/payments/start
+- POST /api/cashier/payments/progress
+- POST /api/cashier/payments/recover

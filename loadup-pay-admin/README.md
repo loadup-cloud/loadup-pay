@@ -1,6 +1,6 @@
 # Pay Admin
 
-Admin 是操作员控制台和后端代理（BFF），负责 UPMS 登录、权限与审计，并为商户、产品、合约和 OAuth 客户端管理提供管理 API。它不直接访问 merchantcenter、productcenter 或 OAuth server 数据库，也不复制这些服务的业务数据或客户端注册。
+Admin 是操作员控制台和后端代理（BFF），负责 UPMS 登录、权限与审计，并为商户、产品、合约、OAuth 客户端和操作员收件箱提供管理 API。它不直接访问 merchantcenter、productcenter、NotificationCenter 或 OAuth server 数据库，也不复制这些服务的业务数据或客户端注册。
 
 ## Admin 前端部署
 
@@ -14,7 +14,7 @@ APP_ENV=dev IMAGE_TAG=admin-console-dev-001 python3 scripts/up.py admin
 
 首次发布先准备数据库、配置快照与 Admin 签名材料。开发库可从沙箱基础数据初始化账号、OAuth 注册和商户合约。 [配置发布](../deploy/README.md#发布) · [沙箱基础数据](../deploy/sql/sandbox/README.md)
 
-管理站点使用独立 HTTPS 域名，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 保留自身的业务响应契约。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
+管理站点使用独立 `loadup-pay-admin` Gateway 和 HTTPS 域名，默认 ClusterIP，必须配置可信 CIDR，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 保留自身的业务响应契约。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
 
 Pay 只开放匿名登录。发布脚本为前端设置 `VITE_LOADUP_PASSWORD_RESET=false`，隐藏找回密码入口并将重置页直达请求转回登录页。独立构建和本地联调时也需设置此变量。
 
@@ -74,7 +74,7 @@ Admin 代理 realtime 的交易投影查询，下列路由均为 POST，所需�
 
 订单、支付和退款列表保留 Realtime 的分页结果。查询请求的 `payeeMerchantId` 可选，用于缩小到指定商户；省略时由 Realtime 按调用主体授权范围查询。授权失败时返回 `REALTIME_QUERY_FORBIDDEN`。未指定商户的 SERVICE 查询只能按全局唯一的 `refundRequestId` 查询退款主单，按 `merchantRefundNo` 查询会返回参数错误。未知码、系统失败、协议/解码和传输失败统一映射为 `SYS_ERROR`。
 
-Admin 不绑定固定商户，交易查询由 `MerchantTradeQueryHttpService` 通过集群内部接口 `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` 直接调用 realtime，不经过 Gateway；该内部接口只允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Admin 用 Service Auth 获取 `admin.default.realtime` 的 SERVICE 令牌，OAuth server 需预置该注册并授予 `pay:realtime:trade:read`。UPMS 角色是否具备 `pay:realtime:trade:read` 决定操作员能否使用交易查询；公开 `/api/realtime/trades/**` 上的商户令牌仍被 Realtime 限定到令牌 `merchant_id`，跨商户查询只对具备该权限的 SERVICE 主体开放。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
+Admin 不绑定固定商户，交易查询由 `MerchantTradeQueryHttpService` 通过集群内部接口 `/api/internal/v1/realtime/trades/{detail,orders,payments,refunds,refund-requests/detail}` 直接调用 realtime，不经过 Gateway；该内部接口只允许具备 `pay:realtime:trade:read` 的 SERVICE 主体。Admin 用 Service Auth 获取 `admin.default.realtime` 的 SERVICE 令牌，OAuth server 需预置该注册并授予 `pay:realtime:trade:read`。UPMS 角色是否具备 `pay:realtime:trade:read` 决定操作员能否使用交易查询；`/api/realtime/trades/**` 的 Web 查询接口虽不再由入口 Gateway 暴露，Realtime 仍把商户令牌限定到令牌 `merchant_id`，跨商户查询只对具备该权限的 SERVICE 主体开放。`V20261208000000__trade_query_permissions.sql` 声明菜单与动作权限。
 
 ## Payment 恢复运营
 

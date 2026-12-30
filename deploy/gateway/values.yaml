@@ -1,15 +1,94 @@
-# Required deployment inputs; the chart never creates certificate/private-key data.
-hostname: ""
-tlsSecret:
-  name: ""
-  # Empty means the Gateway namespace. A different namespace creates a narrow ReferenceGrant there.
-  namespace: ""
-admin:
-  # Optional private management listener. Its certificate Secret is in loadup-pay.
-  hostname: ""
-  tlsSecretName: ""
-  allowedCIDRs: []
-proxy:
-  replicas: 2
-# Per route and per Envoy replica, not a global quota or a proven downstream capacity.
-requestsPerSecond: 100
+orbStackSni: false
+# Supply four hosts, TLS Secret names and trusted Admin CIDRs per environment.
+# localRps applies per route and proxy replica. Size limits are independent of connection buffers.
+gateways:
+  cashier:
+    hostname: ''
+    tlsSecretName: ''
+    serviceType: LoadBalancer
+    annotations: {}
+    replicas: 2
+    bufferLimit: 128Ki
+    receiveTimeout: 30s
+    idleTimeout: 75s
+    traffic:
+      pages:
+        timeout: 10s
+        bodyLimit: 1Ki
+        localRps: 100
+      collect:
+        timeout: 15s
+        bodyLimit: 4Ki
+        localRps: 100
+      payments:
+        timeout: 15s
+        bodyLimit: 16Ki
+        localRps: 100
+    tlsNamespace: ''
+  api:
+    hostname: ''
+    tlsSecretName: ''
+    serviceType: LoadBalancer
+    annotations: {}
+    replicas: 2
+    bufferLimit: 2Mi
+    receiveTimeout: 30s
+    idleTimeout: 75s
+    traffic:
+      orders:
+        timeout: 15s
+        bodyLimit: 1Mi
+        localRps: 100
+      payments:
+        timeout: 15s
+        bodyLimit: 1Mi
+        localRps: 100
+      refunds:
+        timeout: 15s
+        bodyLimit: 1Mi
+        localRps: 100
+      notifications:
+        timeout: 15s
+        bodyLimit: 1Mi
+        localRps: 100
+  callback:
+    hostname: ''
+    tlsSecretName: ''
+    serviceType: LoadBalancer
+    annotations: {}
+    replicas: 2
+    bufferLimit: 128Ki
+    receiveTimeout: 15s
+    idleTimeout: 75s
+    traffic:
+      channel:
+        timeout: 15s
+        bodyLimit: 64Ki
+        localRps: 100
+  admin:
+    hostname: ''
+    tlsSecretName: ''
+    serviceType: ClusterIP
+    annotations: {}
+    replicas: 2
+    bufferLimit: 2Mi
+    receiveTimeout: 30s
+    idleTimeout: 75s
+    traffic:
+      pages:
+        timeout: 10s
+        bodyLimit: 1Ki
+        localRps: 100
+      access:
+        timeout: 30s
+        bodyLimit: 1Mi
+        localRps: 100
+      business:
+        timeout: 30s
+        bodyLimit: 1Mi
+        localRps: 100
+      messaging:
+        timeout: 30s
+        bodyLimit: 1Mi
+        localRps: 100
+    allowedCIDRs: []

@@ -10,12 +10,15 @@ Pay Admin 是单模块可执行应用，Maven 工件 `loadup-pay-admin` 同时�
 | 商户管理 | `/api/merchantmng/**` BFF | merchantcenter |
 | 产品与合约管理 | `/api/productmng/**`、`/api/merchantmng/product/**` BFF | productcenter |
 | 交易投影查询 | `/api/trades/detail`、`/api/trades/{orders,payments,refunds,refund-requests/detail}` BFF | realtime |
+| 操作员收件箱 | `/api/inbox/**` BFF | NotificationCenter |
 | OAuth 客户端管理 | `/api/oauth/clients/**` BFF | oauth2-server |
 | Admin 验证密钥 | `GET /oauth2/jwks` 公钥发布 | Admin KMS/JWKSource |
 
 Admin 验证 UPMS 登录令牌和动作权限，随后向 OAuth server 获取目标受众的 Admin SERVICE 令牌。各管理服务验证服务令牌和动作 scope。Admin 审计记录 UPMS 用户 ID，各服务使用独立数据库。
 
 `TradeQueryManagementController` 复用同一模式，以 `admin.default.realtime` 的 SERVICE 令牌通过集群内部接口 `/api/internal/v1/realtime/trades/**` 直接调用 realtime，不经过 Gateway，不绑定固定商户。内部接口以 `@InternalApi` 返回 `ServiceResult`，并要求 SERVICE 主体与 `pay:realtime:trade:read`。UPMS 角色授予 `pay:realtime:trade:read` 后，操作员可按可选 `payeeMerchantId` 过滤或跨商户查询交易投影；Realtime 按认证主体区分后端全局服务和商户范围。退款主单查询支持退款主单 ID 或商户退款号，未指定商户时需使用全局唯一的退款主单 ID。
+
+`NotificationInboxController` 把操作员原始 `Authorization` 转发给集群内 NotificationCenter，不改为 SERVICE 令牌。收件箱按认证用户隔离，NotificationCenter 独立校验 Admin 签发的 issuer 与 audience，并从认证主体取得接收人；入口 Gateway 不再直接暴露 NotificationCenter。 [收件箱接口](../../loadup-modules/loadup-modules-inbox/ARCHITECTURE.md)
 
 ## UPMS 和数据库
 

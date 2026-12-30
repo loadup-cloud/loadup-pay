@@ -733,13 +733,9 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: loadup-pay }
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system }
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: envoy
-              gateway.envoyproxy.io/owning-gateway-namespace: loadup-pay
-              gateway.envoyproxy.io/owning-gateway-name: loadup-pay
+            matchExpressions:
+              - { key: app, operator: In, values: [admin] }
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: observability }
           podSelector:
@@ -796,7 +792,21 @@ spec:
               "matchLabels": {
                 "app.kubernetes.io/name": "envoy",
                 "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay-callback"
+              }
+            }
+          },
+          {
+            "namespaceSelector": {
+              "matchLabels": {
+                "kubernetes.io/metadata.name": "envoy-gateway-system"
+              }
+            },
+            "podSelector": {
+              "matchLabels": {
+                "app.kubernetes.io/name": "envoy",
+                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay-api"
               }
             }
           },
@@ -871,7 +881,7 @@ spec:
               "matchLabels": {
                 "app.kubernetes.io/name": "envoy",
                 "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay-admin"
               }
             }
           },
@@ -1055,7 +1065,7 @@ spec:
               "matchLabels": {
                 "app.kubernetes.io/name": "envoy",
                 "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay-cashier"
               }
             }
           },
@@ -1366,20 +1376,6 @@ spec:
                   ]
                 }
               ]
-            }
-          },
-          {
-            "namespaceSelector": {
-              "matchLabels": {
-                "kubernetes.io/metadata.name": "envoy-gateway-system"
-              }
-            },
-            "podSelector": {
-              "matchLabels": {
-                "app.kubernetes.io/name": "envoy",
-                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
-                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay"
-              }
             }
           },
           {

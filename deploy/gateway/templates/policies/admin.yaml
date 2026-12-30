@@ -1,0 +1,16 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loadup-pay-admin
+  namespace: loadup-pay
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: loadup-pay-admin
+  authorization:
+    defaultAction: Deny
+    rules:
+      - action: Allow
+        principal:
+          clientCIDRs: {{ required "Admin requires trusted client CIDRs" .Values.gateways.admin.allowedCIDRs | toJson }}

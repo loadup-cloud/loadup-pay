@@ -1,0 +1,21 @@
+orders:
+- POST /api/acquire/orders/create
+- POST /api/acquire/orders/detail
+- POST /api/acquire/orders/extend
+- POST /api/acquire/orders/close
+- POST /api/acquire/checkout/create
+- POST /api/acquire/session/create
+- POST /api/acquire/session/detail
+- POST /api/acquire/session/revoke
+- POST /api/acquire/session/revocations
+payments:
+- POST /api/acquire/payments/start
+- POST /api/acquire/payments/recover
+- POST /api/acquire/payments/refresh
+- POST /api/acquire/payments/direct-pay
+- POST /api/acquire/payments/direct-pay/recover
+refunds:
+- POST /api/acquire/refunds/create
+notifications:
+- POST /api/acquire/notifications/detail
+- POST /api/acquire/notifications/page

@@ -1,42 +1,48 @@
-# Pay Kubernetes 网关配置
+# Pay 网关发布
 
-本地 Helm chart 为 Pay 发布交易入口，可独立配置 Admin 管理域名。仓库锁定的控制器及 Gateway API 版本见 [versions.env](versions.env)。 [路由与治理](ARCHITECTURE.md)
+从 Pay 仓库根执行。参见 [应用发布](../README.md) 和 [网关架构](ARCHITECTURE.md)。四个域名必须不同，每个 Gateway 有独立的 EnvoyProxy、TLS 引用和网络身份。
 
-## 选择入口模式
+| 配置键 | Gateway | 后端 | 对外范围 |
+| --- | --- | --- | --- |
+| cashier | loadup-pay-cashier | cashier | 收银台、静态资源及会话 API，80 端口只做 308 跳转 |
+| admin | loadup-pay-admin | admin | 管理页面和指定 API，默认 ClusterIP，强制来源限制 |
+| api | loadup-pay-api | acquire | 商户订单、会话、付款、退款和通知查询 |
+| callback | loadup-pay-callback | acquire | 支付和退款通知 |
 
-| 场景 | 配置 | 实际行为 |
-| --- | --- | --- |
-| 只配交易域名 | `hostname`、`tlsSecret.name` | 除交易路径外，模板还会挂载部分 Admin POST 路由，发布前须审查暴露范围 |
-| 独立管理域名 | 再设 `admin.hostname`、`admin.tlsSecretName` | 两个域名必须不同。管理页面和 API 使用独立 HTTPS 监听器，交易域名移除上述 Admin 路由 |
-| 限制管理来源 | 在独立管理域名下设置 `admin.allowedCIDRs` | 非空时生成默认拒绝的 SecurityPolicy。空数组不限制来源，独立域名本身不保证私网隔离 |
+## 环境配置
 
-在 [values.yaml](values.yaml) 之外维护环境覆盖文件。以下示例保存为 `pay-gateway-values.yaml`，替换两个域名、证书名称和经核准的实际来源网段。证书和私钥只放在 Kubernetes TLS Secret 中。
+按 [默认参数](values.yaml) 创建外部覆盖文件 `pay-gateway-values.yaml`。以下示例需要替换域名、TLS Secret 及核准的管理来源。证书私钥只保存在集群 Secret 中。
 
 ```yaml
-hostname: pay.example.com
-tlsSecret:
-  name: pay-public-tls
-admin:
-  hostname: admin.example.com
-  tlsSecretName: pay-admin-tls
-  allowedCIDRs:
-    - "192.0.2.0/24"
-proxy:
-  replicas: 2
-requestsPerSecond: 100
+gateways:
+  cashier:
+    hostname: pay.example.com
+    tlsSecretName: cashier-tls
+  admin:
+    hostname: admin.example.com
+    tlsSecretName: admin-tls
+    allowedCIDRs: ["192.0.2.0/24"]
+  api:
+    hostname: api.example.com
+    tlsSecretName: api-tls
+    traffic:
+      refunds:
+        localRps: 30
+  callback:
+    hostname: callback.example.com
+    tlsSecretName: callback-tls
 ```
 
-示例网段仅供文档演示。检查负载均衡器转发后 Envoy 实际识别的源地址，再从允许和拒绝的网络分别验证。代理副本范围 1–10，交易路由限流值范围 1–10000，按每条路由、每个代理副本计算。扩容会改变总体可承载请求量，不能用该值保证全局额度。参见[参数约束](values.schema.json)。
+Admin 默认只提供集群内地址。需要办公网入口时配置 `serviceType: LoadBalancer` 和对应云厂商的内网 `annotations`，核对实际分配的地址、源 IP 保留和代理信任链。禁止把公共代理的出口地址当作办公网身份。空列表或全网 CIDR 无法通过发布脚本。收银台可用 `tlsNamespace` 引用外部 Secret，届时 Chart 在目标 namespace 创建只指向该 Secret 的 ReferenceGrant。其他证书放在 loadup-pay。
 
-## 平台安装与权限
+## 平台安装
 
-控制器、CRD、GatewayClass 属于平台管理，不打包进 Java SDK。下列命令供有权限的发布者审查后执行。
-示例中的控制器 release 为 `envoy-gateway-system/eg`，Pay chart release 为 `loadup-pay/loadup-pay-gateway`。使用现有集群时，先核对目标 context、共享 CRD 的版本、所有者和现有 release。
+控制器、CRD 和 GatewayClass 属于平台管理，不打包进 Java SDK。下列命令供有权限的发布者审查后执行。示例中的控制器 release 为 `envoy-gateway-system/eg`，Pay chart release 为 `loadup-pay/loadup-pay-gateway`。使用现有集群时，先核对目标 context、共享 CRD 的版本、所有者和现有 release。
 
 ```bash
 # 在 loadup-pay 根目录核对本地客户端和目标集群版本。
 kubectl --context orbstack version
-source deploy/gateway/versions.env
+source deploy/platform/envoy-gateway/versions.env
 mkdir -p deploy/gateway/rendered
 
 # 分离安装 Standard channel 的 Gateway API 和 Envoy 扩展 CRD。
@@ -50,101 +56,53 @@ kubectl --context orbstack apply --server-side -f deploy/gateway/rendered/crds.y
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
   --version "$ENVOY_GATEWAY_VERSION" --namespace envoy-gateway-system \
   --create-namespace --set crds.enabled=false --skip-crds --kube-context orbstack --wait --timeout 5m
+kubectl --context orbstack apply -f deploy/platform/envoy-gateway/gateway-class.yaml
 ```
 
-使用官方 chart 的 RBAC，不给业务 Pod 增加 Kubernetes API 权限。业务清单已关闭 ServiceAccount token 自动挂载。
-单独管理 CRD 与 chart-templated safe-upgrades policy 的规则见 [官方 Helm 安装说明](https://gateway.envoyproxy.io/v1.9/install/install-helm/)。
-本版本的 CRD 通过 chart dependency 管理，单独使用 --skip-crds 不足以禁用该 dependency；复用已有兼容 CRD 时显式设置 crds.enabled=false。
-云平台拥有兼容 CRD 时遵循该分支的 safeUpgradePolicy 设置；不要把 --skip-crds 当成禁用所有集群级 chart 资源。
+使用官方 chart 的 RBAC，不给业务 Pod 增加 Kubernetes API 权限。业务清单已关闭 ServiceAccount token 自动挂载。单独管理 CRD 与 chart-templated safe-upgrades policy 的规则见 [官方 Helm 安装说明](https://gateway.envoyproxy.io/v1.9/install/install-helm/)。本版本 CRD 通过 chart dependency 管理，复用已有兼容 CRD 时显式设置 `crds.enabled=false`。
 
-## Pay 入口配置
+## 静态核对与发布
 
-本目录是只包含原生 Gateway API/Envoy 扩展资源的本地 Helm chart，不包含控制器、业务镜像或证书数据。
-先按 [配置发布说明](../README.md) 准备应用与 namespace，再准备有效的 TLS Secret、域名和 LoadBalancer。
+安装 scripts/requirements.txt 中的依赖并准备 Helm。脚本默认只渲染，核对每个 Gateway、代理、后端、管理来源和应用 NetworkPolicy。只有传入目标 context 才会等待共享类就绪、执行服务端 dry-run 并升级业务 Helm release。升级后脚本等待当前 generation 的 Gateway、Listener、路由和策略就绪，超时会报告未通过的资源。平台与应用仍分别发布。
 
 ```bash
-helm template loadup-pay-gateway ./deploy/gateway --namespace loadup-pay \
-  --kube-version 1.36.5 --set-string hostname=pay.example.com \
-  --set-string tlsSecret.name=loadup-pay-public-tls > deploy/gateway/rendered/pay.yaml
-
-# 审查配置及证书引用后，由发布者执行。
-helm upgrade --install loadup-pay-gateway ./deploy/gateway --namespace loadup-pay \
-  --set-string hostname=pay.example.com --set-string tlsSecret.name=loadup-pay-public-tls \
-  --kube-context orbstack --wait --timeout 5m
-```
-
-hostname 和 tlsSecret.name 必填，示例域名不能代替实际 DNS/证书。HTTPS 443 终止 TLS；HTTP 80 只返回 308 HTTPS 重定向，不转发业务。
-调用方和渠道通知地址直接配置 HTTPS，不依靠金融客户端跟随重定向。默认两个代理副本；参数 proxy.replicas 不代表跨节点高可用已经验收。
-Gateway/Route 位于 loadup-pay，代理采用默认 envoy-gateway-system namespace 和非 mergeGateways 模式；改变这些部署条件必须同步网络策略。
-
-TLS Secret 默认同 namespace，无需 ReferenceGrant。指定 tlsSecret.namespace 时，仅跨 namespace 场景创建该 namespace 中的 ReferenceGrant，
-授权来自 loadup-pay 的 Gateway 读取指定 Secret 名称；目标 namespace 和证书由平台先准备。原生 Grant 不支持限定来源 Gateway 名称，因此写 Gateway 的权限必须受控。
-没有跨 namespace 后端 Service 引用，也没有宽泛的 Secret 授权。
-
-## 用环境文件发布双域名
-
-以下命令与前面的单域名示例二选一。先安装平台依赖并准备同名 Service。每次更新都传完整环境文件，避免遗漏管理域名导致路由模式变化。
-
-```bash
-export KUBE_CONTEXT="${KUBE_CONTEXT:?请指定目标集群}"
 mkdir -p deploy/gateway/rendered
-helm template loadup-pay-gateway ./deploy/gateway -n loadup-pay \
-  -f pay-gateway-values.yaml > deploy/gateway/rendered/pay.yaml
-kubectl --context "$KUBE_CONTEXT" apply --dry-run=server -f deploy/gateway/rendered/pay.yaml
+python3 scripts/gateway.py pay-gateway-values.yaml > deploy/gateway/rendered/pay.yaml
+python3 scripts/gateway.py pay-gateway-values.yaml --apply-context "${KUBE_CONTEXT:?请指定集群}"
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get gateway,httproute,envoyproxy
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get clienttrafficpolicy,backendtrafficpolicy,securitypolicy
 ```
 
-核对渲染清单中的监听域名、证书引用、HTTPRoute、限流和来源策略。检查两个域名的 DNS 都指向预期负载均衡器，管理证书位于 `loadup-pay`。确认无误后执行发布。
+### 旧版本切换与回退
 
-```bash
-helm --kube-context "$KUBE_CONTEXT" -n loadup-pay upgrade --install loadup-pay-gateway \
-  ./deploy/gateway -f pay-gateway-values.yaml --wait --timeout 5m
-kubectl --context "$KUBE_CONTEXT" get gatewayclass loadup-pay-envoy -o yaml
-kubectl --context "$KUBE_CONTEXT" -n loadup-pay describe gateway loadup-pay
-kubectl --context "$KUBE_CONTEXT" -n loadup-pay get httproute -o yaml
-kubectl --context "$KUBE_CONTEXT" -n loadup-pay get backendtrafficpolicy,securitypolicy
-```
+旧版使用 Helm 管理的 loadup-pay-envoy，且已有 Gateway 的 gatewayClassName 可能无法原地更改。先归档旧 revision、域名、证书、网络策略和镜像，核对旧类没有其他使用方。安排维护窗口，在停止入口流量后由平台按变更流程退役旧 Gateway 和旧业务 release，确认旧类释放，再按新配置安装。不要直接复用旧 values。新装时先准备 namespace、证书和共享类，发布网关，然后同步发布 Cashier、Admin、Acquire 的 NetworkPolicy，后端就绪后再切 DNS。商户和渠道必须使用各自域名，收银台没有 Acquire 回退路由。
+
+验收 Gateway Programmed、HTTPRoute Accepted/ResolvedRefs 和各策略状态。确认四组代理 Pod 标签与 NetworkPolicy 一致，分别核对 TLS、管理来源允许与拒绝、登录、收银台资源、错误域名和错误方法拒绝、内部接口不可达。渠道验签与交易需在授权环境单独验收。跨版本回退要同时恢复原 Chart、类、应用策略和 DNS，不能只退 Helm。保持共享平台类及 CRD 不动。
 
 ## OrbStack 本地域名
 
-管理端使用 `https://admin.k8s.orb.local/trades`，收银台使用 `https://cashier.k8s.orb.local/checkout`。OrbStack 解析原生域名并为浏览器连接签发 HTTPS 证书。管理端和收银台通过各自的虚拟主机路由。 [OrbStack Kubernetes 网络](https://docs.orbstack.dev/kubernetes/#loadbalancer-ingress)
+[本地配置](values-local.yaml) 启用 `orbStackSni`，仅允许使用 orbstack context。四个 Gateway 各有独立 ClusterIP 和一个代理副本。单节点的 80/443 由 pay-local-sni 独占，不能同时运行其他占用这两个宿主端口的 LoadBalancer。浏览器使用 OrbStack 证书，集群上游 TLS 证书覆盖四个 SAN。先按平台安装步骤准备共享类，确认本机管理来源为 192.168.194.1/32，变更时按实际情况调整。
 
-OrbStack 的 HTTPS 代理通过 443 转发到 Envoy。Envoy 使用 `loadup-pay-native-upstream-tls` 加密这段连接，证书 SAN 包含两个域名。这个证书只用于 Kubernetes 部署。浏览器使用 OrbStack 签发的证书，本机系统已信任 OrbStack 开发 CA 时即可访问。
+初次安装或换证时执行下列命令。证书文件位于 Git 忽略目录，已部署环境可跳过生成步骤。完成网关安装后按 [应用发布](../README.md) 同步应用和网络策略，尤其是 Admin、Cashier、Acquire、Realtime 和 NotificationCenter。
 
 ```sh
-kubectl --context orbstack -n loadup-pay create secret tls loadup-pay-native-upstream-tls \
-  --cert=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.crt \
-  --key=deploy/local-config/dev-orbstack/gateway/k8s.orb.local/gateway-upstream.key
+umask 077
+d=deploy/local-config/dev-orbstack/gateway/k8s.orb.local
+mkdir -p "$d"
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj '/CN=cashier.k8s.orb.local' \
+  -addext 'subjectAltName=DNS:cashier.k8s.orb.local,DNS:admin.k8s.orb.local,DNS:api.k8s.orb.local,DNS:callback.k8s.orb.local' \
+  -keyout "$d/pay-four.key" -out "$d/pay-four.crt"
+kubectl --context orbstack -n loadup-pay create secret tls loadup-pay-four-tls \
+  --cert="$d/pay-four.crt" --key="$d/pay-four.key" --dry-run=client -o yaml | \
+  kubectl --context orbstack apply --server-side -f -
 
-helm --kube-context orbstack -n loadup-pay upgrade --install loadup-pay-gateway ./deploy/gateway \
-  -f deploy/gateway/values-local.yaml
+python3 scripts/gateway.py deploy/gateway/values-local.yaml --apply-context orbstack
 
 curl --noproxy '*' https://admin.k8s.orb.local/trades
 curl --noproxy '*' https://cashier.k8s.orb.local/checkout
+# 未登录时应收到 Acquire 的 UNAUTHENTICATED，空回调应返回 400
+curl --noproxy '*' -H 'X-Tenant-Code: local' -H 'Content-Type: application/json' -d '{}' https://api.k8s.orb.local/api/acquire/orders/detail
+curl --noproxy '*' -i -X POST https://callback.k8s.orb.local/api/acquire/channel-callbacks/invalid-check
 ```
 
-集群内 OrbStack 将原生域名解析到 Envoy LoadBalancer。Admin 的操作员交易查询通过集群内部 Service DNS 直接调用 Realtime，不经过 Gateway；Acquire 设置 `ACQUIRE_CHECKOUT_PAGE_URL=https://cashier.k8s.orb.local/checkout`。支付宝沙箱异步通知另用渠道可访问的公网 HTTPS 地址。 [渠道回调配置](../config/README.md#退款与渠道回调授权)
-
-## 升级与验证
-
-升级前核对目标集群的 CRD 和控制器兼容性，归档 values、清单及 Helm revision。使用渲染结果核对主机名、端口、后端和证书引用；发布后检查 GatewayClass Accepted、Gateway Programmed、HTTPRoute Accepted/ResolvedRefs 及策略状态。换证后验证真实 TLS 握手。Helm 回退工作负载之前，先确认旧控制器能读取当前共享 CRD。
-
-以实际环境的探针和业务流量验证路由、JWT、回调原文、超时、限流和 NetworkPolicy。 [发布验证](../README.md#发布验证)
-
-## 故障定位与回退
-
-| 现象 | 优先检查 |
-| --- | --- |
-| Gateway 无地址或未 Programmed | GatewayClass 控制器、Envoy 服务和 LoadBalancer 分配事件 |
-| HTTPS 握手失败 | 域名是否匹配证书、证书链与到期时间、Secret 命名空间和跨域 ReferenceGrant |
-| 404 或路由未接受 | 核对 HTTPRoute 的 parentRefs、sectionName、hostname、方法及精确路径。浏览器 GET 不能验证 POST 路由 |
-| 403 或 429 | 分别核对来源网段、应用身份与授权、各代理副本限流指标 |
-| 503 或超时 | 查 ResolvedRefs、后端 Service 8080、EndpointSlice 就绪地址及应用入站策略，不为付款请求开启自动重试 |
-
-验证交易域名的 HTTP 重定向和 HTTPS 页面，确认内部 API、Actuator 没有被映射到内部服务。渠道通知应在受控环境验证原始报文、验签和 ACK。网关健康无法证明回调处理成功。
-
-用 `helm --kube-context "$KUBE_CONTEXT" -n loadup-pay history loadup-pay-gateway` 找到已验收版本。确认旧证书、服务和路由仍然可用后，将 `REVISION` 设为目标编号再执行以下命令。回退后重新检查两个域名的路由和来源限制，单独核对外部 DNS、证书和平台 CRD。
-
-```bash
-helm --kube-context "$KUBE_CONTEXT" -n loadup-pay rollback loadup-pay-gateway \
-  "${REVISION:?请指定已验收的版本号}" --wait --timeout 5m
-```
+现有 TLS Secret 只有在证书包含全部所需 SAN 时才能复用，否则先重建 Secret。支付宝沙箱异步通知仍需渠道可访问的公网 HTTPS 地址，本地验证应通过受控隧道指向回调 Gateway。Admin 的操作员交易查询通过集群内部 Service DNS 调用 Realtime；Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 仍指向交易域名的 `/checkout`。 [渠道回调配置](../config/README.md#退款与渠道回调授权)

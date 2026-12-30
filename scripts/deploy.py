@@ -182,11 +182,11 @@ def main(argv=None):
                 configured, page = kubectl_jsonpath(
                     f"configmap/acquire-config-{os.environ['CONFIG_VERSION']}", ".data.ACQUIRE_CHECKOUT_PAGE_URL")
                 routed, hosts = kubectl_jsonpath(
-                    "httproute.gateway.networking.k8s.io/loadup-pay-checkout", ".spec.hostnames[*]")
+                    "httproute.gateway.networking.k8s.io/loadup-pay-cashier-pages", ".spec.hostnames[*]")
                 if not configured or not routed or page not in {
                     f"https://{host}/checkout" for host in hosts.split() if host.lower().rstrip(".") != "example.com"
                 }:
-                    common.fail("Acquire checkout URL must match the deployed loadup-pay-checkout HTTPRoute.")
+                    common.fail("Acquire checkout URL must match the deployed loadup-pay-cashier-pages HTTPRoute.")
             if app in KEY_STORE_FILES:
                 secret = f"{app}-files"
                 present, immutable = kubectl_jsonpath(f"secret/{secret}-{os.environ['SECRET_VERSION']}")

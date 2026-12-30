@@ -1,0 +1,46 @@
+{{- if ne .Release.Namespace "loadup-pay" }}{{ fail "Use namespace loadup-pay" }}{{ end }}
+{{- $hosts := list }}
+{{- range $entry := .Values.gateways }}
+{{- $hosts = append $hosts $entry.hostname }}
+{{- end }}
+{{- if ne (len (uniq $hosts)) 4 }}{{ fail "Four distinct gateway hostnames required" }}{{ end }}
+{{- range $key, $entry := .Values.gateways }}
+{{- $gateway := printf "loadup-pay-%s" $key }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $gateway }}
+  namespace: loadup-pay
+spec:
+  gatewayClassName: loadup-envoy
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: {{ $gateway }}-proxy
+  listeners:
+    {{- if eq $key "cashier" }}
+    - name: http
+      hostname: {{ $entry.hostname | quote }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: Same }
+    {{- end }}
+    - name: https
+      hostname: {{ $entry.hostname | quote }}
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: {{ $entry.tlsSecretName | quote }}
+            {{- with $entry.tlsNamespace }}
+            namespace: {{ . | quote }}
+            {{- end }}
+      allowedRoutes:
+        namespaces: { from: Same }
+{{- end }}
