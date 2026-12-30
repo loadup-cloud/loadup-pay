@@ -21,6 +21,61 @@ import java.time.LocalDateTime;
 
 /** Persisted acquire order aggregate root. */
 public class AcquireOrderDO extends BaseDO {
+    private String storeId;
+    private String storeCode;
+    private String storeName;
+    private String merchantCode;
+    private String merchantName;
+    private String routingProfileRef;
+
+    public String getStoreId() {
+        return storeId;
+    }
+
+    public void setStoreId(String value) {
+        storeId = value;
+    }
+
+    public String getStoreCode() {
+        return storeCode;
+    }
+
+    public void setStoreCode(String value) {
+        storeCode = value;
+    }
+
+    public String getStoreName() {
+        return storeName;
+    }
+
+    public void setStoreName(String value) {
+        storeName = value;
+    }
+
+    public String getMerchantCode() {
+        return merchantCode;
+    }
+
+    public void setMerchantCode(String value) {
+        merchantCode = value;
+    }
+
+    public String getMerchantName() {
+        return merchantName;
+    }
+
+    public void setMerchantName(String value) {
+        merchantName = value;
+    }
+
+    public String getRoutingProfileRef() {
+        return routingProfileRef;
+    }
+
+    public void setRoutingProfileRef(String value) {
+        routingProfileRef = value;
+    }
+
     private String payeeMerchantId;
     private String merchantOrderNo;
     private String admissionId;

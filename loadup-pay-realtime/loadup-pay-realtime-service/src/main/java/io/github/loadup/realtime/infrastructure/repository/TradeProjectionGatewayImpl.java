@@ -32,6 +32,7 @@ import io.github.loadup.realtime.domain.gateway.TradeProjectionGateway;
 import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
 import io.github.loadup.realtime.domain.model.ProjectionAdvance;
 import io.github.loadup.realtime.domain.model.ProjectionFacts;
+import io.github.loadup.realtime.domain.model.TradeLocation;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
@@ -144,6 +145,22 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         return value;
     }
 
+    // Serialize first inserts for one order, including child projections delivered before the order.
+    private void lockLocation(String orderId) {
+        jdbc.queryForObject(
+                "SELECT pg_advisory_xact_lock(hashtextextended(:id, 731))", Map.of("id", orderId), Object.class);
+    }
+
+    private void inheritLocation(String table, String orderId) {
+        jdbc.update("UPDATE " + table + """
+                 AS c SET store_id=o.store_id, store_code=o.store_code, store_name=o.store_name,
+                     merchant_code=o.merchant_code, merchant_name=o.merchant_name, routing_profile_ref=o.routing_profile_ref
+                FROM realtime_trade_order_projection o
+                WHERE o.order_id=:id AND c.order_id=o.order_id AND c.payee_merchant_id=o.payee_merchant_id
+                  AND c.routing_profile_ref IS NULL AND o.routing_profile_ref IS NOT NULL
+                """, Map.of("id", orderId));
+    }
+
     @Override
     public ProjectionAdvance applyOrderIfNewer(TradeOrderProjection value, String factsHash) {
         TransactionGuard.requireWritable(jdbc, INVALID_STATE);
@@ -153,6 +170,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
         var row = order(value.orderId(), null, true).orElse(null);
         if (row == null) {
+            lockLocation(value.orderId());
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
@@ -163,9 +181,16 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                     """
                 INSERT INTO realtime_trade_order_projection (id, created_at, updated_at, order_id,
                     payee_merchant_id, merchant_order_no, state, business_created_at, source_version,
-                    content_hash, payload, snapshot_at)
+                    content_hash, payload, snapshot_at,
+                    store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref)
                 VALUES (:id, :createdAt, :updatedAt, :orderId, :payeeMerchantId,
-                    :merchantOrderNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
+                    :merchantOrderNo, :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt,
+                    CAST(:payload AS jsonb)->>'storeId',
+                    CAST(:payload AS jsonb)->>'storeCode',
+                    CAST(:payload AS jsonb)->>'storeName',
+                    CAST(:payload AS jsonb)->>'merchantCode',
+                    CAST(:payload AS jsonb)->>'merchantName',
+                    CAST(:payload AS jsonb)->>'routingProfileRef')
                 """,
                     new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -174,6 +199,10 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
+            inheritLocation("realtime_trade_payment_projection", value.orderId());
+            inheritLocation("realtime_trade_refund_projection", value.orderId());
+            inheritLocation("realtime_trade_refund_request_projection", value.orderId());
+            inheritLocation("realtime_trade_refund_summary", value.orderId());
             return new ProjectionAdvance("APPLIED", value.source().number());
         }
         var previous = read(row);
@@ -258,6 +287,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
         var row = payment(value.paymentId(), true).orElse(null);
         if (row == null) {
+            lockLocation(value.orderId());
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
@@ -267,9 +297,9 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                     "uk_realtime_trade_payment_projection_payment_id",
                     """
                 INSERT INTO realtime_trade_payment_projection (id, created_at, updated_at, payment_id,
-                    order_id, payee_merchant_id, state, business_created_at, source_version, content_hash, payload, snapshot_at)
+                    order_id, payee_merchant_id, state, business_created_at, source_version, content_hash, payload, snapshot_at, binding_revision_id)
                 VALUES (:id, :createdAt, :updatedAt, :paymentId, :orderId, :payeeMerchantId,
-                    :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt)
+                    :state, :businessCreatedAt, :sourceVersion, :contentHash, :payload, :snapshotAt, CAST(:payload AS jsonb)->>'bindingRevisionId')
                 """,
                     new BeanPropertySqlParameterSource(created));
             if (count == 0) {
@@ -278,6 +308,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
+            inheritLocation("realtime_trade_payment_projection", value.orderId());
             return new ProjectionAdvance("APPLIED", value.source().number());
         }
         var previous = read(row);
@@ -303,7 +334,8 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 .addValue("snapshot", value.snapshotAt())
                 .addValue("updated", LocalDateTime.now(clock));
         int changed = jdbc.update("""
-            UPDATE realtime_trade_payment_projection SET state = :state, source_version = :version, content_hash = :hash,
+            UPDATE realtime_trade_payment_projection SET
+                binding_revision_id = COALESCE(CAST(:payload AS jsonb)->>'bindingRevisionId', binding_revision_id), state = :state, source_version = :version, content_hash = :hash,
                 payload = :payload, snapshot_at = :snapshot, updated_at = :updated
             WHERE payment_id = :paymentId AND source_version = :expected
             """, args);
@@ -364,6 +396,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
         var row = refund(value.refundId(), true).orElse(null);
         if (row == null) {
+            lockLocation(value.orderId());
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
@@ -385,6 +418,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
+            inheritLocation("realtime_trade_refund_projection", value.orderId());
             return new ProjectionAdvance("APPLIED", value.source().number());
         }
         var previous = read(row);
@@ -528,6 +562,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
         var row = refundRequestForUpdate(value.refundRequestId()).orElse(null);
         if (row == null) {
+            lockLocation(value.orderId());
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
@@ -539,6 +574,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
+            inheritLocation("realtime_trade_refund_request_projection", value.orderId());
             return new ProjectionAdvance("APPLIED", value.source().number());
         }
         var previous = read(row);
@@ -615,6 +651,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         }
         var row = summary(value.orderId(), null, true).orElse(null);
         if (row == null) {
+            lockLocation(value.orderId());
             var created = converter.toDO(ids.generate(), value, factsHash, payload);
             var now = LocalDateTime.now(clock);
             created.setCreatedAt(now);
@@ -635,6 +672,7 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
             if (count != 1) {
                 throw new CommonException(CONCURRENT_UPDATE);
             }
+            inheritLocation("realtime_trade_refund_summary", value.orderId());
             return new ProjectionAdvance("APPLIED", value.source().number());
         }
         var previous = read(row);
@@ -770,6 +808,39 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
                 rows.stream().map(this::read).toList(), count(from, args), filter.page(), filter.size());
     }
 
+    @Override
+    public Map<String, TradeLocation> locations(String payee, Set<String> orderIds) {
+        if (orderIds.isEmpty()) return Map.of();
+        var args = new MapSqlParameterSource("ids", orderIds);
+        String scope = "";
+        if (payee != null) {
+            scope = " AND o.payee_merchant_id = :payee";
+            args.addValue("payee", payee);
+        }
+        var result = new HashMap<String, TradeLocation>();
+        jdbc.query("""
+                SELECT o.order_id, o.store_id, o.store_code, o.store_name, o.merchant_code, o.merchant_name,
+                       o.routing_profile_ref, ARRAY(
+                           SELECT DISTINCT p.binding_revision_id FROM realtime_trade_payment_projection p
+                           WHERE p.order_id=o.order_id AND p.payee_merchant_id=o.payee_merchant_id
+                             AND p.binding_revision_id IS NOT NULL ORDER BY p.binding_revision_id
+                       ) AS bindings
+                FROM realtime_trade_order_projection o WHERE o.order_id IN (:ids)
+                """ + scope, args, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+            result.put(
+                    rs.getString("order_id"),
+                    new TradeLocation(
+                            rs.getString("store_id"),
+                            rs.getString("store_code"),
+                            rs.getString("store_name"),
+                            rs.getString("merchant_code"),
+                            rs.getString("merchant_name"),
+                            rs.getString("routing_profile_ref"),
+                            java.util.List.of((String[]) rs.getArray("bindings").getArray())));
+        });
+        return result;
+    }
+
     private static MapSqlParameterSource pageArgs(TradePageFilter filter) {
         return new MapSqlParameterSource()
                 .addValue("size", filter.size())
@@ -781,6 +852,19 @@ public class TradeProjectionGatewayImpl implements TradeProjectionGateway, Trade
         if (filter.payeeMerchantId() != null) {
             where.append(" AND payee_merchant_id = :payee");
             args.addValue("payee", filter.payeeMerchantId());
+        }
+        if (filter.storeId() != null) {
+            where.append(" AND store_id = :storeId");
+            args.addValue("storeId", filter.storeId());
+        }
+        if (filter.merchantKeyword() != null && !filter.merchantKeyword().isBlank()) {
+            where.append(
+                    " AND (merchant_code = :mk OR payee_merchant_id = :mk OR strpos(lower(merchant_name), lower(:mk)) > 0)");
+            args.addValue("mk", filter.merchantKeyword().trim());
+        }
+        if (filter.storeKeyword() != null && !filter.storeKeyword().isBlank()) {
+            where.append(" AND (store_code = :sk OR store_id = :sk OR strpos(lower(store_name), lower(:sk)) > 0)");
+            args.addValue("sk", filter.storeKeyword().trim());
         }
         if (filter.state() != null) {
             where.append(" AND state = :state");

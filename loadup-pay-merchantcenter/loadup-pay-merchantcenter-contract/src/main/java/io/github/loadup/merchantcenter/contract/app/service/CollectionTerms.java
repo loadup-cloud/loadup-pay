@@ -51,7 +51,11 @@ final class CollectionTerms {
                 selected,
                 route.profileRef() == null ? terms.routingProfileRef() : route.profileRef(),
                 terms.returnTargetCode(),
-                storeId);
+                storeId,
+                route.storeCode(),
+                route.storeName(),
+                route.merchantCode(),
+                route.merchantName());
     }
 
     static boolean hasVisibleOption(AcquiringTermsDTO terms) {

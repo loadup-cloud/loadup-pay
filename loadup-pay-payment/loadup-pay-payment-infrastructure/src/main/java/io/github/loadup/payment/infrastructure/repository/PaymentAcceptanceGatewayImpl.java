@@ -202,11 +202,14 @@ public class PaymentAcceptanceGatewayImpl implements PaymentAcceptanceGateway {
             INSERT INTO payment_order (id, created_at, updated_at, order_id, allocation_id,
                 admission_id, payee_merchant_id, amount_minor, currency, request_digest, caller_service_id, state,
                 active_attempt_id, successful_attempt_id, limit_operation_id, initiated_at, first_unknown_at, succeeded_at,
-                terminal_evidence_id, intent_payload, payload_hash, row_version)
-            VALUES (:id, :createdAt, :updatedAt, :orderId, :allocationId, :admissionId,
+                terminal_evidence_id, intent_payload, payload_hash, row_version,
+                store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref)
+            SELECT :id, :createdAt, :updatedAt, :orderId, :allocationId, :admissionId,
                 :payeeMerchantId, :amountMinor, :currency, :requestDigest, :callerServiceId, :state, :activeAttemptId,
                 :successfulAttemptId, :limitOperationId, :initiatedAt, :firstUnknownAt, :succeededAt,
-                :terminalEvidenceId, :intentPayload, :payloadHash, :rowVersion)
+                :terminalEvidenceId, :intentPayload, :payloadHash, :rowVersion,
+                terms->>'storeId', terms->>'storeCode', terms->>'storeName', terms->>'merchantCode', terms->>'merchantName', terms->>'routingProfileRef'
+            FROM (SELECT CAST(:intentPayload AS jsonb) #> '{admittedTerms,terms}' AS terms) frozen
             """, new BeanPropertySqlParameterSource(row));
         if (count == 0) {
             throw new PaymentWriteConflictException("Payment allocation already exists");

@@ -8,6 +8,12 @@ CREATE TABLE realtime_trade_order_projection
     updated_at          TIMESTAMP(6)            NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     merchant_order_no   VARCHAR(64) COLLATE "C" NOT NULL,
     state               VARCHAR(32) COLLATE "C" NOT NULL,
     business_created_at TIMESTAMP(6)            NOT NULL,
@@ -19,6 +25,9 @@ CREATE TABLE realtime_trade_order_projection
     CONSTRAINT ck_realtime_trade_order_projection_payload CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576),
     CONSTRAINT ck_realtime_trade_order_projection_state CHECK (state IN ('INIT', 'PENDING', 'CLOSING', 'PAID', 'CLOSED'))
 );
+
+CREATE INDEX ix_realtime_trade_order_projection_store
+    ON realtime_trade_order_projection (payee_merchant_id, store_id, business_created_at);
 
 CREATE UNIQUE INDEX uk_realtime_trade_order_projection_order_id ON realtime_trade_order_projection (order_id);
 
@@ -37,6 +46,13 @@ CREATE TABLE realtime_trade_payment_projection
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
+    binding_revision_id VARCHAR(64) COLLATE "C",
     state               VARCHAR(32) COLLATE "C" NOT NULL,
     business_created_at TIMESTAMP(6)            NOT NULL,
     source_version      BIGINT                  NOT NULL,
@@ -48,6 +64,9 @@ CREATE TABLE realtime_trade_payment_projection
     CONSTRAINT ck_realtime_trade_payment_projection_state
         CHECK (state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'CLOSING', 'SUCCEEDED', 'FAILED', 'CLOSED'))
 );
+
+CREATE INDEX ix_realtime_trade_payment_projection_store
+    ON realtime_trade_payment_projection (payee_merchant_id, store_id, business_created_at);
 
 CREATE UNIQUE INDEX uk_realtime_trade_payment_projection_payment_id ON realtime_trade_payment_projection (payment_id);
 
@@ -68,6 +87,12 @@ CREATE TABLE realtime_trade_refund_projection
     payment_id          VARCHAR(64) COLLATE "C" NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     state               VARCHAR(32) COLLATE "C" NOT NULL,
     business_created_at TIMESTAMP(6)            NOT NULL,
     source_version      BIGINT                  NOT NULL,
@@ -78,6 +103,9 @@ CREATE TABLE realtime_trade_refund_projection
     CONSTRAINT ck_realtime_trade_refund_projection_payload CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576),
     CONSTRAINT ck_realtime_trade_refund_projection_state CHECK (state IN ('INIT', 'PROCESSING', 'UNKNOWN', 'SUCCEEDED', 'FAILED'))
 );
+
+CREATE INDEX ix_realtime_trade_refund_projection_store
+    ON realtime_trade_refund_projection (payee_merchant_id, store_id, business_created_at);
 
 CREATE UNIQUE INDEX uk_realtime_trade_refund_projection_refund_id ON realtime_trade_refund_projection (refund_id);
 
@@ -99,6 +127,12 @@ CREATE TABLE realtime_trade_refund_request_projection
     refund_request_id   VARCHAR(64) COLLATE "C" NOT NULL,
     order_id            VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id   VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     merchant_refund_no  VARCHAR(64) COLLATE "C" NOT NULL,
     state               VARCHAR(32) COLLATE "C" NOT NULL,
     business_created_at TIMESTAMP(6)            NOT NULL,
@@ -111,6 +145,9 @@ CREATE TABLE realtime_trade_refund_request_projection
     CONSTRAINT ck_realtime_trade_refund_request_projection_state
         CHECK (state IN ('INIT', 'PROCESSING', 'SUCCEEDED', 'PARTIAL_SUCCEEDED', 'FAILED'))
 );
+
+CREATE INDEX ix_realtime_trade_refund_request_projection_store
+    ON realtime_trade_refund_request_projection (payee_merchant_id, store_id, business_created_at);
 
 CREATE UNIQUE INDEX uk_realtime_trade_refund_request_projection_refund_request_id
     ON realtime_trade_refund_request_projection (refund_request_id);
@@ -126,6 +163,12 @@ CREATE TABLE realtime_trade_refund_summary
     updated_at        TIMESTAMP(6)            NOT NULL,
     order_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     source_version    BIGINT                  NOT NULL,
     content_hash      VARCHAR(64) COLLATE "C" NOT NULL,
     payload           TEXT                    NOT NULL,
@@ -133,6 +176,9 @@ CREATE TABLE realtime_trade_refund_summary
     CONSTRAINT ck_realtime_trade_refund_summary_source_version CHECK (source_version >= 0),
     CONSTRAINT ck_realtime_trade_refund_summary_payload CHECK (payload:: json IS NOT NULL AND OCTET_LENGTH(payload) <= 1048576)
 );
+
+CREATE INDEX ix_realtime_trade_refund_summary_store
+    ON realtime_trade_refund_summary (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_realtime_trade_refund_summary_order_id ON realtime_trade_refund_summary (order_id);
 

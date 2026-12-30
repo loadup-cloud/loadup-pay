@@ -40,7 +40,7 @@ public class AcquiringTermsCompiler {
 
     public AcquiringTermsDTO compile(
             String productId, ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation) {
-        return compile(productId, policy, activation, null, new Route(null, List.of(), false));
+        return compile(productId, policy, activation, null, new Route(null, List.of(), false, null, null, null, null));
     }
 
     public AcquiringTermsDTO compile(

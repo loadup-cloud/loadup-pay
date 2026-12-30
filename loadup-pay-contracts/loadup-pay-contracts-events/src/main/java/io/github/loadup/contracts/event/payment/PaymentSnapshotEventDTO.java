@@ -20,6 +20,7 @@ import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGU
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_STATE;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
@@ -58,7 +59,8 @@ public record PaymentSnapshotEventDTO(
         @Schema(description = "Verified payment success time")
         OffsetDateTime succeededAt,
 
-        @Schema(description = "Source aggregate version") long sourceVersion) {
+        @Schema(description = "Source aggregate version") long sourceVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String bindingRevisionId) {
     public PaymentSnapshotEventDTO {
 
         DomainChecks.id(paymentId);

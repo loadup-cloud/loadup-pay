@@ -38,7 +38,11 @@ public interface PaymentRealtimeConverter {
     @Mapping(target = "initiatedAt", source = "value.payment.initiatedAt")
     @Mapping(target = "sourceVersion", source = "value.payment.version")
     PaymentSnapshotEventDTO toSnapshot(
-            StoredPaymentAcceptance value, PaymentBrand channel, AccessMode accessMode, LocalDateTime succeededAt);
+            StoredPaymentAcceptance value,
+            PaymentBrand channel,
+            AccessMode accessMode,
+            LocalDateTime succeededAt,
+            String bindingRevisionId);
 
     default OffsetDateTime external(LocalDateTime value) {
         return value == null ? null : BusinessTime.external(value);

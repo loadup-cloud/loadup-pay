@@ -27,6 +27,7 @@ import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.productcenter.client.facade.MerchantContractFacade;
 import io.github.loadup.productcenter.client.query.CheckoutPreviewQuery;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,6 +55,12 @@ public class CollectionSettingsController {
         this.contracts = contracts;
         this.staticProduct = staticProduct;
         this.gateway = gateway;
+    }
+
+    @PostMapping("/stores")
+    @PreAuthorize("hasAuthority('pay:admin:merchant:read')" + ADMIN)
+    public ServiceResult<List<Store>> stores(@Valid @RequestBody IdQuery merchant) {
+        return ServiceResult.success(gateway.stores(merchant.id()));
     }
 
     @PostMapping("/settings")

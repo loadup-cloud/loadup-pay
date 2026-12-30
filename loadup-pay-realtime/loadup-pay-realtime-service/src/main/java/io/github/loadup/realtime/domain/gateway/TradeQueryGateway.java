@@ -16,6 +16,7 @@
 package io.github.loadup.realtime.domain.gateway;
 
 import io.github.loadup.commons.domain.PageResult;
+import io.github.loadup.realtime.domain.model.TradeLocation;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
@@ -28,6 +29,8 @@ import java.util.Set;
 
 /** Read port for trade order, payment, refund and summary projections. */
 public interface TradeQueryGateway {
+    Map<String, TradeLocation> locations(String payee, Set<String> orderIds);
+
     Optional<TradeOrderProjection> findOrder(String payee, String orderId);
 
     Optional<TradeRefundSummary> findRefundSummary(String payee, String orderId);

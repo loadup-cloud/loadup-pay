@@ -73,7 +73,13 @@ class AcquireRealtimeHttpClientTest {
                     AcquireOrderState.PENDING,
                     OffsetDateTime.now(clock).minusDays(1),
                     OffsetDateTime.now(clock),
-                    2));
+                    2,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null));
 
     AcquireRealtimeHttpClient client;
 

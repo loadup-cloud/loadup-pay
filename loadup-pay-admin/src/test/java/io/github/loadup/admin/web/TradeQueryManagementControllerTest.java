@@ -47,9 +47,9 @@ class TradeQueryManagementControllerTest {
 
     @Test
     void forwardsPageQueriesUnchangedWithOrWithoutMerchantFilter() {
-        var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20);
-        var paymentQuery = new TradePaymentPageQuery("merchant-1", "order", null, null, null, 1, 20);
-        var refundQuery = new TradeRefundPageQuery(null, null, "request", null, null, null, 1, 20);
+        var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20, null, null, null);
+        var paymentQuery = new TradePaymentPageQuery("merchant-1", "order", null, null, null, 1, 20, null, null, null);
+        var refundQuery = new TradeRefundPageQuery(null, null, "request", null, null, null, 1, 20, null, null, null);
         var order = mock(TradeOrderDTO.class);
         var payment = mock(TradePaymentDTO.class);
         var refund = mock(TradeRefundDTO.class);
@@ -91,7 +91,7 @@ class TradeQueryManagementControllerTest {
     void mapsRealtimeBusinessFailures() {
         var detailQuery = new TradeDetailQuery(null, "order");
         var refundRequestQuery = new TradeRefundRequestDetailQuery("merchant-1", null, "refund-no");
-        var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20);
+        var orderQuery = new TradeOrderPageQuery(null, "M1", null, null, null, 1, 20, null, null, null);
         var denied = ServiceResult.<TradeDetailDTO>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
         var refundDenied = ServiceResult.<TradeRefundRequestDTO>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);
         var orderDenied = ServiceResult.<PageDTO<TradeOrderDTO>>failure(RealtimeResultCodeEnum.QUERY_FORBIDDEN);

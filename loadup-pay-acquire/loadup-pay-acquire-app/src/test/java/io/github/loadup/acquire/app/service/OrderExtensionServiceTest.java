@@ -157,6 +157,10 @@ class OrderExtensionServiceTest {
                 t.capabilities(),
                 t.routingProfileRef(),
                 t.returnTargetCode(),
+                null,
+                null,
+                null,
+                null,
                 null);
         when(codec.decodeAdmission(anyString(), anyString()))
                 .thenReturn(new OrderAdmissionDTO(

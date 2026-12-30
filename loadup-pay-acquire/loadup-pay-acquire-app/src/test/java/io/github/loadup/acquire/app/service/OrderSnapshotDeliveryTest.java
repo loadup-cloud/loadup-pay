@@ -77,7 +77,13 @@ class OrderSnapshotDeliveryTest {
                     AcquireOrderState.PENDING,
                     BusinessTime.external(CheckoutFixtures.NOW.minusDays(1)),
                     BusinessTime.external(CheckoutFixtures.NOW),
-                    2));
+                    2,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null));
     final TaskExecution event = eventWithLease(now.plusSeconds(10));
 
     private TaskExecution eventWithLease(LocalDateTime leaseUntil) {

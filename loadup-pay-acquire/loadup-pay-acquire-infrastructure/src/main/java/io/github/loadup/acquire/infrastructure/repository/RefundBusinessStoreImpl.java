@@ -280,9 +280,12 @@ public class RefundBusinessStoreImpl implements RefundBusinessStore {
                 .addValue("created", local(snapshot.refundCreatedAt()));
         if (JdbcInsert.ifAbsent(jdbc, "uk_acquire_refund_request_merchant_no", """
                 INSERT INTO acquire_refund_request (id, order_id, payee_merchant_id, merchant_refund_no, amount_minor,
-                    currency, reason_code, applicant, request_digest, compensates_request_id, state, created_at, updated_at)
-                VALUES (:id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest, :parent,
-                    'INIT', :created, :now)
+                    currency, reason_code, applicant, request_digest, compensates_request_id, state, created_at, updated_at,
+                    store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref)
+                SELECT :id, :order, :merchant, :number, :amount, :currency, :reason, :applicant, :digest, :parent,
+                    'INIT', :created, :now,
+                    store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref
+                FROM acquire_order WHERE id=:order AND payee_merchant_id=:merchant
                 """, params) != 1) {
             throw new AcquireWriteConflictException("Refund number already registered");
         }

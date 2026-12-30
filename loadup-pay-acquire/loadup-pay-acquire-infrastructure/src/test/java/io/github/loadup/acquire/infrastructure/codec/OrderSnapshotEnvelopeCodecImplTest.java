@@ -45,7 +45,23 @@ class OrderSnapshotEnvelopeCodecImplTest {
                 version,
                 time,
                 new OrderSnapshotEventDTO(
-                        "order", "merchant", "M001", 10000, "CNY", 4000, 0, AcquireOrderState.PENDING, time, time, 2));
+                        "order",
+                        "merchant",
+                        "M001",
+                        10000,
+                        "CNY",
+                        4000,
+                        0,
+                        AcquireOrderState.PENDING,
+                        time,
+                        time,
+                        2,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null));
     }
 
     @Test

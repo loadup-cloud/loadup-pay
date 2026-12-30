@@ -48,7 +48,8 @@ public class OrderSnapshotReaderImpl implements OrderSnapshotReader {
             SELECT id, created_at, updated_at, payee_merchant_id, merchant_order_no, admission_id,
                    contract_snapshot_id, subject, currency, amount_minor, paid_amount_minor, payment_reserved_minor,
                    successful_payment_count, reserved_payment_count, state, admitted_at, order_due_at, deadline_version,
-                   close_epoch, paid_at, closed_at, row_version
+                   close_epoch, paid_at, closed_at, row_version,
+                   store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref
             FROM acquire_order WHERE id = :id FOR UPDATE
             """, args, BeanPropertyRowMapper.newInstance(AcquireOrderDO.class)).stream()
                 .findFirst()

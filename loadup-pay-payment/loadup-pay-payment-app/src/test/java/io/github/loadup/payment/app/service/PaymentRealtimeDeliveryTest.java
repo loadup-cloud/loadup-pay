@@ -79,7 +79,8 @@ class PaymentRealtimeDeliveryTest {
                     AccessMode.DIRECT,
                     BusinessTime.external(AttemptFixtures.NOW),
                     BusinessTime.external(AttemptFixtures.NOW),
-                    2));
+                    2,
+                    null));
     final TaskExecution event = eventWithLease(now.plusSeconds(10));
 
     private TaskExecution eventWithLease(LocalDateTime leaseUntil) {

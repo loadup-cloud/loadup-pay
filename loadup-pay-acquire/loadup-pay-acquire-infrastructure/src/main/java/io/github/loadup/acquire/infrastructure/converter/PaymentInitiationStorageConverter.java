@@ -63,5 +63,11 @@ public interface PaymentInitiationStorageConverter {
     @Mapping(target = "reservedPaymentCount", source = "reservedPaymentCount")
     @Mapping(target = "state", source = "state")
     @Mapping(target = "rowVersion", source = "version")
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toReservationPatch(AcquireOrder value);
 }

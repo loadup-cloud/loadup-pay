@@ -51,7 +51,13 @@ public record OrderSnapshotFacts(
         String state,
         LocalDateTime orderCreatedAt,
         LocalDateTime sourceUpdatedAt,
-        long sourceVersion) {
+        long sourceVersion,
+        String storeId,
+        String storeCode,
+        String storeName,
+        String merchantCode,
+        String merchantName,
+        String routingProfileRef) {
     public OrderSnapshotFacts {
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);

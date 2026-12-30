@@ -52,7 +52,13 @@ public record TradeOrderProjection(
         LocalDateTime orderCreatedAt,
         LocalDateTime sourceUpdatedAt,
         SourceVersion source,
-        LocalDateTime snapshotAt) {
+        LocalDateTime snapshotAt,
+        String storeId,
+        String storeCode,
+        String storeName,
+        String merchantCode,
+        String merchantName,
+        String routingProfileRef) {
     public TradeOrderProjection {
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);

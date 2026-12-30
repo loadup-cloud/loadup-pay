@@ -115,10 +115,13 @@ public class ChannelRefundExecutionGatewayImpl implements ChannelRefundExecution
                 INSERT INTO payment_refund_order (id, created_at, updated_at, allocation_id, refund_request_id,
                     order_id, payee_merchant_id, payment_id, original_attempt_id, binding_revision_id, channel,
                     account_scope_hash, original_channel_request_no, original_channel_transaction_no,
-                    original_succeeded_at, original_amount_minor, channel_refund_no, amount_minor, currency, state)
-                VALUES (:id, :created, :created, :allocation, :request, :orderId, :merchant, :payment, :attempt,
+                    original_succeeded_at, original_amount_minor, channel_refund_no, amount_minor, currency, state,
+                    store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref)
+                SELECT :id, :created, :created, :allocation, :request, :orderId, :merchant, :payment, :attempt,
                     :binding, :channel, :scope, :originalNumber, :originalTransaction, :originalTime, :originalAmount,
-                    :refundNo, :amount, :currency, 'INIT')
+                    :refundNo, :amount, :currency, 'INIT',
+                    store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref
+                FROM payment_order WHERE id=:payment AND order_id=:orderId AND payee_merchant_id=:merchant
                 """, args) != 1) {
             throw new PaymentWriteConflictException("Refund allocation already registered");
         }

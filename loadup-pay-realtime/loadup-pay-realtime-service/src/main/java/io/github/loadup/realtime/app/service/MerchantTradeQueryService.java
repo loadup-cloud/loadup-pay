@@ -38,12 +38,14 @@ import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 import io.github.loadup.realtime.client.security.RealtimePermissions;
 import io.github.loadup.realtime.domain.gateway.TradeQueryGateway;
+import io.github.loadup.realtime.domain.model.TradeLocation;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePageFilter;
 import io.github.loadup.realtime.domain.model.TradeRefundSummary;
 import jakarta.validation.Validator;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
@@ -79,7 +81,7 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
             var summary = queries.findRefundSummary(scope.payeeMerchantId(), query.orderId())
                     .orElse(null);
             return new TradeDetailDTO(
-                    orderDTO(order, summary),
+                    orderDTO(order, summary, location(order.payeeMerchantId(), order.orderId())),
                     summary == null ? null : converter.toEvent(summary),
                     BusinessTime.external(order.snapshotAt()));
         });
@@ -99,13 +101,18 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                     local(query.createdFrom()),
                     local(query.createdTo()),
                     query.page(),
-                    query.size()));
-            var summaries = queries.refundSummaries(
-                    scope.payeeMerchantId(),
-                    page.records().stream().map(TradeOrderProjection::orderId).collect(Collectors.toUnmodifiableSet()));
+                    query.size(),
+                    query.storeId(),
+                    query.merchantKeyword(),
+                    query.storeKeyword()));
+            var ids =
+                    page.records().stream().map(TradeOrderProjection::orderId).collect(Collectors.toUnmodifiableSet());
+            var summaries = queries.refundSummaries(scope.payeeMerchantId(), ids);
+            var locations = queries.locations(scope.payeeMerchantId(), ids);
             return PageDTO.of(
                     page.records().stream()
-                            .map(order -> orderDTO(order, summaries.get(order.orderId())))
+                            .map(order ->
+                                    orderDTO(order, summaries.get(order.orderId()), locations.get(order.orderId())))
                             .toList(),
                     page.total(),
                     page.page(),
@@ -127,9 +134,20 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                     local(query.createdFrom()),
                     local(query.createdTo()),
                     query.page(),
-                    query.size()));
+                    query.size(),
+                    query.storeId(),
+                    query.merchantKeyword(),
+                    query.storeKeyword()));
+            var locations = queries.locations(
+                    scope.payeeMerchantId(),
+                    page.records().stream().map(row -> row.orderId()).collect(Collectors.toUnmodifiableSet()));
             return PageDTO.of(
-                    page.records().stream().map(converter::toDTO).toList(), page.total(), page.page(), page.size());
+                    page.records().stream()
+                            .map(row -> converter.toDTO(row, locations.get(row.orderId())))
+                            .toList(),
+                    page.total(),
+                    page.page(),
+                    page.size());
         });
     }
 
@@ -147,9 +165,20 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
                     local(query.createdFrom()),
                     local(query.createdTo()),
                     query.page(),
-                    query.size()));
+                    query.size(),
+                    query.storeId(),
+                    query.merchantKeyword(),
+                    query.storeKeyword()));
+            var locations = queries.locations(
+                    scope.payeeMerchantId(),
+                    page.records().stream().map(row -> row.orderId()).collect(Collectors.toUnmodifiableSet()));
             return PageDTO.of(
-                    page.records().stream().map(converter::toDTO).toList(), page.total(), page.page(), page.size());
+                    page.records().stream()
+                            .map(row -> converter.toDTO(row, locations.get(row.orderId())))
+                            .toList(),
+                    page.total(),
+                    page.page(),
+                    page.size());
         });
     }
 
@@ -162,19 +191,24 @@ public class MerchantTradeQueryService implements MerchantTradeQueryFacade {
         }
         return transactions.readSnapshot(() -> queries.findRefundRequest(
                         scope.payeeMerchantId(), query.refundRequestId(), query.merchantRefundNo())
-                .map(converter::toRequestDTO)
+                .map(row -> converter.toRequestDTO(row, location(row.payeeMerchantId(), row.orderId())))
                 .orElseThrow(() -> new CommonException(NOT_FOUND)));
     }
 
-    private TradeOrderDTO orderDTO(TradeOrderProjection order, TradeRefundSummary summary) {
+    private TradeLocation location(String merchant, String orderId) {
+        return queries.locations(merchant, Set.of(orderId)).get(orderId);
+    }
+
+    private TradeOrderDTO orderDTO(TradeOrderProjection order, TradeRefundSummary summary, TradeLocation location) {
         if (summary == null) {
-            return converter.toOrderDTO(order, null, null, null, TradeOrderDTO.AmountStatus.UNAVAILABLE);
+            return converter.toOrderDTO(location, order, null, null, null, TradeOrderDTO.AmountStatus.UNAVAILABLE);
         }
         if (!summary.payeeMerchantId().equals(order.payeeMerchantId())
                 || !summary.currency().equals(order.amount().getCurrencyValue())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         return converter.toOrderDTO(
+                location,
                 order,
                 summary.refundedMinor(),
                 order.paidMinor() - summary.refundedMinor(),

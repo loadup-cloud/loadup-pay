@@ -62,6 +62,12 @@ public interface PaymentOutcomeStorageConverter {
     @Mapping(target = "state", source = "order.state")
     @Mapping(target = "rowVersion", source = "order.version")
     @Mapping(target = "paidAt", source = "paidAt")
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toOrderPatch(AcquireOrder order, LocalDateTime paidAt);
 
     @BeanMapping(ignoreByDefault = true)

@@ -101,6 +101,10 @@ class PaymentAcceptanceCodecImplTest {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
+                null,
+                null,
+                null,
+                null,
                 null);
     }
 

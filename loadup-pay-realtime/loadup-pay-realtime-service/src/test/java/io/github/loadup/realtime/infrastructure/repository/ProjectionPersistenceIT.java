@@ -308,11 +308,12 @@ class ProjectionPersistenceIT {
         apply(summary, "summary-original", 1L, false);
 
         transactions.readSnapshot(() -> {
-            var allOrders = queries.orders(new TradePageFilter(null, null, null, null, null, null, null, 1, 20));
+            var allOrders = queries.orders(
+                    new TradePageFilter(null, null, null, null, null, null, null, 1, 20, null, null, null));
             assertEquals(1L, allOrders.total());
             assertEquals(order.aggregate, allOrders.records().getFirst().orderId());
-            var filteredOrders =
-                    queries.orders(new TradePageFilter("other-merchant", null, null, null, null, null, null, 1, 20));
+            var filteredOrders = queries.orders(
+                    new TradePageFilter("other-merchant", null, null, null, null, null, null, 1, 20, null, null, null));
             assertTrue(filteredOrders.records().isEmpty());
             assertTrue(queries.refundSummaries(null, Set.of(order.aggregate)).containsKey(order.aggregate));
             assertTrue(queries.refundSummaries("other-merchant", Set.of(order.aggregate))
@@ -365,7 +366,8 @@ class ProjectionPersistenceIT {
                 state == PaymentState.INIT ? null : AccessMode.DIRECT,
                 BusinessTime.external(AT.minusMinutes(1)),
                 state == PaymentState.SUCCEEDED ? BusinessTime.external(AT) : null,
-                version);
+                version,
+                null);
         return actors.call(
                 fixture,
                 () -> service.applyPayment(
@@ -391,7 +393,13 @@ class ProjectionPersistenceIT {
                                 AcquireOrderState.PENDING,
                                 BusinessTime.external(AT.minusMinutes(1)),
                                 BusinessTime.external(AT),
-                                version)));
+                                version,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null)));
             case PAYMENT ->
                 service.applyPayment(envelope(
                         fixture,
@@ -409,7 +417,8 @@ class ProjectionPersistenceIT {
                                 AccessMode.DIRECT,
                                 BusinessTime.external(AT.minusMinutes(1)),
                                 null,
-                                version)));
+                                version,
+                                null)));
             case REFUND ->
                 service.applyRefund(envelope(
                         fixture,

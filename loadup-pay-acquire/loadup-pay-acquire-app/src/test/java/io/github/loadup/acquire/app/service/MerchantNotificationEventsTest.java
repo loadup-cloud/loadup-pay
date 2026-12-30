@@ -124,6 +124,10 @@ class MerchantNotificationEventsTest {
                 terms.capabilities(),
                 terms.routingProfileRef(),
                 terms.returnTargetCode(),
+                null,
+                null,
+                null,
+                null,
                 null);
         return new OrderAdmissionDTO(
                 original.admissionId(),
@@ -294,7 +298,13 @@ class MerchantNotificationEventsTest {
                 initial.state(),
                 initial.orderCreatedAt(),
                 initial.sourceUpdatedAt().plusSeconds(1),
-                initial.sourceVersion());
+                initial.sourceVersion(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> write(() -> events.order(changedBody)))
@@ -356,7 +366,13 @@ class MerchantNotificationEventsTest {
                 state.name(),
                 NOW.minusDays(1),
                 updatedAt,
-                version));
+                version,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null));
     }
 
     @Test

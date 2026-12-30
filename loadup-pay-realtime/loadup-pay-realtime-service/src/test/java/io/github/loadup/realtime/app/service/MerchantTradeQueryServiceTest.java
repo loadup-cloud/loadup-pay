@@ -87,7 +87,13 @@ class MerchantTradeQueryServiceTest {
                 RealtimeFixtures.NOW.minusMinutes(1),
                 RealtimeFixtures.NOW,
                 new SourceVersion("acquire", "AcquireOrder", "order", 2),
-                RealtimeFixtures.NOW);
+                RealtimeFixtures.NOW,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
     }
 
     @BeforeEach
@@ -187,8 +193,8 @@ class MerchantTradeQueryServiceTest {
             return new PageResult<>(List.of(), 0, 1, 20);
         });
 
-        service.payments(new TradePaymentPageQuery(null, null, null, null, null, 1, 20));
-        service.payments(new TradePaymentPageQuery("merchant", null, null, null, null, 1, 20));
+        service.payments(new TradePaymentPageQuery(null, null, null, null, null, 1, 20, null, null, null));
+        service.payments(new TradePaymentPageQuery("merchant", null, null, null, null, 1, 20, null, null, null));
 
         assertEquals(2, filters.size());
         assertNull(filters.get(0).payeeMerchantId());
@@ -205,7 +211,7 @@ class MerchantTradeQueryServiceTest {
         });
         when(queries.refundSummaries(null, Set.of("order"))).thenReturn(Map.of());
 
-        var page = service.page(new TradeOrderPageQuery(null, null, null, null, null, 1, 20));
+        var page = service.page(new TradeOrderPageQuery(null, null, null, null, null, 1, 20, null, null, null));
 
         assertEquals(1L, page.getPageInfo().totalCount());
         verify(queries).refundSummaries(null, Set.of("order"));
@@ -245,7 +251,8 @@ class MerchantTradeQueryServiceTest {
             assertEquals(20, filter.size());
             return new PageResult<>(List.of(), 0, 1, 20);
         });
-        assertTrue(service.payments(new TradePaymentPageQuery("merchant", null, null, null, null, null, null))
+        assertTrue(service.payments(
+                        new TradePaymentPageQuery("merchant", null, null, null, null, null, null, null, null, null))
                 .getData()
                 .isEmpty());
         verify(queries, never()).findOrder(anyString(), anyString());
@@ -262,10 +269,12 @@ class MerchantTradeQueryServiceTest {
 
     @Test
     void pageBoundsAreRejectedInsteadOfSilentlyTruncatingChildCollections() {
-        assertThrows(CommonException.class, () -> new TradePaymentPageQuery("merchant", null, null, null, null, 0, 20));
         assertThrows(
                 CommonException.class,
-                () -> new TradeRefundPageQuery("merchant", null, null, null, null, null, 1, 101));
+                () -> new TradePaymentPageQuery("merchant", null, null, null, null, 0, 20, null, null, null));
+        assertThrows(
+                CommonException.class,
+                () -> new TradeRefundPageQuery("merchant", null, null, null, null, null, 1, 101, null, null, null));
     }
 
     @Test
@@ -279,7 +288,10 @@ class MerchantTradeQueryServiceTest {
                         BusinessTime.external(RealtimeFixtures.NOW),
                         BusinessTime.external(RealtimeFixtures.NOW.minusDays(1)),
                         1,
-                        20)));
+                        20,
+                        null,
+                        null,
+                        null)));
         verifyNoInteractions(queries);
     }
 }

@@ -60,20 +60,21 @@ public class JdbcCollectionGateway implements CollectionGateway {
 
     @Override
     @Transactional(readOnly = true)
-    public Settings settings(Scope scope) {
-        var stores = db.query(
+    public List<Store> stores(String merchantId) {
+        return db.query(
                 """
                 SELECT id,store_code,store_name,active,row_version FROM merchant_store
                 WHERE merchant_id=? ORDER BY store_code
                 """,
                 (rs, i) -> new Store(
-                        scope.merchantId(),
-                        rs.getString(1),
-                        rs.getString(2),
-                        rs.getString(3),
-                        rs.getBoolean(4),
-                        rs.getLong(5)),
-                scope.merchantId());
+                        merchantId, rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4), rs.getLong(5)),
+                merchantId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Settings settings(Scope scope) {
+        var stores = stores(scope.merchantId());
         var entries = db.query(
                 """
                 SELECT id,scope_type,scope_id,mode,profile_ref,row_version FROM merchant_collection_assignment
@@ -223,19 +224,31 @@ public class JdbcCollectionGateway implements CollectionGateway {
 
     @Override
     public Route resolve(String merchant, String product, String store) {
-        if (store != null && !active(merchant, store)) return new Route(null, List.of(), true);
         var rows = db.query(
                 """
-                SELECT profile_ref,capabilities,mode FROM merchant_collection_assignment
-                WHERE merchant_id=? AND product_id=? AND mode<>'INHERIT'
-                AND (scope_type='MERCHANT' OR (scope_type='STORE' AND scope_id=?))
-                ORDER BY CASE WHEN scope_type='STORE' THEN 0 ELSE 1 END LIMIT 1
+                SELECT a.profile_ref, a.capabilities, a.mode, s.store_code, s.store_name, m.merchant_code, m.name
+                FROM merchant_profile m
+                LEFT JOIN merchant_store s ON s.merchant_id=m.id AND s.id=? AND s.active
+                LEFT JOIN merchant_collection_assignment a ON a.merchant_id=m.id AND a.product_id=?
+                    AND a.mode<>'INHERIT'
+                    AND (a.scope_type='MERCHANT' OR (a.scope_type='STORE' AND a.scope_id=s.id))
+                WHERE m.id=? AND (CAST(? AS varchar) IS NULL OR s.id IS NOT NULL)
+                ORDER BY CASE WHEN a.scope_type='STORE' THEN 0 ELSE 1 END LIMIT 1
                 """,
                 (rs, i) -> new Route(
-                        rs.getString(1), List.of(rs.getString(2).split(",")), "DISABLED".equals(rs.getString(3))),
-                merchant,
+                        rs.getString(1),
+                        rs.getString(2) == null
+                                ? List.of()
+                                : List.of(rs.getString(2).split(",")),
+                        "DISABLED".equals(rs.getString(3)),
+                        rs.getString(4),
+                        rs.getString(5),
+                        rs.getString(6),
+                        rs.getString(7)),
+                store,
                 product,
+                merchant,
                 store);
-        return rows.isEmpty() ? new Route(null, List.of(), false) : rows.getFirst();
+        return rows.isEmpty() ? new Route(null, List.of(), true, null, null, null, null) : rows.getFirst();
     }
 }

@@ -39,12 +39,24 @@ public interface OrderClosureStorageConverter {
     @Mapping(target = "state", source = "state")
     @Mapping(target = "closeEpoch", source = "closeEpoch")
     @Mapping(target = "rowVersion", source = "version")
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toClosingPatch(AcquireOrder order);
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "state", source = "order.state")
     @Mapping(target = "rowVersion", source = "order.version")
     @Mapping(target = "closedAt", source = "closedAt")
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toClosedPatch(AcquireOrder order, LocalDateTime closedAt);
 
     @BeanMapping(ignoreByDefault = true)

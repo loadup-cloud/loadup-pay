@@ -63,6 +63,12 @@ public class CollectionManagementController {
         this.responses = responses;
     }
 
+    @PostMapping("/stores")
+    @PreAuthorize("hasAuthority('merchant:read')")
+    public SuccessResponse<List<Store>> stores(@Valid @RequestBody IdQuery merchant) {
+        return SuccessResponse.of(responses.required(() -> center.stores(merchant)));
+    }
+
     @PostMapping("/settings")
     @PreAuthorize("hasAuthority('merchant:read')")
     public SuccessResponse<Settings> settings(@Valid @RequestBody Scope scope) {

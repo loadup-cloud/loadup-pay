@@ -15,6 +15,7 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -61,7 +62,12 @@ public record AcquiringTermsDTO(
 
         @Schema(description = "Approved cashier return target code") @NotBlank @Size(max = 128) String returnTargetCode,
 
-        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeCode,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeName,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String merchantCode,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String merchantName) {
     public AcquiringTermsDTO {
         capabilities = capabilities == null ? List.of() : List.copyOf(capabilities);
     }

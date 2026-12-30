@@ -47,6 +47,12 @@ CREATE TABLE acquire_order
     created_at               TIMESTAMP(6)             NOT NULL,
     updated_at               TIMESTAMP(6)             NOT NULL,
     payee_merchant_id        VARCHAR(64) COLLATE "C"  NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     merchant_order_no        VARCHAR(64) COLLATE "C"  NOT NULL,
     admission_id             VARCHAR(64) COLLATE "C"  NOT NULL,
     contract_snapshot_id     VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -76,6 +82,9 @@ CREATE TABLE acquire_order
     CONSTRAINT ck_acquire_order_paid_balance
         CHECK (state <> 'PAID' OR (paid_amount_minor = amount_minor AND payment_reserved_minor = 0))
 );
+
+CREATE INDEX ix_acquire_order_store
+    ON acquire_order (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_acquire_order_merchant ON acquire_order (payee_merchant_id, merchant_order_no);
 
@@ -516,6 +525,12 @@ CREATE TABLE acquire_refund_request
         CONSTRAINT pk_acquire_refund_request PRIMARY KEY,
     order_id           VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id  VARCHAR(64) COLLATE "C"  NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     merchant_refund_no VARCHAR(64) COLLATE "C"  NOT NULL,
     amount_minor       BIGINT                   NOT NULL
         CONSTRAINT ck_acquire_refund_request_amount_minor CHECK (amount_minor > 0),
@@ -546,6 +561,9 @@ CREATE TABLE acquire_refund_request
             ELSE TRUE
         END)
 );
+
+CREATE INDEX ix_acquire_refund_request_store
+    ON acquire_refund_request (payee_merchant_id, store_id, created_at);
 CREATE UNIQUE INDEX uk_acquire_refund_request_compensation
     ON acquire_refund_request (compensates_request_id) WHERE compensates_request_id IS NOT NULL;
 CREATE UNIQUE INDEX uk_acquire_refund_request_merchant_no

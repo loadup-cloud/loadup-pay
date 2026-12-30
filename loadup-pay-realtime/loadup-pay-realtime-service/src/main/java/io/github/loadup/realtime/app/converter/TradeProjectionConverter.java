@@ -23,12 +23,14 @@ import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
+import io.github.loadup.realtime.client.dto.TradeLocationDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundDTO;
 import io.github.loadup.realtime.client.dto.TradeRefundRequestDTO;
 import io.github.loadup.realtime.domain.model.ProjectionReceipt;
 import io.github.loadup.realtime.domain.model.SourceVersion;
+import io.github.loadup.realtime.domain.model.TradeLocation;
 import io.github.loadup.realtime.domain.model.TradeOrderProjection;
 import io.github.loadup.realtime.domain.model.TradePaymentProjection;
 import io.github.loadup.realtime.domain.model.TradeRefundProjection;
@@ -43,6 +45,8 @@ import org.mapstruct.Mapping;
 /** Maps order, payment and refund snapshot events to trade projections. */
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface TradeProjectionConverter {
+    TradeLocationDTO toLocation(TradeLocation location);
+
     @Mapping(target = "paidMinor", source = "value.paidAmountMinor")
     @Mapping(target = "reservedMinor", source = "value.paymentReservedMinor")
     @Mapping(
@@ -103,20 +107,23 @@ public interface TradeProjectionConverter {
     @Mapping(target = "refundSummaryVersion", source = "source.number")
     OrderRefundSummaryEventDTO toEvent(TradeRefundSummary value);
 
-    @Mapping(target = "amountMinor", source = "amount.cent")
-    @Mapping(target = "currency", source = "amount.currencyValue")
-    @Mapping(target = "sourceVersion", source = "source.number")
-    TradePaymentDTO toDTO(TradePaymentProjection value);
+    @Mapping(target = "amountMinor", source = "value.amount.cent")
+    @Mapping(target = "currency", source = "value.amount.currencyValue")
+    @Mapping(target = "sourceVersion", source = "value.source.number")
+    @Mapping(target = "location", source = "location")
+    TradePaymentDTO toDTO(TradePaymentProjection value, TradeLocation location);
 
-    @Mapping(target = "amountMinor", source = "amount.cent")
-    @Mapping(target = "currency", source = "amount.currencyValue")
-    @Mapping(target = "sourceVersion", source = "source.number")
-    TradeRefundDTO toDTO(TradeRefundProjection value);
+    @Mapping(target = "amountMinor", source = "value.amount.cent")
+    @Mapping(target = "currency", source = "value.amount.currencyValue")
+    @Mapping(target = "sourceVersion", source = "value.source.number")
+    @Mapping(target = "location", source = "location")
+    TradeRefundDTO toDTO(TradeRefundProjection value, TradeLocation location);
 
-    @Mapping(target = "amountMinor", source = "amount.cent")
-    @Mapping(target = "currency", source = "amount.currencyValue")
-    @Mapping(target = "sourceVersion", source = "source.number")
-    TradeRefundRequestDTO toRequestDTO(TradeRefundRequestProjection value);
+    @Mapping(target = "amountMinor", source = "value.amount.cent")
+    @Mapping(target = "currency", source = "value.amount.currencyValue")
+    @Mapping(target = "sourceVersion", source = "value.source.number")
+    @Mapping(target = "location", source = "location")
+    TradeRefundRequestDTO toRequestDTO(TradeRefundRequestProjection value, TradeLocation location);
 
     @Mapping(target = "orderId", source = "order.orderId")
     @Mapping(target = "payeeMerchantId", source = "order.payeeMerchantId")
@@ -129,7 +136,9 @@ public interface TradeProjectionConverter {
     @Mapping(target = "orderCreatedAt", source = "order.orderCreatedAt")
     @Mapping(target = "orderSourceVersion", source = "order.source.number")
     @Mapping(target = "snapshotAt", source = "order.snapshotAt")
+    @Mapping(target = "location", source = "location")
     TradeOrderDTO toOrderDTO(
+            TradeLocation location,
             TradeOrderProjection order,
             Long refundedMinor,
             Long netReceivedMinor,

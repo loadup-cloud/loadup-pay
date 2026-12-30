@@ -25,11 +25,20 @@ import java.util.List;
 public interface CollectionGateway {
     record Target(String merchantId, String storeId, String storeName) {}
 
-    record Route(String profileRef, List<String> capabilities, boolean disabled) {
+    record Route(
+            String profileRef,
+            List<String> capabilities,
+            boolean disabled,
+            String storeCode,
+            String storeName,
+            String merchantCode,
+            String merchantName) {
         public boolean allows(String channel, String access, String method) {
             return !disabled && (profileRef == null || capabilities.contains(channel + "/" + access + "/" + method));
         }
     }
+
+    List<Store> stores(String merchantId);
 
     Settings settings(Scope scope);
 
