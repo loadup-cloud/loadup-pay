@@ -25,7 +25,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
   --postgres-container postgres
 ```
 
-各应用 `secret.env` 内的 `SERVICE_AUTH_CLIENT_SECRET` 应与运行中的 Secret 一致。Admin 密码和下单客户端 `alipay-sandbox` 的密钥首次生成后保存在配置目录下的 `admin/sandbox-admin-password`、`oauth2-server/sandbox-merchant-secret`，文件权限为 `0600`。清数据库时保留本地配置目录。重复导入会保留现有行和原凭证。只初始化 Admin 和服务 OAuth 客户端时使用 `--bootstrap-only`。
+各应用 `secret.env` 内的 `SERVICE_AUTH_CLIENT_SECRET` 应与运行中的 Secret 一致。Admin 密码和下单客户端 `alipay-sandbox` 的密钥首次生成后保存在配置目录下的 `admin/sandbox-admin-password`、`oauth2-server/sandbox-merchant-secret`，文件权限为 `0600`。清数据库时保留本地配置目录。重复导入保留原凭证。仅当原始沙箱商户注册、身份和旧三项权限完全匹配时，补齐直连权限，手工修改过的权限不覆盖。只初始化 Admin 和服务 OAuth 客户端时使用 `--bootstrap-only`。
 
 ## 运行配置
 
@@ -33,6 +33,13 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 - Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 指向实际托管收银台，本机为 `https://cashier.k8s.orb.local/checkout`；Admin 和 Cashier 的 `CASHIER_PUBLIC_ORIGIN` 使用同源 `https://cashier.k8s.orb.local`，其中 Cashier 还用于固定微信 OAuth 回跳。沙箱合约启用 `checkout.staticQr.enabled` 和 `ALIPAY` H5，在商户 `20261209010000000000000000000001` 的「门店收款」保存方案 `alipay-sandbox-h5`，使用生成的 codeId 链接。Cashier、Acquire、MerchantCenter 的 `STATIC_QR_PRODUCT_ID` 均配置为 `alipay-sandbox`。
 - Payment 使用支付宝沙箱网关，并挂载包含 `alipay-official-sandbox` 签名密钥的 KeyStore 和对应凭据文档。种子的绑定修订 ID 为 `20261209010000000000000000000002`。在 `loadup.modules.payment.channel-callback.endpoints.<endpointRef>` 配置该 ID 与 `channel=ALIPAY`。在 `loadup.payment.channel.alipay.notifications.notify-urls` 为该 ID 配置独立回调域名上可公网访问的 `/api/acquire/channel-callbacks/<endpointRef>` 地址。更新后等待应用就绪。 [回调配置](../../config/README.md#退款与渠道回调授权)
 - 用 `alipay-sandbox` 申请 `pay:acquire:checkout pay:product:admit`，调用 `POST /api/acquire/checkout/create`。传商户 ID、`productId=alipay-sandbox`、新的商户订单号、`amountMinor=100`、`currency=CNY` 和商品描述。打开返回的收银台，完成沙箱付款，在 Admin 的「交易查询」按订单号验收。
+
+## 直连与回调验收
+
+- 商户 API 通过 `https://api.k8s.orb.local` 调用，带 `X-Tenant-Code: local` 和商户 Bearer 令牌。直连申请 `pay:acquire:create pay:acquire:read pay:acquire:payment:start pay:acquire:payment:recover pay:product:admit`。调用 `POST /api/acquire/payments/direct-pay`，在创单字段上增加固定的 `actionKey`、`firstPaymentAmountMinor=100` 和 `choice={"channel":"ALIPAY","method":"H5"}`。首响应可能尚无支付动作，沿用原商户单号、动作键和参数恢复，不生成第二笔付款。
+- 通过 `POST /api/acquire/orders/detail` 传 `{"id":"订单号"}` 核对原单。确认付款后用 `pay:acquire:refund:create` 请求 `POST /api/acquire/refunds/create`，带 `orderId`、独立且固定的 `merchantRefundNo`、`amountMinor` 和 `reasonCode=CUSTOMER_REQUEST`。
+- OrbStack 回调入口为 `https://callback.k8s.orb.local/api/acquire/channel-callbacks/alipay-sandbox`。接收官方通知要使用覆盖支付、退款及渠道重试周期的固定公网 HTTPS 地址，只转发该路径的表单 POST，保留原始报文。自动轮换的临时域名可能导致旧单通知无法送达，改动本地配置不能更新已提交给渠道的通知地址。付款前配置 Payment 的 notify URL，结束后恢复本地域名并关闭隧道。不要使用收银台域名。
+- 支付宝全额退款可能在原交易通知路径发送 `TRADE_CLOSED`。核对通知的 `out_trade_no` 和 `out_biz_no`、网关路由、验签及原生 ACK。已成功付款不因迟到通知再次入账或改成关闭。退款终态以按原退款号的签名查单为准，核对退款执行与主单均成功、累计付款保持不变、退款预占清零。
 
 ## 验证导入和交易
 

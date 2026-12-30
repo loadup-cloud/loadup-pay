@@ -46,4 +46,20 @@ WHERE NOT EXISTS (
 )
 ON CONFLICT (id) DO NOTHING;
 
+-- Upgrade only the original sandbox merchant grant. Keep credentials, service
+-- registrations and manually edited scopes untouched.
+UPDATE oauth2_registered_client AS client
+SET scopes = seed.scopes
+FROM jsonb_to_recordset(:'client_seeds'::jsonb) AS seed(
+    client_id text, merchant_id text, scopes text
+)
+WHERE client.id = 'seed.alipay-sandbox'
+  AND client.client_id = 'alipay-sandbox'
+  AND seed.client_id = client.client_id
+  AND seed.merchant_id = '20261209010000000000000000000001'
+  AND client.client_settings::jsonb ->> 'pay.service.merchant-id' = seed.merchant_id
+  AND client.client_settings::jsonb ->> 'pay.service.principal-type' = 'MERCHANT_APP'
+  AND client.client_settings::jsonb ->> 'loadup.oauth.audience' = 'acquire'
+  AND client.scopes = 'pay:acquire:checkout,pay:product:admit,pay:acquire:refund:create';
+
 COMMIT;
