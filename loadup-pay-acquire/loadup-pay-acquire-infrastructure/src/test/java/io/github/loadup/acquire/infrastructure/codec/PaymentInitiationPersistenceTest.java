@@ -86,7 +86,7 @@ class PaymentInitiationPersistenceTest {
     final PaymentInitiationCodecImpl codec =
             new PaymentInitiationCodecImpl(validation.getValidator(), hashes, snapshots);
 
-    static AcquiringTermsDTO terms() {
+    static AcquiringTermsDTO terms(String storeId) {
         return new AcquiringTermsDTO(
                 2,
                 "scope",
@@ -107,7 +107,7 @@ class PaymentInitiationPersistenceTest {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
-                null);
+                storeId);
     }
 
     @AfterEach
@@ -117,6 +117,10 @@ class PaymentInitiationPersistenceTest {
     }
 
     PaymentAcceptanceRequest command() {
+        return command(null);
+    }
+
+    PaymentAcceptanceRequest command(String storeId) {
         return new PaymentAcceptanceRequest(
                 "payment",
                 "order",
@@ -139,7 +143,7 @@ class PaymentInitiationPersistenceTest {
                         1,
                         "snapshot",
                         "b".repeat(64),
-                        terms()),
+                        terms(storeId)),
                 "Payment initiation test subject",
                 OffsetDateTime.parse("2030-01-01T00:00:00+08:00"));
     }
@@ -185,6 +189,21 @@ class PaymentInitiationPersistenceTest {
         assertEquals(command(), codec.decode(restored));
         assertFalse(value.toString().contains("routing-v1"));
         assertFalse(row.toString().contains("routing-v1"));
+    }
+
+    @Test
+    void optionalStoreIdRetainsCanonicalV2AndBindsNewSnapshot() {
+        String withoutStore = codec.encode(command());
+        assertFalse(withoutStore.contains("\"storeId\""));
+
+        var scoped = command("store");
+        String withStore = codec.encode(scoped);
+        assertNotEquals(hashes.checksum(withoutStore), hashes.checksum(withStore));
+        assertEquals(scoped, codec.decode(stored(withStore, hashes.checksum(withStore))));
+
+        String explicitNull = withStore.replace("\"storeId\":\"store\"", "\"storeId\":null");
+        assertNotEquals(withStore, explicitNull);
+        assertThrows(CommonException.class, () -> codec.decode(stored(explicitNull, hashes.checksum(explicitNull))));
     }
 
     @Test

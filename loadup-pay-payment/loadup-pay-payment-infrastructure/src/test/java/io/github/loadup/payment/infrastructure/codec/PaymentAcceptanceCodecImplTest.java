@@ -80,7 +80,7 @@ class PaymentAcceptanceCodecImplTest {
     final PaymentIntentSnapshotConverter snapshots = context.getBean(PaymentIntentSnapshotConverter.class);
     final PaymentAcceptanceCodecImpl codec = new PaymentAcceptanceCodecImpl(validation.getValidator(), snapshots);
 
-    static AcquiringTermsDTO terms() {
+    static AcquiringTermsDTO terms(String storeId) {
         return new AcquiringTermsDTO(
                 2,
                 "scope",
@@ -101,7 +101,7 @@ class PaymentAcceptanceCodecImplTest {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
-                null);
+                storeId);
     }
 
     @AfterEach
@@ -111,6 +111,10 @@ class PaymentAcceptanceCodecImplTest {
     }
 
     PaymentExecuteCommand command() {
+        return command(null);
+    }
+
+    PaymentExecuteCommand command(String storeId) {
         return new PaymentExecuteCommand(
                 "payment",
                 "order",
@@ -133,7 +137,7 @@ class PaymentAcceptanceCodecImplTest {
                         1,
                         "snapshot",
                         "b".repeat(64),
-                        terms()),
+                        terms(storeId)),
                 "Payment acceptance test subject",
                 OffsetDateTime.parse("2030-01-01T00:00:00+08:00"));
     }
@@ -164,6 +168,23 @@ class PaymentAcceptanceCodecImplTest {
         assertEquals(value, codec.decode(stored));
         assertFalse(stored.toString().contains("prepared-input"));
         assertFalse(value.toString().contains("prepared-input"));
+    }
+
+    @Test
+    void optionalStoreIdRetainsCanonicalV2AndBindsNewSnapshot() {
+        var legacy = command();
+        String withoutStore = codec.encode(legacy);
+        assertFalse(withoutStore.contains("\"storeId\""));
+
+        var scoped = command("store");
+        String withStore = codec.encode(scoped);
+        assertNotEquals(codec.checksum(withoutStore), codec.checksum(withStore));
+        assertEquals(scoped, codec.decode(stored(scoped, withStore, codec.checksum(withStore))));
+
+        String explicitNull = withStore.replace("\"storeId\":\"store\"", "\"storeId\":null");
+        assertNotEquals(withStore, explicitNull);
+        assertThrows(
+                CommonException.class, () -> codec.decode(stored(legacy, explicitNull, codec.checksum(explicitNull))));
     }
 
     @ParameterizedTest
