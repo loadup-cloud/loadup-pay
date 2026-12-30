@@ -168,6 +168,11 @@ final class FinancialPersistenceFixtures {
     }
 
     static AcquiringTermsDTO terms() {
+        return terms(null, null, null, null, null);
+    }
+
+    static AcquiringTermsDTO terms(
+            String storeId, String storeCode, String storeName, String merchantCode, String merchantName) {
         return new AcquiringTermsDTO(
                 2,
                 "scope",
@@ -188,11 +193,11 @@ final class FinancialPersistenceFixtures {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
-                null,
-                null,
-                null,
-                null,
-                null);
+                storeId,
+                storeCode,
+                storeName,
+                merchantCode,
+                merchantName);
     }
 
     record Fixture(
