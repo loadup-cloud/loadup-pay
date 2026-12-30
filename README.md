@@ -2,6 +2,8 @@
 
 面向商户和子商户的外部渠道收单平台。十个 Spring Boot 应用覆盖静态码与订单收银台、商户和产品管理、收单、付款及退款、交易查询和通用通知。运行基线为 Java 25、Spring Boot 4.2.0 与 PostgreSQL，应用间使用 Spring HTTP Service Clients。 [总体架构](ARCHITECTURE.md) · [根 POM](pom.xml)
 
+**运维手册**　[发布与回退](deploy/README.md) · [Kubernetes 网关配置](deploy/gateway/README.md) · [数据库初始化与巡检](deploy/sql/README.md) · [表结构规范](deploy/sql/ARCHITECTURE.md)
+
 ## 应用导航
 
 | 应用 | 职责 | 本地 HTTP 端口 | 文档 |

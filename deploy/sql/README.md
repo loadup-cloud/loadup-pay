@@ -1,4 +1,6 @@
-# Pay 部署 SQL
+# Pay 数据库初始化与巡检
+
+[表结构与字段字典](ARCHITECTURE.md) · [返回发布手册](../README.md)
 
 本目录包含本地 PostgreSQL [建库脚本](init-local-databases.sql)，以及 9 个数据库应用在 [PostgreSQL](postgresql/) 上的独立空 schema 初始化脚本；Cashier 无数据库，不在其中。文件名与部署应用名一致。
 

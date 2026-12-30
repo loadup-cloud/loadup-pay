@@ -1,11 +1,29 @@
-# Pay 部署
+# Pay 发布与 Kubernetes 部署
 
 部署脚本从 `pay.yml` 渲染十个应用的 NetworkPolicy、Deployment 和 Service，并将镜像与配置版本写入 Pod 模板。请使用渲染脚本生成清单。 [部署架构](ARCHITECTURE.md)
+
+## 发布顺序
+
+```mermaid
+flowchart TD
+    A["确认 context、环境和发布范围"] --> B["核对数据库迁移、权限与连接预算"]
+    B --> C["检查配置、签名材料和镜像"]
+    C --> D["创建不可变配置快照，归档发布清单"]
+    D --> E["全量发布先等待 OAuth2 Server"]
+    E --> F["滚动更新并检查 EndpointSlice"]
+    F --> G{"镜像和快照与目标一致？"}
+    G -->|是| H["验证网关、认证和业务链路"]
+    G -->|否| I["暂停切流，检查事件与旧版本兼容性"]
+```
+
+从 Pay 仓库根目录操作。先记录 Git 提交、目标集群、命名空间 `loadup-pay`、应用范围和上一次成功发布的镜像与配置版本。应用和 [Gateway Helm release](gateway/README.md) 分开发布，变更域名或回调入口时同时记录网关 revision。
+
+**多节点前置检查**　[工作负载模板](pay.yml) 使用 `imagePullPolicy: Never`。[部署脚本](../scripts/deploy.py) 检查本地镜像，无法保证每台可调度节点都有该镜像。使用唯一标签，先确认所有候选节点的容器运行时都有相同镜像及摘要，再滚动发布。出现 `ErrImageNeverPull` 时核对 Pod 所在节点、镜像全名和运行时缓存。未建立镜像分发能力前，不应将本地发布结果作为多节点可用的依据。
 
 ## 发布
 
 1. 准备 Java 25、Maven Daemon、Docker、kubectl 和 Python 依赖，确认目标集群及匹配的 Framework、Modules 和 Testify 制品。 [脚本要求](../scripts/README.md)
-2. 为除 Cashier 外的九个数据库应用创建空的 PostgreSQL 数据库或 schema。首次启动时由 Flyway 初始化。开发环境可用建库脚本，随后按需导入沙箱基础数据。 [部署 SQL](sql/README.md) · [支付宝沙箱](sql/sandbox/README.md)
+2. 为除 Cashier 外的九个数据库应用创建空的 PostgreSQL 数据库或 schema。开发和测试由 Flyway 在启动时初始化。生产关闭应用 Flyway，先由迁移账号完成初始化与授权，已有库需单独评审升级路径。开发环境可用建库脚本，随后按需导入沙箱基础数据。 [部署 SQL](sql/README.md) · [支付宝沙箱](sql/sandbox/README.md)
 3. 选择 `APP_ENV`，准备环境变量、Secret、签名文件与 OAuth 客户端注册。test/prod 需要显式设置 `KUBE_CONTEXT`。 [环境配置](config/README.md) · [OAuth 客户端配置](config/README.md#oauth2-server-签名与客户端)
 4. 从 Pay 仓库根目录检查配置并发布。将 `all` 换为应用名可缩小范围。全量发布先等待 OAuth server 就绪，再更新其他应用。
 
@@ -16,6 +34,30 @@ APP_ENV=dev python3 scripts/verify.py all
 ```
 
 `up.py` 自动计算选定范围的快照版本。`render.py` 可离线预览指定版本的清单。发布已有镜像时，先用 `configmap.py create` 创建快照，再将实际 `CONFIG_VERSION` 和 `SECRET_VERSION` 传给 `deploy.py`。 [脚本参数](../scripts/README.md#构建和发布)
+
+## 分阶段发布与核验
+
+下面以测试环境单独发布 Payment 为例。先在当前 shell 设置已审核的 `KUBE_CONTEXT`、`IMAGE_TAG`，并按[配置手册](config/README.md)准备测试环境材料。第一组命令只做检查，第二组会创建快照并更新集群。
+
+```bash
+export APP_ENV=test
+export KUBE_CONTEXT="${KUBE_CONTEXT:?请明确指定测试集群}"
+export IMAGE_TAG="${IMAGE_TAG:?请指定已分发的镜像标签}"
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get deploy,svc
+python3 scripts/configmap.py check payment
+```
+
+```bash
+SKIP_BUILD=1 python3 scripts/up.py payment
+python3 scripts/verify.py payment
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get deployment payment -o yaml
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get pods -l app=payment -o wide
+kubectl --context "$KUBE_CONTEXT" -n loadup-pay get endpointslice -l kubernetes.io/service-name=payment
+```
+
+将 Deployment 的镜像、ConfigMap 和 Secret 引用逐项对照 `deploy/releases/` 下对应发布清单，再核对 Pod 的实际 imageID、重启次数与就绪端点。清单在滚动完成前写入，不能据此判定成功。若配置引用缺失，检查同一 namespace 的版本和不可变属性；若探针失败，先核对迁移权限、必要依赖和启动日志，避免持续重启掩盖根因。
+
+收银台变更需一起核对 `/collect`、`/checkout`、静态资源和同源 API。切流前确认旧版本能读取已写入的订单快照。若出现错属、重复占用或会话越权，暂停新增付款并保留回调、查询与恢复通道。无法读取新快照时应前向修复。
 
 ## 回退与清理
 

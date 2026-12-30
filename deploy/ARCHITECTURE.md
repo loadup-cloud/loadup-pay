@@ -27,28 +27,28 @@ dev 全量渲染输出 Namespace、十个应用的入站 NetworkPolicy、Cashier
 | 提供方 | 允许的应用来源 |
 | --- | --- |
 | OAuth2 Server | 其他九个 Pay 应用 |
-| Admin | 通过下述 Gateway 代理访问 |
+| Admin | NotificationCenter |
 | Cashier | 通过下述 Gateway 代理访问 |
-| MerchantCenter | OAuth2 Server、ProductCenter、Admin、Cashier |
-| ProductCenter | Acquire、Admin、Cashier |
-| LimitCenter | ProductCenter、Payment、Acquire |
+| MerchantCenter | OAuth2 Server、Acquire、Admin、Cashier |
+| ProductCenter | MerchantCenter、Admin |
+| LimitCenter | MerchantCenter、Payment、Acquire |
 | Payment | Acquire、LimitCenter、Admin |
 | Acquire | Payment、Cashier |
 | Realtime | Acquire、Payment、Admin |
 | NotificationCenter | `loadup-pay` 命名空间内的 Pod |
 
-Admin、Acquire、Realtime 和 Cashier 另外接受 `envoy-gateway-system` 中归属于 `loadup-pay/loadup-pay` Gateway 的 Envoy 代理。应用选择器同一条目中的 namespace 与 Pod 标签须同时匹配。变更 Gateway Namespace Mode、`mergeGateways` 或代理标签时，同步核对这些选择器。 [Gateway 架构](gateway/ARCHITECTURE.md)
+Admin、Acquire、Realtime、NotificationCenter 和 Cashier 另外接受 `envoy-gateway-system` 中归属于 `loadup-pay/loadup-pay` Gateway 的 Envoy 代理。应用选择器同一条目中的 namespace 与 Pod 标签须同时匹配。变更 Gateway Namespace Mode、`mergeGateways` 或代理标签时，同步核对这些选择器。 [Gateway 架构](gateway/ARCHITECTURE.md)
 
 ## Cashier 出口网络策略
 
 `cashier-egress` 对 Cashier Pod 启用 Egress 默认拒绝，只允许：
 
 - 到 `kube-system` 的 UDP/TCP 53 DNS；
-- 到 `loadup-pay` 中 Acquire、MerchantCenter、OAuth2 Server、ProductCenter 的 TCP 8080；
+- 到 `loadup-pay` 中 Acquire、MerchantCenter、OAuth2 Server 的 TCP 8080；
 - 到 `observability` 中带 `loadup.io/metrics-scraper=true` Pod 的 TCP 4318 OTLP HTTP；
 - 到公网 IPv4 TCP 443，排除回环、私网、CGNAT、链路本地、保留及组播网段。
 
-公网 443 用于服务端向微信 OAuth 换取 OpenID。NetworkPolicy 无法按域名限制目标，实际地址由应用配置固定为 `api.weixin.qq.com`；上线前需在真实网络验证该地址可达且其他公网目标被拒绝。Cashier 不直接访问 Payment、LimitCenter、数据库或 Redis。新增出站依赖时同步更新渲染器、清单和测试。
+公网 443 用于服务端向微信 OAuth 换取 OpenID。NetworkPolicy 无法按域名限制目标，实际地址由应用配置固定为 `api.weixin.qq.com`；若要求只允许该域名，需另配具备域名过滤能力的出口并验证，当前策略只能按地址和端口过滤。Cashier 不直接访问 Payment、LimitCenter、数据库或 Redis。新增出站依赖时同步更新渲染器、清单和测试。
 
 观测采集器须位于 `observability` 并带 `loadup.io/metrics-scraper=true`。监控和业务流量共用同一个 HTTP 端口，NetworkPolicy 按连接匹配，URL 与业务身份仍由 HTTP 路由及应用鉴权处理。应用工作负载关闭 ServiceAccount token 自动挂载。 [观测架构](observability/ARCHITECTURE.md)
 

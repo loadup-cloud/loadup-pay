@@ -2,7 +2,7 @@
 
 Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理额度，Realtime 提供交易投影。除无数据库和 Redis 的 Cashier 外，各应用使用独立 PostgreSQL 数据边界，内部调用使用 HTTP。 [接入与应用导航](README.md) · [部署架构](deploy/ARCHITECTURE.md)
 
-[统一收银台设计与实施拆分](design/cashier/README.md) 说明按商户和产品选约、创单冻结合约版本及 Cashier 无库方案。Cashier 已作为无状态请求编排服务接入交易域名。
+[收银台选约与恢复](loadup-pay-cashier/ARCHITECTURE.md) 说明按商户和产品选约、创单冻结合约版本及 Cashier 无库方案。Cashier 已作为无状态请求编排服务接入交易域名。
 
 ## 应用与事实归属
 
@@ -181,7 +181,7 @@ Acquire 的同步 Payment 客户端 `PaymentAcceptanceHttpClient` 每次调用�
 
 生产由迁移账号先初始化，应用仅使用独立运行账号。所有自有表必须登记生命周期，变更查询索引时同步执行计划采集和静态规则。详见[数据库操作手册](deploy/sql/README.md#生产账号与初始化)。
 
-Pay 的字段字典、状态契约、版本边界、审计列和冲突键命名见[表结构规范](design/table-design.md)。[部署 SQL 手册](deploy/sql/README.md)列出分库只读巡检及静态校验入口。
+Pay 的字段字典、状态契约、版本边界、审计列和冲突键命名见[表结构规范](deploy/sql/ARCHITECTURE.md)。[部署 SQL 手册](deploy/sql/README.md)列出分库只读巡检及静态校验入口。
 
 除 Cashier 无数据库和 Redis 外，acquire、payment、merchantcenter、productcenter、limitcenter、realtime、admin、notificationcenter 和 oauth2-server 各自使用独立数据库或隔离
 schema。各应用只读写自己拥有的表，跨域操作使用 HTTP 和可靠任务。Flyway 按应用显式选择 Pay、Framework 和 Modules 的迁移路径。多数应用直接引用 Framework 的 Task/Sequence 迁移并通过 Flyway placeholder 绑定默认表名前缀 `loadup_`。NotificationCenter 直接装配 Framework 的 Task 和 Sequence 迁移。 [部署 SQL](deploy/sql/README.md) · [NotificationCenter 迁移](loadup-pay-notificationcenter/ARCHITECTURE.md#持久化与事务)

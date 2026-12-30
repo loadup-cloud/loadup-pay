@@ -1,6 +1,22 @@
 # Pay Gateway 架构
 
-Envoy Gateway 终止 HTTPS 并按域名和路径转发到 Admin、MerchantCenter、Acquire、Realtime 和 Cashier。网关端口 80 对交易域名返回 308。应用继续校验 JWT、部署范围和业务权限。 [安装与配置](README.md) · [Gateway 与 TLS 定义](templates/gateway.yaml)
+Envoy Gateway 终止 HTTPS 并按域名和路径转发到 Admin、NotificationCenter、Acquire、Realtime 和 Cashier。网关端口 80 对交易域名返回 308。应用继续校验 JWT、部署范围和业务权限。 [安装与配置](README.md) · [Gateway 与 TLS 定义](templates/gateway.yaml)
+
+```mermaid
+flowchart LR
+    U["交易域名 HTTPS"] --> G["Envoy 交易监听器"]
+    G --> C["Cashier 页面与会话 API"]
+    G --> A["Acquire 收单与渠道回调"]
+    G --> R["Realtime 商户查询"]
+    G -.未设置管理域名时的指定路径.-> B["Admin"]
+    M["独立管理域名 HTTPS"] --> P["管理路由与可选来源限制"]
+    P --> B
+    P --> N["NotificationCenter 收件箱"]
+    A --> I["内部 Service DNS"]
+    C --> I
+```
+
+Gateway 通过同命名空间的 Service 访问端口 8080。代理 Pod 位于 `envoy-gateway-system`，路由被接受后还需满足应用侧 NetworkPolicy。内部交易调用不经过公网监听器。
 
 ## 交易域名
 
