@@ -1,4 +1,4 @@
-orbStackSni: true
+orbStackEdge: true
 gateways:
   cashier:
     hostname: cashier.k8s.orb.local

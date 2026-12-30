@@ -1,0 +1,29 @@
+{{- if .Values.orbStackEdge }}
+{{- range $key, $_ := .Values.gateways }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: loadup-pay-{{ $key }}-from-edge
+  namespace: envoy-gateway-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: envoy
+      gateway.envoyproxy.io/owning-gateway-namespace: loadup-pay
+      gateway.envoyproxy.io/owning-gateway-name: loadup-pay-{{ $key }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: envoy
+              gateway.envoyproxy.io/owning-gateway-namespace: loadup-pay
+              gateway.envoyproxy.io/owning-gateway-name: loadup-edge
+      ports:
+        - { protocol: TCP, port: 10443 }
+        {{- if eq $key "cashier" }}
+        - { protocol: TCP, port: 10080 }
+        {{- end }}
+{{- end }}
+{{- end }}

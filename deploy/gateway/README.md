@@ -63,7 +63,7 @@ kubectl --context orbstack apply -f deploy/platform/envoy-gateway/gateway-class.
 
 ## 静态核对与发布
 
-安装 scripts/requirements.txt 中的依赖并准备 Helm。脚本默认只渲染，核对每个 Gateway、代理、后端、管理来源和应用 NetworkPolicy。只有传入目标 context 才会等待共享类就绪、执行服务端 dry-run 并升级业务 Helm release。升级后脚本等待当前 generation 的 Gateway、Listener、路由和策略就绪，超时会报告未通过的资源。平台与应用仍分别发布。
+安装 scripts/requirements.txt 中的依赖并准备 Helm、kubectl 和 curl。脚本默认只渲染，核对每个 Gateway、代理、后端、管理来源和应用 NetworkPolicy。只有传入目标 context 才会等待共享类就绪、执行服务端 dry-run 并升级业务 Helm release。升级后脚本等待当前 generation 的 Gateway、Listener、路由和策略就绪，超时会报告未通过的资源。默认只发布四个业务 Gateway。OrbStack 还会发布独立的平台入口，应用部署仍单独执行。
 
 ```bash
 mkdir -p deploy/gateway/rendered
@@ -73,15 +73,13 @@ kubectl --context "$KUBE_CONTEXT" -n loadup-pay get gateway,httproute,envoyproxy
 kubectl --context "$KUBE_CONTEXT" -n loadup-pay get clienttrafficpolicy,backendtrafficpolicy,securitypolicy
 ```
 
-### 旧版本切换与回退
-
-旧版使用 Helm 管理的 loadup-pay-envoy，且已有 Gateway 的 gatewayClassName 可能无法原地更改。先归档旧 revision、域名、证书、网络策略和镜像，核对旧类没有其他使用方。安排维护窗口，在停止入口流量后由平台按变更流程退役旧 Gateway 和旧业务 release，确认旧类释放，再按新配置安装。不要直接复用旧 values。新装时先准备 namespace、证书和共享类，发布网关，然后同步发布 Cashier、Admin、Acquire 的 NetworkPolicy，后端就绪后再切 DNS。商户和渠道必须使用各自域名，收银台没有 Acquire 回退路由。
-
-验收 Gateway Programmed、HTTPRoute Accepted/ResolvedRefs 和各策略状态。确认四组代理 Pod 标签与 NetworkPolicy 一致，分别核对 TLS、管理来源允许与拒绝、登录、收银台资源、错误域名和错误方法拒绝、内部接口不可达。渠道验签与交易需在授权环境单独验收。跨版本回退要同时恢复原 Chart、类、应用策略和 DNS，不能只退 Helm。保持共享平台类及 CRD 不动。
+验收 Gateway Programmed、HTTPRoute Accepted/ResolvedRefs 和各策略状态。核对各代理 Pod 标签与 NetworkPolicy、TLS、管理来源允许与拒绝、错误域名和错误方法拒绝、内部接口不可达。渠道验签与交易需在授权环境单独验收。
 
 ## OrbStack 本地域名
 
-[本地配置](values-local.yaml) 启用 `orbStackSni`，仅允许使用 orbstack context。四个 Gateway 各有独立 ClusterIP 和一个代理副本。单节点的 80/443 由 pay-local-sni 独占，不能同时运行其他占用这两个宿主端口的 LoadBalancer。浏览器使用 OrbStack 证书，集群上游 TLS 证书覆盖四个 SAN。先按平台安装步骤准备共享类，确认本机管理来源为 192.168.194.1/32，变更时按实际情况调整。
+[本地配置](values-local.yaml) 设置 `orbStackEdge: true`，仅允许使用 orbstack context。脚本用同一份配置先对两个 Chart 做服务端 dry-run，再依次升级 `loadup-pay-gateway` 和 [loadup-edge](../platform/edge/Chart.yaml)，两者均在 loadup-pay 命名空间。业务 Chart 管理四个 ClusterIP 网关和代理入站策略，平台 Chart 管理共享 LoadBalancer、TLSRoute、TCPRoute、Admin 上游策略及 ReferenceGrant。无需单独维护 Envoy 镜像或启动配置。
+
+先按平台安装步骤准备共享类，确认集群提供 Gateway API v1 的 TLSRoute、TCPRoute 和 ReferenceGrant，发布身份能在 envoy-gateway-system 创建授权与网络策略。单节点 80/443 由 loadup-edge 使用。浏览器使用 OrbStack 证书，上游业务网关证书覆盖四个 SAN。Admin 默认只信任本机来源 192.168.194.1/32，按实际网络核对，不能把 Edge 或 ServiceLB 的地址加入白名单。
 
 初次安装或换证时执行下列命令。证书文件位于 Git 忽略目录，已部署环境可跳过生成步骤。完成网关安装后按 [应用发布](../README.md) 同步应用和网络策略，尤其是 Admin、Cashier、Acquire、Realtime 和 NotificationCenter。
 
@@ -106,3 +104,19 @@ curl --noproxy '*' -i -X POST https://callback.k8s.orb.local/api/acquire/channel
 ```
 
 现有 TLS Secret 只有在证书包含全部所需 SAN 时才能复用，否则先重建 Secret。支付宝沙箱异步通知仍需渠道可访问的公网 HTTPS 地址，本地验证应通过受控隧道指向回调 Gateway。Admin 的操作员交易查询通过集群内部 Service DNS 调用 Realtime；Acquire 的 `ACQUIRE_CHECKOUT_PAGE_URL` 仍指向交易域名的 `/checkout`。 [渠道回调配置](../config/README.md#退款与渠道回调授权)
+
+
+### 本地验收与故障定位
+
+脚本会等待五个 Gateway、监听器和策略的当前版本生效，核对 Edge 挂载四条 TLSRoute 和一条 TCPRoute，再探测四个 HTTPS 域名。Admin 与 Cashier 页面应返回 200。商户订单详情缺少租户头，回调缺少有效报文，预期均为 400。这些探测不发起交易。首次启动时 ServiceLB 可能尚未保留源地址，脚本有限重试。持续失败时检查以下资源。
+
+```sh
+kubectl --context orbstack -n loadup-pay get gateway,tlsroute,tcproute,httproute
+kubectl --context orbstack -n envoy-gateway-system get svc,referencegrant,networkpolicy
+kubectl --context orbstack -n envoy-gateway-system logs -l gateway.envoyproxy.io/owning-gateway-name=loadup-pay-admin -c envoy --tail=20
+curl --noproxy '*' -sS -D - -o /dev/null http://cashier.k8s.orb.local/checkout
+```
+
+检查 308 的 Location 和管理日志中的 client、peer。前者应为客户端来源，后者应为 Edge Pod IP。非可信 Pod 经 Edge 访问管理端应返回 403，直接访问业务代理端口应无法建立连接。应用层 8080 的授权表见 [网络策略](../ARCHITECTURE.md#http-入站网络策略)。
+
+两个 Helm release 独立记录 revision，跨 release 操作不具备原子性。回退时先核对对应版本的 Service 名称、PROXY 协议与来源策略，再同步恢复配套版本。停用本地共享入口时先卸载 loadup-edge，随后使用独立入口配置重新发布业务网关；仅切换 values 不会删除另一个 release。

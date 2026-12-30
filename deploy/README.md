@@ -16,7 +16,7 @@ flowchart TD
     G -->|否| I["暂停切流，检查事件与旧版本兼容性"]
 ```
 
-从 Pay 仓库根目录操作。先记录 Git 提交、目标集群、命名空间 `loadup-pay`、应用范围和上一次成功发布的镜像与配置版本。平台先安装共享 `loadup-envoy` GatewayClass。使用 `python3 scripts/gateway.py deploy/gateway/values-local.yaml` 离线核对四个入口与应用 NetworkPolicy。test/prod 发布 Acquire 前必须已有 `loadup-pay-cashier-pages` 路由。应用和 [Gateway Helm release](gateway/README.md) 分开发布，变更域名或回调入口时同时记录网关 revision。
+从 Pay 仓库根目录操作。先记录 Git 提交、目标集群、命名空间 `loadup-pay`、应用范围和上一次成功发布的镜像与配置版本。平台先安装共享 `loadup-envoy` GatewayClass。使用 `python3 scripts/gateway.py deploy/gateway/values-local.yaml` 离线核对共享 Edge、四个业务入口与两层 NetworkPolicy。使用同一命令附加 `--apply-context orbstack` 发布两个网关 release 并探测域名。test/prod 发布 Acquire 前必须已有 `loadup-pay-cashier-pages` 路由。应用和 [Gateway Helm release](gateway/README.md) 分开发布，变更域名或回调入口时同时记录网关 revision。
 
 **多节点前置检查**　[工作负载模板](pay.yml) 使用 `imagePullPolicy: Never`。[部署脚本](../scripts/deploy.py) 检查本地镜像，无法保证每台可调度节点都有该镜像。使用唯一标签，先确认所有候选节点的容器运行时都有相同镜像及摘要，再滚动发布。出现 `ErrImageNeverPull` 时核对 Pod 所在节点、镜像全名和运行时缓存。未建立镜像分发能力前，不应将本地发布结果作为多节点可用的依据。
 

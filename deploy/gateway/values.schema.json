@@ -309,7 +309,7 @@
         }
       }
     },
-    "orbStackSni": {
+    "orbStackEdge": {
       "type": "boolean"
     }
   },

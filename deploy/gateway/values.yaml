@@ -1,4 +1,4 @@
-orbStackSni: false
+orbStackEdge: false
 # Supply four hosts, TLS Secret names and trusted Admin CIDRs per environment.
 # localRps applies per route and proxy replica. Size limits are independent of connection buffers.
 gateways:

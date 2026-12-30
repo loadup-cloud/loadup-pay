@@ -11,7 +11,7 @@ spec:
     type: Kubernetes
     kubernetes:
       envoyService:
-        {{- if $.Values.orbStackSni }}
+        {{- if $.Values.orbStackEdge }}
         name: {{ $gateway }}-local
         {{- end }}
         type: {{ $entry.serviceType }}
@@ -26,7 +26,7 @@ spec:
         - format:
             type: Text
             text: |
-              [%START_TIME%] route=%ROUTE_NAME% upstream=%UPSTREAM_CLUSTER% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% received=%BYTES_RECEIVED% sent=%BYTES_SENT% duration_ms=%DURATION%
+              [%START_TIME%] {{ if and $.Values.orbStackEdge (eq $key "admin") }}client=%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT% peer=%DOWNSTREAM_DIRECT_REMOTE_ADDRESS_WITHOUT_PORT% {{ end }}route=%ROUTE_NAME% upstream=%UPSTREAM_CLUSTER% status=%RESPONSE_CODE% flags=%RESPONSE_FLAGS% received=%BYTES_RECEIVED% sent=%BYTES_SENT% duration_ms=%DURATION%
           sinks:
             - type: File
               file: { path: /dev/stdout }

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: loadup-edge
+description: Shared OrbStack listener for Pay Gateway services
+type: application
+version: 0.1.0

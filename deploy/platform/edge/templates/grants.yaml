@@ -1,0 +1,21 @@
+{{- range $kind := list "TLSRoute" "TCPRoute" }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: loadup-edge-{{ $kind | lower }}
+  namespace: envoy-gateway-system
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: {{ $kind }}
+      namespace: loadup-pay
+  to:
+    {{- range $key, $_ := $.Values.gateways }}
+    {{- if or (eq $kind "TLSRoute") (eq $key "cashier") }}
+    - group: ""
+      kind: Service
+      name: loadup-pay-{{ $key }}-local
+    {{- end }}
+    {{- end }}
+{{- end }}

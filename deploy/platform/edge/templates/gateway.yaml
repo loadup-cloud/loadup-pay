@@ -1,0 +1,48 @@
+{{- if or (ne .Release.Namespace "loadup-pay") (not .Values.orbStackEdge) }}
+{{- fail "Use the Pay local values in namespace loadup-pay" }}
+{{- end }}
+{{- if not (deepEqual (keys .Values.gateways | sortAlpha) (list "admin" "api" "callback" "cashier" | sortAlpha)) }}
+{{- fail "Expected exactly four Pay gateway services" }}
+{{- end }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: loadup-edge-proxy
+  namespace: loadup-pay
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 1
+      envoyService:
+        name: loadup-edge
+        type: LoadBalancer
+        externalTrafficPolicy: Local
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: loadup-edge
+  namespace: loadup-pay
+spec:
+  gatewayClassName: loadup-envoy
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: loadup-edge-proxy
+  listeners:
+    - name: tls
+      protocol: TLS
+      port: 443
+      tls: { mode: Passthrough }
+      allowedRoutes:
+        namespaces: { from: Same }
+        kinds: [{ kind: TLSRoute }]
+    - name: redirect
+      protocol: TCP
+      port: 80
+      allowedRoutes:
+        namespaces: { from: Same }
+        kinds: [{ kind: TCPRoute }]
