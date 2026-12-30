@@ -177,7 +177,18 @@ class ContractPersistenceIT {
                     .isInstanceOfSatisfying(
                             CommonException.class,
                             failure -> assertThat(failure.getResultCode()).isEqualTo(ContractResultCodeEnum.CONFLICT));
+            assertThatThrownBy(() -> contracts.sign(
+                            new ContractSignCommand("merchant", "other", plan, "concurrent", Map.of(), null, null),
+                            "operator"))
+                    .isInstanceOfSatisfying(
+                            CommonException.class,
+                            failure -> assertThat(failure.getResultCode())
+                                    .isEqualTo(ContractResultCodeEnum.IDEMPOTENCY_CONFLICT));
             assertThat(contracts.detail(id).id()).isEqualTo(id);
+            Long headerCount = jdbc.queryForObject("SELECT COUNT(*) FROM merchant_contract", Long.class);
+            Long revisionCount = jdbc.queryForObject("SELECT COUNT(*) FROM merchant_contract_revision", Long.class);
+            assertThat(headerCount).isEqualTo(1L);
+            assertThat(revisionCount).isEqualTo(1L);
         }
     }
 
