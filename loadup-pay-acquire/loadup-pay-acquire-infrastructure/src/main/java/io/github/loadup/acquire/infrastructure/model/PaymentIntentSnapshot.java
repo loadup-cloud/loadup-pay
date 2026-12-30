@@ -18,7 +18,6 @@ package io.github.loadup.acquire.infrastructure.model;
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGUMENT;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.validation.DomainChecks;
@@ -162,7 +161,7 @@ public record PaymentIntentSnapshot(
             List<Capability> capabilities,
             String routingProfileRef,
             String returnTargetCode,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String storeId) {
+            String storeId) {
         public Terms {
             require(schemaVersion == 2, INVALID_ARGUMENT);
             DomainChecks.id(productId);

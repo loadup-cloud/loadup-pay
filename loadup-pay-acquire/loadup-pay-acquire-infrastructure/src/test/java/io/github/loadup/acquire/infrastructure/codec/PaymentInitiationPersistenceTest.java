@@ -204,6 +204,13 @@ class PaymentInitiationPersistenceTest {
         String explicitNull = withStore.replace("\"storeId\":\"store\"", "\"storeId\":null");
         assertNotEquals(withStore, explicitNull);
         assertThrows(CommonException.class, () -> codec.decode(stored(explicitNull, hashes.checksum(explicitNull))));
+
+        var rate = new BigDecimal("0.003000000000000000000000000100");
+        String precise = withoutStore.replace("\"rate\":0.003", "\"rate\":" + rate);
+        assertNotEquals(withoutStore, precise);
+        var restored = codec.decode(stored(precise, hashes.checksum(precise)));
+        assertEquals(rate, restored.admittedTerms().terms().fee().rate());
+        assertEquals(precise, codec.encode(restored));
     }
 
     @Test
@@ -321,6 +328,8 @@ class PaymentInitiationPersistenceTest {
                         "\"channel\":" + value.choice().channel().ordinal()),
                 payload.replace("\"allowExactRemainderBelowMin\":true", "\"allowExactRemainderBelowMin\":null"),
                 payload.replace("\"maxSuccessfulPayments\":null,", ""),
+                payload.replace(
+                        "\"contractId\":\"contract\"", "\"contractId\":\"contract\",\"contractId\":\"contract\""),
                 payload.replace("\"waitSeconds\":600", "\"waitSeconds\":600,\"futurePolicy\":true"),
                 payload + " {}");
         for (var invalid : variants) {

@@ -17,6 +17,7 @@ package io.github.loadup.payment.infrastructure.codec;
 
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
@@ -30,7 +31,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** JSON codec for stored payment acceptance snapshots. */
 @Component
@@ -40,7 +44,17 @@ public class PaymentAcceptanceCodecImpl implements PaymentAcceptanceCodec {
     private final PaymentIntentSnapshotConverter snapshots;
 
     public PaymentAcceptanceCodecImpl(Validator validator, PaymentIntentSnapshotConverter snapshots) {
-        this.mapper = JsonUtil.strictProtocol(JsonMapper.builder()).build();
+        this.mapper = JsonUtil.strictProtocol(JsonMapper.builder())
+                .enable(
+                        DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
+                        DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+                // Store ID is the sole optional direct member of the owner-local v2 Terms record.
+                .withConfigOverride(
+                        PaymentIntentSnapshot.Terms.class,
+                        override -> override.setInclude(
+                                JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.ALWAYS)))
+                .build();
         this.validator = validator;
         this.snapshots = snapshots;
     }
@@ -78,7 +92,13 @@ public class PaymentAcceptanceCodecImpl implements PaymentAcceptanceCodec {
                     || !checksum(stored.intentPayload()).equals(stored.payloadHash())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            var value = mapper.readValue(stored.intentPayload(), PaymentIntentSnapshot.class);
+            var tree = mapper.readTree(stored.intentPayload());
+            if (tree.path("admittedTerms").path("terms") instanceof ObjectNode terms && !terms.has("storeId")) {
+                // The original v2 snapshot predates stores. Populate only this optional creator parameter;
+                // strict validation still requires every other field and the original canonical bytes.
+                terms.putNull("storeId");
+            }
+            var value = mapper.treeToValue(tree, PaymentIntentSnapshot.class);
             if (!mapper.writeValueAsString(value).equals(stored.intentPayload())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }

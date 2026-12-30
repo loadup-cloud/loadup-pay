@@ -17,6 +17,7 @@ package io.github.loadup.acquire.infrastructure.codec;
 
 import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSHOT_INVALID;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.acquire.app.port.OrderCreationCodec;
 import io.github.loadup.acquire.app.port.PaymentAcceptanceRequest;
 import io.github.loadup.acquire.app.port.PaymentInitiationCodec;
@@ -28,7 +29,10 @@ import io.github.loadup.commons.json.JsonUtil;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** JSON codec for payment initiation payloads. */
 @Component
@@ -40,7 +44,17 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
 
     public PaymentInitiationCodecImpl(
             Validator validator, OrderCreationCodec hashes, PaymentIntentSnapshotConverter snapshots) {
-        this.mapper = JsonUtil.strictProtocol(JsonMapper.builder()).build();
+        this.mapper = JsonUtil.strictProtocol(JsonMapper.builder())
+                .enable(
+                        DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
+                        DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+                // Store ID is the sole optional direct member of the owner-local v2 Terms record.
+                .withConfigOverride(
+                        PaymentIntentSnapshot.Terms.class,
+                        override -> override.setInclude(
+                                JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.ALWAYS)))
+                .build();
         this.validator = validator;
         this.hashes = hashes;
         this.snapshots = snapshots;
@@ -69,7 +83,13 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
                     || !hashes.checksum(stored.intentPayload()).equals(stored.payloadHash())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
-            var value = mapper.readValue(stored.intentPayload(), PaymentIntentSnapshot.class);
+            var tree = mapper.readTree(stored.intentPayload());
+            if (tree.path("admittedTerms").path("terms") instanceof ObjectNode terms && !terms.has("storeId")) {
+                // The original v2 snapshot predates stores. Populate only this optional creator parameter;
+                // strict validation still requires every other field and the original canonical bytes.
+                terms.putNull("storeId");
+            }
+            var value = mapper.treeToValue(tree, PaymentIntentSnapshot.class);
             if (!mapper.writeValueAsString(value).equals(stored.intentPayload())) {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
