@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -256,9 +257,15 @@ class OrderAdmissionServiceTest {
 
     @Test
     void dependencyFailureDoesNotPersistAFalseDecision() {
-        when(customer.authorizeNewOrder("merchant"))
-                .thenThrow(new CommonException(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE));
-        assertThrows(CommonException.class, () -> service.authorize(command(100)));
+        doAnswer(call -> {
+                    assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+                    throw new CommonException(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE);
+                })
+                .when(customer)
+                .authorizeNewOrder("merchant");
+        var failure = assertThrows(CommonException.class, () -> service.authorize(command(100)));
+        assertSame(ProductResultCodeEnum.DEPENDENCY_UNAVAILABLE, failure.getResultCode());
+        assertEquals(1, transactions.rollbacks);
         verifyNoInteractions(contracts);
         verify(admissions, never()).insert(any());
     }
