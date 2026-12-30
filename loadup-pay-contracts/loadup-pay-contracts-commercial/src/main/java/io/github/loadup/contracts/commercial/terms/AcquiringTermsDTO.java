@@ -15,6 +15,7 @@
  */
 package io.github.loadup.contracts.commercial.terms;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -41,6 +42,7 @@ import java.util.List;
  * @param capabilities channels and payment methods the merchant may use
  * @param routingProfileRef reference to the versioned channel routing profile
  * @param returnTargetCode approved cashier return target code
+ * @param storeId optional frozen store; omit absent values to retain the v2 snapshot digest
  */
 public record AcquiringTermsDTO(
         @Schema(description = "Schema version") @Positive int schemaVersion,
@@ -61,7 +63,8 @@ public record AcquiringTermsDTO(
 
         @Schema(description = "Approved cashier return target code") @NotBlank @Size(max = 128) String returnTargetCode,
 
-        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64)
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeId) {
     public AcquiringTermsDTO {
         capabilities = capabilities == null ? List.of() : List.copyOf(capabilities);
     }
