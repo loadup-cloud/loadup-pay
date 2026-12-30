@@ -42,7 +42,7 @@ deploy/local-config/.venv/bin/python deploy/sql/sandbox/seed.py \
 
 ### 未付款到期验收
 
-新种子的 `order.unpaidAction` 为 `CLOSE`。已有种子因防重不会被覆盖，需同步更新沙箱产品、合约快照及额度发布引用的快照摘要，保留历史订单冻结条款。创建两笔短有效期 H5 订单，取得跳转链接后不付款，等待截止时间、60 秒沙箱宽限和后台轮询。核对订单与付款为 `CLOSED`、付款分配为 `RELEASED`、实付和占用均为零，每笔只有一条额度释放回执，日、周、月和累计金额及次数占用恢复到建单前水平。详见 [支付宝沙箱 H5 到期关单](../../../loadup-pay-payment/loadup-pay-payment-channel/ARCHITECTURE.md#支付宝沙箱-h5-到期关单)。
+新种子的 `order.unpaidAction` 为 `CLOSE`。已有种子因防重不会被覆盖，需同步更新沙箱产品、合约快照及额度发布引用的快照摘要，保留历史订单冻结条款。创建两笔短有效期 H5 订单，取得跳转链接后不付款，等待截止时间、60 秒沙箱宽限和后台轮询。核对订单与付款为 `CLOSED`、付款分配为 `RELEASED`、实付和占用均为零，每笔只有一条额度释放回执，日、周、月和累计金额及次数占用恢复到建单前水平。详见 [支付宝沙箱 H5 到期关单](../../../loadup-pay-payment/ARCHITECTURE.md#支付宝沙箱-h5-到期关单)。
 
 沙箱固定产品 ID 为 alipay-sandbox。初始化前准备 cashier/secret.env 的 SERVICE_AUTH_CLIENT_SECRET 和 CASHIER_STATIC_CLIENT_SECRET。seed.py 为 cashier-static 注册静态创单权限，merchantcenter.sql 只对沙箱商户授予 CREATE_ORDER。使用新空库脚本，不能直接用旧快照覆盖已有交易。
 

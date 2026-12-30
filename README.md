@@ -10,8 +10,8 @@
 | Acquire | 订单、付款会话、DirectPay、退款业务主单与商户通知 | 8082 | [接入](loadup-pay-acquire/README.md) · [架构](loadup-pay-acquire/ARCHITECTURE.md) |
 | Payment | 付款、渠道退款执行、渠道绑定、验签与查证 | 8081 | [接入](loadup-pay-payment/README.md) · [架构](loadup-pay-payment/ARCHITECTURE.md) |
 | LimitCenter | 额度预占、执行许可、结算、释放与退款恢复 | 8084 | [接入](loadup-pay-limitcenter/README.md) · [架构](loadup-pay-limitcenter/ARCHITECTURE.md) |
-| MerchantCenter | 商户主档、资格、关系与动作授权 | 8083 | [接入](loadup-pay-merchantcenter/README.md) · [架构](loadup-pay-merchantcenter/ARCHITECTURE.md) |
-| ProductCenter | 产品目录、商业合约、交易准入与初始额度策略发布 | 8085 | [接入](loadup-pay-productcenter/README.md) · [架构](loadup-pay-productcenter/ARCHITECTURE.md) |
+| MerchantCenter | 商户主档、资格、关系、动作授权、签约、订单准入与额度发布 | 8083 | [接入](loadup-pay-merchantcenter/README.md) · [架构](loadup-pay-merchantcenter/ARCHITECTURE.md) |
+| ProductCenter | 条件、产品目录、销售方案与方案编译 | 8085 | [接入](loadup-pay-productcenter/README.md) · [架构](loadup-pay-productcenter/ARCHITECTURE.md) |
 | Realtime | 商户及管理端交易查询、投影与重投 | 8086 | [接入](loadup-pay-realtime/README.md) · [架构](loadup-pay-realtime/ARCHITECTURE.md) |
 | Admin | 操作员控制台、UPMS、审计与管理代理 | 8080 | [接入](loadup-pay-admin/README.md) · [架构](loadup-pay-admin/ARCHITECTURE.md) |
 | OAuth2 Server | 客户端管理、机器和商户令牌签发 | 8089 | [接入](loadup-pay-oauth2-server/README.md) · [架构](loadup-pay-oauth2-server/ARCHITECTURE.md) |
@@ -19,7 +19,7 @@
 
 本地端口以各应用的 `local` profile 为准。Admin 和 NotificationCenter 沿用 8080，同时在本机启动时需分配不同端口。Kubernetes 中各应用统一监听 8080。
 
-共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝、微信和银联云闪付协议见 [Payment Channel](loadup-pay-payment/loadup-pay-payment-channel/README.md)。Cashier 页面源码独立在 [收银台前端](loadup-pay-cashier/loadup-pay-cashier-ui/README.md)，使用 React、Vite 和 TypeScript，构建产物打包进 Cashier Bootstrap JAR。
+共享值类型和跨服务事件见 [Contracts](loadup-pay-contracts/README.md)，依赖版本见 [Pay BOM](loadup-pay-bom/README.md)，支付宝、微信和银联云闪付协议见 [Payment Channel](loadup-pay-payment/README.md#loadup-pay-payment-channel)。Cashier 页面源码独立在 [收银台前端](loadup-pay-cashier/loadup-pay-cashier-ui/README.md)，使用 React、Vite 和 TypeScript，构建产物打包进 Cashier Bootstrap JAR。
 
 ## 快速开始
 

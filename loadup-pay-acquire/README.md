@@ -1,6 +1,6 @@
 # Acquire 收单订单
 
-管理订单、付款金额占用、收银台会话、退款业务单、可退余额、订单费用和商户通知。Payment 拥有渠道执行与结果凭据，ProductCenter 负责准入。金额使用整数人民币分；存储、租户与认证基线见 [总体架构](../ARCHITECTURE.md)，事务与恢复规则见 [ARCHITECTURE](ARCHITECTURE.md)。
+管理订单、付款金额占用、收银台会话、退款业务单、可退余额、订单费用和商户通知。Payment 拥有渠道执行与结果凭据，MerchantCenter 负责准入。金额使用整数人民币分；存储、租户与认证基线见 [总体架构](../ARCHITECTURE.md)，事务与恢复规则见 [ARCHITECTURE](ARCHITECTURE.md)。
 
 ## 接入
 
@@ -16,11 +16,11 @@
 | `ACQUIRE_PAYMENT_RECOVERY_POLL_DELAY_SECONDS`、`ACQUIRE_ORDER_CLOSE_POLL_DELAY_SECONDS` | 付款恢复、关单续办间隔，默认 30 秒 |
 | `ACQUIRE_TASK_*` | Task 批量、重试和租约参数；轮询使用 loadup.task.poll-interval |
 
-HTTP 客户端按 productcenter、payment、realtime、limitcenter 和 payment-callback 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口；各具名客户端超时和连接池受 [HTTP 静态预算](../ARCHITECTURE.md#http-静态预算) 校验。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。[部署流程](../deploy/README.md)
+HTTP 客户端按 merchantcenter、payment、realtime、limitcenter 和 payment-callback 命名，默认 `http://<app>:8080`，local profile 覆盖 localhost 端口；各具名客户端超时和连接池受 [HTTP 静态预算](../ARCHITECTURE.md#http-静态预算) 校验。业务表、组件快照及任务使用本应用数据源；业务迁移只选择 `db/migration/pay/postgresql/acquire`，Task 和 Sequence 表由 Framework 组件迁移创建。[部署流程](../deploy/README.md)
 
 ## API 与身份
 
-AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 productcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。本地缺身份或凭证时拒绝请求，远端认证失败按依赖故障处理。 [身份与同步委托](ARCHITECTURE.md#身份与同步委托)
+AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 merchantcenter 的原 JWT 由 infrastructure 的 DelegatedCredentialResolver 逐请求从当前已认证上下文解析，不保存到 Actor，不缓存或回退为 SERVICE 凭证。本地缺身份或凭证时拒绝请求，远端认证失败按依赖故障处理。 [身份与同步委托](ARCHITECTURE.md#身份与同步委托)
 
 以下均为 POST JSON；普通 Web 业务响应使用 SuccessResponse/FailureResponse，分页使用 PageResponse。内部事件、退款执行结果和恢复运维 Controller 使用 `@InternalApi` 并返回 `ServiceResult`；普通 Web 业务 Controller 直接返回业务响应，不返回 `ResponseEntity`，Java Facade 返回 DTO 并以 `CommonException` 表达业务失败。收银台和敏感 Acquire API 的 `Cache-Control: no-store`（收银台另含 `Referrer-Policy: no-referrer`）由宿主 `loadup.webmvc.response-headers` 按实际路径配置，覆盖成功、异常和鉴权失败响应；渠道回调和托管收银台页面保留对协议响应的控制。完整 Command/Query/DTO 以 client 契约为准。
 
@@ -40,7 +40,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 商户入口接受 MERCHANT_APP 和 MERCHANT，均须携带商户归属。MERCHANT 的 sub 必须等于 merchant_id。订单继续绑定原调用主体，部署标识由本地配置提供。
 
-创单准入使用原 JWT 委托 ProductCenter，再由其委托 MerchantCenter。令牌须包含相关 audience 和权限。调用 Payment、Realtime 和 LimitCenter 使用 SERVICE 凭证。内部 `/api/internal/v1/acquire/events/` 接收付款与渠道退款执行结果，并验证 Payment 服务身份。
+创单准入使用原 JWT 委托 MerchantCenter。令牌须包含相关 audience 和权限。调用 Payment、Realtime 和 LimitCenter 使用 SERVICE 凭证。内部 `/api/internal/v1/acquire/events/` 接收付款与渠道退款执行结果，并验证 Payment 服务身份。
 
 ## 分笔付款
 
@@ -56,7 +56,7 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 收到 `ACQUIRE_PAYMENT_EXPIRED` 后，使用原 `actionKey` 恢复付款，核对结果与可付余额。过期本身不会释放金额或次数。确认原付款未收款且订单仍可付时，使用新的 `actionKey` 续付。
 
-只支持全额退款的分笔订单须符合[退款窗口约束](../loadup-pay-productcenter/README.md#分笔付款与全额退款)。存量订单的冻结条款不满足约束时，新增分笔付款返回 `ACQUIRE_ORDER_NOT_PAYABLE`，包括已有实收后的尾款。尚未收款且没有在途占用时仍可按原限额一次付清。已收款的订单应尽快核对关单和退款资格，已过期的付款不会自动恢复可退额度。
+只支持全额退款的分笔订单须符合退款窗口约束，即退款窗口须覆盖最长收款期。存量订单的冻结条款不满足约束时，新增分笔付款返回 `ACQUIRE_ORDER_NOT_PAYABLE`，包括已有实收后的尾款。尚未收款且没有在途占用时仍可按原限额一次付清。已收款的订单应尽快核对关单和退款资格，已过期的付款不会自动恢复可退额度。
 
 ## 退款接入
 
@@ -121,17 +121,6 @@ AcquireActor 仅表达本地部署范围、稳定主体摘要和权限。委托 
 
 并发多笔部分退款、其他渠道和商户通知签收仍需分别运行验收。 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md) · [发布验证](../deploy/README.md#发布验证)
 
-## 子模块入口
-
-| 工件职责 | 接入 | 设计 |
-| --- | --- | --- |
-| 客户端契约 | [README](loadup-pay-acquire-client/README.md) | [ARCHITECTURE](loadup-pay-acquire-client/ARCHITECTURE.md) |
-| 启动装配 | [README](loadup-pay-acquire-bootstrap/README.md) | [ARCHITECTURE](loadup-pay-acquire-bootstrap/ARCHITECTURE.md) |
-| Web 适配 | [README](loadup-pay-acquire-adapter/README.md) | [ARCHITECTURE](loadup-pay-acquire-adapter/ARCHITECTURE.md) |
-| 应用编排 | [README](loadup-pay-acquire-app/README.md) | [ARCHITECTURE](loadup-pay-acquire-app/ARCHITECTURE.md) |
-| 领域模型 | [README](loadup-pay-acquire-domain/README.md) | [ARCHITECTURE](loadup-pay-acquire-domain/ARCHITECTURE.md) |
-| 基础设施 | [README](loadup-pay-acquire-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-acquire-infrastructure/ARCHITECTURE.md) |
-
 ## 退款任务恢复
 
 收到 `LoadUpAcquireRefundTaskFailed` 后，在 Acquire 库只读查询原任务。以下示例使用默认表前缀。
@@ -177,3 +166,49 @@ Payment 已取得退款结果但未送达 Acquire 时，按 [Payment 失败恢�
 ## 交易归属
 
 新建订单从准入条款冻结商户名称和编码、门店 ID、名称和编码以及收款方案版本。未指定门店时门店列为空。退款申请从原订单继承，查询以原订单的归属为准。
+
+## 按工件接入
+
+[adapter](#loadup-pay-acquire-adapter) · [app](#loadup-pay-acquire-app) · [bootstrap](#loadup-pay-acquire-bootstrap) · [client](#loadup-pay-acquire-client) · [domain](#loadup-pay-acquire-domain) · [infrastructure](#loadup-pay-acquire-infrastructure)
+
+### loadup-pay-acquire-adapter
+
+商户接口使用 /api/acquire。CashierPaymentController 与 CashierSummaryController 在 /api/internal/v1/acquire/cashier 接收受信服务请求，静态创单使用独立授权。
+
+### loadup-pay-acquire-app
+
+查阅 [`OrderCreationService`](loadup-pay-acquire-app/src/main/java/io/github/loadup/acquire/app/service/OrderCreationService.java)、[`PaymentInitiationService`](loadup-pay-acquire-app/src/main/java/io/github/loadup/acquire/app/service/PaymentInitiationService.java) 对应的业务接口。
+
+商户通知由 Task 调度器调用 `MerchantNotificationService.handle(task, guard)`，必须传入当前领取的租约校验器。人工唤醒通过 `MerchantNotificationOperationsService.wake` 执行，重试时沿用原请求键、版本和原因。
+
+### loadup-pay-acquire-bootstrap
+
+以 `local` profile 运行 [`AcquireApplication`](loadup-pay-acquire-bootstrap/src/main/java/io/github/loadup/acquire/AcquireApplication.java)，本地端口为 `8082`。本地参数见 [application-local.yml](loadup-pay-acquire-bootstrap/src/main/resources/application-local.yml)。部署时按 [application.yml](loadup-pay-acquire-bootstrap/src/main/resources/application.yml) 提供 `ACQUIRE_JDBC_URL`、数据库用户名和密码、部署代码与固定 schema。需对齐 merchantcenter、payment 和 realtime 目标。签发与校验托管收银台会话所需的密钥由宿主提供。
+
+打包或部署时按 [服务接入说明](README.md) 选择依赖和 profile，环境发布流程见 [配置与发布](../deploy/README.md)。
+
+#### Task 调度容量
+
+本地 Worker 启动立即扫描。默认活跃间隔 2 秒、空闲间隔 5 秒，每种类型每轮最多连续处理 3 批，每批默认 100 条。分别通过 `ACQUIRE_TASK_POLL_INTERVAL`、`ACQUIRE_TASK_IDLE_POLL_INTERVAL`、`ACQUIRE_TASK_MAX_BATCHES_PER_POLL` 和 `ACQUIRE_TASK_BATCH_SIZE` 调整。缩短间隔会增加空轮询数据库访问，扩容时同时观察任务积压和连接池等待。
+
+`ACQUIRE_TASK_WORKER_THREADS` 控制共享池大小，默认 4。`pay.acquire.order.deadline`、`pay.acquire.order.close.progress`、`pay.acquire.payment.intent.progress` 各使用 1 个专用线程。默认配置下每实例最多使用 7 个投递线程。按副本数评估数据库连接和下游并发预算，各池仍共享这些资源。
+
+### loadup-pay-acquire-client
+
+通过 [`AcquireOrderCreationFacade`](loadup-pay-acquire-client/src/main/java/io/github/loadup/acquire/client/facade/AcquireOrderCreationFacade.java)、[`AcquireHttpService`](loadup-pay-acquire-client/src/main/java/io/github/loadup/acquire/client/http/AcquireHttpService.java) 查阅本地 Facade 或声明式 HTTP 契约。Payment 回传渠道退款结果使用 [RefundExecutionOutcomeHttpService](loadup-pay-acquire-client/src/main/java/io/github/loadup/acquire/client/http/RefundExecutionOutcomeHttpService.java)。跨服务调用方在自己的基础设施中注册 HTTP 代理，为声明的目标提供基础地址和对应认证。服务路径与权限见 [服务接入说明](README.md)。
+
+本地调用 `MerchantNotificationQueryFacade.page`、`MerchantNotificationOperationsFacade.wakes` 和 `CheckoutSessionManagementFacade.revocations` 时，请在事务外发起。每次调用在同一数据库快照中读取总数和当前页，跨页请求仍可能看到新提交的变化。
+
+`MerchantNotificationOperationsFacade.wake` 仅恢复原窗口内的任务。运维补发已耗尽的商户通知使用 `redeliver`，参数沿用 `MerchantNotificationWakeCommand`。详见[补发条件和示例](#补发已耗尽的商户通知)。
+
+### loadup-pay-acquire-domain
+
+先从 [`AcquireOrder`](loadup-pay-acquire-domain/src/main/java/io/github/loadup/acquire/domain/model/AcquireOrder.java)、[`OrderPaymentAllocation`](loadup-pay-acquire-domain/src/main/java/io/github/loadup/acquire/domain/model/OrderPaymentAllocation.java) 确认业务约束，再在应用层编排操作。在基础设施层实现需要的 Gateway，使用项目已有的持久化和远端适配。
+
+### loadup-pay-acquire-infrastructure
+
+由启动模块组装 [`AcquirePersistenceConfiguration`](loadup-pay-acquire-infrastructure/src/main/java/io/github/loadup/acquire/infrastructure/config/AcquirePersistenceConfiguration.java)、[`OrderAdmissionHttpClient`](loadup-pay-acquire-infrastructure/src/main/java/io/github/loadup/acquire/infrastructure/client/OrderAdmissionHttpClient.java) 等适配器。按 [服务配置](README.md) 启用该应用的 Flyway 目录，设置固定 schema，并为外部调用配置地址和身份。
+
+#### 持久化集成测试
+
+`AcquiringFinancialPersistenceIT` 使用 `@TestifyTest` 和 PostgreSQL Testcontainers。测试用 `FixtureSession.assertNow()` 按键校验业务产生的行。定向运行时在 Pay 仓库根目录通过 Failsafe 指定 `-Dit.test`。

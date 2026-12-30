@@ -6,4 +6,18 @@
 
 ## 商业策略编译
 
-管理端按固定版本读取。MerchantCenter 以自身身份和 pay:product:plan:read 调用 plans/frozen，获得编译结果、产品身份、摘要及截止时间。产品中心不读取商户库。条款编译、历史快照与额度回执的运行边界见[商户合约](../loadup-pay-merchantcenter/loadup-pay-merchantcenter-contract/ARCHITECTURE.md)。
+管理端按固定版本读取。MerchantCenter 以自身身份和 pay:product:plan:read 调用 plans/frozen，获得编译结果、产品身份、摘要及截止时间。产品中心不读取商户库。条款编译、历史快照与额度回执的运行边界见[商户合约](../loadup-pay-merchantcenter/ARCHITECTURE.md#loadup-pay-merchantcenter-contract-实现)。
+
+## 版本引用与运行边界
+
+```mermaid
+flowchart LR
+    C["条件版本"] --> G["条件组版本"]
+    G --> P["产品版本"]
+    P --> S["销售方案版本"]
+    S --> F["编译冻结方案"]
+    F --> M["MerchantCenter 签约"]
+    M --> A["按生效合约准入"]
+```
+
+箭头表示下游使用上游版本。管理请求由 adapter 进入 CatalogService，应用层通过 CatalogGateway 访问目录库。签约方使用冻结方案的摘要和有效期校验输入，后续目录变更不会重写已签合约。商户侧事务与额度准备见[合约实现](../loadup-pay-merchantcenter/ARCHITECTURE.md#loadup-pay-merchantcenter-contract-实现)。

@@ -12,11 +12,11 @@ AcquireActor 只包含本地 tenantId、稳定 scopeHash 和 permissions；scope
 
 ## 所有权与持久化
 
-Acquire 持有创单意图、订单、冻结合约、付款占用与结果回执，以及退款主单、退款分配、可退余额和费用调整。Payment 持有渠道执行及证据，ProductCenter 提供准入与商业条款，Realtime 按来源维护查询投影。
+Acquire 持有创单意图、订单、冻结合约、付款占用与结果回执，以及退款主单、退款分配、可退余额和费用调整。Payment 持有渠道执行及证据，MerchantCenter 提供准入与商业条款，Realtime 按来源维护查询投影。
 
 持久化使用参数化 JDBC/生成 Mapper 与 MapStruct，维护版本、逻辑删除及审计字段；业务表无 tenant_id。完整结构以 infrastructure 的 PostgreSQL 迁移为准。恢复命令使用本地 `PaymentIntentSnapshot`，校验 owner、格式、索引与哈希，保留原金额/期限/规则/输入引用；不按当前公开 Command 的校验规则或新合约重建旧意图。
 
-本地 payload_hash 校验持久副本，不能冒充 productcenter 的 compiled_terms_hash。远端调用位于本地写事务之外；上下文绑定 helper 不等于只读事务。运行详情使用独立 REPEATABLE_READ 只读快照，写操作重新加锁核验。
+本地 payload_hash 校验持久副本，不能冒充 merchantcenter 的 compiled_terms_hash。远端调用位于本地写事务之外；上下文绑定 helper 不等于只读事务。运行详情使用独立 REPEATABLE_READ 只读快照，写操作重新加锁核验。
 
 发起、冻结意图和恢复均使用 Acquire 本地的 `PaymentAcceptanceRequest`。持久化适配器通过原 `pay.acquire.payment-intent.v2` 快照读写，HTTP 适配器才构造 Payment 的 `PaymentExecuteCommand`。HTTP 路径、错误码和幂等标识保持不变。架构测试约束 Acquire app 对该远端命令的依赖。`PaymentAcceptanceHttpClient` 为每次同步 Payment 调用绑定 8s 调用方总预算（`HttpTemplate.withDeadline`），覆盖连接池等待、建连与完整响应读取；超时或传输失败映射依赖不可用且不自动重试，已白名单业务错误码保持不变，结果未知保留占用并由恢复任务按原 paymentId 查证。
 
@@ -44,7 +44,7 @@ sequenceDiagram
 ## 创单 A0/A1
 
 1. A0 以部署租户、收款商户、merchantOrderNo 固定原调用主体、入口模式及 orderId。ORDER/CHECKOUT/DIRECT_PAY 不可互换；同键改参冲突，逻辑删除不释放业务键。
-2. 提交 A0 后请求 productcenter；网络失败保留 INIT，以原 orderId/命令恢复。同步准入调用通过 `HttpTemplate.withDeadline` 绑定 6s 调用方总预算，覆盖连接池等待、建连与响应读取，超时映射依赖不可用且不自动重试。首次准入检查当前商户、合约及额度，完成后的重放不重新准入。
+2. 提交 A0 后请求 merchantcenter；网络失败保留 INIT，以原 orderId/命令恢复。同步准入调用通过 `HttpTemplate.withDeadline` 绑定 6s 调用方总预算，覆盖连接池等待、建连与响应读取，超时映射依赖不可用且不自动重试。首次准入检查当前商户、合约及额度，完成后的重放不重新准入。
 3. A1 锁原意图，复核准入身份、条款、摘要和 materializeBefore。到达精确截止即拒绝首次落单；拒绝/过期结果先持久化，不能因合约恢复而重开同号意图。
 4. 订单、冻结快照、INIT 整单费用、首次会话（如有）、到期任务及 COMPLETED 同事务提交；任一失败回滚。唯一键竞争/瞬态冲突整事务最多重试 3 次，不能通过另号掩盖失败。
 
@@ -57,7 +57,7 @@ Checkout 固定首次 sessionId 和原始 returnTargetCode，完成重放返回�
 - A1 落单前检查总额可付清，DirectPay 同时检查冻结首笔。A2 在订单锁内扣除已成功、在途和本次付款的金额与次数后复核余款。正余款所需最少笔数为 `1 + (余款 - 1) / 单笔上限`（整数除法），不能超过剩余次数。若不允许小额尾款，该笔数还必须不超过 `余款 / 单笔下限`。增加笔数只会提高所需最低总额。释放在途款时同步恢复次数和金额，可按原金额补付。
 - 小额尾款以订单总额减累计实收为准。订单锁内要求在途金额和在途笔数均为零，且冻结条款允许小额尾款。若在途占用使剩余可分配金额低于单笔下限，订单和收银台摘要的 `availableToPayMinor` 返回零，原付款仍可重放或恢复。满足单笔下限的并行付款仍可留下将来付清的小额尾款。
 - A2 为每笔付款冻结 `payableUntil`。CLOSE 使用当时的 `orderDueAt`，KEEP_PENDING 使用首次预占时间加原合约的 `order.waitSeconds`。支付宝单笔截止时间再取首次预占后 15 天与原截止时间的较早值。订单查询、收银台和新占用均按冻结条款检查可付窗口。新占用要求至少剩余 65 秒，按整秒传输时保留 60 秒渠道窗口。重放、恢复和后续订单延期都沿用付款快照。
-- 原动作重放后，A2 在订单锁内对新分笔检查冻结的全额退款条款。按订单总额识别分笔，付清剩余金额也可能是分笔。沿用 ProductCenter 的最长收款期判定，拒绝无界收款或退款窗口不足的组合。原占用恢复和已受理结果仍按原身份处理，每笔退款窗口仍从各自成功时间计算。
+- 原动作重放后，A2 在订单锁内对新分笔检查冻结的全额退款条款。按订单总额识别分笔，付清剩余金额也可能是分笔。沿用 MerchantCenter 的最长收款期判定，拒绝无界收款或退款窗口不足的组合。原占用恢复和已受理结果仍按原身份处理，每笔退款窗口仍从各自成功时间计算。
 
 - A2 锁订单，按原调用主体与 actionKey 固定 allocationId/paymentId、金额、choice 和冻结条款，检查可付款窗口、单笔上下限/尾款例外及包含占用的次数上限。HELD 占用、订单版本、恢复游标与首轮 Task 同事务提交。
 - 事务外准备 payment 加密输入并受理；acquire 只保存 opaque inputRef，原锁下最多 CAS 附加一次。敏感值/HMAC 指纹归 payment；超时、拒绝、回复错配不释放已经提交的占用，也不换 key、输入或渠道重扣。
@@ -138,7 +138,7 @@ capability 限原订单摘要、本会话付款及进度/恢复，逐次校验 t
 
 ## 事件边界
 
-付款结果通过 `payment-outcome` 接收，订单快照通过 `pay.acquire.order-snapshot.v1` 发布。渠道退款执行结果通过 `refund-execution` 接收，其回执为原退款分配 ID。订单费用和商户退款通知在 Acquire 的退款结果事务中处理。 [内部 HTTP 契约](loadup-pay-acquire-client/ARCHITECTURE.md)
+付款结果通过 `payment-outcome` 接收，订单快照通过 `pay.acquire.order-snapshot.v1` 发布。渠道退款执行结果通过 `refund-execution` 接收，其回执为原退款分配 ID。订单费用和商户退款通知在 Acquire 的退款结果事务中处理。 [内部 HTTP 契约](#loadup-pay-acquire-client-实现)
 
 ## 费用、事件与投影
 
@@ -193,3 +193,65 @@ handler 校验原 RUNNING 任务、代次、attempts、租约及业务归属。�
 未完成：首次输入准备在途与地址变更恢复、目标发布前开通验证/紧急吊销迁移、历史密钥保留清理、旧库任务补登记、恢复任务列表/告警、支付宝 JSAPI 身份接入。无跨设备会话恢复或跨原通知窗口补发。
 
 待验收：A0/A1/A2/A3 与费用/Task/任务的 PostgreSQL 原子回滚和并发；乱序/重复资金事实；关闭/延期/旧任务围栏；凭证/会话密钥轮换；真实浏览器存储、CSP、可信代理与渠道交互；商户签名/ACK；进程中断、失败重试和端到端恢复。测试入口见 [持久化测试说明](loadup-pay-acquire-infrastructure/src/test/README.md)。
+
+## 工件边界与实现
+
+### loadup-pay-acquire-adapter 实现
+
+[`OrderCreationController`](loadup-pay-acquire-adapter/src/main/java/io/github/loadup/acquire/adapter/web/OrderCreationController.java)、[`CashierPaymentController`](loadup-pay-acquire-adapter/src/main/java/io/github/loadup/acquire/adapter/web/CashierPaymentController.java) 将 HTTP 请求、可信身份和成功或失败报文映射到应用契约。分别处理商户 API 和持托管会话的买方请求。普通 Web 业务控制器直接返回 `SuccessResponse`/`PageResponse`，由宿主配置通用响应头；渠道回调和收银台页面保留协议控制。内部事件和退款执行结果使用 `@InternalApi` 返回 `ServiceResult`，由 AcquireEventController/AcquireRefundOutcomeController 转给已装配的 Facade；恢复运维接口同属内部协议。Java Facade 以 DTO 表达成功，以 `CommonException` 表达业务失败。 业务状态与本地事务由应用服务维护。
+
+[本层接入](README.md#loadup-pay-acquire-adapter) · [服务整体设计](ARCHITECTURE.md)
+
+### loadup-pay-acquire-app 实现
+
+[`OrderCreationService`](loadup-pay-acquire-app/src/main/java/io/github/loadup/acquire/app/service/OrderCreationService.java)、[`PaymentInitiationService`](loadup-pay-acquire-app/src/main/java/io/github/loadup/acquire/app/service/PaymentInitiationService.java) 组合领域规则和 Gateway。先登记原创单意图，再经远端准入落单。发起付款时保留原占用和 actionKey，远端调用独立于本地写事务。 HTTP 报文与具体 JDBC 适配分别由外层模块处理。
+
+[`RefundBusinessService`](loadup-pay-acquire-app/src/main/java/io/github/loadup/acquire/app/service/RefundBusinessService.java) 在订单锁内校验结果身份和版本。当前分配进入终态时只累计一次对应金额，未知笔数先扣除旧状态再计入新状态。其余分配的累计值沿用主单快照。成功与失败合计等于申请金额时，按两项金额判定全部成功、全部失败或部分成功。全量核对见[退款巡检](../deploy/sql/checks/acquire.sql)。
+
+商户通知、人工唤醒记录和收银台会话撤销记录的分页入口在参数及调用身份校验后使用 `OrderCreationTransactions.readSnapshot`。同一请求内的关联记录读取、归属检查、总数统计和当页查询共享一个只读 `REPEATABLE_READ` 事务。调用方不得携带外层事务，否则返回 `ACQUIRE_INVALID_STATE`。不同分页请求各自读取新快照。
+
+商户通知先锁投递行，再核验 Task 租约并登记许可和后继任务。租约不足时由原 Task 重试，许可提交后才允许在事务外发送。人工唤醒等待投递锁后再次查询回执，避免把同一操作的重放判定为版本冲突。
+
+[本层接入](README.md#loadup-pay-acquire-app) · [服务整体设计](ARCHITECTURE.md)
+
+### loadup-pay-acquire-bootstrap 实现
+
+可执行应用将领域与应用层、Web Controller、运行时持久化和框架组件组合成一个进程。[`AcquireApplication`](loadup-pay-acquire-bootstrap/src/main/java/io/github/loadup/acquire/AcquireApplication.java) 是启动边界，数据库和服务配置从本模块 [application.yml](loadup-pay-acquire-bootstrap/src/main/resources/application.yml) 注入。
+
+Flyway 从 `classpath:db/migration/pay/postgresql/acquire` 加载服务自己的迁移，与运行连接共用固定 schema。需对齐 merchantcenter、payment 和 realtime 目标。签发与校验托管收银台会话所需的密钥由宿主提供。
+
+[本层接入](README.md#loadup-pay-acquire-bootstrap) · [服务整体设计](ARCHITECTURE.md)
+
+### loadup-pay-acquire-client 实现
+
+| POST 路径 | 调用方 | 入参与回执 |
+| --- | --- | --- |
+| `/api/acquire/refunds/create` | 商户，`pay:acquire:refund:create` | `AcquireRefundCommand` 提交原订单、商户退款号、金额分和原因。成功返回 `RefundRequestSnapshotDTO` |
+| `/api/internal/v1/acquire/events/payment-outcome` | Payment SERVICE，`pay:acquire:payment:outcome` | `EventEnvelope<PaymentOutcomeEventDTO>`，成功返回 `PaymentOutcomeAckDTO` |
+| `/api/internal/v1/acquire/events/refund-execution` | Payment SERVICE，`pay:acquire:refund:execution-outcome` | `ChannelRefundExecutionDTO`，成功回执为原退款分配 ID |
+
+仅全退订单在收款终结前提交新退款或补偿，返回 `ACQUIRE_REFUND_REQUIRES_FINAL_ORDER`。等待订单进入 `PAID` 或 `CLOSED` 且付款占用清零后，按最终实收或原失败金额提交。已受理的同号同参数请求返回已有结果。
+
+内部服务使用 `AcquireHttpService` 和 `RefundExecutionOutcomeHttpService`，以 Acquire 为令牌受众，Controller 使用 `@InternalApi` 返回 `ServiceResult`：成功和业务拒绝 HTTP 200，系统失败 5xx，认证/授权失败 401/403。公开 `/api/acquire/refunds/create` 仍使用 Web `SuccessResponse`/`FailureResponse`。消费方 infrastructure 通过 `ServiceInvoker` 和 `RemoteErrorMapper` 白名单解包业务拒绝，认证、系统、传输或解码失败不得解释为业务结果。付款回执绑定原投递，退款回执绑定原分配和不可变执行身份。退款详情由 Realtime 提供。 [服务接入](README.md) · [Realtime HTTP 契约](../loadup-pay-realtime/ARCHITECTURE.md#loadup-pay-realtime-client-实现)
+
+### loadup-pay-acquire-domain 实现
+
+`AcquireOrder.collectionFinalized()` 仅在已付清或已关闭且付款占用金额和笔数均为零时成立。仅全退策略据此锁定实收基准。到期、暂时无可用付款方式或正在关单都不能证明收款已终结。
+
+[`AcquireOrder`](loadup-pay-acquire-domain/src/main/java/io/github/loadup/acquire/domain/model/AcquireOrder.java)、[`OrderPaymentAllocation`](loadup-pay-acquire-domain/src/main/java/io/github/loadup/acquire/domain/model/OrderPaymentAllocation.java) 维护核心领域状态。订单和付款占用归收单侧管理。已付总额与在途占用之和受订单金额限制，终态由权威付款事实驱动。 数据库访问由 Gateway 端口隔离，HTTP 和 JDBC 实现位于外层。
+
+[本层接入](README.md#loadup-pay-acquire-domain) · [服务整体设计](ARCHITECTURE.md)
+
+### loadup-pay-acquire-infrastructure 实现
+
+[`AcquirePersistenceConfiguration`](loadup-pay-acquire-infrastructure/src/main/java/io/github/loadup/acquire/infrastructure/config/AcquirePersistenceConfiguration.java)、[`OrderAdmissionHttpClient`](loadup-pay-acquire-infrastructure/src/main/java/io/github/loadup/acquire/infrastructure/client/OrderAdmissionHttpClient.java) 属于基础设施边界。装配订单、占用、会话及回执的本地持久化，将准入、付款和实时投影的 HTTP 交互封装在基础设施。 本地持久化遵循固定 schema 和 Spring 事务，网络交互遵循应用层定义的接口及失败语义。
+
+[`RefundBusinessStoreImpl`](loadup-pay-acquire-infrastructure/src/main/java/io/github/loadup/acquire/infrastructure/repository/RefundBusinessStoreImpl.java) 只在创建退款时按付款时间和付款 ID 锁定订单的可退余额。结果回写按付款 ID、订单 ID 及预占金额条件更新单行。成功时用 `RETURNING` 读取本次写入后的累计已退额、版本及付款证据，失败时只释放预占。分配和申请均按原版本更新，影响行数不符则回滚。
+
+商户通知分页由 `MerchantNotificationGatewayImpl.page` 按收款商户过滤，按事件发生时间和投递 ID 倒序排列。查询只读取 `MerchantNotificationSummary` 的 15 个字段，其中 `retry_max_attempts` 对应响应的 `maxAttempts`。摘要校验版本、次数、时间范围及签收状态。正文、摘要哈希、路由和签名配置仅在读取完整投递记录时加载和校验。
+
+[本层接入](README.md#loadup-pay-acquire-infrastructure) · [服务整体设计](ARCHITECTURE.md)
+
+#### 集成测试的数据边界
+
+本模块使用测试数据库初始化及用例间重置管理数据。Testify 即时断言使用所在事务读取业务行，并将异常直接交给测试方法。行键仅用于查询，数据库重置继续负责清理。

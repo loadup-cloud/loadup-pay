@@ -6,17 +6,18 @@
 {"kind":"CONDITION","code":"refund.enabled","version":1,"definition":{"key":"refund.enabled","type":"BOOLEAN","required":true,"defaultValue":"true","editableLayers":["SALES_PLAN","MERCHANT"]}}
 ~~~
 
-[目录编译](ARCHITECTURE.md) · [签约和准入](../loadup-pay-merchantcenter/loadup-pay-merchantcenter-contract/README.md)
+[目录编译](ARCHITECTURE.md) · [签约和准入](../loadup-pay-merchantcenter/README.md#loadup-pay-merchantcenter-contract)
 
-| 工件职责 | 接入 | 设计 |
-| --- | --- | --- |
-| 客户端契约 | [README](loadup-pay-productcenter-client/README.md) | [ARCHITECTURE](loadup-pay-productcenter-client/ARCHITECTURE.md) |
-| 启动装配 | [README](loadup-pay-productcenter-bootstrap/README.md) | [ARCHITECTURE](loadup-pay-productcenter-bootstrap/ARCHITECTURE.md) |
-| Web 适配 | [README](loadup-pay-productcenter-adapter/README.md) | [ARCHITECTURE](loadup-pay-productcenter-adapter/ARCHITECTURE.md) |
-| 应用编排 | [README](loadup-pay-productcenter-app/README.md) | [ARCHITECTURE](loadup-pay-productcenter-app/ARCHITECTURE.md) |
-| 领域模型 | [README](loadup-pay-productcenter-domain/README.md) | [ARCHITECTURE](loadup-pay-productcenter-domain/ARCHITECTURE.md) |
-| 基础设施 | [README](loadup-pay-productcenter-infrastructure/README.md) | [ARCHITECTURE](loadup-pay-productcenter-infrastructure/ARCHITECTURE.md) |
+## 目录发布与签约
 
-## 收单合约版本
+发布前核对条件、条件组、产品和销售方案引用的具体版本。MerchantCenter 在签约时取得冻结方案，保存商户最终条款。订单准入、合约版本和额度发布均由[商户中心](../loadup-pay-merchantcenter/README.md)管理。
 
-Admin 使用 /api/merchantmng/product/merchant-contracts 下的 sign、append、history、activate。创建版本提交 contractId、expectedGeneration、baseRevision 和完整 terms。生效操作提交 expectedActiveRevision、targetRevision、requestKey 与合约编号及预期代次。未启用版本不参与新订单。收银台条款和产品编号见 [接入说明](../loadup-pay-cashier/README.md)。
+| 工件 | 入口与用途 |
+| --- | --- |
+| `loadup-pay-productcenter-bootstrap` | [ProductApplication](loadup-pay-productcenter-bootstrap/src/main/java/io/github/loadup/productcenter/ProductApplication.java) 启动应用，本地端口 8085 |
+| `loadup-pay-productcenter-adapter` | [ContractController](loadup-pay-productcenter-adapter/src/main/java/io/github/loadup/productcenter/adapter/web/ContractController.java) 目录管理接口 |
+| `loadup-pay-productcenter-adapter` | [PlanController](loadup-pay-productcenter-adapter/src/main/java/io/github/loadup/productcenter/adapter/web/PlanController.java) 方案读取接口 |
+| `loadup-pay-productcenter-app` | [CatalogService](loadup-pay-productcenter-app/src/main/java/io/github/loadup/productcenter/app/service/CatalogService.java) 保存与发布目录版本 |
+| `loadup-pay-productcenter-domain` | [CatalogGateway](loadup-pay-productcenter-domain/src/main/java/io/github/loadup/productcenter/domain/gateway/CatalogGateway.java) 目录持久化契约 |
+| `loadup-pay-productcenter-infrastructure` | [CatalogGatewayImpl](loadup-pay-productcenter-infrastructure/src/main/java/io/github/loadup/productcenter/infrastructure/repository/CatalogGatewayImpl.java) 读写目录版本 |
+| `loadup-pay-productcenter-client` | [CatalogSaveCommand](loadup-pay-productcenter-client/src/main/java/io/github/loadup/productcenter/client/command/CatalogSaveCommand.java) 构造目录保存请求 |
