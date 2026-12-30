@@ -63,8 +63,8 @@ public record AcquiringTermsDTO(
 
         @Schema(description = "Approved cashier return target code") @NotBlank @Size(max = 128) String returnTargetCode,
 
-        @Schema(description = "Merchant store id") @Size(min = 1, max = 64)
-        @JsonInclude(JsonInclude.Include.NON_NULL) String storeId) {
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) @JsonInclude(JsonInclude.Include.NON_NULL)
+        String storeId) {
     public AcquiringTermsDTO {
         capabilities = capabilities == null ? List.of() : List.copyOf(capabilities);
     }
