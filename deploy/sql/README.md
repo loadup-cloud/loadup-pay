@@ -86,3 +86,7 @@ python3 scripts/review_payment_plans.py plans.json
 [单批清除](operations/payment-input-redaction.sql) 额外要求同一新会话显式设置 pay.redact_confirm 为 ERASE_EXPIRED_INPUT。每次单独审批并执行一批，限制 200 行，跳过已锁行，核对 candidates、redacted 和最早到期时间，结束后关闭会话。不可逆地将活动记录密文置空并记录清除时刻，不改变资金、状态、幂等键和绑定关系。数据库备份、WAL 和副本的留存需另行管理。该操作不会自动随迁移、部署或服务启动执行。
 
 门店与收款分配随 merchantcenter 初始合约脚本建表，权限清单见 lifecycle.json。空库验收时检查 merchant_store 和 merchant_collection_assignment 的商户唯一约束、版本检查及运行角色权限。停用保留分配与历史码的身份映射。已有库部署前须安排结构迁移及换码。
+
+## 交易归属字段
+
+Acquire 订单和退款申请、Payment 付款和退款、Realtime 五张业务投影表增加 `store_id`、`store_code`、`store_name`、`merchant_code`、`merchant_name`、`routing_profile_ref` 及商户门店索引。存量库须先备份，按原订单快照的 `terms.storeId` 和商户 ID 校验归属，缺少历史名称时只能使用回填时档案。未指定门店的订单保持门店列为空。原始事件、签约快照和资金状态不参与回填。

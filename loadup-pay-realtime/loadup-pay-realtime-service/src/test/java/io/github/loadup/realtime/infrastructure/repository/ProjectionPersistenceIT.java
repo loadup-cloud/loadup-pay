@@ -301,6 +301,32 @@ class ProjectionPersistenceIT {
     }
 
     @Test
+    void storeFiltersCoverChildrenDeliveredBeforeAndAfterOrder() {
+        apply(new Fixture(Kind.PAYMENT), "pay-early", 1, false);
+        apply(new Fixture(Kind.REFUND_REQUEST), "request-early", 1, false);
+        apply(new Fixture(Kind.ORDER, "order", "merchant"), "order-location", 1, false);
+        apply(new Fixture(Kind.REFUND), "refund-late", 1, false);
+        apply(new Fixture(Kind.SUMMARY, "order", "merchant"), "summary-late", 1, false);
+        transactions.readSnapshot(() -> {
+            var filter = new TradePageFilter(
+                    "merchant", null, null, null, null, null, null, 1, 20, "store-a", "M001", "Shang");
+            assertEquals(1, queries.orders(filter).total());
+            assertEquals(1, queries.payments(filter).total());
+            assertEquals(1, queries.refunds(filter).total());
+            assertEquals(
+                    "S001",
+                    queries.locations("merchant", Set.of("order")).get("order").storeCode());
+            assertTrue(queries.locations("other", Set.of("order")).isEmpty());
+            var other =
+                    new TradePageFilter("merchant", null, null, null, null, null, null, 1, 20, "store-b", null, null);
+            assertTrue(queries.orders(other).records().isEmpty());
+            assertTrue(queries.payments(other).records().isEmpty());
+            assertTrue(queries.refunds(other).records().isEmpty());
+            return true;
+        });
+    }
+
+    @Test
     void globalProjectionQueriesOmitPayeeAndOptionalMerchantFilterStillNarrows() {
         var order = new Fixture(Kind.ORDER);
         var summary = new Fixture(Kind.SUMMARY, order.aggregate, "merchant");
@@ -394,12 +420,12 @@ class ProjectionPersistenceIT {
                                 BusinessTime.external(AT.minusMinutes(1)),
                                 BusinessTime.external(AT),
                                 version,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null,
-                                null)));
+                                "store-a",
+                                "S001",
+                                "Shanghai",
+                                "M001",
+                                "Retail",
+                                "profile-a")));
             case PAYMENT ->
                 service.applyPayment(envelope(
                         fixture,

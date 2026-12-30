@@ -136,3 +136,7 @@ UPMS 用户通过 Admin 的 `POST /api/admin/payment/recovery/tasks/failed` 查�
 子退款查询和 refund 库存以首次提交时间为计时起点，沿用 firstUnknownAt 游标。正常轮询不重置等待时间。升级仅提示核对，资金占用仍由终态证据决定。失败任务仅统计当前未完成代次及非终态业务，缺失订单或游标、非终态业务游标异常完成单独计入 integrity。
 
 Admin 以 SERVICE 身份和 `pay:admin:payment:routing:read` 调用 `POST /api/internal/v1/payment/routing-profiles/detail`，传 payeeMerchantId 和 profileRef。该权限只能读取匹配商户的已发布方案。Admin 通过独立授权的内部接口管理账户和发布方案，原渠道管理服务保留原权限。门店配置见[多门店收款](../loadup-pay-merchantcenter/README.md#多门店收款)。
+
+## 付款和退款的门店归属
+
+`payment_order` 保存原订单准入条款中的商户、门店和收款方案。`payment_refund_order` 通过付款 ID、原订单 ID 和商户 ID 继承付款归属。渠道账户版本仍以实际付款尝试为准。

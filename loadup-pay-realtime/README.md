@@ -48,3 +48,9 @@
 - 启动装配的[接入](loadup-pay-realtime-bootstrap/README.md)与[设计](loadup-pay-realtime-bootstrap/ARCHITECTURE.md)。
 
 订单金额状态改用 amountStatus。UNAVAILABLE 表示未取得退款汇总，OUT_OF_SYNC 表示退款金额领先已付金额，CONSISTENT 表示当前快照金额可相容。状态不代表已完成对账。
+
+## 按商户和门店查询
+
+订单、支付、退款分页支持 `payeeMerchantId` 和 `storeId` 精确匹配。`merchantKeyword`、`storeKeyword` 按名称包含或编码、ID 精确匹配，各条件取交集。商户调用仍限定在当前认证商户。示例请求体为 `{"merchantKeyword":"M001","storeKeyword":"S001","page":1,"size":20}`。
+
+返回的 `location` 包含商户和门店编码、名称、门店 ID、收款方案引用及该订单已投影的渠道账户版本 ID 列表。订单投影尚未到达时，子记录的归属信息可能暂缺。

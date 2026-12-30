@@ -42,3 +42,5 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再通过目标受众的 
 ## 商户筛选
 
 Admin 使用 `POST /api/merchantmng/merchants/page` 组合筛选。示例 `{"name":"上海","type":"ENTERPRISE","country":"CN","status":"ACTIVE","page":1,"size":20}`。merchantId、merchantCode、type、industry、country 和 status 精确匹配，name、shortName、province 和 city 使用字面子串匹配。空条件忽略，记录数和当前页使用相同过滤条件。
+
+门店准入同时冻结所属商户和门店的编码、名称。管理端可用 `POST /api/merchantmng/collections/stores` 传入商户 `id` 获取门店候选，包含已停用门店，以便查询历史交易。
