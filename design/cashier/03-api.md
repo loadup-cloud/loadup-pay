@@ -8,9 +8,9 @@
 
 | 入口 | 方法与输入 | 目标行为 |
 |---|---|---|
-| /collect | GET merchantId | 入口协议固定标准静态码产品，页面只读 merchantId，忽略第三方扫码跟踪参数，拒绝重复商户参数 |
+| /collect | GET codeId | 入口协议固定标准静态码产品，页面只读 codeId，忽略第三方扫码跟踪参数，拒绝重复码参数 |
 | /api/collect/profile | POST IdQuery | 校验可公开的产品入口，返回 name、logoUrl、themeCode、必要授权提示。未签、停用和不存在对外统一不可用 |
-| /api/collect/checkout | POST merchantId、amountMinor、nonce | 绑定固定产品，服务端生成商户订单号，返回同源 checkoutUrl。保持现有字符串响应 |
+| /api/collect/checkout | POST codeId、amountMinor、nonce | 绑定固定产品，服务端生成商户订单号，返回同源 checkoutUrl。保持现有字符串响应 |
 | /cashier-config.json | GET | 返回当前公开部署编号 deploymentCode，不缓存 |
 | /assets/** | GET | 直接提供带内容哈希的构建资源 |
 | /checkout | GET | 原链接片段携带部署、订单和短期会话凭据，进入页面立即清除地址栏中的敏感参数 |
@@ -28,18 +28,19 @@
 
 | 路径 | 调用者 | 关键入参与输出 |
 |---|---|---|
-| /productcenter/checkout/preview | Cashier SERVICE | merchantId、productId。返回 themeCode 和 wechatJsapi，不返回整个合约 |
+| /merchantcenter/checkout/target | Cashier SERVICE | codeId、productId。返回商户和可选门店 ID，供首次创单和重放使用 |
+| /merchantcenter/checkout/preview | Cashier SERVICE | codeId、productId。返回商户 ID、门店名称、themeCode 和 wechatJsapi，不返回整个合约 |
 | /merchantcenter/brands/detail | Cashier SERVICE | IdQuery；仅已启用商户的展示名（简称优先）和受控 Logo，不返回联系方式、证件、经营地址 |
-| /acquire/checkout/static/create | Cashier 专用创单身份 | merchantId、productId、nonce、amountMinor。Acquire 固定 CNY，校验入口产品，派生订单号、确定标题，返回首次会话 |
+| /acquire/checkout/static/create | Cashier 专用创单身份 | merchantId、storeId、productId、nonce、amountMinor。Acquire 固定 CNY，校验入口产品，派生订单号、确定标题，返回首次会话 |
 | /acquire/cashier/order/summary | Cashier SERVICE + 付款人会话 | 按原会话返回订单、冻结候选及 UI 条款投影，禁止向浏览器转发原始配置、路由或费率 |
 | /acquire/cashier/payments/start | 同上 | 原始付款命令及受信交互输入；不接受客户端自报资格、渠道身份或 IP |
 | /acquire/cashier/payments/progress、/acquire/cashier/payments/recover | 同上 | 仅原会话对应付款可查证或恢复 |
 
-现有 Acquire → ProductCenter 的准入契约增加 productId，通过经认证的专用主体及权限识别静态码入口。保留 orderId、收款商户、金额、币种、调用方摘要和原请求摘要。ProductCenter 返回含 terms.productId、contractId、revision、generation、snapshotHash、compiledTermsHash、terms 的准入结果。Acquire 在落库前校验全部身份和金额，Payment 接收的 AdmittedOrderTermsDTO 同步携带 terms.productId。
+现有 Acquire → MerchantCenter 的准入契约增加 productId，通过经认证的专用主体及权限识别静态码入口。保留 orderId、收款商户、金额、币种、调用方摘要和原请求摘要。MerchantCenter 返回含 terms.productId、contractId、revision、generation、snapshotHash、compiledTermsHash、terms 的准入结果。Acquire 在落库前校验全部身份和金额，Payment 接收的 AdmittedOrderTermsDTO 同步携带 terms.productId。
 
 ## 3. 三类调用身份
 
-1. **静态码代创单。** 首期建议由受控的专用 MERCHANT_APP 代表平台入口，逐收款商户授予 CREATE_ORDER，复用 MerchantCenter 资格校验。使用专用 scope 限制为静态码产品和创单入口，原商户普通创单、退款、查询、会话管理均不得接受该专用授权。Acquire 校验专用客户端身份、JWT audience 和权限，ProductCenter 校验同一受委托主体、入口、产品和实际商户授权。令牌通过受控凭据链获取，不能按请求参数选择凭据。上线前须验证实际平台主体、关系、授权模型和跨服务 audience。若该主体不具备逐商户授权，拒绝接入；不把 SERVICE 伪装为商户。
+1. **静态码代创单。** 首期建议由受控的专用 MERCHANT_APP 代表平台入口，逐收款商户授予 CREATE_ORDER，复用 MerchantCenter 资格校验。使用专用 scope 限制为静态码产品和创单入口，原商户普通创单、退款、查询、会话管理均不得接受该专用授权。Acquire 校验专用客户端身份、JWT audience 和权限，MerchantCenter 校验同一受委托主体、入口、产品和实际商户授权。令牌通过受控凭据链获取，不能按请求参数选择凭据。上线前须验证实际平台主体、关系、授权模型和跨服务 audience。若该主体不具备逐商户授权，拒绝接入；不把 SERVICE 伪装为商户。
 2. **普通商户。** 原商户或商户应用的认证、授权和订单归属不变。现有 PrincipalType 和 merchant_action_grant CHECK 只支持 MERCHANT、MERCHANT_APP。若将来支持 SERVICE 代创单，需单独设计身份、动作、审计和约束变更。原沙箱按商户保存密钥的配置不迁入 Cashier。
 3. **付款人。** 浏览器向 Cashier 提供原会话 Bearer。Cashier 调用 Acquire 时 Authorization 承载目标服务 JWT，原短期凭据用单独的内部敏感头传递，来源 Origin 按原请求核验并透传。网关清除外部伪造的内部头，重复认证头拒绝。Acquire 逐次检查令牌、部署、Origin、会话归属、撤销及期限。服务凭证单独不能读订单或发起付款。
 
@@ -51,7 +52,7 @@
 sequenceDiagram
     participant C as Cashier
     participant A as Acquire
-    participant P as ProductCenter
+    participant P as MerchantCenter
     participant M as MerchantCenter
     C->>A: M1 + P_STATIC + nonce + 123 分
     A->>A: A0 写意图，固定 orderId 和产品

@@ -52,6 +52,7 @@ import io.github.loadup.payment.client.command.ChannelBindingSuspendCommand;
 import io.github.loadup.payment.client.dto.AlipayAccountIdentityDTO;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.github.loadup.payment.client.query.ChannelBindingDetailQuery;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
@@ -61,6 +62,7 @@ import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -335,5 +337,21 @@ class ChannelBindingServiceTest {
         assertEquals(1, manager.rollbacks);
         // Mock ports establish the boundary; real PostgreSQL rollback remains an integration acceptance
         // item.
+    }
+
+    @Test
+    void adminAccountListingIsScopedAndReadAccessCannotPublish() {
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:binding:publish")));
+        service.publish(publish("first", 0, "v1", 100));
+        var query = new MerchantRoutingQuery("merchant", "previous");
+        assertThrows(CommonException.class, () -> service.accounts(query));
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:binding:read")));
+        when(store.summaries("merchant", "previous"))
+                .thenReturn(List.of(new ChannelBindingManagementGateway.Summary(head.get(), Set.of(PaymentMethod.H5))));
+        var account = service.accounts(query).getFirst();
+        assertEquals("primary", account.bindingCode());
+        assertEquals(Set.of(PaymentMethod.H5), account.capabilities());
+        assertEquals(1, account.version());
+        assertThrows(CommonException.class, () -> service.publish(publish("second", 1, "v2", 100)));
     }
 }

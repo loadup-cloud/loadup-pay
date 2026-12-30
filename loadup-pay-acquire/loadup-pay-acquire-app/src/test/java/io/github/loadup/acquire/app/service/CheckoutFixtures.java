@@ -104,7 +104,7 @@ final class CheckoutFixtures {
                 order,
                 "M001",
                 "<script>plain title</script>",
-                new OrderAdmissionProof("admission", "order", "merchant", "c".repeat(64), reference, waitSeconds),
+                new OrderAdmissionProof("admission", "order", "merchant", "c".repeat(64), reference, waitSeconds, null),
                 NOW.minusMinutes(1),
                 OWNER,
                 "snapshot-id",
@@ -191,7 +191,8 @@ final class CheckoutFixtures {
                         .map(channel -> new ChannelCapabilityDTO(channel, AccessMode.DIRECT, Set.of(PaymentMethod.H5)))
                         .toList(),
                 "routing-v1",
-                "return-v1");
+                "return-v1",
+                null);
     }
 
     static void assertReadSnapshot() {

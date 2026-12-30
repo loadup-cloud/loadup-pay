@@ -17,6 +17,8 @@ package io.github.loadup.merchantcenter.contract.adapter.web;
 
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.webmvc.InternalApi;
+import io.github.loadup.merchantcenter.client.dto.CollectionTargetDTO;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.productcenter.client.dto.CheckoutPreviewDTO;
 import io.github.loadup.productcenter.client.facade.MerchantContractFacade;
 import io.github.loadup.productcenter.client.query.CheckoutPreviewQuery;
@@ -31,7 +33,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class CheckoutPreviewController {
     private final MerchantContractFacade contracts;
 
-    public CheckoutPreviewController(MerchantContractFacade contracts) {
+    private final CollectionGateway collections;
+
+    public CheckoutPreviewController(MerchantContractFacade contracts, CollectionGateway collections) {
+        this.collections = collections;
         this.contracts = contracts;
     }
 
@@ -40,5 +45,13 @@ public class CheckoutPreviewController {
             + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'")
     public ServiceResult<CheckoutPreviewDTO> preview(@Valid @RequestBody CheckoutPreviewQuery query) {
         return ServiceResult.success(contracts.checkoutPreview(query));
+    }
+
+    @PostMapping("/api/internal/v1/merchantcenter/checkout/target")
+    @PreAuthorize("hasAuthority('pay:product:checkout:preview') and authentication.credentials.subject == 'cashier'"
+            + " and authentication.credentials.getClaimAsString('principal_type') == 'SERVICE'")
+    public ServiceResult<CollectionTargetDTO> target(@Valid @RequestBody CheckoutPreviewQuery query) {
+        var target = collections.target(query.codeId(), query.productId());
+        return ServiceResult.success(new CollectionTargetDTO(target.merchantId(), target.storeId()));
     }
 }

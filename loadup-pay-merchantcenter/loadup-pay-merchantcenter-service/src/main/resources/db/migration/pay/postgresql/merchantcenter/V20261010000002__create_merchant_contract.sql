@@ -64,3 +64,39 @@ CREATE TABLE merchant_contract_activation
 );
 CREATE UNIQUE INDEX uk_merchant_contract_activation_generation ON merchant_contract_activation (contract_id, generation);
 CREATE UNIQUE INDEX uk_merchant_contract_activation_request ON merchant_contract_activation (contract_id, request_key);
+
+CREATE TABLE merchant_store
+(
+    id VARCHAR(64) COLLATE "C" NOT NULL CONSTRAINT pk_merchant_store PRIMARY KEY,
+    merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
+    store_code VARCHAR(64) COLLATE "C" NOT NULL,
+    store_name VARCHAR(128) NOT NULL,
+    active BOOLEAN NOT NULL,
+    row_version BIGINT NOT NULL CONSTRAINT ck_merchant_store_row_version CHECK (row_version >= 0),
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT uk_merchant_store_code UNIQUE (merchant_id, store_code)
+);
+
+CREATE TABLE merchant_collection_assignment
+(
+    id VARCHAR(64) COLLATE "C" NOT NULL CONSTRAINT pk_merchant_collection_assignment PRIMARY KEY,
+    merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
+    product_id VARCHAR(64) COLLATE "C" NOT NULL,
+    scope_type VARCHAR(16) COLLATE "C" NOT NULL,
+    scope_id VARCHAR(64) COLLATE "C" NOT NULL,
+    mode VARCHAR(16) COLLATE "C" NOT NULL,
+    profile_ref VARCHAR(128) COLLATE "C",
+    capabilities TEXT NOT NULL,
+    code_id VARCHAR(64) COLLATE "C" NOT NULL,
+    row_version BIGINT NOT NULL CONSTRAINT ck_merchant_collection_assignment_row_version CHECK (row_version >= 0),
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT uk_merchant_collection_assignment_scope UNIQUE (merchant_id, product_id, scope_type, scope_id),
+    CONSTRAINT uk_merchant_collection_assignment_code UNIQUE (code_id),
+    CONSTRAINT ck_merchant_collection_assignment_scope CHECK (
+        scope_type = 'STORE' OR (scope_type = 'MERCHANT' AND scope_id = merchant_id)),
+    CONSTRAINT ck_merchant_collection_assignment_mode CHECK (
+        (mode = 'PROFILE' AND profile_ref IS NOT NULL AND capabilities <> '') OR
+        (mode IN ('INHERIT', 'DISABLED') AND profile_ref IS NULL AND capabilities = ''))
+);

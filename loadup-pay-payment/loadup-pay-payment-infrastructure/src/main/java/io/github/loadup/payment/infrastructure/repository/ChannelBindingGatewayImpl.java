@@ -324,4 +324,38 @@ public class ChannelBindingGatewayImpl implements ChannelBindingManagementGatewa
     private void requireTransaction() {
         TransactionGuard.requireWritable(jdbc, INVALID_STATE);
     }
+
+    @Override
+    public List<Summary> summaries(String merchant, String after) {
+        return jdbc.query(
+                """
+                SELECT b.id,b.payee_merchant_id,b.binding_code,b.channel,b.access_mode,b.state,
+                       b.current_revision_id,b.current_revision,b.priority,b.row_version,
+                       r.payment_code_enabled,r.jsapi_enabled,r.h5_enabled,r.qr_code_enabled
+                FROM payment_channel_merchant_binding b
+                JOIN payment_channel_binding_revision r ON r.id=b.current_revision_id
+                  AND r.binding_id=b.id AND r.revision=b.current_revision AND r.payee_merchant_id=b.payee_merchant_id
+                  AND r.channel=b.channel AND r.access_mode=b.access_mode
+                WHERE b.payee_merchant_id=:merchant AND b.binding_code>:after
+                ORDER BY b.binding_code LIMIT 50
+                """, new MapSqlParameterSource("merchant", merchant).addValue("after", after), (rs, index) -> {
+                    var head = new ChannelMerchantBinding(
+                            rs.getString("id"),
+                            rs.getString("payee_merchant_id"),
+                            rs.getString("binding_code"),
+                            PaymentBrand.valueOf(rs.getString("channel")),
+                            AccessMode.valueOf(rs.getString("access_mode")),
+                            ChannelBindingState.valueOf(rs.getString("state")),
+                            rs.getString("current_revision_id"),
+                            rs.getInt("current_revision"),
+                            rs.getInt("priority"),
+                            rs.getLong("row_version"));
+                    var methods = EnumSet.noneOf(PaymentMethod.class);
+                    capability(methods, PaymentMethod.PAYMENT_CODE, rs.getBoolean("payment_code_enabled"));
+                    capability(methods, PaymentMethod.JSAPI, rs.getBoolean("jsapi_enabled"));
+                    capability(methods, PaymentMethod.H5, rs.getBoolean("h5_enabled"));
+                    capability(methods, PaymentMethod.QR_CODE, rs.getBoolean("qr_code_enabled"));
+                    return new Summary(head, methods);
+                });
+    }
 }

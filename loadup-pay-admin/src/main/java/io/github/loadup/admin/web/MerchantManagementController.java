@@ -34,6 +34,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
@@ -101,6 +102,12 @@ public class MerchantManagementController {
         return SuccessResponse.of(responses.required(() -> center.revokeRelationship(request)));
     }
 
+    @PostMapping("/grants/static-checkout")
+    @PreAuthorize("hasAuthority('pay:customer:manage')")
+    public SuccessResponse<List<MerchantActionGrantDTO>> staticCheckoutGrants(@Valid @RequestBody IdQuery merchant) {
+        return SuccessResponse.of(responses.required(() -> center.staticCheckoutGrants(merchant)));
+    }
+
     @PostMapping("/grants/create")
     @PreAuthorize("hasAuthority('pay:customer:manage')")
     public SuccessResponse<MerchantActionGrantDTO> grant(@Valid @RequestBody MerchantActionGrantCommand request) {
@@ -121,9 +128,8 @@ public class MerchantManagementController {
         if (!validOrigin(origin)) {
             throw new IllegalStateException("Public cashier origin unavailable");
         }
-        var merchant = responses.required(() -> center.detail(request));
-        return SuccessResponse.of(
-                origin + "/collect?merchantId=" + URLEncoder.encode(merchant.id(), StandardCharsets.UTF_8));
+        var code = responses.required(() -> center.code(request));
+        return SuccessResponse.of(origin + "/collect?codeId=" + URLEncoder.encode(code, StandardCharsets.UTF_8));
     }
 
     private static boolean validOrigin(String value) {

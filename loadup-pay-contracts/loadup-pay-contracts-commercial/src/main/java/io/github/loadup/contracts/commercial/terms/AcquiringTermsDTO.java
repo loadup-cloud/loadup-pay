@@ -59,7 +59,9 @@ public record AcquiringTermsDTO(
 
         @Schema(description = "Versioned routing profile reference") @NotBlank @Size(max = 128) String routingProfileRef,
 
-        @Schema(description = "Approved cashier return target code") @NotBlank @Size(max = 128) String returnTargetCode) {
+        @Schema(description = "Approved cashier return target code") @NotBlank @Size(max = 128) String returnTargetCode,
+
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
     public AcquiringTermsDTO {
         capabilities = capabilities == null ? List.of() : List.copyOf(capabilities);
     }

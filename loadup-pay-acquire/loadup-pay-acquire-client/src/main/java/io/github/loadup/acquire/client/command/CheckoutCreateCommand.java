@@ -53,7 +53,9 @@ public record CheckoutCreateCommand(
         @Schema(description = "Requested deadline. CLOSE requires at least 65 seconds from admission")
         OffsetDateTime requestedDueAt,
 
-        @Schema(description = "Return target code") @Size(max = 128) String returnTargetCode) {
+        @Schema(description = "Return target code") @Size(max = 128) String returnTargetCode,
+
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
     public CheckoutCreateCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
         requestedDueAt = BusinessTime.normalize(requestedDueAt);

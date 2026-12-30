@@ -8,7 +8,7 @@ interface Profile {
 }
 
 interface Pending {
-  merchantId: string
+  codeId: string
   amountMinor: number
   nonce: string
   profile?: Profile | null
@@ -100,8 +100,8 @@ async function post(action: string, body: unknown, headers: Record<string, strin
 
 export function CollectApp() {
   const params = useMemo(() => new URLSearchParams(location.search), [])
-  const merchantId = params.get('merchantId')
-  const key = `collect:${merchantId}`
+  const codeId = params.get('codeId')
+  const key = `collect:${codeId}`
   const stateKey = `${key}:state`
 
   const [publicBrand, setPublicBrand] = useState<Profile | null>(null)
@@ -121,7 +121,7 @@ export function CollectApp() {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
     const candidate = value as Record<string, unknown>
     return (
-      candidate.merchantId === merchantId &&
+      candidate.codeId === codeId &&
       typeof candidate.amountMinor === 'number' &&
       Number.isSafeInteger(candidate.amountMinor) &&
       candidate.amountMinor > 0 &&
@@ -166,9 +166,9 @@ export function CollectApp() {
     let active = true
     async function load() {
       if (
-        !merchantId ||
-        merchantId.length > 64 ||
-        params.getAll('merchantId').length !== 1
+        !codeId ||
+        codeId.length > 64 ||
+        params.getAll('codeId').length !== 1
       ) {
         throw new Error()
       }
@@ -186,7 +186,7 @@ export function CollectApp() {
         history.replaceState(
           null,
           '',
-          `/collect?merchantId=${encodeURIComponent(merchantId)}`,
+          `/collect?codeId=${encodeURIComponent(codeId)}`,
         )
         const expectedState = sessionStorage.getItem(stateKey)
         sessionStorage.removeItem(stateKey)
@@ -210,7 +210,7 @@ export function CollectApp() {
       const profile =
         restored?.profile && validProfile(restored.profile)
           ? restored.profile
-          : await post('profile', { id: merchantId })
+          : await post('profile', { id: codeId })
       if (!validProfile(profile)) throw new Error()
       if (!active) return
       setPublicBrand(profile)
@@ -265,7 +265,7 @@ export function CollectApp() {
       if (!current) {
         const nonce = randomId()
         current = {
-          merchantId: merchantId as string,
+          codeId: codeId as string,
           amountMinor: minor,
           nonce,
           profile: publicBrand,
@@ -286,7 +286,7 @@ export function CollectApp() {
         : {}
       const target = new URL(
         await post('checkout', {
-          merchantId,
+          codeId,
           amountMinor: current.amountMinor,
           nonce: current.nonce,
         }, headers) as string,

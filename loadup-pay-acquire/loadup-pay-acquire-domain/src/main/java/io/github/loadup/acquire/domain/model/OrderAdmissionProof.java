@@ -40,9 +40,11 @@ public record OrderAdmissionProof(
         String payeeMerchantId,
         String requestDigest,
         ContractReference contract,
-        long waitSeconds) {
+        long waitSeconds,
+        String storeId) {
     public OrderAdmissionProof {
         DomainChecks.id(admissionId);
+        if (storeId != null) DomainChecks.id(storeId);
         DomainChecks.id(orderId);
         DomainChecks.id(payeeMerchantId);
         DomainChecks.text(requestDigest, 64);

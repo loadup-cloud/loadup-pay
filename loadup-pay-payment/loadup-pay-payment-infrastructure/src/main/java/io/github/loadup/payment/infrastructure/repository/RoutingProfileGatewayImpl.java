@@ -30,6 +30,7 @@ import io.github.loadup.payment.infrastructure.converter.RoutingProfileStorageCo
 import io.github.loadup.payment.infrastructure.dataobject.RoutingProfileDO;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
@@ -133,5 +134,15 @@ public class RoutingProfileGatewayImpl implements RoutingProfileGateway {
         if (inserted != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
         }
+    }
+
+    @Override
+    public List<String> references(String merchant, String after) {
+        return jdbc.queryForList(
+                """
+                SELECT profile_ref FROM payment_routing_profile
+                WHERE payee_merchant_id = :merchant AND profile_ref > :after
+                ORDER BY profile_ref LIMIT 50
+                """, new MapSqlParameterSource("merchant", merchant).addValue("after", after), String.class);
     }
 }

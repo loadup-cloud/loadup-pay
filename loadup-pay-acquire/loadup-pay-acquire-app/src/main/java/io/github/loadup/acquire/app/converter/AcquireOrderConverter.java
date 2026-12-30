@@ -54,6 +54,7 @@ public interface AcquireOrderConverter {
 
     @Mapping(target = "contract", source = "value")
     @Mapping(target = "waitSeconds", source = "value.terms.order.waitSeconds")
+    @Mapping(target = "storeId", source = "value.terms.storeId")
     OrderAdmissionProof toProof(OrderAdmissionDTO value);
 
     ContractReference toReference(OrderAdmissionDTO value);
@@ -93,6 +94,7 @@ public interface AcquireOrderConverter {
             expression = "java(value.order().availableToPayMinor(now, value.admission().waitSeconds()) > 0)")
     @Mapping(target = "orderDueAt", source = "value.order.orderDueAt")
     @Mapping(target = "version", source = "value.order.version")
+    @Mapping(target = "storeId", source = "value.admission.storeId")
     AcquireOrderDTO toDTO(StoredAcquireOrder value, LocalDateTime now);
 
     default PaymentProgress progress(AcquireOrder order) {

@@ -48,7 +48,7 @@ Admin 使用 UPMS 角色权限检查 `oauth:client:create|read|authorize|disable
 | `admin.default.merchantcenter` | merchantcenter |
 | `admin.default.productcenter` | productcenter |
 | `admin.default.oauth2-server` | oauth2-server |
-| `admin.default.payment` | payment |
+| `admin.default.payment` | payment，保留 recovery 权限，另授予 `pay:admin:payment:binding:` 下的 read、publish、suspend、revoke 及 `pay:admin:payment:routing:` 下的 read、publish，逐项按 Admin application.yml 登记 |
 | `admin.default.realtime` | realtime |
 
 Admin 通过 `admin.default.realtime` 的 SERVICE 令牌查询交易投影，scope `pay:realtime:trade:read` 由 Admin application.yml 的 registrations 声明。Realtime 对商户主体限定 merchant_id，对具备权限的 SERVICE 主体允许跨商户查询和可选 `payeeMerchantId` 过滤；Admin 不绑定固定商户。UPMS 角色需授予 `pay:realtime:trade:read` 才能访问 Admin 的交易查询接口。
@@ -69,7 +69,7 @@ LIMITCENTER_PERMIT_SECRET、PAYMENT_INPUT_FINGERPRINT_KEY 继续保留原值，�
 
 ## Cashier 专用配置
 
-`cashier/config.env` 必填 `DEPLOYMENT_CODE`、HTTPS 源 `CASHIER_PUBLIC_ORIGIN`（无路径、查询或凭据，拒绝示例域名）和 `STATIC_QR_PRODUCT_ID`；后者须与 Acquire、ProductCenter 配置一致。`JWT_ISSUER_URI`、`JWT_JWK_SET_URI` 来自 `common.env`，Cashier 作为资源服务启用 JWKS 验签，拒绝旧公钥文件配置。
+`cashier/config.env` 必填 `DEPLOYMENT_CODE`、HTTPS 源 `CASHIER_PUBLIC_ORIGIN`（无路径、查询或凭据，拒绝示例域名）和 `STATIC_QR_PRODUCT_ID`；后者须与 Acquire、MerchantCenter 配置一致。`JWT_ISSUER_URI`、`JWT_JWK_SET_URI` 来自 `common.env`，Cashier 作为资源服务启用 JWKS 验签，拒绝旧公钥文件配置。
 
 `cashier/secret.env` 必填 `SERVICE_AUTH_CLIENT_SECRET`（服务令牌）和 `CASHIER_STATIC_CLIENT_SECRET`（`cashier-static` 创单）；服务令牌获取地址使用 `common.env` 的 `SERVICE_AUTH_TOKEN_URI`。不要把凭证放入 `config.env`。启用微信 JSAPI 时，同时提供 `CASHIER_WECHAT_OAUTH_APP_ID`（`config.env`）与 `CASHIER_WECHAT_OAUTH_SECRET`（`secret.env`），两者须同时存在或同时留空。
 

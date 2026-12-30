@@ -117,7 +117,7 @@ CREATE INDEX ix_merchant_profile_page ON merchant_profile (status, created_at);
 -- END loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/postgresql/merchantcenter/V20261010000001__create_merchant_profile.sql
 
 -- BEGIN loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/postgresql/merchantcenter/V20261010000002__create_merchant_contract.sql
--- SHA-256: 5da47432cbb8238150d3b15c9cbf9477476c8e669b5de100b689fc99f40a8c26
+-- SHA-256: e5ce3a284b76b87b17a228d0915b695c7e15e106cb50f91bc35156c8f04b3130
 CREATE TABLE merchant_contract
 (
     id              VARCHAR(64) COLLATE "C"  NOT NULL
@@ -184,6 +184,42 @@ CREATE TABLE merchant_contract_activation
 );
 CREATE UNIQUE INDEX uk_merchant_contract_activation_generation ON merchant_contract_activation (contract_id, generation);
 CREATE UNIQUE INDEX uk_merchant_contract_activation_request ON merchant_contract_activation (contract_id, request_key);
+
+CREATE TABLE merchant_store
+(
+    id VARCHAR(64) COLLATE "C" NOT NULL CONSTRAINT pk_merchant_store PRIMARY KEY,
+    merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
+    store_code VARCHAR(64) COLLATE "C" NOT NULL,
+    store_name VARCHAR(128) NOT NULL,
+    active BOOLEAN NOT NULL,
+    row_version BIGINT NOT NULL CONSTRAINT ck_merchant_store_row_version CHECK (row_version >= 0),
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT uk_merchant_store_code UNIQUE (merchant_id, store_code)
+);
+
+CREATE TABLE merchant_collection_assignment
+(
+    id VARCHAR(64) COLLATE "C" NOT NULL CONSTRAINT pk_merchant_collection_assignment PRIMARY KEY,
+    merchant_id VARCHAR(64) COLLATE "C" NOT NULL,
+    product_id VARCHAR(64) COLLATE "C" NOT NULL,
+    scope_type VARCHAR(16) COLLATE "C" NOT NULL,
+    scope_id VARCHAR(64) COLLATE "C" NOT NULL,
+    mode VARCHAR(16) COLLATE "C" NOT NULL,
+    profile_ref VARCHAR(128) COLLATE "C",
+    capabilities TEXT NOT NULL,
+    code_id VARCHAR(64) COLLATE "C" NOT NULL,
+    row_version BIGINT NOT NULL CONSTRAINT ck_merchant_collection_assignment_row_version CHECK (row_version >= 0),
+    created_at TIMESTAMP(6) NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL,
+    CONSTRAINT uk_merchant_collection_assignment_scope UNIQUE (merchant_id, product_id, scope_type, scope_id),
+    CONSTRAINT uk_merchant_collection_assignment_code UNIQUE (code_id),
+    CONSTRAINT ck_merchant_collection_assignment_scope CHECK (
+        scope_type = 'STORE' OR (scope_type = 'MERCHANT' AND scope_id = merchant_id)),
+    CONSTRAINT ck_merchant_collection_assignment_mode CHECK (
+        (mode = 'PROFILE' AND profile_ref IS NOT NULL AND capabilities <> '') OR
+        (mode IN ('INHERIT', 'DISABLED') AND profile_ref IS NULL AND capabilities = ''))
+);
 -- END loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/postgresql/merchantcenter/V20261010000002__create_merchant_contract.sql
 
 -- BEGIN loadup-pay/loadup-pay-merchantcenter/loadup-pay-merchantcenter-service/src/main/resources/db/migration/pay/postgresql/merchantcenter/V20261021160000__create_customer_authorization.sql

@@ -58,7 +58,9 @@ public record DirectPayCommand(
                 description = "Sensitive payer input for the chosen payment method",
                 accessMode = Schema.AccessMode.WRITE_ONLY)
         @Valid @DiagnosticHidden
-        PaymentInteractionDTO interaction) {
+        PaymentInteractionDTO interaction,
+
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
     public DirectPayCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
         requestedDueAt = BusinessTime.normalize(requestedDueAt);

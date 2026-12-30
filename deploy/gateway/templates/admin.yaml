@@ -11,6 +11,29 @@ spec:
   hostnames: [{{ .Values.admin.hostname | quote }}]
   rules:
     - matches:
+        {{- range list "list" "unread-count" "read" "read-all" "archive" }}
+        - path: { type: Exact, value: "/api/inbox/{{ . }}" }
+          method: POST
+        {{- end }}
+      backendRefs:
+        - name: notificationcenter
+          port: 8080
+      filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove:
+              - x-envoy-retry-on
+              - x-envoy-retry-grpc-on
+              - x-envoy-max-retries
+              - x-envoy-hedge-on-per-try-timeout
+              - x-envoy-upstream-rq-timeout-ms
+              - x-envoy-upstream-rq-per-try-timeout-ms
+              - x-envoy-upstream-rq-per-try-idle-timeout-ms
+              - x-envoy-expected-rq-timeout-ms
+      timeouts:
+        request: 30s
+        backendRequest: 30s
+    - matches:
         - path: { type: PathPrefix, value: /api }
       backendRefs:
         - name: admin
@@ -31,7 +54,7 @@ spec:
         request: 30s
         backendRequest: 30s
     - matches:
-        {{- range list "/" "/index.html" "/admin-config.json" "/workbench" "/trades" "/contracts" "/users" "/roles" "/departments" "/permissions" "/audit" "/dictionaries" "/notifications" "/approval" "/files" "/transfer" }}
+        {{- range list "/" "/index.html" "/admin-config.json" "/workbench" "/trades" "/merchants" "/products" "/collections" "/users" "/roles" "/departments" "/permissions" "/audit" "/dictionaries" "/notifications" "/approval" "/files" "/transfer" }}
         - path: { type: Exact, value: {{ . | quote }} }
           method: GET
         {{- end }}

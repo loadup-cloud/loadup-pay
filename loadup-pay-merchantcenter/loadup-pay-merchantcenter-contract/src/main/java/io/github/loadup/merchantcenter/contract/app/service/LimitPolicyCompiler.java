@@ -28,6 +28,7 @@ import io.github.loadup.contracts.commercial.limit.LimitWindowType;
 import io.github.loadup.contracts.commercial.terms.RefundAmountRestorePolicy;
 import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
+import io.github.loadup.productcenter.domain.policy.ValidatedCommercialPolicy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,37 @@ import org.springframework.stereotype.Component;
 /** Initial merchant policy: all eight stable counters exist, even while enforcement is disabled. */
 @Component
 public class LimitPolicyCompiler {
+    // A plan supplies a template reference. Existing merchants retain their published ID and counters.
+    static ValidatedCommercialPolicy forMerchant(String payee, ValidatedCommercialPolicy policy, String existingId) {
+        var limits = policy.limits();
+        DomainChecks.id(limits.policyId());
+        if (limits.policyId().equals(existingId)) {
+            return policy;
+        }
+        String id = DigestUtils.sha256("merchant-policy-v1:" + payee.length() + ":" + payee + ":" + limits.policyId());
+        var scoped = new LimitPolicy(
+                limits.currency(),
+                limits.countingBasis(),
+                id,
+                limits.weekStart(),
+                limits.parentAggregationEnabled(),
+                limits.parentPolicyRef(),
+                limits.amountRestore(),
+                limits.countRestore(),
+                limits.rules());
+        return new ValidatedCommercialPolicy(
+                policy.order(),
+                policy.payment(),
+                policy.fee(),
+                policy.refund(),
+                policy.notification(),
+                scoped,
+                policy.channels(),
+                policy.checkout(),
+                policy.returnTargetCode(),
+                policy.source());
+    }
+
     public LimitPolicyActivateCommand compile(String payee, LimitPolicy policy) {
         try {
             DomainChecks.id(policy.policyId());

@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CurrentContractGateway;
 import io.github.loadup.merchantcenter.contract.app.support.MerchantFacts;
 import io.github.loadup.productcenter.app.converter.ContractConverter;
@@ -70,6 +71,7 @@ public class MerchantContractService implements MerchantContractFacade {
     private final ContractCodec codec;
     private final ContractConverter converter;
     private final MerchantFacts facts;
+    private final CollectionGateway collections;
     private final Clock clock;
     private final IdGenerator ids;
     private final TransactionTemplate transactions;
@@ -81,6 +83,7 @@ public class MerchantContractService implements MerchantContractFacade {
             ContractCodec codec,
             ContractConverter converter,
             MerchantFacts facts,
+            CollectionGateway collections,
             Clock clock,
             PlatformTransactionManager transactionManager,
             IdGenerator ids) {
@@ -90,6 +93,7 @@ public class MerchantContractService implements MerchantContractFacade {
         this.codec = codec;
         this.converter = converter;
         this.facts = facts;
+        this.collections = collections;
         this.clock = clock;
         this.ids = ids;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -442,9 +446,10 @@ public class MerchantContractService implements MerchantContractFacade {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public CheckoutPreviewDTO checkoutPreview(CheckoutPreviewQuery query) {
-        var header = gateway.findByProduct(query.merchantId(), query.productId())
+        var target = collections.target(query.codeId(), query.productId());
+        var header = gateway.findByProduct(target.merchantId(), query.productId())
                 .orElseThrow(() -> new CommonException(ContractResultCodeEnum.NOT_FOUND));
         var signed = snapshot(header);
         var items = signed.items().values().stream()
@@ -458,17 +463,26 @@ public class MerchantContractService implements MerchantContractFacade {
                         .isEmpty()) {
             throw new CommonException(ContractResultCodeEnum.NOT_FOUND);
         }
-        var checkout = new CommercialPolicyParser()
-                .parse(items.getFirst().configuration())
-                .checkout();
-        if (!checkout.staticQrEnabled()) {
+        var policy = new CommercialPolicyParser().parse(items.getFirst().configuration());
+        var checkout = policy.checkout();
+        var route = collections.resolve(target.merchantId(), query.productId(), target.storeId());
+        var available = policy.channels().capabilities().stream()
+                .flatMap(cap -> cap.methods().stream()
+                        .filter(method -> route.allows(
+                                cap.channel().name(), cap.accessMode().name(), method.name()))
+                        .map(method -> cap.channel().name() + "/" + method.name()))
+                .toList();
+        var visible = checkout.optionRules().stream()
+                .filter(option -> option.visible())
+                .map(option -> option.channel().name() + "/" + option.method().name())
+                .filter(available::contains)
+                .toList();
+        if (!checkout.staticQrEnabled()
+                || visible.isEmpty()
+                || (route.profileRef() == null && policy.channels().routingProfileRef() == null)) {
             throw new CommonException(ContractResultCodeEnum.NOT_FOUND);
         }
         return new CheckoutPreviewDTO(
-                checkout.themeCode(),
-                checkout.optionRules().stream()
-                        .anyMatch(option -> option.visible()
-                                && option.channel().name().equals("WECHAT")
-                                && option.method().name().equals("JSAPI")));
+                checkout.themeCode(), visible.contains("WECHAT/JSAPI"), target.merchantId(), target.storeName());
     }
 }

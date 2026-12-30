@@ -30,4 +30,12 @@ public record PaymentActor(String serviceId, Set<String> permissions) {
     public String toString() {
         return ToStringAsJson.reflectionToString(this);
     }
+
+    /** Operation names are supplied by the binding and routing services, never by a caller. */
+    public boolean allowsChannelManagement(String managementService, String permission) {
+        if ("admin".equals(serviceId) && permission.startsWith("pay:payment:")) {
+            return permissions.contains("pay:admin:" + permission.substring("pay:".length()));
+        }
+        return managementService.equals(serviceId) && permissions.contains(permission);
+    }
 }

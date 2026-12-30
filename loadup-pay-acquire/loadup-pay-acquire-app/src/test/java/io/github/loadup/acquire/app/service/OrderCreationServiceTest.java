@@ -156,10 +156,10 @@ class OrderCreationServiceTest {
             snapshots,
             deadlineTasks);
     final AcquireOrderCreateCommand command =
-            new AcquireOrderCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null);
+            new AcquireOrderCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null, null);
 
     final CheckoutCreateCommand checkout =
-            new CheckoutCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null, null);
+            new CheckoutCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null, null, null);
 
     DirectPayRecoverCommand direct() {
         return direct(PaymentInteractionKind.H5_SCENE);
@@ -177,7 +177,8 @@ class OrderCreationServiceTest {
                 "first-action",
                 4000L,
                 new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
-                kind);
+                kind,
+                null);
     }
 
     @Test
@@ -295,7 +296,8 @@ class OrderCreationServiceTest {
                 "changed-first-action",
                 4000L,
                 direct().choice(),
-                direct().interactionKind());
+                direct().interactionKind(),
+                null);
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.createDirectPay(changed))
@@ -419,7 +421,8 @@ class OrderCreationServiceTest {
                         RefundCountRestorePolicy.NO_RESTORE),
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
-                "return-v1");
+                "return-v1",
+                null);
     }
 
     @Test
@@ -548,7 +551,8 @@ class OrderCreationServiceTest {
     void changedPayloadOnTheSameMerchantOrderIsRejectedBeforeAnotherProductCall() {
         service.create(command);
         clearInvocations(product);
-        var changed = new AcquireOrderCreateCommand("merchant", "M001", "scope", 20000, "CNY", "test order", null);
+        var changed =
+                new AcquireOrderCreateCommand("merchant", "M001", "scope", 20000, "CNY", "test order", null, null);
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.create(changed))
@@ -575,7 +579,7 @@ class OrderCreationServiceTest {
     @Test
     void aMismatchedAdmissionCannotMaterializeTheOrder() {
         doAnswer(call -> admitted(new OrderAdmissionAuthorizeCommand(
-                        "wrong-order", "merchant", "scope", "a".repeat(64), 10000, "CNY", null)))
+                        "wrong-order", "merchant", "scope", "a".repeat(64), 10000, "CNY", null, null)))
                 .when(product)
                 .authorize(any());
         assertSame(
@@ -663,8 +667,8 @@ class OrderCreationServiceTest {
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.create(command))
                         .getResultCode());
-        var changed =
-                new CheckoutCreateCommand("merchant", "M001", "scope", 10000, "CNY", "test order", null, "different");
+        var changed = new CheckoutCreateCommand(
+                "merchant", "M001", "scope", 10000, "CNY", "test order", null, "different", null);
         assertSame(
                 IDEMPOTENCY_CONFLICT,
                 assertThrows(CommonException.class, () -> service.checkout(changed))
@@ -698,7 +702,7 @@ class OrderCreationServiceTest {
     @Test
     void rejectedReturnTargetIsCommittedAndReplayedWithoutCreatingAnOrder() {
         var bad = new CheckoutCreateCommand(
-                "merchant", "M001", "scope", 10000, "CNY", "test order", null, "unapproved-target");
+                "merchant", "M001", "scope", 10000, "CNY", "test order", null, "unapproved-target", null);
         when(codec.decodeCheckout(any())).thenReturn(bad);
         assertSame(
                 ACTION_FORBIDDEN,

@@ -8,7 +8,7 @@
 
 | 路径 | 职责 |
 |---|---|
-| `src/collect/CollectApp.tsx` | 静态码收款页 React 组件。校验 `merchantId`、恢复并校验待处理订单、处理微信 OAuth 回跳、校验金额、调用 `/api/collect/profile` 和 `/api/collect/checkout`，成功后跳转 `/checkout#...&collect=1` |
+| `src/collect/CollectApp.tsx` | 静态码收款页 React 组件。校验 `codeId`、恢复并校验待处理订单、处理微信 OAuth 回跳、校验金额、调用 `/api/collect/profile` 和 `/api/collect/checkout`，成功后跳转 `/checkout#...&collect=1` |
 | `src/collect/collect.css` | 收款页样式，使用 `data-theme` 应用 `DEFAULT` 和 `COMPACT` 主题 |
 | `src/checkout/CheckoutApp.tsx` | 订单收银台 React 视图。保留原有 DOM 标识、文案和控件绑定，通过 `flushSync` 保证自动拉起前 DOM 已更新 |
 | `src/checkout/checkout-controller.ts` | 收银台状态机。解析并清理 URL fragment 中的敏感参数，恢复 `sessionStorage` 操作，串联摘要、发起、进度和恢复接口，管理轮询、页面可见性和原生拉起动作 |

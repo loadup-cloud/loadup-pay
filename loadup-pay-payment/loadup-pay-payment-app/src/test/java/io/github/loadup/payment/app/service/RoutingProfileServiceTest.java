@@ -49,6 +49,7 @@ import io.github.loadup.payment.client.command.RoutingProfilePublishCommand;
 import io.github.loadup.payment.client.dto.RoutingProfileSpecDTO;
 import io.github.loadup.payment.client.dto.RoutingRuleDTO;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
 import io.github.loadup.payment.client.query.RoutingProfileDetailQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
@@ -321,5 +322,33 @@ class RoutingProfileServiceTest {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
         verifyNoInteractions(profiles, bindings);
+    }
+
+    @Test
+    void adminReadsOnlyMatchingPublishedProfileAndCannotPublish() {
+        var published = service.publish(command("routing-v1", "first", List.of(rule("primary"))));
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:routing:read")));
+        assertEquals(published, service.detail(new RoutingProfileDetailQuery("merchant", "routing-v1")));
+        assertThrows(
+                CommonException.class, () -> service.detail(new RoutingProfileDetailQuery("another", "routing-v1")));
+        assertThrows(
+                CommonException.class,
+                () -> service.publish(command("routing-v2", "second", List.of(rule("primary")))));
+    }
+
+    @Test
+    void adminPublishPreservesRuleOrderAndReferenceListingRequiresItsOwnPermission() {
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:routing:publish")));
+        var command = command("Stores-v1", "create", List.of(rule("primary")));
+        var result = service.publish(command);
+        assertEquals(result, service.publish(command));
+        var query = new MerchantRoutingQuery("merchant", null);
+        assertThrows(CommonException.class, () -> service.references(query));
+        actor.set(new PaymentActor("admin", Set.of("pay:admin:payment:routing:read")));
+        when(profiles.references("merchant", "")).thenReturn(List.of("Stores-v1"));
+        assertEquals(List.of("Stores-v1"), service.references(query));
+        assertEquals(command.spec().rules(), result.spec().rules());
+        actor.set(new PaymentActor("other", Set.of("pay:admin:payment:routing:read")));
+        assertThrows(CommonException.class, () -> service.references(query));
     }
 }

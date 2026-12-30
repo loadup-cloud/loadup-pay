@@ -21,8 +21,10 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.contracts.commercial.terms.AcquiringTermsDTO;
 import io.github.loadup.merchantcenter.contract.app.converter.CommercialPolicyConverter;
 import io.github.loadup.merchantcenter.contract.app.model.ActivatedLimitPolicy;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway.Route;
 import io.github.loadup.productcenter.domain.policy.ValidatedCommercialPolicy;
 import jakarta.validation.Validator;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /** Projects a validated policy and its matching receipt into the existing public terms schema. */
@@ -38,11 +40,21 @@ public class AcquiringTermsCompiler {
 
     public AcquiringTermsDTO compile(
             String productId, ValidatedCommercialPolicy policy, ActivatedLimitPolicy activation) {
+        return compile(productId, policy, activation, null, new Route(null, List.of(), false));
+    }
+
+    public AcquiringTermsDTO compile(
+            String productId,
+            ValidatedCommercialPolicy policy,
+            ActivatedLimitPolicy activation,
+            String storeId,
+            Route route) {
         try {
             if (!policy.limits().policyId().equals(activation.policyId())) {
                 throw new CommonException(UNSUPPORTED_POLICY);
             }
-            var terms = converter.toTerms(productId, policy, activation);
+            var terms = CollectionTerms.apply(converter.toTerms(productId, policy, activation), storeId, route);
+            if (terms == null) return null;
             if (!validator.validate(terms).isEmpty()) {
                 throw new CommonException(UNSUPPORTED_POLICY);
             }

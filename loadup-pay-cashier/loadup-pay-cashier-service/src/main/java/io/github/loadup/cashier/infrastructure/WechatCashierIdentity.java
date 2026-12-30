@@ -178,12 +178,12 @@ public class WechatCashierIdentity {
                 && productId.equals(candidateProductId);
     }
 
-    String authorizeUrl(String merchantId) {
-        if (!configured() || !bindingValid(merchantId, appId, productId)) {
+    String authorizeUrl(String codeId) {
+        if (!configured() || !bindingValid(codeId, appId, productId)) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }
-        String state = issueState(merchantId);
-        String redirect = publicOrigin + REDIRECT_PATH + "?merchantId=" + encode(merchantId);
+        String state = issueState(codeId);
+        String redirect = publicOrigin + REDIRECT_PATH + "?codeId=" + encode(codeId);
         return AUTHORIZE_ENDPOINT + "?appid=" + encode(appId) + "&redirect_uri=" + encode(redirect)
                 + "&response_type=code&scope=snsapi_base&state=" + encode(state) + "#wechat_redirect";
     }
@@ -232,7 +232,7 @@ public class WechatCashierIdentity {
         return (int) seconds;
     }
 
-    private String issueState(String merchantId) {
+    private String issueState(String codeId) {
         long now = clock.instant().getEpochSecond();
         byte[] nonce = new byte[8];
         RANDOM.nextBytes(nonce);
@@ -243,7 +243,7 @@ public class WechatCashierIdentity {
         data.put(nonce);
         data.put(field(stateKey, "deployment", deployment.code()));
         data.put(field(stateKey, "entry", "collect"));
-        data.put(field(stateKey, "merchant", merchantId));
+        data.put(field(stateKey, "collection", codeId));
         data.put(field(stateKey, "product", productId));
         data.put(field(stateKey, "app", appId));
         byte[] payload = data.array();
@@ -254,9 +254,9 @@ public class WechatCashierIdentity {
         return base64(state);
     }
 
-    private boolean verifyState(String merchantId, String state) {
+    private boolean verifyState(String codeId, String state) {
         if (!configured()
-                || !bindingValid(merchantId, appId, productId)
+                || !bindingValid(codeId, appId, productId)
                 || state == null
                 || !TICKET.matcher(state).matches()) {
             return false;
@@ -280,7 +280,7 @@ public class WechatCashierIdentity {
         if (!MessageDigest.isEqual(entryField, field(stateKey, "entry", "collect"))) return false;
         byte[] merchantField = new byte[8];
         data.get(merchantField);
-        if (!MessageDigest.isEqual(merchantField, field(stateKey, "merchant", merchantId))) return false;
+        if (!MessageDigest.isEqual(merchantField, field(stateKey, "collection", codeId))) return false;
         byte[] productField = new byte[8];
         data.get(productField);
         if (!MessageDigest.isEqual(productField, field(stateKey, "product", productId))) return false;
@@ -291,12 +291,12 @@ public class WechatCashierIdentity {
         return expires - issued == STATE_TTL.toSeconds() && now <= expires && now >= issued - 5;
     }
 
-    void validateState(String merchantId, String state) {
-        if (!verifyState(merchantId, state)) throw new CommonException(UNSUPPORTED_CAPABILITY);
+    void validateState(String codeId, String state) {
+        if (!verifyState(codeId, state)) throw new CommonException(UNSUPPORTED_CAPABILITY);
     }
 
-    String exchange(String merchantId, String code, String state) {
-        validateState(merchantId, state);
+    String exchange(String codeId, String code, String state, String merchantId) {
+        validateState(codeId, state);
         if (!CODE.matcher(code == null ? "" : code).matches()) {
             throw new CommonException(UNSUPPORTED_CAPABILITY);
         }

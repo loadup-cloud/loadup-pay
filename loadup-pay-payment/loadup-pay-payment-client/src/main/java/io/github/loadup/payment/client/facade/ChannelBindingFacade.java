@@ -21,6 +21,8 @@ import io.github.loadup.payment.client.command.ChannelBindingSuspendCommand;
 import io.github.loadup.payment.client.dto.ChannelBindingChangeDTO;
 import io.github.loadup.payment.client.dto.ChannelBindingDTO;
 import io.github.loadup.payment.client.query.ChannelBindingDetailQuery;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
+import java.util.List;
 
 /**
  * Merchant channel account binding operations; each mutation returns the revision it applied.
@@ -33,4 +35,6 @@ public interface ChannelBindingFacade {
     ChannelBindingChangeDTO revoke(ChannelBindingRevokeCommand command);
 
     ChannelBindingDTO detail(ChannelBindingDetailQuery query);
+
+    List<ChannelBindingDTO> accounts(MerchantRoutingQuery query);
 }

@@ -15,10 +15,13 @@
  */
 package io.github.loadup.payment.domain.gateway;
 
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
 import io.github.loadup.payment.domain.model.StoredChannelBindingRevision;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Persistence port for publishing and mutating channel bindings. */
 public interface ChannelBindingManagementGateway {
@@ -37,4 +40,8 @@ public interface ChannelBindingManagementGateway {
     void insertRevision(StoredChannelBindingRevision revision);
 
     void insertReceipt(ChannelBindingChangeReceipt receipt);
+
+    record Summary(ChannelMerchantBinding head, Set<PaymentMethod> methods) {}
+
+    List<Summary> summaries(String merchant, String after);
 }

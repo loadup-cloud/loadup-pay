@@ -41,6 +41,7 @@ import io.github.loadup.merchantcenter.contract.app.model.ActivatedLimitPolicy;
 import io.github.loadup.merchantcenter.contract.app.model.AdmissionEligibility;
 import io.github.loadup.merchantcenter.contract.app.model.CompiledAcquiringTerms;
 import io.github.loadup.merchantcenter.contract.app.model.EncodedAcquiringTerms;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CompiledTermsCodec;
 import io.github.loadup.merchantcenter.contract.app.port.CurrentContractGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CustomerEligibilityLookup;
@@ -63,6 +64,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -103,6 +105,7 @@ class OrderAdmissionServiceTest {
             context.getBean(OrderAdmissionConverter.class),
             validation.getValidator(),
             (IdGenerator) () -> "admission",
+            collections(),
             Clock.fixed(now.atZone(BusinessTime.zone()).toInstant(), BusinessTime.zone()),
             300,
             "scope",
@@ -136,7 +139,8 @@ class OrderAdmissionServiceTest {
     }
 
     private OrderAdmissionAuthorizeCommand command(long amount) {
-        return new OrderAdmissionAuthorizeCommand("order", "merchant", "scope", "a".repeat(64), amount, "CNY", null);
+        return new OrderAdmissionAuthorizeCommand(
+                "order", "merchant", "scope", "a".repeat(64), amount, "CNY", null, null);
     }
 
     private AdmissionIntent intent(long amount) {
@@ -397,5 +401,11 @@ class OrderAdmissionServiceTest {
         protected void doRollback(DefaultTransactionStatus status) {
             rollbacks++;
         }
+    }
+
+    private static CollectionGateway collections() {
+        var gateway = mock(CollectionGateway.class);
+        when(gateway.resolve(any(), any(), any())).thenReturn(new CollectionGateway.Route(null, List.of(), false));
+        return gateway;
     }
 }

@@ -123,7 +123,8 @@ class MerchantNotificationEventsTest {
                 terms.limits(),
                 terms.capabilities(),
                 terms.routingProfileRef(),
-                terms.returnTargetCode());
+                terms.returnTargetCode(),
+                null);
         return new OrderAdmissionDTO(
                 original.admissionId(),
                 original.orderId(),

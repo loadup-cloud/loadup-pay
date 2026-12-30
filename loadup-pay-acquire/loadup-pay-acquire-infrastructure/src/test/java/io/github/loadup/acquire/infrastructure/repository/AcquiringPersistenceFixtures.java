@@ -77,7 +77,7 @@ final class AcquiringPersistenceFixtures {
         String merchant = id("merchant");
         String merchantNo = id("merchant-no");
         var command = new AcquireOrderCreateCommand(
-                merchant, merchantNo, "scope", 10000L, "CNY", "Synthetic acquiring order", null);
+                merchant, merchantNo, "scope", 10000L, "CNY", "Synthetic acquiring order", null, null);
         String payload;
         String digest;
         if ("DIRECT_PAY".equals(mode)) {
@@ -92,7 +92,8 @@ final class AcquiringPersistenceFixtures {
                     "original-first",
                     10000L,
                     new PaymentChoiceDTO(PaymentBrand.ALIPAY, PaymentMethod.H5),
-                    PaymentInteractionKind.NONE);
+                    PaymentInteractionKind.NONE,
+                    null);
             payload = codec.encodeDirectPay(direct);
             digest = codec.directPayDigest(OWNER, direct);
         } else {
@@ -175,7 +176,8 @@ final class AcquiringPersistenceFixtures {
                         RefundCountRestorePolicy.NO_RESTORE),
                 List.of(new ChannelCapabilityDTO(PaymentBrand.ALIPAY, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
-                "return-v1");
+                "return-v1",
+                null);
     }
 
     record Fixture(

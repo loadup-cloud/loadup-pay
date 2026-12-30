@@ -195,6 +195,7 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
             var admission = codec.decodeAdmission(snapshot.getConfiguration(), snapshot.getPayloadHash());
             if (!command.productId().equals(snapshot.getProductId())
                     || !command.productId().equals(admission.terms().productId())
+                    || !Objects.equals(command.storeId(), admission.terms().storeId())
                     || !digest.equals(intent.requestDigest())
                     || !id.equals(admission.orderId())
                     || !row.getPayeeMerchantId().equals(admission.payeeMerchantId())

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.adapter.web;
 
+import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.webmvc.InternalApi;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantCommand;
@@ -27,6 +28,7 @@ import io.github.loadup.merchantcenter.client.facade.MerchantAuthorizationFacade
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,6 +58,12 @@ public class MerchantAuthorizationController {
     public ServiceResult<MerchantRelationshipDTO> revoke(
             @Valid @RequestBody MerchantRelationshipRevokeCommand command) {
         return ServiceResult.success(authorization.revokeRelationship(command));
+    }
+
+    @PostMapping("/grants/static-checkout")
+    @Operation(summary = "Find the static cashier order creation grant for a merchant")
+    public ServiceResult<List<MerchantActionGrantDTO>> staticCheckoutGrants(@Valid @RequestBody IdQuery merchant) {
+        return ServiceResult.success(authorization.staticCheckoutGrants(merchant));
     }
 
     @PostMapping("/grants/create")

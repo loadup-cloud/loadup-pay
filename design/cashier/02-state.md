@@ -10,7 +10,7 @@ Cashier 不申请 PostgreSQL 库、schema、账号或连接池，不装 JDBC、F
 |---|---|---|
 | cashier_merchant_profile | 取消 | MerchantCenter 提供名称、简称、Logo，主题取合约 |
 | cashier_payment_option | 取消 | 订单条款返回渠道能力、可见性和顺序，Cashier 执行环境过滤 |
-| cashier_static_qr | 取消 | 固定交易域名、标准产品入口、merchantId 拼出长期链接；停用在合约侧执行 |
+| cashier_static_qr | 取消 | MerchantCenter 收款分配持有随机 codeId，停用在门店、分配或合约侧执行 |
 | cashier_oauth_binding | 取消 | 钱包账号与支付绑定保持一致，合约只带经审核的公开引用，密钥由平台密钥设施提供 |
 | CashierInteractionSession | 取消 | 原会话由 Acquire 持有；页面只保留最少的重试信息与一次性授权上下文 |
 
@@ -20,8 +20,8 @@ Cashier 不申请 PostgreSQL 库、schema、账号或连接池，不装 JDBC、F
 
 | 数据 | 写入时刻 | 解决的问题 |
 |---|---|---|
-| ProductCenter 合约版本 | 每次签约或变更 | 双方签订了哪些产品、规则和条件 |
-| ProductCenter 订单准入 | 首次准入决定 | 对该笔订单、该金额和当时可信事实，实际编译出什么条款 |
+| MerchantCenter 合约版本 | 每次签约或变更 | 双方签订了哪些产品、规则和条件 |
+| MerchantCenter 订单准入 | 首次准入决定 | 对该笔订单、该金额和当时可信事实，实际编译出什么条款 |
 | Acquire 订单合约快照 | 订单创建本地事务 | 此后无需依赖最新合约即可付款、恢复、查证及退款 |
 
 合约文本和订单执行条款的粒度不同。只存 contractId 会跟随切版；只存 revision 仍要重新计算条件和历史事实。订单保存版本引用及编译结果，避免每次支付跨服务读取。原始合约完整内容只在 ProductCenter 保存。
@@ -57,7 +57,7 @@ Cashier 不申请 PostgreSQL 库、schema、账号或连接池，不装 JDBC、F
 
 | 故障点 | 恢复依据 | 必须观察到的结果 |
 |---|---|---|
-| 静态码提交后浏览器超时 | 原 merchantId、入口、nonce、金额 | 相同业务订单号、同一初始会话；换金额冲突 |
+| 静态码提交后浏览器超时 | 原 codeId、入口、nonce、金额 | 相同业务订单号、同一初始会话；换金额冲突 |
 | A0 已写意图，尚未准入即切版 | 原产品和请求，首次准入时的有效版本 | 新准入只落一个版本 |
 | 已准入 v3，响应丢失后启用 v4 | ProductCenter 原 orderId 的准入决定 | 原 v3 落单；超出 materializeBefore 按原恢复规则处理，不改用 v4 |
 | 订单已付一部分、重开页面或撤销会话 | Acquire 订单及会话 | 按冻结条款续付；撤销后拒绝新付款，在途继续查证 |

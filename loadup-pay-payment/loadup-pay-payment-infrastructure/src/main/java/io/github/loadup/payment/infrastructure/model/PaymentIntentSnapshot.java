@@ -160,7 +160,8 @@ public record PaymentIntentSnapshot(
             LimitPolicy limits,
             List<Capability> capabilities,
             String routingProfileRef,
-            String returnTargetCode) {
+            String returnTargetCode,
+            String storeId) {
         public Terms {
             require(schemaVersion == 2, INVALID_ARGUMENT);
             DomainChecks.id(productId);
@@ -174,6 +175,7 @@ public record PaymentIntentSnapshot(
             capabilities = List.copyOf(capabilities);
             require(!capabilities.isEmpty(), INVALID_ARGUMENT);
             DomainChecks.text(routingProfileRef, 128);
+            if (storeId != null) DomainChecks.id(storeId);
             DomainChecks.text(returnTargetCode, 128);
         }
 

@@ -170,7 +170,7 @@ public final class CommercialPolicyParser {
                             RefundAmountRestorePolicy.valueOf(r.text("limit.refundAmountRestore")),
                             RefundCountRestorePolicy.valueOf(r.text("limit.refundCountRestore")),
                             limitRules),
-                    new ChannelPolicy(capabilities, r.text("channel.routingProfileRef")),
+                    new ChannelPolicy(capabilities, r.optionalText("channel.routingProfileRef")),
                     checkout(r, capabilities),
                     r.text("checkout.returnTargetCode"),
                     configuration);

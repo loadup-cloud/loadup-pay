@@ -24,6 +24,7 @@ import io.github.loadup.merchantcenter.contract.app.service.ContractPersistenceS
 import io.github.loadup.merchantcenter.contract.app.service.ContractResolveService;
 import io.github.loadup.merchantcenter.contract.app.service.MerchantContractService;
 import io.github.loadup.merchantcenter.contract.app.support.MerchantFacts;
+import io.github.loadup.merchantcenter.contract.infrastructure.repository.JdbcCollectionGateway;
 import io.github.loadup.merchantcenter.contract.infrastructure.repository.MerchantContractGatewayImpl;
 import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
 import io.github.loadup.productcenter.app.service.CatalogService;
@@ -79,6 +80,7 @@ class ProductContractAssemblyTest {
         MerchantFacts.class,
         ContractConverterImpl.class,
         CatalogGatewayImpl.class,
+        JdbcCollectionGateway.class,
         MerchantContractGatewayImpl.class
     })
     static class ContractComponents {

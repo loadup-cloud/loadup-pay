@@ -92,7 +92,8 @@ class CompiledTermsCodecImplTest {
                         RefundCountRestorePolicy.NO_RESTORE),
                 capabilities,
                 "routing-v1",
-                "RETURN_V1");
+                "RETURN_V1",
+                null);
     }
 
     private List<ChannelCapabilityDTO> capabilities() {

@@ -21,6 +21,7 @@ import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -33,11 +34,22 @@ import jakarta.validation.constraints.Size;
  * @param size page size, at most 100
  */
 public record MerchantPageQuery(
+        @Schema(description = "Exact merchant id") @Size(max = 64) String merchantId,
+
+        @Schema(description = "Short name substring") @Size(max = 100) String shortName,
+
+        @Pattern(regexp = "ENTERPRISE|SELF_EMPLOYED|INDIVIDUAL|") String type,
+
+        @Size(max = 64) String industry,
+        @Size(max = 2) String country,
+        @Size(max = 64) String province,
+        @Size(max = 64) String city,
+
         @Schema(description = "Merchant code") @Size(max = 64) String merchantCode,
 
         @Schema(description = "Name") @Size(max = 200) String name,
 
-        @Schema(description = "Current lifecycle status") @Size(max = 16) String status,
+        @Schema(description = "Current lifecycle status") @Pattern(regexp = "ACTIVE|INACTIVE|") String status,
 
         @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1") @Min(1) Integer page,
 

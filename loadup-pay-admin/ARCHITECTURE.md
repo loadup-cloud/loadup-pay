@@ -67,3 +67,7 @@ sequenceDiagram
 2026-12-16 在本地 OrbStack `loadup-pay` 经 Gateway `https://admin.k8s.orb.local`（解析到 Gateway 地址并校验本地 CA）实测：页面与 `/api` 可达；未携带令牌调用 `POST /api/trades/orders` 返回业务码 `UNAUTHENTICATED`；以沙箱管理员登录 `/api/auth/login` 获取 UPMS 令牌后同一请求返回 `SUCCESS` 及 Realtime 交易投影分页数据，验证了 Admin 登录令牌、动作权限、Service Auth 与当时经 Gateway 调用 Realtime 的 BFF 链路。当前交易查询已改为 Admin 经内部 Service 接口直接调用 Realtime，上线前需重新验收该链路。该验证为单节点本地 dev 环境，不代表多节点、连接峰值或生产证书与通知配置已验证。
 
 总体服务所有权、HTTP 客户端约束和验收定义见 [Pay 总体架构](../ARCHITECTURE.md)。
+
+Admin 通过 MerchantCenter 校验发布目标商户，通过 Payment 管理账户生命周期和发布方案。账户身份及凭证引用只写入 Payment，查询仅返回编码、渠道、模式、方式、版本、优先级和状态。方案发布使用名称和请求键生成固定引用，同一请求重放保持一致。已发布引用下拉列表按商户隔离，分配时仍服务端核对归属并获取实际规则。
+
+UPMS 菜单权限 menu:merchants、menu:products、menu:collections 分别控制 /merchants、/products、/collections。客户端菜单和直接访问均按路径校验授权。操作权限由 BFF 逐接口检查。已有环境需要替换旧菜单、给角色重新分配菜单和操作权限，再重新登录。签约管理读取销售方案需 contract:catalog:read，门店配置读取产品合约需 contract:merchant:read。

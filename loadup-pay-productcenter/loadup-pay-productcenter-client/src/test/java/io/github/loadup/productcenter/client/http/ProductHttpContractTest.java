@@ -36,7 +36,7 @@ class ProductHttpContractTest {
     void admissionRetainsOriginalIntentMinorUnitsAndAnAbsoluteMicrosecondDeadline() {
         var due = OffsetDateTime.parse("2026-11-02T12:30:00.123456+08:00");
         var command = new OrderAdmissionAuthorizeCommand(
-                "order", "merchant", "scope", "a".repeat(64), 9007199254740993L, "CNY", due);
+                "order", "merchant", "scope", "a".repeat(64), 9007199254740993L, "CNY", due, null);
         var decoded = json.readValue(json.writeValueAsBytes(command), OrderAdmissionAuthorizeCommand.class);
         assertThat(decoded).isEqualTo(command);
         assertThat(decoded.requestedDueAt().toInstant()).isEqualTo(due.toInstant());

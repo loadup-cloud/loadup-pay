@@ -21,7 +21,6 @@ import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.merchantcenter.client.error.MerchantResultCodeEnum;
 import io.github.loadup.merchantcenter.domain.gateway.MerchantGateway;
 import io.github.loadup.merchantcenter.domain.model.Merchant;
-import io.github.loadup.merchantcenter.domain.model.MerchantStatus;
 import io.github.loadup.merchantcenter.infrastructure.converter.MerchantStorageConverter;
 import io.github.loadup.merchantcenter.infrastructure.dataobject.MerchantDO;
 import java.time.Clock;
@@ -148,20 +147,21 @@ public class MerchantGatewayImpl implements MerchantGateway {
     }
 
     @Override
-    public PageResult<Merchant> page(String code, String name, MerchantStatus status, int page, int size) {
-        var sql = new StringBuilder(" FROM merchant_profile");
+    public PageResult<Merchant> page(Filter filter, int page, int size) {
+        var sql = new StringBuilder(" FROM merchant_profile WHERE TRUE");
         var params = new MapSqlParameterSource();
-        if (code != null && !code.isBlank()) {
-            sql.append(" AND merchant_code = :code");
-            params.addValue("code", code);
-        }
-        if (name != null && !name.isBlank()) {
-            sql.append(" AND name LIKE :name");
-            params.addValue("name", "%" + name + "%");
-        }
-        if (status != null) {
+        match(sql, params, "id", filter.merchantId(), false);
+        match(sql, params, "merchant_code", filter.code(), false);
+        match(sql, params, "name", filter.name(), true);
+        match(sql, params, "short_name", filter.shortName(), true);
+        match(sql, params, "type", filter.type(), false);
+        match(sql, params, "industry", filter.industry(), false);
+        match(sql, params, "country", filter.country(), false);
+        match(sql, params, "province", filter.province(), true);
+        match(sql, params, "city", filter.city(), true);
+        if (filter.status() != null) {
             sql.append(" AND status = :status");
-            params.addValue("status", status.name());
+            params.addValue("status", filter.status().name());
         }
         Long count = jdbc.queryForObject("SELECT COUNT(*)" + sql, params, Long.class);
         params.addValue("limit", size).addValue("offset", (long) (page - 1) * size);
@@ -171,5 +171,21 @@ public class MerchantGatewayImpl implements MerchantGateway {
                 rowMapper);
         return new PageResult<>(
                 rows.stream().map(converter::toMerchant).toList(), count == null ? 0 : count, page, size);
+    }
+
+    // Column names are fixed above. Substring search treats % and _ as ordinary characters.
+    private static void match(
+            StringBuilder sql, MapSqlParameterSource params, String column, String value, boolean contains) {
+        if (value == null || value.isBlank()) return;
+        if (contains) {
+            sql.append(" AND strpos(lower(")
+                    .append(column)
+                    .append("), lower(:")
+                    .append(column)
+                    .append(")) > 0");
+        } else {
+            sql.append(" AND ").append(column).append(" = :").append(column);
+        }
+        params.addValue(column, value.strip());
     }
 }

@@ -26,6 +26,7 @@ import static io.github.loadup.merchantcenter.client.error.CustomerResultCodeEnu
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.merchantcenter.app.converter.CustomerConverter;
@@ -53,6 +54,7 @@ import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -142,6 +144,22 @@ public class CustomerService implements MerchantAuthorizationFacade, MerchantEli
                                     converter.toDTO(model),
                                     () -> authorization.saveRelationship(model, -1));
                         }));
+    }
+
+    @Override
+    public List<MerchantActionGrantDTO> staticCheckoutGrants(IdQuery merchant) {
+        return invoke(
+                merchant,
+                true,
+                actor -> authorization
+                        .findGrant(
+                                PrincipalType.MERCHANT_APP,
+                                "cashier-static",
+                                merchant.id(),
+                                MerchantAction.CREATE_ORDER)
+                        .map(converter::toDTO)
+                        .stream()
+                        .toList());
     }
 
     @Override

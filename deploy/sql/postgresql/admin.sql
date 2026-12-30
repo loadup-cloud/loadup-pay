@@ -289,7 +289,7 @@ CREATE INDEX IF NOT EXISTS idx_oauth_provider ON upms_user_oauth_binding (provid
 -- END loadup-modules/loadup-modules-upms/loadup-modules-upms-core/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
--- SHA-256: fd333d29e149abb4fc36f48457afaf74bc29877cab47992a23d3739ceee21aba
+-- SHA-256: a2b55b5f56f57c4610e3ce1141ae8df3f13df7458671ba5156ab358d2c3ae8d4
 -- Defines independently grantable capabilities; no roles receive them automatically.
 INSERT INTO upms_permission (id, permission_name, permission_code, permission_type, resource_path, http_method,
                              created_at, updated_at)
@@ -306,6 +306,8 @@ VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
        ('oauth-client-rotate', 'Rotate OAuth client credentials', 'oauth:client:rotate', 3,
         '/api/oauth/clients/{registrationId}/rotate', 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('merchant-read', 'Read merchants', 'merchant:read', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('merchant-binding-manage', 'Manage channel accounts', 'merchant:binding:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('merchant-routing-publish', 'Publish routing profiles', 'merchant:routing:publish', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('merchant-write', 'Edit merchants', 'merchant:write', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('merchant-manage', 'Manage merchant status', 'merchant:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('customer-manage', 'Manage merchant relationships and grants', 'pay:customer:manage', 3, NULL, 'POST', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -325,14 +327,18 @@ VALUES ('oauth-client-create', 'Create OAuth clients', 'oauth:client:create', 3,
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261114120000__oauth_client_permissions.sql
 
 -- BEGIN loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql
--- SHA-256: 0cf883bc7c750084394248bd0349d7a3362eb94e238ce824371e194678d0b820
+-- SHA-256: c93f3affc9b3af03ab13aa0ddb10dbb63b12d0be279d8df5f8fcf5189f1e37b7
 -- Operator trade queries: one visible menu entry plus the API capability. No role receives them automatically.
 INSERT INTO upms_permission (id, permission_name, permission_code, permission_type, resource_path, http_method,
                              visible, sort_order, created_at, updated_at)
 VALUES ('trade-query-menu', '交易查询', 'menu:trade-query', 1, '/trades', NULL,
         TRUE, 9, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-       ('checkout-contract-menu', '收单合约', 'menu:checkout-contract', 1, '/contracts', NULL,
+       ('merchant-menu', '商户管理', 'menu:merchants', 1, '/merchants', NULL,
         TRUE, 10, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('product-menu', '产品与销售方案', 'menu:products', 1, '/products', NULL,
+        TRUE, 11, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+       ('collection-menu', '收款管理', 'menu:collections', 1, '/collections', NULL,
+        TRUE, 12, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
        ('trade-query-read', 'Read trade projections', 'pay:realtime:trade:read', 3, NULL, 'POST',
         TRUE, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 -- END loadup-pay/loadup-pay-admin/src/main/resources/db/migration/pay/common/admin/V20261208000000__trade_query_permissions.sql

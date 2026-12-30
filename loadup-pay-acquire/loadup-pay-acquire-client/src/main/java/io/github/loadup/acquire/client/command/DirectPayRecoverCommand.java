@@ -55,7 +55,9 @@ public record DirectPayRecoverCommand(
 
         @Schema(description = "Choice") @NotNull @Valid PaymentChoiceDTO choice,
 
-        @Schema(description = "Original interaction kind; contains no payer code, identity or IP") @NotNull PaymentInteractionKind interactionKind) {
+        @Schema(description = "Original interaction kind; contains no payer code, identity or IP") @NotNull PaymentInteractionKind interactionKind,
+
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
     public DirectPayRecoverCommand {
         currency = currency == null ? "CNY" : currency.toUpperCase(Locale.ROOT);
         requestedDueAt = BusinessTime.normalize(requestedDueAt);

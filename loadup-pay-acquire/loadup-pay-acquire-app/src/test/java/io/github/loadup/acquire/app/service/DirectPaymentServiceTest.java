@@ -104,7 +104,8 @@ class DirectPaymentServiceTest {
             "action",
             4000,
             choice,
-            new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP));
+            new H5SceneInteractionDTO("203.0.113.10", H5SceneType.WAP),
+            null);
     final AcquireOrderDTO order = context.getBean(AcquireOrderConverter.class)
             .toDTO(order(AcquireOrderState.PENDING, UnpaidOrderAction.CLOSE, NOW.plusMinutes(10)), NOW);
     final PaymentProgressDTO progress = new PaymentProgressDTO(
@@ -219,7 +220,8 @@ class DirectPaymentServiceTest {
                 "action",
                 4000,
                 choice,
-                new H5SceneInteractionDTO("127.0.0.1", H5SceneType.WAP));
+                new H5SceneInteractionDTO("127.0.0.1", H5SceneType.WAP),
+                null);
         assertSame(
                 INVALID_ARGUMENT,
                 assertThrows(CommonException.class, () -> service.directPay(invalid))
@@ -246,7 +248,8 @@ class DirectPaymentServiceTest {
                 "action",
                 10001,
                 choice,
-                command.interaction());
+                command.interaction(),
+                null);
         assertSame(
                 INVALID_ARGUMENT,
                 assertThrows(CommonException.class, () -> service.directPay(excessive))

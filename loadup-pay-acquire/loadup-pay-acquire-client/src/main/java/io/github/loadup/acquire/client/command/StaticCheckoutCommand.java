@@ -28,7 +28,9 @@ public record StaticCheckoutCommand(
         @NotBlank @Size(max = 64) String productId,
         @Positive @Max(9999999999L) long amountMinor,
 
-        @DiagnosticHidden @NotBlank @Pattern(regexp = "[0-9a-f]{32}") String nonce) {
+        @DiagnosticHidden @NotBlank @Pattern(regexp = "[0-9a-f]{32}") String nonce,
+
+        @Size(min = 1, max = 64) String storeId) {
     @Override
     public String toString() {
         return ToStringAsJson.reflectionToString(this);

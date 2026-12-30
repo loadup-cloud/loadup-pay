@@ -106,7 +106,8 @@ class PaymentInitiationPersistenceTest {
                         RefundCountRestorePolicy.NO_RESTORE),
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
-                "return-v1");
+                "return-v1",
+                null);
     }
 
     @AfterEach

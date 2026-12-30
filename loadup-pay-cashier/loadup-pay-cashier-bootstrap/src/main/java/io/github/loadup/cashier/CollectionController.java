@@ -45,7 +45,7 @@ public class CollectionController {
     }
 
     public record CheckoutCommand(
-            @NotBlank @Size(max = 64) String merchantId,
+            @NotBlank @Size(max = 64) String codeId,
             @Positive @Max(9999999999L) long amountMinor,
             @NotBlank @Pattern(regexp = "[0-9a-f]{32}") String nonce) {
         @Override
@@ -63,8 +63,8 @@ public class CollectionController {
     @PostMapping("/api/collect/checkout")
     @Operation(summary = "Create or replay a checkout for a positive amount in CNY fen")
     public SuccessResponse<String> checkout(@Valid @RequestBody CheckoutCommand command, HttpServletRequest request) {
-        return SuccessResponse.of(checkout.checkout(
-                command.merchantId(), command.amountMinor(), command.nonce(), authorization(request)));
+        return SuccessResponse.of(
+                checkout.checkout(command.codeId(), command.amountMinor(), command.nonce(), authorization(request)));
     }
 
     private static CollectionFacade.WechatAuthorization authorization(HttpServletRequest request) {

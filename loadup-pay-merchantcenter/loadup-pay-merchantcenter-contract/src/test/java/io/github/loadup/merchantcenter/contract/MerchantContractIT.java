@@ -27,13 +27,19 @@ import io.github.loadup.merchantcenter.app.service.MerchantService;
 import io.github.loadup.merchantcenter.client.command.MerchantCreateCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantStatusCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantUpdateCommand;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Assignment;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Save;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Scope;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Store;
 import io.github.loadup.merchantcenter.client.facade.MerchantQueryFacade;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CurrentContractGateway;
 import io.github.loadup.merchantcenter.contract.app.service.ContractPersistenceService;
 import io.github.loadup.merchantcenter.contract.app.service.ContractResolveService;
 import io.github.loadup.merchantcenter.contract.app.service.MerchantContractService;
 import io.github.loadup.merchantcenter.contract.app.support.MerchantFacts;
+import io.github.loadup.merchantcenter.contract.infrastructure.repository.JdbcCollectionGateway;
 import io.github.loadup.merchantcenter.contract.infrastructure.repository.MerchantContractGatewayImpl;
 import io.github.loadup.merchantcenter.infrastructure.converter.MerchantStorageConverterImpl;
 import io.github.loadup.merchantcenter.infrastructure.repository.MerchantGatewayImpl;
@@ -121,7 +127,7 @@ class MerchantContractIT {
                         new MerchantStatusCommand(created.id(), created.rowVersion(), "INACTIVE"), "operator"))
                 .isInstanceOf(CommonException.class);
         assertThat(merchants
-                        .page(new MerchantPageQuery(null, null, null, 1, 20))
+                        .page(new MerchantPageQuery(null, null, null, null, null, null, null, null, null, null, 1, 20))
                         .getPageInfo()
                         .totalCount())
                 .isEqualTo(1);
@@ -252,6 +258,7 @@ class MerchantContractIT {
         MerchantFacts.class,
         ContractConverterImpl.class,
         CatalogGatewayImpl.class,
+        JdbcCollectionGateway.class,
         MerchantContractGatewayImpl.class,
         MerchantService.class,
         MerchantQueryService.class,
@@ -278,5 +285,62 @@ class MerchantContractIT {
                                     "merchant.country", new ValueDTO("STRING", profile.country()))))
                     .orElse(null);
         }
+    }
+
+    @Test
+    void storesInheritOverrideAndDisableWithoutChangingPayee(@Autowired CollectionGateway collections) {
+        var merchant = merchants.create(command(), "operator");
+        String plan = plan();
+        contracts.sign(
+                new ContractSignCommand(merchant.id(), productId, plan, "request", Map.of(), null, null), "operator");
+        var scope = new Scope(merchant.id(), productId);
+        var store = collections.save(new Store(merchant.id(), null, "A", "First", true, 0));
+        var other = collections.save(new Store(merchant.id(), null, "B", "Second", true, 0));
+        var methods = List.of("WECHAT/DIRECT/H5");
+        collections.assign(new Save(new Assignment(scope, null, "PROFILE", "common", 0), methods));
+        var override = new Save(new Assignment(scope, store.storeId(), "PROFILE", "special", 0), methods);
+        var first = collections.assign(override);
+        assertThatThrownBy(() -> collections.assign(override)).isInstanceOf(CommonException.class);
+        assertThat(collections
+                        .resolve(merchant.id(), productId, store.storeId())
+                        .profileRef())
+                .isEqualTo("special");
+        assertThat(collections
+                        .resolve(merchant.id(), productId, other.storeId())
+                        .profileRef())
+                .isEqualTo("common");
+        assertThat(collections.resolve("another", productId, store.storeId()).disabled())
+                .isTrue();
+        var disabled =
+                collections.assign(new Save(new Assignment(scope, store.storeId(), "DISABLED", null, 1), List.of()));
+        assertThat(disabled.id()).isEqualTo(first.id());
+        assertThat(collections
+                        .resolve(merchant.id(), productId, store.storeId())
+                        .disabled())
+                .isTrue();
+        collections.save(new Store(merchant.id(), other.storeId(), "B", "Second", false, other.rowVersion()));
+        assertThat(collections
+                        .resolve(merchant.id(), productId, other.storeId())
+                        .disabled())
+                .isTrue();
+    }
+
+    @Test
+    void combinedMerchantFiltersUseTheSamePredicateForRowsAndCount() {
+        var merchant = merchants.create(command(), "operator");
+        var result = merchants.page(new MerchantPageQuery(
+                merchant.id(), null, "ENTERPRISE", "RETAIL", "CN", null, null, "M001", "eta", "ACTIVE", 1, 10));
+        assertThat(result.getPageInfo().totalCount()).isEqualTo(1);
+        assertThat(merchants
+                        .page(new MerchantPageQuery(null, null, null, null, null, null, null, "M001", "%", null, 1, 10))
+                        .getPageInfo()
+                        .totalCount())
+                .isZero();
+        assertThat(merchants
+                        .page(new MerchantPageQuery(
+                                null, null, null, null, null, null, null, "M001", "Retail", "INACTIVE", 1, 10))
+                        .getPageInfo()
+                        .totalCount())
+                .isZero();
     }
 }

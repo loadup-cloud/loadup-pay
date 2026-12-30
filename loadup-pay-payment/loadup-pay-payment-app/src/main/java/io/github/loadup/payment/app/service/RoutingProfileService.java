@@ -36,6 +36,7 @@ import io.github.loadup.payment.client.command.RoutingProfilePublishCommand;
 import io.github.loadup.payment.client.dto.RoutingProfileDTO;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.github.loadup.payment.client.facade.RoutingProfileFacade;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
 import io.github.loadup.payment.client.query.RoutingProfileDetailQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.gateway.RoutingProfileGateway;
@@ -48,6 +49,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.TreeMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -190,7 +192,7 @@ public class RoutingProfileService implements RoutingProfileFacade {
 
     private PaymentActor actor(String permission) {
         var actor = actors.current();
-        if (!managementService.equals(actor.serviceId()) || !actor.permissions().contains(permission)) {
+        if (!actor.allowsChannelManagement(managementService, permission)) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         TransactionGuard.requireAbsent(INVALID_STATE);
@@ -201,5 +203,13 @@ public class RoutingProfileService implements RoutingProfileFacade {
         if (value == null || !validator.validate(value).isEmpty()) {
             throw new CommonException(INVALID_ARGUMENT);
         }
+    }
+
+    @Override
+    public List<String> references(MerchantRoutingQuery query) {
+        validate(query);
+        actor("pay:payment:routing:read");
+        String after = query.after() == null ? "" : query.after();
+        return transactions.guarded(() -> profiles.references(DomainChecks.id(query.payeeMerchantId()), after));
     }
 }

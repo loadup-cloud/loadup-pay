@@ -115,7 +115,8 @@ class OrderExtensionServiceTest {
             "first",
             1000L,
             new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
-            PaymentInteractionKind.H5_SCENE);
+            PaymentInteractionKind.H5_SCENE,
+            null);
 
     @BeforeEach
     void setup() {
@@ -155,7 +156,8 @@ class OrderExtensionServiceTest {
                 t.limits(),
                 t.capabilities(),
                 t.routingProfileRef(),
-                t.returnTargetCode());
+                t.returnTargetCode(),
+                null);
         when(codec.decodeAdmission(anyString(), anyString()))
                 .thenReturn(new OrderAdmissionDTO(
                         "admission",

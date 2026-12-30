@@ -39,6 +39,7 @@ import io.github.loadup.payment.client.dto.ChannelBindingDTO;
 import io.github.loadup.payment.client.enums.ChannelBindingState;
 import io.github.loadup.payment.client.facade.ChannelBindingFacade;
 import io.github.loadup.payment.client.query.ChannelBindingDetailQuery;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.model.ChannelBindingChangeReceipt;
 import io.github.loadup.payment.domain.model.ChannelMerchantBinding;
@@ -47,6 +48,7 @@ import jakarta.validation.Validator;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -284,7 +286,7 @@ public class ChannelBindingService implements ChannelBindingFacade {
 
     private PaymentActor actor(String permission) {
         var actor = actors.current();
-        if (!managementService.equals(actor.serviceId()) || !actor.permissions().contains(permission)) {
+        if (!actor.allowsChannelManagement(managementService, permission)) {
             throw new CommonException(ACTION_FORBIDDEN);
         }
         TransactionGuard.requireAbsent(INVALID_STATE);
@@ -299,5 +301,29 @@ public class ChannelBindingService implements ChannelBindingFacade {
 
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant().truncatedTo(ChronoUnit.MICROS), clock.getZone());
+    }
+
+    @Override
+    public List<ChannelBindingDTO> accounts(MerchantRoutingQuery query) {
+        validate(query);
+        actor("pay:payment:binding:read");
+        String after = query.after() == null ? "" : query.after();
+        return transactions.guarded(() -> store.summaries(DomainChecks.id(query.payeeMerchantId()), after).stream()
+                .map(summary -> {
+                    var head = summary.head();
+                    return new ChannelBindingDTO(
+                            head.id(),
+                            head.payeeMerchantId(),
+                            head.bindingCode(),
+                            head.channel(),
+                            head.accessMode(),
+                            head.state(),
+                            head.currentRevisionId(),
+                            head.currentRevision(),
+                            summary.methods(),
+                            head.priority(),
+                            head.rowVersion());
+                })
+                .toList());
     }
 }

@@ -41,6 +41,7 @@ import io.github.loadup.merchantcenter.contract.app.model.ActivatedLimitPolicy;
 import io.github.loadup.merchantcenter.contract.app.model.AdmissionEligibility;
 import io.github.loadup.merchantcenter.contract.app.model.CompiledAcquiringTerms;
 import io.github.loadup.merchantcenter.contract.app.model.EncodedAcquiringTerms;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CompiledTermsCodec;
 import io.github.loadup.merchantcenter.contract.app.port.CurrentContractGateway;
 import io.github.loadup.merchantcenter.contract.app.port.CustomerEligibilityLookup;
@@ -94,6 +95,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
     private final OrderAdmissionConverter converter;
     private final Validator validator;
     private final IdGenerator ids;
+    private final CollectionGateway collections;
     private final Clock clock;
     private final String staticProduct;
     private final long materializeSeconds;
@@ -110,6 +112,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             OrderAdmissionConverter converter,
             Validator validator,
             IdGenerator ids,
+            CollectionGateway collections,
             Clock clock,
             @Value("${loadup.modules.merchantcenter.materialize-seconds:300}") long materializeSeconds,
             @Value("${STATIC_QR_PRODUCT_ID:}") String staticProduct,
@@ -127,6 +130,7 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
         this.converter = converter;
         this.validator = validator;
         this.ids = ids;
+        this.collections = collections;
         this.clock = clock;
         this.materializeSeconds = materializeSeconds;
         transaction = new TransactionTemplate(transactionManager);
@@ -198,7 +202,16 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
                     } else if (header.isEmpty()) {
                         decision = denied(admissionId, intent, "CONTRACT_NOT_FOUND", merchant);
                     } else {
-                        decision = decide(admissionId, intent, header.get(), eligibility, merchant, at, now, staticQr);
+                        decision = decide(
+                                admissionId,
+                                intent,
+                                header.get(),
+                                eligibility,
+                                merchant,
+                                at,
+                                now,
+                                staticQr,
+                                command.storeId());
                     }
                     admissions.insert(decision);
                     return decision;
@@ -223,7 +236,8 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
             MerchantEligibilityFacts merchant,
             Instant at,
             LocalDateTime now,
-            boolean staticQr) {
+            boolean staticQr,
+            String storeId) {
         if (!header.merchantId().equals(intent.payeeMerchantId())
                 || !header.productId().equals(intent.productId())) {
             throw new CommonException(SNAPSHOT_INVALID);
@@ -258,10 +272,22 @@ public class OrderAdmissionService implements OrderAdmissionFacade {
         if (publication == null || !publication.activeAt(now)) {
             return denied(id, intent, "POLICY_NOT_ACTIVE", merchant);
         }
-        AcquiringTermsDTO terms =
-                compiler.compile(intent.productId(), policies.parse(runtime.configuration()), publication);
+        var route = collections.resolve(intent.payeeMerchantId(), intent.productId(), storeId);
+        AcquiringTermsDTO terms = compiler.compile(
+                intent.productId(),
+                LimitPolicyCompiler.forMerchant(
+                        intent.payeeMerchantId(), policies.parse(runtime.configuration()), publication.policyId()),
+                publication,
+                storeId,
+                route);
+        if (terms == null) {
+            return denied(id, intent, "COLLECTION_UNAVAILABLE", merchant);
+        }
         if (staticQr && !terms.checkout().staticQrEnabled()) {
             return denied(id, intent, "STATIC_QR_DISABLED", merchant);
+        }
+        if (staticQr && !CollectionTerms.hasVisibleOption(terms)) {
+            return denied(id, intent, "COLLECTION_UNAVAILABLE", merchant);
         }
         if (!policy.acceptsRequestedDeadline(
                 intent, now, terms.order().maxWaitSeconds(), terms.order().unpaidAction())) {

@@ -49,7 +49,9 @@ public record OrderAdmissionAuthorizeCommand(
         @Schema(description = "Currency") @NotBlank @Size(max = 64) @Pattern(regexp = "CNY") String currency,
 
         @Schema(description = "Requested order checkpoint with an explicit offset and at most microsecond precision")
-        OffsetDateTime requestedDueAt) {
+        OffsetDateTime requestedDueAt,
+
+        @Schema(description = "Merchant store id") @Size(min = 1, max = 64) String storeId) {
     public OrderAdmissionAuthorizeCommand {
         requestedDueAt = BusinessTime.normalize(requestedDueAt);
     }

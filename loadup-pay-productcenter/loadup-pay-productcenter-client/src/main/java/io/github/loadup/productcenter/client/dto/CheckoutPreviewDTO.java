@@ -15,4 +15,4 @@
  */
 package io.github.loadup.productcenter.client.dto;
 
-public record CheckoutPreviewDTO(String themeCode, boolean wechatJsapi) {}
+public record CheckoutPreviewDTO(String themeCode, boolean wechatJsapi, String merchantId, String storeName) {}

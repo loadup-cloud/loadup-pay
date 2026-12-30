@@ -16,6 +16,7 @@
 package io.github.loadup.payment.domain.gateway;
 
 import io.github.loadup.payment.domain.model.RoutingProfile;
+import java.util.List;
 import java.util.Optional;
 
 /** Tenant-local immutable resources; publication uniqueness is enforced by the database. */
@@ -25,4 +26,6 @@ public interface RoutingProfileGateway {
     Optional<RoutingProfile> findRequest(String callerServiceId, String requestKey);
 
     void insert(RoutingProfile profile);
+
+    List<String> references(String merchant, String after);
 }

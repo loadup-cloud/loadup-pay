@@ -28,10 +28,27 @@ import io.github.loadup.contracts.commercial.terms.RefundCountRestorePolicy;
 import io.github.loadup.productcenter.domain.model.TypedValue;
 import io.github.loadup.productcenter.domain.policy.LimitPolicy;
 import java.util.ArrayList;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class LimitPolicyCompilerTest {
     final LimitPolicyCompiler compiler = new LimitPolicyCompiler();
+
+    @Test
+    void scopesSharedTemplatesByMerchantAndPreservesPublishedIds() {
+        var template = AcquiringFixtures.validated(AcquiringFixtures.values());
+        var first = LimitPolicyCompiler.forMerchant("first", template, null);
+        var second = LimitPolicyCompiler.forMerchant("second", template, null);
+        Assertions.assertNotEquals(first.limits().policyId(), second.limits().policyId());
+        assertEquals(
+                first,
+                LimitPolicyCompiler.forMerchant(
+                        "first", template, first.limits().policyId()));
+        assertEquals(
+                template,
+                LimitPolicyCompiler.forMerchant(
+                        "first", template, template.limits().policyId()));
+    }
 
     @Test
     void disabledRulesStillMeterAllEightStableMerchantCounters() {

@@ -24,3 +24,9 @@ Admin 在 UPMS 校验操作员权限，使用面向 MerchantCenter 的 SERVICE J
 ## 商户品牌
 
 主档持有 logoUrl。受限品牌接口只返回名称与 HTTPS 图片地址。页面和钱包交互由 [Cashier](../loadup-pay-cashier/ARCHITECTURE.md) 处理。
+
+## 门店与收款方案
+
+merchant_store 归商户。merchant_collection_assignment 按商户、产品、作用域类型及作用域 ID 唯一，同时保存随机 codeId。商户默认和门店覆盖可以共用同一不可变 RoutingProfile。Admin 通过 Payment 查询归属和有序规则，只把渠道、接入模式、支付方式的集合与方案引用写入 MerchantCenter。浏览器无权提交该集合。合约中可省略 channel.routingProfileRef。
+
+配置写入和首次准入都先锁商户产品合约，再校验门店归属及营业状态。门店未指定时继承商户默认，再继承签约默认。显式停用、无可用引用或能力交集为空则拒绝。首次准入冻结 storeId、最终 profileRef 和能力交集。Payment 按原方案有序规则锁定同商户的有效绑定。付款尝试冻结渠道身份。退款沿用原成功付款和渠道绑定版本，不读取现行门店设置。

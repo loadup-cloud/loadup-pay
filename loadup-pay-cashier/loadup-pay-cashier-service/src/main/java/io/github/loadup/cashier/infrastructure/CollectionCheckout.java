@@ -28,6 +28,7 @@ import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
+import io.github.loadup.merchantcenter.client.dto.CollectionTargetDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantBrandDTO;
 import io.github.loadup.productcenter.client.dto.CheckoutPreviewDTO;
 import io.github.loadup.productcenter.client.query.CheckoutPreviewQuery;
@@ -62,6 +63,9 @@ public class CollectionCheckout implements CollectionFacade {
     }
 
     public interface Contracts {
+        @PostExchange("/api/internal/v1/merchantcenter/checkout/target")
+        ServiceResult<CollectionTargetDTO> target(@RequestBody CheckoutPreviewQuery query);
+
         @PostExchange("/api/internal/v1/merchantcenter/checkout/preview")
         ServiceResult<CheckoutPreviewDTO> preview(@RequestBody CheckoutPreviewQuery query);
     }
@@ -104,7 +108,7 @@ public class CollectionCheckout implements CollectionFacade {
         return http.withDeadline(BUDGET, () -> {
             var policy = publicData(contracts.preview(new CheckoutPreviewQuery(id, productId)));
             if (!THEMES.contains(policy.themeCode())) throw new CommonException(NOT_FOUND);
-            var merchant = publicData(brands.detail(new IdQuery(id)));
+            var merchant = publicData(brands.detail(new IdQuery(policy.merchantId())));
             String authorizeUrl = null;
             if (policy.wechatJsapi() && wechat.configured()) {
                 try {
@@ -113,7 +117,8 @@ public class CollectionCheckout implements CollectionFacade {
                     authorizeUrl = null;
                 }
             }
-            return new Profile(merchant.name(), merchant.logoUrl(), authorizeUrl, policy.themeCode());
+            String name = policy.storeName() == null ? merchant.name() : merchant.name() + " · " + policy.storeName();
+            return new Profile(name, merchant.logoUrl(), authorizeUrl, policy.themeCode());
         });
     }
 
@@ -128,6 +133,7 @@ public class CollectionCheckout implements CollectionFacade {
             wechat.validateState(id, authorization.state());
         }
         return http.withDeadline(BUDGET, () -> {
+            var target = publicData(contracts.target(new CheckoutPreviewQuery(id, productId)));
             String basic = HttpHeaders.encodeBasicAuth(
                     "cashier-static",
                     java.net.URLEncoder.encode(secret, StandardCharsets.UTF_8),
@@ -145,8 +151,12 @@ public class CollectionCheckout implements CollectionFacade {
             if (!"Bearer".equalsIgnoreCase(tokenType) || !bearer.matches("[!-~]{1,8192}")) {
                 throw new CommonException(DEPENDENCY_UNAVAILABLE);
             }
-            String ticket = authenticated ? wechat.exchange(id, authorization.code(), authorization.state()) : null;
-            var result = acquire.checkout("Bearer " + bearer, new StaticCheckoutCommand(id, productId, amount, nonce));
+            String ticket = authenticated
+                    ? wechat.exchange(id, authorization.code(), authorization.state(), target.merchantId())
+                    : null;
+            var result = acquire.checkout(
+                    "Bearer " + bearer,
+                    new StaticCheckoutCommand(target.merchantId(), productId, amount, nonce, target.storeId()));
             var checkout = data(result);
             String url = checkout.checkoutUrl();
             if (url == null || url.isBlank() || url.contains("wxTicket=")) {

@@ -84,3 +84,5 @@ python3 scripts/review_payment_plans.py plans.json
 仅在所有读端均支持 redacted_at 后启用。使用与应用一致的本地时区和新会话，设置 pay.redact_before 为经过审批且不晚于当前时间的截止时刻。先执行 [只读预览](operations/payment-input-preview.sql)。过期且付款有终态证据，或从未受理且具备 FENCED 与关单无扣款证明，才可入选。未决、缺证、未到期或已清除记录跳过。预览不会认领记录，并发下实际数量可能更少。
 
 [单批清除](operations/payment-input-redaction.sql) 额外要求同一新会话显式设置 pay.redact_confirm 为 ERASE_EXPIRED_INPUT。每次单独审批并执行一批，限制 200 行，跳过已锁行，核对 candidates、redacted 和最早到期时间，结束后关闭会话。不可逆地将活动记录密文置空并记录清除时刻，不改变资金、状态、幂等键和绑定关系。数据库备份、WAL 和副本的留存需另行管理。该操作不会自动随迁移、部署或服务启动执行。
+
+门店与收款分配随 merchantcenter 初始合约脚本建表，权限清单见 lifecycle.json。空库验收时检查 merchant_store 和 merchant_collection_assignment 的商户唯一约束、版本检查及运行角色权限。停用保留分配与历史码的身份映射。已有库部署前须安排结构迁移及换码。

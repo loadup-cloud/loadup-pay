@@ -92,7 +92,8 @@ class DirectPaymentRecoveryServiceTest {
             "action",
             4000,
             new PaymentChoiceDTO(PaymentBrand.WECHAT, PaymentMethod.H5),
-            PaymentInteractionKind.H5_SCENE);
+            PaymentInteractionKind.H5_SCENE,
+            null);
     final OrderCreateIntent init = new OrderCreateIntent(
             "intent",
             "order",
@@ -227,7 +228,8 @@ class DirectPaymentRecoveryServiceTest {
                 "other-action",
                 4000,
                 command.choice(),
-                command.interactionKind());
+                command.interactionKind(),
+                null);
         when(codec.directPayDigest(OWNER, changed)).thenReturn("a".repeat(64));
         assertSame(
                 IDEMPOTENCY_CONFLICT,

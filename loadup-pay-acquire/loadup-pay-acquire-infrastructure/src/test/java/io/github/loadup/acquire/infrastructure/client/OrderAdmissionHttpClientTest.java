@@ -65,7 +65,7 @@ class OrderAdmissionHttpClientTest {
     final HttpTemplate http = mock(HttpTemplate.class);
     final AcquireActor actor = new AcquireActor("a".repeat(64), Set.of());
     final OrderAdmissionAuthorizeCommand command =
-            new OrderAdmissionAuthorizeCommand("order", "merchant", "scope", "b".repeat(64), 100, "CNY", null);
+            new OrderAdmissionAuthorizeCommand("order", "merchant", "scope", "b".repeat(64), 100, "CNY", null, null);
 
     OrderAdmissionHttpClient client;
 

@@ -27,7 +27,7 @@ public interface CollectionFacade {
         }
     }
 
-    Profile profile(String merchantId);
+    Profile profile(String codeId);
 
-    String checkout(String merchantId, long amountMinor, String nonce, WechatAuthorization authorization);
+    String checkout(String codeId, long amountMinor, String nonce, WechatAuthorization authorization);
 }

@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.ServiceResult;
-import io.github.loadup.merchantcenter.client.dto.MerchantDTO;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -37,15 +36,13 @@ class MerchantManagementControllerTest {
 
     @Test
     void buildsStaticCodeEntryFromValidatedHttpsOrigin() {
-        var merchant = mock(MerchantDTO.class);
-        when(merchant.id()).thenReturn("M/1001 中");
         var query = IdQuery.of("merchant-row-1");
-        when(center.detail(query)).thenReturn(ServiceResult.success(merchant));
+        when(center.code(query)).thenReturn(ServiceResult.success("opaque"));
 
         var result = controller.collectionUrl(query, "https://cashier.k8s.orb.local:8443");
 
-        assertThat(result.data()).isEqualTo("https://cashier.k8s.orb.local:8443/collect?merchantId=M%2F1001+%E4%B8%AD");
-        verify(center).detail(query);
+        assertThat(result.data()).isEqualTo("https://cashier.k8s.orb.local:8443/collect?codeId=opaque");
+        verify(center).code(query);
     }
 
     @Test
@@ -69,6 +66,6 @@ class MerchantManagementControllerTest {
         assertThatThrownBy(() -> controller.collectionUrl(IdQuery.of("merchant-row-1"), null))
                 .isInstanceOf(IllegalStateException.class);
 
-        verify(center, never()).detail(ArgumentMatchers.any());
+        verify(center, never()).code(ArgumentMatchers.any());
     }
 }

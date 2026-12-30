@@ -70,6 +70,7 @@ public class CashierChoices {
                 || !Objects.equals(original.admissionId(), order.admission().admissionId())
                 || !Objects.equals(original.requestDigest(), order.admission().requestDigest())
                 || original.terms() == null
+                || !Objects.equals(original.terms().storeId(), order.admission().storeId())
                 || original.terms().order() == null
                 || original.terms().checkout() == null
                 || original.terms().order().waitSeconds() != order.admission().waitSeconds()) {

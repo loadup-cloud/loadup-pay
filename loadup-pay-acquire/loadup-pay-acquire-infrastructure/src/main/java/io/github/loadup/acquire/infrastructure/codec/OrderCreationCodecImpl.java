@@ -99,6 +99,9 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                         .append(field);
             }
         }
+        if (command.storeId() != null) {
+            canonical.append("store:").append(command.storeId());
+        }
         return checksum(canonical.toString());
     }
 
@@ -151,6 +154,9 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                         .append(':')
                         .append(field);
             }
+        }
+        if (command.storeId() != null) {
+            canonical.append("store:").append(command.storeId());
         }
         return checksum(canonical.toString());
     }
@@ -219,6 +225,9 @@ public class OrderCreationCodecImpl implements OrderCreationCodec {
                         .append(':')
                         .append(field);
             }
+        }
+        if (command.storeId() != null) {
+            canonical.append("store:").append(command.storeId());
         }
         return checksum(canonical.toString());
     }

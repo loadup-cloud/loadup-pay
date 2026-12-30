@@ -4,7 +4,7 @@
 
 ## 决策
 
-**Cashier 独立发布，首期无数据库、无 Redis、无商户配置副本。** 它把付款人请求转换为受约束的交易操作，负责页面、客户端适配、OAuth、支付动作执行和结果展示。ProductCenter 在合约内定义收银台行为，Acquire 用订单冻结条款授权付款。改一次合约即可确定业务规则，不需要再发布 Cashier 配置。
+**Cashier 独立发布，首期无数据库、无 Redis、无商户配置副本。** 它把付款人请求转换为受约束的交易操作，负责页面、客户端适配、OAuth、支付动作执行和结果展示。MerchantCenter 在合约内定义收银台行为，Acquire 用订单冻结条款授权付款。改一次合约即可确定业务规则，不需要再发布 Cashier 配置。
 
 | 要解决的问题 | 决策及详细设计 |
 |---|---|
@@ -30,7 +30,7 @@
 | 问题 | 权威来源 | Cashier 的使用方式 |
 |---|---|---|
 | 谁在收款，商户能否经营，谁有权代创单 | MerchantCenter 主档、关系与动作授权 | 读取公开品牌投影，交易授权由准入链核验 |
-| 是否允许静态码、支付能力、显示顺序、交互偏好 | ProductCenter 签约结果 | 创单前读有限预览，创单后只认订单条款 |
+| 是否允许静态码、支付能力、显示顺序、交互偏好 | MerchantCenter 签约结果 | 创单前读有限预览，创单后只认订单条款 |
 | 这个会话能否付这笔钱 | Acquire 会话、订单、占用、冻结条款 | 按原会话查询、发起和恢复 |
 | 哪个渠道账户执行，支付是否最终成功 | Payment 绑定、渠道证据，经 Acquire 收敛 | 消费标准动作与订单结果，不签支付请求 |
 | 当前客户端能执行哪种交互 | Cashier 的客户端适配代码 | 只能缩小候选集，不能授予交易权限 |
@@ -39,7 +39,7 @@
 flowchart LR
     Browser[付款人] --> Gateway[交易域名]
     Gateway --> Cashier[Cashier 页面和交互]
-    Cashier -->|静态码预览| Product[ProductCenter]
+    Cashier -->|静态码预览| Product[MerchantCenter]
     Cashier -->|公开品牌| Merchant[MerchantCenter]
     Cashier -->|创单、摘要、付款、恢复| Acquire[Acquire]
     Cashier -->|网页授权| OAuth[钱包授权端]
@@ -55,7 +55,7 @@ flowchart LR
 
 ## 选型与范围
 
-首期以一个 Spring Boot 应用交付页面和同源 API。收银台页面源码独立工程化为 `loadup-pay-cashier-ui`，采用 React、Vite 和 TypeScript，构建产物随 Cashier Bootstrap JAR 发布，初期不单独部署前端容器。网关保留 /collect、/checkout 和 /api/cashier 原地址。收款码始终只编码 /collect?merchantId=M1001。标准静态码路径绑定固定产品 ID，按商户 ID 和产品 ID 唯一定位合约头。同商户可签多个不同产品，每份合约可有多个独立版本，支持微信、支付宝、云闪付与浏览器。
+首期以一个 Spring Boot 应用交付页面和同源 API。收银台页面源码独立工程化为 `loadup-pay-cashier-ui`，采用 React、Vite 和 TypeScript，构建产物随 Cashier Bootstrap JAR 发布，初期不单独部署前端容器。网关保留 /collect、/checkout 和 /api/cashier 原地址。收款码始终只编码 /collect?codeId=<随机编号>。标准静态码路径绑定固定产品 ID，按解析得到的商户 ID 和固定产品 ID 唯一定位合约头。同商户可签多个不同产品，每份合约可有多个独立版本，支持微信、支付宝、云闪付与浏览器。
 
 代价是增加一个应用和付款路径的一跳 HTTP。收益是 MerchantCenter 退出公网，页面和 OAuth 可以单独发布，Acquire 无需因客户端样式调整重启。若独立运行预算尚未达标，可先在同一进程完成适配层分离，仍执行相同的合约和无库边界。
 

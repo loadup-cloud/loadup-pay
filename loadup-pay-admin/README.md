@@ -58,7 +58,7 @@ Admin 代理 merchantcenter 和 productcenter 的管理服务。目标服务验�
 - `/api/merchantmng/product/**`：目录详情及商户合约预览、签署、查询和状态管理。
 - `/api/productmng/**`：目录版本、商户合约和额度策略发布管理。
 
-Admin 不持有这些领域的权威数据；商户数据归 merchantcenter，产品目录、商业合约和额度策略发布归 productcenter。
+Admin 不持有这些领域的权威数据；商户主档、商业合约和额度策略发布归 merchantcenter，产品目录归 productcenter。
 
 ## 交易查询
 
@@ -93,3 +93,29 @@ HTTP 默认 8080。运行需设置 `ADMIN_JDBC_URL`、`ADMIN_JDBC_USERNAME`、`A
 `UpmsAssemblyTest` 检查 UPMS 自动配置候选发现及 persistence/app/web/authserver 的组合 Bean 注册；测试夹具使用模拟 JDBC/Mapper，并关闭该夹具的协议端点。因此它只证明装配，不证明真实登录、生产安全链、数据库迁移或完整 Admin 启动通过。现有 AuthServer 登录/权限测试和 Admin Controller 测试仍在仓库中。本次文档整理未运行构建或测试。
 
 组件边界、数据库所有权及应用间 HTTP 规则见 [Pay 总体架构](../ARCHITECTURE.md)；Admin BFF、UPMS 和密钥职责见 [Admin 架构](ARCHITECTURE.md)。
+
+## 渠道商户账户与方案
+
+在「收款管理」查询商户，打开「渠道账户与收款方案」。账户管理使用 merchant:binding:manage，方案发布使用 merchant:routing:publish，查询使用 merchant:read，分配使用 merchant:write。现有环境须登记新增 UPMS 权限、给角色授权并刷新登录，另按 application.yml 更新 admin.default.payment 的 OAuth scopes。前端和后端须同步发布。
+
+管理 API 前缀为 `/api/merchantmng/collections`。accounts、references 传 payeeMerchantId 和可选 after，每次最多 50 项。publishAccount 复用 Payment 的类型化账户命令，suspendAccount、revokeAccount 使用绑定编码和 expectedVersion。publishProfile 传 payeeMerchantId、name、32 位小写十六进制 requestKey 和有序 rules。下面是一条方案发布请求。
+
+```json
+{"payeeMerchantId":"M1","name":"上海直营","requestKey":"0123456789abcdef0123456789abcdef","rules":[{"bindingCode":"WX_SH","channel":"WECHAT","accessMode":"DIRECT","method":"H5"}]}
+```
+
+先在 Payment 准备实际签名凭证、渠道参数与对应回调配置。账户发布只保存资源引用，不能证明渠道联网正常。
+
+## 业务菜单
+
+| 菜单 | 路由 | 操作 |
+|---|---|---|
+| 商户管理 | `/merchants` | 商户查询、创建、资料维护、停启、签约和合约版本管理 |
+| 产品与销售方案 | `/products` | 产品信息、销售方案、条件组和条件库的维护与发布 |
+| 收款管理 | `/collections` | 渠道商户账户、收款方案、门店分配与静态码 |
+
+商户管理与收款管理默认分页展示商户。名称、简称、省份、城市支持部分匹配，商户 ID、编码、类型、行业、国家代码和状态精确匹配。多个条件同时生效。签约从已发布销售方案中选择，产品维护使用独立入口。
+
+### 静态收银台建单授权
+
+具备 `pay:customer:manage` 的管理员在「收款管理 → 门店配置」查看、开通或撤销商户级建单授权。开通后 `cashier-static` 可为该商户各门店创建订单，退款权限独立管理。撤销按授权版本校验，失败后先刷新状态。

@@ -25,6 +25,7 @@ import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.components.webmvc.InternalApi;
 import jakarta.validation.Valid;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,9 +51,18 @@ public class StaticCheckoutController {
             throw new CommonException(AcquireResultCodeEnum.ACTION_FORBIDDEN);
         }
         String number = "QR"
-                + DigestUtils.sha256(command.merchantId() + ":" + command.nonce())
+                + DigestUtils.sha256(command.merchantId() + ":" + Objects.toString(command.storeId(), "") + ":"
+                                + command.nonce())
                         .substring(0, 48);
         return ServiceResult.success(orders.staticCheckout(new CheckoutCreateCommand(
-                command.merchantId(), number, productId, command.amountMinor(), "CNY", "商户收款", null, null)));
+                command.merchantId(),
+                number,
+                productId,
+                command.amountMinor(),
+                "CNY",
+                "商户收款",
+                null,
+                null,
+                command.storeId())));
     }
 }

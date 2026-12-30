@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.merchantcenter.contract.app.model.ActivatedLimitPolicy;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway.Route;
 import io.github.loadup.productcenter.client.error.ProductResultCodeEnum;
 import io.github.loadup.productcenter.domain.model.TypedValue;
 import jakarta.validation.Validation;
@@ -127,5 +128,31 @@ class AcquiringTermsCompilerTest {
             var failure = assertThrows(CommonException.class, () -> compiler.compile("scope", validated, receipt));
             assertSame(ProductResultCodeEnum.UNSUPPORTED_POLICY, failure.getResultCode());
         }
+    }
+
+    @Test
+    void assignedProfileNarrowsSignedCapabilitiesAndFreezesStoreEvenWithoutContractDefault() {
+        var values = AcquiringFixtures.values();
+        values.remove("channel.routingProfileRef");
+        var signed = AcquiringFixtures.validated(values);
+        assertNull(compiler.compile("scope", signed, policy, "store", new Route(null, List.of(), false)));
+        var terms = compiler.compile(
+                "scope",
+                signed,
+                policy,
+                "store",
+                new Route("store-v2", List.of("WECHAT/DIRECT/H5", "ALIPAY/DIRECT/H5"), false));
+        assertEquals("store", terms.storeId());
+        assertEquals("store-v2", terms.routingProfileRef());
+        assertEquals(1, terms.capabilities().size());
+        assertEquals("WECHAT", terms.capabilities().getFirst().channel().name());
+    }
+
+    @Test
+    void disabledOrIncompatibleOverrideNeverFallsBackToSignedRoute() {
+        var signed = AcquiringFixtures.validated(AcquiringFixtures.values());
+        assertNull(compiler.compile("scope", signed, policy, "store", new Route(null, List.of(), true)));
+        assertNull(compiler.compile(
+                "scope", signed, policy, "store", new Route("other", List.of("ALIPAY/DIRECT/H5"), false)));
     }
 }

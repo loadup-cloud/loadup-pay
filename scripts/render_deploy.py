@@ -32,7 +32,7 @@ CALLERS = {
     "cashier": [],
     "merchantcenter": ["cashier", "acquire", "admin", "oauth2-server"],
     "productcenter": ["merchantcenter", "admin"],
-    "admin": [],
+    "admin": ["notificationcenter"],
     "limitcenter": ["merchantcenter", "payment", "acquire"],
     "payment": ["acquire", "limitcenter", "admin"],
     "acquire": ["payment", "cashier"],
@@ -65,7 +65,7 @@ def open_peers(app):
                 },
             }
         )
-    if app not in INTERNAL_APPS:
+    if app not in INTERNAL_APPS or app == "notificationcenter":
         peers.append(
             {
                 "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},

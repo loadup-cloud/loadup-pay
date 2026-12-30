@@ -30,7 +30,7 @@
     "payment_channel_merchant_binding", "payment_channel_binding_revision", "payment_routing_profile",
     "merchant_relationship", "merchant_action_grant", "merchant_profile", "limit_policy_head",
     "limit_policy_revision", "product_contract_catalog_version", "merchant_contract",
-    "merchant_contract_revision", "merchant_contract_activation"
+    "merchant_store", "merchant_collection_assignment", "merchant_contract_revision", "merchant_contract_activation"
   ],
   "projection": [
     "realtime_trade_order_projection", "realtime_trade_payment_projection", "realtime_trade_refund_projection",

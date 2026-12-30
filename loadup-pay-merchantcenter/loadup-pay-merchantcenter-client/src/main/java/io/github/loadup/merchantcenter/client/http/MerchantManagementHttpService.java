@@ -25,10 +25,16 @@ import io.github.loadup.merchantcenter.client.command.MerchantRelationshipCreate
 import io.github.loadup.merchantcenter.client.command.MerchantRelationshipRevokeCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantStatusCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantUpdateCommand;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Entry;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Save;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Scope;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Settings;
+import io.github.loadup.merchantcenter.client.dto.CollectionsApi.Store;
 import io.github.loadup.merchantcenter.client.dto.MerchantActionGrantDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantDTO;
 import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
+import java.util.List;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
@@ -61,9 +67,24 @@ public interface MerchantManagementHttpService {
     @PostExchange(BASE_PATH + "/relationships/revoke")
     ServiceResult<MerchantRelationshipDTO> revokeRelationship(@RequestBody MerchantRelationshipRevokeCommand request);
 
+    @PostExchange(BASE_PATH + "/grants/static-checkout")
+    ServiceResult<List<MerchantActionGrantDTO>> staticCheckoutGrants(@RequestBody IdQuery merchant);
+
     @PostExchange(BASE_PATH + "/grants/create")
     ServiceResult<MerchantActionGrantDTO> grant(@RequestBody MerchantActionGrantCommand request);
 
     @PostExchange(BASE_PATH + "/grants/revoke")
     ServiceResult<MerchantActionGrantDTO> revokeGrant(@RequestBody MerchantActionGrantRevokeCommand request);
+
+    @PostExchange(BASE_PATH + "/collections/settings")
+    ServiceResult<Settings> settings(@RequestBody Scope scope);
+
+    @PostExchange(BASE_PATH + "/collections/store")
+    ServiceResult<Store> saveStore(@RequestBody Store store);
+
+    @PostExchange(BASE_PATH + "/collections/assign")
+    ServiceResult<Entry> assign(@RequestBody Save save);
+
+    @PostExchange(BASE_PATH + "/collections/code")
+    ServiceResult<String> code(@RequestBody IdQuery query);
 }

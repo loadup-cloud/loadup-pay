@@ -30,5 +30,17 @@ public interface MerchantGateway {
 
     void update(Merchant merchant, long expectedRowVersion);
 
-    PageResult<Merchant> page(String merchantCode, String name, MerchantStatus status, int page, int size);
+    record Filter(
+            String merchantId,
+            String code,
+            String name,
+            String shortName,
+            String type,
+            String industry,
+            String country,
+            String province,
+            String city,
+            MerchantStatus status) {}
+
+    PageResult<Merchant> page(Filter filter, int page, int size);
 }

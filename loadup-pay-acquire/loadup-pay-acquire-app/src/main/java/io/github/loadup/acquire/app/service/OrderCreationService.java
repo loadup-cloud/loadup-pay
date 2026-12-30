@@ -167,6 +167,7 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
             DirectPayRecoverCommand directPay,
             boolean allowCreate) {
         DomainChecks.id(command.payeeMerchantId());
+        if (command.storeId() != null) DomainChecks.id(command.storeId());
         DomainChecks.id(command.merchantOrderNo());
         DomainChecks.text(command.productId(), 64);
         if (!ChannelPaymentSubject.validOriginal(command.subject())) {
@@ -223,7 +224,9 @@ public class OrderCreationService implements AcquireOrderCreationFacade, Checkou
         var admission = product.authorize(converter.toAdmissionCommand(intent, command));
         validateAdmission(intent, admission);
         if (admission.decision() == AdmissionDecision.ADMITTED
-                && !command.productId().equals(admission.terms().productId())) {
+                && (!command.productId().equals(admission.terms().productId())
+                        || !java.util.Objects.equals(
+                                command.storeId(), admission.terms().storeId()))) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
         String payload = admission.decision() == AdmissionDecision.ADMITTED ? codec.encodeAdmission(admission) : null;

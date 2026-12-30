@@ -67,12 +67,15 @@ loadup:
         - /assets/**
         - /static/**
         - /admin-config.json
+        - /oauth2/jwks
         - /auth/**
         - /account/**
         - /forms/**
         - /workbench
         - /trades
-        - /contracts
+        - /merchants
+        - /products
+        - /collections
         - /users
         - /roles
         - /departments
@@ -88,6 +91,8 @@ loadup:
         - paths:
             - /api/oauth/clients/**
             - /api/admin/payment/recovery/tasks/**
+            - /api/merchantmng/merchants/collection-url
+            - /api/merchantmng/collections/**
             - /api/trades/**
             - /api/auth/password-policy
             - /api/upms/user/sensitive
@@ -131,6 +136,12 @@ loadup:
             - pay:admin:contract:catalog:publish
         payment:
           scopes:
+            - pay:admin:payment:binding:read
+            - pay:admin:payment:binding:publish
+            - pay:admin:payment:binding:suspend
+            - pay:admin:payment:binding:revoke
+            - pay:admin:payment:routing:publish
+            - pay:admin:payment:routing:read
             - pay:admin:payment:recovery:read
             - pay:admin:payment:recovery:retry
         realtime:

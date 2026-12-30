@@ -53,7 +53,7 @@ class OrderCreationCodecImplTest {
     }
 
     AcquireOrderCreateCommand command(OffsetDateTime due) {
-        return new AcquireOrderCreateCommand("merchant", "M001", "scope", 9007199254740993L, "CNY", "order", due);
+        return new AcquireOrderCreateCommand("merchant", "M001", "scope", 9007199254740993L, "CNY", "order", due, null);
     }
 
     OrderCreateIntent intent(String payload) {
@@ -76,7 +76,18 @@ class OrderCreationCodecImplTest {
 
     DirectPayRecoverCommand direct(String action, long first, PaymentInteractionKind kind, PaymentChoiceDTO choice) {
         return new DirectPayRecoverCommand(
-                "merchant", "M001", "scope", 9007199254740993L, "CNY", "order", null, action, first, choice, kind);
+                "merchant",
+                "M001",
+                "scope",
+                9007199254740993L,
+                "CNY",
+                "order",
+                null,
+                action,
+                first,
+                choice,
+                kind,
+                null);
     }
 
     @Test
@@ -155,7 +166,7 @@ class OrderCreationCodecImplTest {
                 codec.requestDigest(
                         "actor",
                         new AcquireOrderCreateCommand(
-                                "merchant", "M001", "scope", value.amountMinor(), "CNY", "changed", null)));
+                                "merchant", "M001", "scope", value.amountMinor(), "CNY", "changed", null, null)));
     }
 
     @Test
@@ -171,8 +182,8 @@ class OrderCreationCodecImplTest {
         assertThrows(CommonException.class, () -> codec.decodeIntent(intent("not-json")));
         assertThrows(
                 CommonException.class,
-                () -> codec.decodeIntent(intent(codec.encodeIntent(
-                        new AcquireOrderCreateCommand("other-merchant", "M001", "scope", 100, "CNY", "order", null)))));
+                () -> codec.decodeIntent(intent(codec.encodeIntent(new AcquireOrderCreateCommand(
+                        "other-merchant", "M001", "scope", 100, "CNY", "order", null, null)))));
         assertThrows(CommonException.class, () -> codec.decodeAdmission("{}", "a".repeat(64)));
     }
 
@@ -185,8 +196,8 @@ class OrderCreationCodecImplTest {
 
     @Test
     void checkoutPayloadBindsEntryAndRequestedReturnTargetWithoutChangingOrdinaryPayloads() {
-        var value =
-                new CheckoutCreateCommand("merchant", "M001", "scope", 9007199254740993L, "CNY", "order", null, null);
+        var value = new CheckoutCreateCommand(
+                "merchant", "M001", "scope", 9007199254740993L, "CNY", "order", null, null, null);
         String digest = codec.checkoutDigest("actor", value);
         var intent = new OrderCreateIntent(
                 "intent",
@@ -210,7 +221,15 @@ class OrderCreationCodecImplTest {
                 codec.checkoutDigest(
                         "actor",
                         new CheckoutCreateCommand(
-                                "merchant", "M001", "scope", 9007199254740993L, "CNY", "order", null, "return-v1")));
+                                "merchant",
+                                "M001",
+                                "scope",
+                                9007199254740993L,
+                                "CNY",
+                                "order",
+                                null,
+                                "return-v1",
+                                null)));
         assertNotEquals(digest, codec.checkoutDigest("other", value));
         assertThrows(CommonException.class, () -> codec.decodeIntent(intent));
         assertThrows(CommonException.class, () -> codec.decodeCheckout(intent(codec.encodeIntent(command(null)))));
@@ -234,5 +253,13 @@ class OrderCreationCodecImplTest {
         assertEquals(
                 policy.calculate(PaymentAmounts.cnyAmount(9007199254740993L, "CNY")),
                 restored.calculate(PaymentAmounts.cnyAmount(9007199254740993L, "CNY")));
+    }
+
+    @Test
+    void changingOnlyTheStoreChangesTheOrderIdentityDigest() {
+        var first = new AcquireOrderCreateCommand("merchant", "M001", "scope", 100, "CNY", "order", null, "S1");
+        var second = new AcquireOrderCreateCommand("merchant", "M001", "scope", 100, "CNY", "order", null, "S2");
+        assertNotEquals(codec.requestDigest("actor", first), codec.requestDigest("actor", second));
+        assertEquals(first, codec.decodeIntent(intent(codec.encodeIntent(first))));
     }
 }

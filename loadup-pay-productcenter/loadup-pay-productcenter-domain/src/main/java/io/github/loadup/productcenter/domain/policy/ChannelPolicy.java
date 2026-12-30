@@ -31,8 +31,9 @@ import java.util.Set;
  */
 public record ChannelPolicy(List<Capability> capabilities, String routingProfileRef) {
     public ChannelPolicy {
-        PolicyChecks.require(
-                capabilities != null && !capabilities.isEmpty() && PolicyChecks.requiredText(routingProfileRef, 128));
+        PolicyChecks.require(capabilities != null
+                && !capabilities.isEmpty()
+                && (routingProfileRef == null || PolicyChecks.requiredText(routingProfileRef, 128)));
         capabilities = List.copyOf(capabilities);
     }
 

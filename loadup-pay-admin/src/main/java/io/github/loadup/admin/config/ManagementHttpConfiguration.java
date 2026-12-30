@@ -19,6 +19,7 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
+import io.github.loadup.payment.client.http.RoutingManagementHttpService;
 import io.github.loadup.productcenter.client.http.ContractManagementHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService;
@@ -64,5 +65,11 @@ public class ManagementHttpConfiguration {
     public ContractManagementHttpService contractManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
         return http.authenticatedServiceClient(
                 "merchantcenter", ContractManagementHttpService.class, () -> tokens.token("admin", "merchantcenter"));
+    }
+
+    @Bean
+    public RoutingManagementHttpService routingManagementHttp(HttpTemplate http, ServiceAccessTokens tokens) {
+        return http.authenticatedServiceClient(
+                "payment", RoutingManagementHttpService.class, () -> tokens.token("admin", "payment"));
     }
 }

@@ -19,5 +19,5 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public record CheckoutPreviewQuery(
-        @NotBlank @Size(max = 64) String merchantId,
+        @NotBlank @Size(max = 64) String codeId,
         @NotBlank @Size(max = 64) String productId) {}

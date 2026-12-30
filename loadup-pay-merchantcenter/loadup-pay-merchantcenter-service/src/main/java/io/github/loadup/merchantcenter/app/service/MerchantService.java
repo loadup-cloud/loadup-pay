@@ -104,9 +104,19 @@ public class MerchantService implements MerchantFacade {
             throw new CommonException(MerchantResultCodeEnum.INVALID_PAGE);
         }
         var result = gateway.page(
-                query.merchantCode(),
-                query.name(),
-                query.status() == null || query.status().isBlank() ? null : MerchantStatus.valueOf(query.status()),
+                new MerchantGateway.Filter(
+                        query.merchantId(),
+                        query.merchantCode(),
+                        query.name(),
+                        query.shortName(),
+                        query.type(),
+                        query.industry(),
+                        query.country(),
+                        query.province(),
+                        query.city(),
+                        query.status() == null || query.status().isBlank()
+                                ? null
+                                : MerchantStatus.valueOf(query.status())),
                 query.page(),
                 query.size());
         return PageDTO.of(

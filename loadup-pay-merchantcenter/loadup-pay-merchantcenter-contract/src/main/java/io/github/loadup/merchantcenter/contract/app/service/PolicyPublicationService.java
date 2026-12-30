@@ -152,10 +152,12 @@ public class PolicyPublicationService implements LimitPolicyPublicationFacade {
             if (selected.size() != 1) {
                 throw new CommonException(UNSUPPORTED_POLICY);
             }
-            var activation = compiler.compile(
-                    command.payeeMerchantId(),
-                    policies.parse(selected.getFirst().configuration()).limits());
             var owner = publications.findByMerchant(command.payeeMerchantId());
+            var policy = LimitPolicyCompiler.forMerchant(
+                    command.payeeMerchantId(),
+                    policies.parse(selected.getFirst().configuration()),
+                    owner.map(PolicyPublication::policyId).orElse(null));
+            var activation = compiler.compile(command.payeeMerchantId(), policy.limits());
             if (owner.isPresent()) {
                 var source = owner.get();
                 if (!"ACTIVE".equals(source.state())

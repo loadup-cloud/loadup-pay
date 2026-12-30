@@ -99,7 +99,7 @@ class WechatCashierIdentityTest {
         assertTrue(url.contains("appid=" + APP_ID));
         assertTrue(url.contains("response_type=code&scope=snsapi_base"));
         assertTrue(URLDecoder.decode(uri.getRawQuery(), StandardCharsets.UTF_8)
-                .contains("redirect_uri=" + ORIGIN + "/collect?merchantId=" + MERCHANT));
+                .contains("redirect_uri=" + ORIGIN + "/collect?codeId=" + MERCHANT));
         String state = stateOf(url);
         identity.validateState(MERCHANT, state);
         assertThrows(CommonException.class, () -> identity.validateState("M2002", state));
@@ -139,8 +139,9 @@ class WechatCashierIdentityTest {
             assertEquals("authorization_code", grant);
             return "{\"openid\":\"openid-123\",\"scope\":\"snsapi_base\"}".getBytes(StandardCharsets.UTF_8);
         });
-        String state = stateOf(identity.authorizeUrl(MERCHANT));
-        String ticket = identity.exchange(MERCHANT, "oauth-code", state);
+        String state = stateOf(identity.authorizeUrl("store-code-A"));
+        assertThrows(CommonException.class, () -> identity.exchange("store-code-B", "oauth-code", state, MERCHANT));
+        String ticket = identity.exchange("store-code-A", "oauth-code", state, MERCHANT);
         assertEquals(1, calls.get());
         assertNotNull(ticket);
         assertFalse(ticket.contains("openid-123"));
@@ -163,7 +164,7 @@ class WechatCashierIdentityTest {
         var exchange = (WechatCashierIdentity.OAuth)
                 (app, secret, code, grant) -> "{\"openid\":\"openid-123\"}".getBytes(StandardCharsets.UTF_8);
         var identity = identity(exchange);
-        String ticket = identity.exchange(MERCHANT, "oauth-code", stateOf(identity.authorizeUrl(MERCHANT)));
+        String ticket = identity.exchange(MERCHANT, "oauth-code", stateOf(identity.authorizeUrl(MERCHANT)), MERCHANT);
         for (WechatCashierIdentity other : List.of(
                 identity(APP_ID, SECRET, ORIGIN, PRODUCT, "other", exchange, NOW),
                 identity(APP_ID, SECRET, ORIGIN, "other-product", "local", exchange, NOW),
@@ -179,13 +180,13 @@ class WechatCashierIdentityTest {
         var error = identity((app, secret, code, grant) ->
                 "{\"errcode\":40029,\"errmsg\":\"invalid code\"}".getBytes(StandardCharsets.UTF_8));
         String state = stateOf(error.authorizeUrl(MERCHANT));
-        assertThrows(CommonException.class, () -> error.exchange(MERCHANT, "oauth-code", state));
+        assertThrows(CommonException.class, () -> error.exchange(MERCHANT, "oauth-code", state, MERCHANT));
 
         var malformed =
                 identity((app, secret, code, grant) -> "{\"openid\":\"bad openid\"}".getBytes(StandardCharsets.UTF_8));
         assertThrows(
                 CommonException.class,
-                () -> malformed.exchange(MERCHANT, "oauth-code", stateOf(malformed.authorizeUrl(MERCHANT))));
+                () -> malformed.exchange(MERCHANT, "oauth-code", stateOf(malformed.authorizeUrl(MERCHANT)), MERCHANT));
 
         var insecure = identity(
                 APP_ID,

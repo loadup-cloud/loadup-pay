@@ -60,7 +60,9 @@ public record AcquireOrderDTO(
         @Schema(description = "Progress") PaymentProgress progress,
         @Schema(description = "Can accept new payment") boolean canAcceptNewPayment,
         @Schema(description = "Order due at") OffsetDateTime orderDueAt,
-        @Schema(description = "Version") long version) {
+        @Schema(description = "Version") long version,
+
+        @Schema(description = "Store frozen at admission") @Size(max = 64) String storeId) {
     public AcquireOrderDTO {
         orderDueAt = BusinessTime.normalize(orderDueAt);
     }

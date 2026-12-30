@@ -17,11 +17,15 @@ package io.github.loadup.payment.client.facade;
 
 import io.github.loadup.payment.client.command.RoutingProfilePublishCommand;
 import io.github.loadup.payment.client.dto.RoutingProfileDTO;
+import io.github.loadup.payment.client.query.MerchantRoutingQuery;
 import io.github.loadup.payment.client.query.RoutingProfileDetailQuery;
+import java.util.List;
 
 /** Publication and lookup of immutable routing profiles. */
 public interface RoutingProfileFacade {
     RoutingProfileDTO publish(RoutingProfilePublishCommand command);
 
     RoutingProfileDTO detail(RoutingProfileDetailQuery query);
+
+    List<String> references(MerchantRoutingQuery query);
 }
