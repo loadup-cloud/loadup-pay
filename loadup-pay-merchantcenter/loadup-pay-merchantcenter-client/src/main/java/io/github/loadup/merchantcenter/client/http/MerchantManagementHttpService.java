@@ -76,6 +76,9 @@ public interface MerchantManagementHttpService {
     @PostExchange(BASE_PATH + "/grants/revoke")
     ServiceResult<MerchantActionGrantDTO> revokeGrant(@RequestBody MerchantActionGrantRevokeCommand request);
 
+    @PostExchange(BASE_PATH + "/collections/stores")
+    ServiceResult<List<Store>> stores(@RequestBody IdQuery merchant);
+
     @PostExchange(BASE_PATH + "/collections/settings")
     ServiceResult<Settings> settings(@RequestBody Scope scope);
 

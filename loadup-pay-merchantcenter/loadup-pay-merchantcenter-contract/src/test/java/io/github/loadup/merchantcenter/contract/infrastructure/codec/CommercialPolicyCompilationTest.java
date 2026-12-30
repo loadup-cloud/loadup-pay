@@ -70,12 +70,17 @@ class CommercialPolicyCompilationTest {
             assertNull(oldSnapshot.terms().storeId());
             assertEquals(encoded.hash(), codec.encode(oldSnapshot).hash());
 
-            var storeTerms = compiler.compile("scope", policy, activation, "store", new Route(null, List.of(), false));
+            var storeTerms = compiler.compile(
+                    "scope",
+                    policy,
+                    activation,
+                    "store",
+                    new Route(null, List.of(), false, "STORE-01", "Test Store", "MERCHANT-01", "Test Merchant"));
             var storeEncoded = codec.encode(new CompiledAcquiringTerms(
                     2, "contract", 1, "snapshot", storeTerms, policy.source().origins()));
             assertNotEquals(encoded.hash(), storeEncoded.hash());
             var storeSnapshot = mapper.readValue(storeEncoded.json(), CompiledAcquiringTerms.class);
-            assertEquals("store", storeSnapshot.terms().storeId());
+            assertEquals(storeTerms, storeSnapshot.terms());
             assertEquals(storeEncoded.hash(), codec.encode(storeSnapshot).hash());
         }
     }

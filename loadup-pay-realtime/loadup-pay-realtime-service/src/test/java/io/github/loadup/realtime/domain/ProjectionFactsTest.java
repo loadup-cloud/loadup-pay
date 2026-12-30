@@ -43,7 +43,8 @@ class ProjectionFactsTest {
                 at,
                 state.equals("SUCCEEDED") ? at.plusSeconds(1) : null,
                 new SourceVersion("payment", "PaymentOrder", "payment", version),
-                at.plusMinutes(1));
+                at.plusMinutes(1),
+                null);
     }
 
     @Test
@@ -79,7 +80,8 @@ class ProjectionFactsTest {
                 at,
                 null,
                 new SourceVersion("payment", "PaymentOrder", "payment", 2),
-                at);
+                at,
+                null);
         assertFalse(ProjectionFacts.compatible(original, changed));
     }
 

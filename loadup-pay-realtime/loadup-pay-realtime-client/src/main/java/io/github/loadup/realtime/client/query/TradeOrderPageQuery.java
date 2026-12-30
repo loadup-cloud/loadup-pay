@@ -45,8 +45,15 @@ public record TradeOrderPageQuery(
         @Schema(description = "Created to") OffsetDateTime createdTo,
         @Schema(description = "State") AcquireOrderState state,
         @Schema(description = "Page") Integer page,
-        @Schema(description = "Size") Integer size) {
+        @Schema(description = "Size") Integer size,
+
+        @Schema(description = "Exact store ID") @Size(max = 64) String storeId,
+
+        @Schema(description = "Merchant name, code or ID") @Size(max = 200) String merchantKeyword,
+
+        @Schema(description = "Store name, code or ID") @Size(max = 128) String storeKeyword) {
     public TradeOrderPageQuery {
+        if (storeId != null) DomainChecks.id(storeId);
         if (payeeMerchantId != null) {
             DomainChecks.id(payeeMerchantId);
         }

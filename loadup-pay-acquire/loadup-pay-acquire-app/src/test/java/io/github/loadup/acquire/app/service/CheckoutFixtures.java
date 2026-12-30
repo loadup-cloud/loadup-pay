@@ -192,6 +192,10 @@ final class CheckoutFixtures {
                         .toList(),
                 "routing-v1",
                 "return-v1",
+                null,
+                null,
+                null,
+                null,
                 null);
     }
 

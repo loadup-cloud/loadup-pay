@@ -135,13 +135,14 @@ class AcquiringTermsCompilerTest {
         var values = AcquiringFixtures.values();
         values.remove("channel.routingProfileRef");
         var signed = AcquiringFixtures.validated(values);
-        assertNull(compiler.compile("scope", signed, policy, "store", new Route(null, List.of(), false)));
+        assertNull(compiler.compile(
+                "scope", signed, policy, "store", new Route(null, List.of(), false, null, null, null, null)));
         var terms = compiler.compile(
                 "scope",
                 signed,
                 policy,
                 "store",
-                new Route("store-v2", List.of("WECHAT/DIRECT/H5", "ALIPAY/DIRECT/H5"), false));
+                new Route("store-v2", List.of("WECHAT/DIRECT/H5", "ALIPAY/DIRECT/H5"), false, null, null, null, null));
         assertEquals("store", terms.storeId());
         assertEquals("store-v2", terms.routingProfileRef());
         assertEquals(1, terms.capabilities().size());
@@ -151,8 +152,13 @@ class AcquiringTermsCompilerTest {
     @Test
     void disabledOrIncompatibleOverrideNeverFallsBackToSignedRoute() {
         var signed = AcquiringFixtures.validated(AcquiringFixtures.values());
-        assertNull(compiler.compile("scope", signed, policy, "store", new Route(null, List.of(), true)));
         assertNull(compiler.compile(
-                "scope", signed, policy, "store", new Route("other", List.of("ALIPAY/DIRECT/H5"), false)));
+                "scope", signed, policy, "store", new Route(null, List.of(), true, null, null, null, null)));
+        assertNull(compiler.compile(
+                "scope",
+                signed,
+                policy,
+                "store",
+                new Route("other", List.of("ALIPAY/DIRECT/H5"), false, null, null, null, null)));
     }
 }

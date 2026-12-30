@@ -60,7 +60,8 @@ public record TradeRefundDTO(
 
         @Schema(description = "Succeeded at") OffsetDateTime succeededAt,
         @Schema(description = "Source version") long sourceVersion,
-        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
+        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt,
+        @Schema(description = "Frozen merchant and store") TradeLocationDTO location) {
     public TradeRefundDTO {
         refundCreatedAt = BusinessTime.normalize(refundCreatedAt);
         succeededAt = BusinessTime.normalize(succeededAt);

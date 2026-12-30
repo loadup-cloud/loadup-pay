@@ -57,7 +57,8 @@ public record TradePaymentProjection(
         LocalDateTime initiatedAt,
         LocalDateTime succeededAt,
         SourceVersion source,
-        LocalDateTime snapshotAt) {
+        LocalDateTime snapshotAt,
+        String bindingRevisionId) {
     public TradePaymentProjection {
         DomainChecks.id(paymentId);
         DomainChecks.id(orderId);

@@ -74,7 +74,8 @@ class PaymentRealtimeHttpClientTest {
                     AccessMode.DIRECT,
                     OffsetDateTime.now(clock),
                     OffsetDateTime.now(clock),
-                    2));
+                    2,
+                    null));
 
     PaymentRealtimeHttpClient client;
 

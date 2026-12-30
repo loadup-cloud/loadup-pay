@@ -28,6 +28,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.JsonUtil;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.cfg.JsonNodeFeature;
@@ -49,7 +50,7 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
                         DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
                         DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
                 .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
-                // Store ID is the sole optional direct member of the owner-local v2 Terms record.
+                // Only optional store and merchant location fields may be absent directly on v2 Terms.
                 .withConfigOverride(
                         PaymentIntentSnapshot.Terms.class,
                         override -> override.setInclude(
@@ -84,10 +85,14 @@ public class PaymentInitiationCodecImpl implements PaymentInitiationCodec {
                 throw new CommonException(SNAPSHOT_INVALID);
             }
             var tree = mapper.readTree(stored.intentPayload());
-            if (tree.path("admittedTerms").path("terms") instanceof ObjectNode terms && !terms.has("storeId")) {
-                // The original v2 snapshot predates stores. Populate only this optional creator parameter;
+            if (tree.path("admittedTerms").path("terms") instanceof ObjectNode terms) {
+                // The original v2 snapshot predates locations. Populate only optional creator parameters;
                 // strict validation still requires every other field and the original canonical bytes.
-                terms.putNull("storeId");
+                for (var field : List.of("storeId", "storeCode", "storeName", "merchantCode", "merchantName")) {
+                    if (!terms.has(field)) {
+                        terms.putNull(field);
+                    }
+                }
             }
             var value = mapper.treeToValue(tree, PaymentIntentSnapshot.class);
             if (!mapper.writeValueAsString(value).equals(stored.intentPayload())) {

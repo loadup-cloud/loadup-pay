@@ -67,7 +67,8 @@ public record TradeOrderDTO(
         @Schema(description = "Observed consistency of the two snapshots")
         AmountStatus amountStatus,
 
-        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
+        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt,
+        @Schema(description = "Frozen merchant and store") TradeLocationDTO location) {
     public enum AmountStatus {
         UNAVAILABLE,
         CONSISTENT,

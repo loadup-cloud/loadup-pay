@@ -34,7 +34,8 @@ public record TradeRefundRequestDTO(
         @Schema(description = "Unknown child refund count") int unknownCount,
         @Schema(description = "Created at") OffsetDateTime refundCreatedAt,
         @Schema(description = "Acquire source version") long sourceVersion,
-        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt) {
+        @Schema(description = "Snapshot at") OffsetDateTime snapshotAt,
+        @Schema(description = "Frozen merchant and store") TradeLocationDTO location) {
     public TradeRefundRequestDTO {
         refundCreatedAt = BusinessTime.normalize(refundCreatedAt);
         snapshotAt = BusinessTime.normalize(snapshotAt);

@@ -42,7 +42,10 @@ public record TradePageFilter(
         LocalDateTime createdFrom,
         LocalDateTime createdTo,
         int page,
-        int size) {
+        int size,
+        String storeId,
+        String merchantKeyword,
+        String storeKeyword) {
     public TradePageFilter {
         if (payeeMerchantId != null) {
             DomainChecks.id(payeeMerchantId);

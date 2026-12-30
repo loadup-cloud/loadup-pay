@@ -42,6 +42,10 @@ import org.mapstruct.Mapping;
 @Mapper(config = LoadUpMapStructConfig.class)
 public interface CommercialPolicyConverter {
     @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
     @Mapping(target = "schemaVersion", constant = "2")
     @Mapping(target = "productId", source = "productId")
     @Mapping(target = "checkout", source = "policy.checkout")

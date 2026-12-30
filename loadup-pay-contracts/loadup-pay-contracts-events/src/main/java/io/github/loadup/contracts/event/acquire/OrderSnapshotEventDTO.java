@@ -20,6 +20,7 @@ import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_ARGU
 import static io.github.loadup.commons.error.DomainViolation.Reason.INVALID_STATE;
 import static io.github.loadup.commons.error.DomainViolation.require;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.commons.time.BusinessTime;
@@ -49,7 +50,13 @@ public record OrderSnapshotEventDTO(
         OffsetDateTime orderCreatedAt,
 
         @Schema(description = "Source update time") OffsetDateTime sourceUpdatedAt,
-        @Schema(description = "Source aggregate version") long sourceVersion) {
+        @Schema(description = "Source aggregate version") long sourceVersion,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeCode,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String storeName,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String merchantCode,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String merchantName,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String routingProfileRef) {
     public OrderSnapshotEventDTO {
 
         DomainChecks.id(orderId);

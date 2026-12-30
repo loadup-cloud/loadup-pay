@@ -101,7 +101,11 @@ class PaymentAcceptanceCodecImplTest {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
-                storeId);
+                storeId,
+                storeId == null ? null : "STORE-01",
+                storeId == null ? null : "Test Store",
+                storeId == null ? null : "MERCHANT-01",
+                storeId == null ? null : "Test Merchant");
     }
 
     @AfterEach
@@ -174,7 +178,9 @@ class PaymentAcceptanceCodecImplTest {
     void optionalStoreIdRetainsCanonicalV2AndBindsNewSnapshot() {
         var legacy = command();
         String withoutStore = codec.encode(legacy);
-        assertFalse(withoutStore.contains("\"storeId\""));
+        for (var field : List.of("storeId", "storeCode", "storeName", "merchantCode", "merchantName")) {
+            assertFalse(withoutStore.contains("\"" + field + "\""));
+        }
 
         var scoped = command("store");
         String withStore = codec.encode(scoped);

@@ -53,6 +53,12 @@ CREATE TABLE payment_order
     allocation_id         VARCHAR(64) COLLATE "C" NOT NULL,
     admission_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     amount_minor          BIGINT                  NOT NULL,
     currency              VARCHAR(3) COLLATE "C"  NOT NULL,
     request_digest        VARCHAR(64) COLLATE "C" NOT NULL,
@@ -86,6 +92,9 @@ CREATE TABLE payment_order
         CHECK ((state = 'SUCCEEDED' AND succeeded_at IS NOT NULL AND terminal_evidence_id IS NOT NULL)
             OR (state <> 'SUCCEEDED' AND succeeded_at IS NULL))
 );
+
+CREATE INDEX ix_payment_order_store
+    ON payment_order (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_payment_order_allocation ON payment_order (allocation_id);
 
@@ -427,6 +436,12 @@ CREATE TABLE payment_refund_order
     allocation_id                   VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id                        VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id               VARCHAR(64) COLLATE "C"  NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     original_amount_minor           BIGINT                   NOT NULL,
     payment_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
     original_attempt_id             VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -460,6 +475,9 @@ CREATE TABLE payment_refund_order
     CONSTRAINT ck_payment_refund_order_success_fact
         CHECK (state <> 'SUCCEEDED' OR (succeeded_at IS NOT NULL AND channel_refund_transaction_no IS NOT NULL))
 );
+
+CREATE INDEX ix_payment_refund_order_store
+    ON payment_refund_order (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_payment_refund_order_channel_refund_allocation ON payment_refund_order (allocation_id);
 

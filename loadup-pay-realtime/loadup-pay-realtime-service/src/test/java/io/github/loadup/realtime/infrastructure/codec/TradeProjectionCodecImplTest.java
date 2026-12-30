@@ -51,7 +51,8 @@ class TradeProjectionCodecImplTest {
                 at.minusMinutes(1),
                 at,
                 new SourceVersion("payment", "PaymentOrder", "payment", 2),
-                snapshotAt);
+                snapshotAt,
+                null);
     }
 
     @AfterEach

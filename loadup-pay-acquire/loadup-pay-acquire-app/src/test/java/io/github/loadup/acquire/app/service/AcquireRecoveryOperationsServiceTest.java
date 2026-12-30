@@ -254,7 +254,13 @@ class AcquireRecoveryOperationsServiceTest {
                 AcquireOrderState.PENDING,
                 BusinessTime.external(NOW),
                 BusinessTime.external(NOW),
-                1);
+                1,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
         var event = new RefundBusinessEvents(tasks, () -> "delivery", clock(NOW))
                 .envelope(BusinessEventTypes.ORDER_SNAPSHOT, "order", 1, summary);
         var task = new TaskExecution(

@@ -48,8 +48,15 @@ public record TradeRefundPageQuery(
         @Schema(description = "Created from") OffsetDateTime createdFrom,
         @Schema(description = "Created to") OffsetDateTime createdTo,
         @Schema(description = "Page") Integer page,
-        @Schema(description = "Size") Integer size) {
+        @Schema(description = "Size") Integer size,
+
+        @Schema(description = "Exact store ID") @Size(max = 64) String storeId,
+
+        @Schema(description = "Merchant name, code or ID") @Size(max = 200) String merchantKeyword,
+
+        @Schema(description = "Store name, code or ID") @Size(max = 128) String storeKeyword) {
     public TradeRefundPageQuery {
+        if (storeId != null) DomainChecks.id(storeId);
         if (payeeMerchantId != null) {
             DomainChecks.id(payeeMerchantId);
         }

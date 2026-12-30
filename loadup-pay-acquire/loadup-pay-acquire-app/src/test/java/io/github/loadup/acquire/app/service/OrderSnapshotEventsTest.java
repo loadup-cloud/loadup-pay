@@ -77,7 +77,13 @@ class OrderSnapshotEventsTest {
             "PENDING",
             NOW.minusDays(1),
             NOW,
-            2);
+            2,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
 
     @BeforeEach
     void setup() {

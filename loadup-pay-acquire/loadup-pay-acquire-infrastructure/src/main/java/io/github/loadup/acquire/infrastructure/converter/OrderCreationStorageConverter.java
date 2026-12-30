@@ -89,6 +89,12 @@ public interface OrderCreationStorageConverter {
     @Mapping(target = "closedAt", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toOrderDO(StoredAcquireOrder value);
 
     @Mapping(target = "id", source = "value.snapshotId")

@@ -412,7 +412,8 @@ class OrderAdmissionServiceTest {
 
     private static CollectionGateway collections() {
         var gateway = mock(CollectionGateway.class);
-        when(gateway.resolve(any(), any(), any())).thenReturn(new CollectionGateway.Route(null, List.of(), false));
+        when(gateway.resolve(any(), any(), any()))
+                .thenReturn(new CollectionGateway.Route(null, List.of(), false, null, null, null, null));
         return gateway;
     }
 }

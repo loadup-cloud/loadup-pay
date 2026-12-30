@@ -163,7 +163,8 @@ public class PaymentEvents {
                     payment,
                     attempt == null ? null : attempt.attempt().binding().channel(),
                     attempt == null ? null : attempt.attempt().binding().accessMode(),
-                    succeededAt);
+                    succeededAt,
+                    attempt == null ? null : attempt.attempt().binding().id());
         } catch (RuntimeException invalid) {
             throw new CommonException(SNAPSHOT_INVALID);
         }

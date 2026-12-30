@@ -37,5 +37,11 @@ public interface OrderExtensionStorageConverter {
     @Mapping(target = "orderDueAt", source = "order.orderDueAt")
     @Mapping(target = "rowVersion", source = "order.version")
     @Mapping(target = "deadlineVersion", source = "deadlineVersion")
+    @Mapping(target = "storeId", ignore = true)
+    @Mapping(target = "storeCode", ignore = true)
+    @Mapping(target = "storeName", ignore = true)
+    @Mapping(target = "merchantCode", ignore = true)
+    @Mapping(target = "merchantName", ignore = true)
+    @Mapping(target = "routingProfileRef", ignore = true)
     AcquireOrderDO toDeadlinePatch(AcquireOrder order, long deadlineVersion);
 }

@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
 -- BEGIN loadup-pay/loadup-pay-payment/loadup-pay-payment-infrastructure/src/main/resources/db/migration/pay/postgresql/payment/V20261022020000__payment_acceptance.sql
--- SHA-256: f1e97d9b006447be9dfd39418e88ebb61c3783d8b03225c459a6ad64a761bd3a
+-- SHA-256: ffe8f6b35ec2f727b99ead7565fb3c24ab67e308b13e7101c95806738bf1b4d5
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
 CREATE TABLE payment_parent_gate
@@ -110,6 +110,12 @@ CREATE TABLE payment_order
     allocation_id         VARCHAR(64) COLLATE "C" NOT NULL,
     admission_id          VARCHAR(64) COLLATE "C" NOT NULL,
     payee_merchant_id     VARCHAR(64) COLLATE "C" NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     amount_minor          BIGINT                  NOT NULL,
     currency              VARCHAR(3) COLLATE "C"  NOT NULL,
     request_digest        VARCHAR(64) COLLATE "C" NOT NULL,
@@ -143,6 +149,9 @@ CREATE TABLE payment_order
         CHECK ((state = 'SUCCEEDED' AND succeeded_at IS NOT NULL AND terminal_evidence_id IS NOT NULL)
             OR (state <> 'SUCCEEDED' AND succeeded_at IS NULL))
 );
+
+CREATE INDEX ix_payment_order_store
+    ON payment_order (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_payment_order_allocation ON payment_order (allocation_id);
 
@@ -484,6 +493,12 @@ CREATE TABLE payment_refund_order
     allocation_id                   VARCHAR(64) COLLATE "C"  NOT NULL,
     order_id                        VARCHAR(64) COLLATE "C"  NOT NULL,
     payee_merchant_id               VARCHAR(64) COLLATE "C"  NOT NULL,
+    store_id VARCHAR(64) COLLATE "C",
+    store_code VARCHAR(64) COLLATE "C",
+    store_name VARCHAR(128) COLLATE "C",
+    merchant_code VARCHAR(64) COLLATE "C",
+    merchant_name VARCHAR(200) COLLATE "C",
+    routing_profile_ref VARCHAR(128) COLLATE "C",
     original_amount_minor           BIGINT                   NOT NULL,
     payment_id                      VARCHAR(64) COLLATE "C"  NOT NULL,
     original_attempt_id             VARCHAR(64) COLLATE "C"  NOT NULL,
@@ -517,6 +532,9 @@ CREATE TABLE payment_refund_order
     CONSTRAINT ck_payment_refund_order_success_fact
         CHECK (state <> 'SUCCEEDED' OR (succeeded_at IS NOT NULL AND channel_refund_transaction_no IS NOT NULL))
 );
+
+CREATE INDEX ix_payment_refund_order_store
+    ON payment_refund_order (payee_merchant_id, store_id, created_at);
 
 CREATE UNIQUE INDEX uk_payment_refund_order_channel_refund_allocation ON payment_refund_order (allocation_id);
 

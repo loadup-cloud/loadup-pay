@@ -93,6 +93,10 @@ class CompiledTermsCodecImplTest {
                 capabilities,
                 "routing-v1",
                 "RETURN_V1",
+                null,
+                null,
+                null,
+                null,
                 null);
     }
 

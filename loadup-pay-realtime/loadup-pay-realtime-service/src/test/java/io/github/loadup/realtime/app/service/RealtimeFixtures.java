@@ -55,7 +55,8 @@ final class RealtimeFixtures {
                         AccessMode.DIRECT,
                         BusinessTime.external(NOW.minusMinutes(1)),
                         state == PaymentState.SUCCEEDED ? BusinessTime.external(NOW) : null,
-                        version));
+                        version,
+                        null));
     }
 
     static final class Transactions extends AbstractPlatformTransactionManager {

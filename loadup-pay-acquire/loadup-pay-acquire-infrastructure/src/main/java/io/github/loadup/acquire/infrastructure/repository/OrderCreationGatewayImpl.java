@@ -275,11 +275,14 @@ public class OrderCreationGatewayImpl implements OrderCreationGateway {
             INSERT INTO acquire_order (id, created_at, updated_at, payee_merchant_id, merchant_order_no,
                 admission_id, contract_snapshot_id, subject, currency, amount_minor, paid_amount_minor, payment_reserved_minor,
                 successful_payment_count, reserved_payment_count, state, admitted_at, order_due_at, deadline_version, close_epoch,
-                paid_at, closed_at, row_version)
-            VALUES (:id, :createdAt, :updatedAt, :payeeMerchantId, :merchantOrderNo, :admissionId,
+                paid_at, closed_at, row_version,
+                store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref)
+            SELECT :id, :createdAt, :updatedAt, :payeeMerchantId, :merchantOrderNo, :admissionId,
                 :contractSnapshotId, :subject, :currency, :amountMinor, :paidAmountMinor, :paymentReservedMinor,
                 :successfulPaymentCount, :reservedPaymentCount, :state, :admittedAt, :orderDueAt, :deadlineVersion, :closeEpoch,
-                :paidAt, :closedAt, :rowVersion)
+                :paidAt, :closedAt, :rowVersion,
+                terms->>'storeId', terms->>'storeCode', terms->>'storeName', terms->>'merchantCode', terms->>'merchantName', terms->>'routingProfileRef'
+            FROM (SELECT (SELECT CAST(configuration AS jsonb) FROM acquire_order_contract_snapshot WHERE id=:contractSnapshotId) #> '{terms}' AS terms) frozen
             """, new BeanPropertySqlParameterSource(row));
         if (count != 1) {
             throw new CommonException(CONCURRENT_UPDATE);
