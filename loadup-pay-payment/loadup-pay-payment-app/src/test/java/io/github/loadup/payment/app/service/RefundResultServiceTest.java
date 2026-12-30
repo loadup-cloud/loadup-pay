@@ -78,6 +78,7 @@ class RefundResultServiceTest {
     final ChannelRefundExecutionGateway locks = mock(ChannelRefundExecutionGateway.class);
     final RefundResultCodec codec = mock(RefundResultCodec.class);
     final PaymentAcceptanceServiceTest.UnitTransactions manager = new PaymentAcceptanceServiceTest.UnitTransactions();
+    final PaymentAcceptanceTransactions transactions = new PaymentAcceptanceTransactions(manager);
     final AtomicReference<ChannelRefundExecution> facts = new AtomicReference<>();
     final AtomicReference<RefundTransactionClaim> claim = new AtomicReference<>();
     final Map<String, RefundChannelReceipt> receipts = new HashMap<>();
@@ -87,7 +88,7 @@ class RefundResultServiceTest {
     final RefundResultService service = new RefundResultService(
             results,
             locks,
-            new PaymentAcceptanceTransactions(manager),
+            transactions,
             codec,
             converter,
             () -> "receipt-" + ids.incrementAndGet(),
@@ -247,7 +248,7 @@ class RefundResultServiceTest {
                 digest,
                 null);
         service.record(hint);
-        assertTrue(service.requiresQueryOnly(facts.get()));
+        assertTrue(transactions.writeLocal(() -> service.requiresQueryOnly(facts.get())));
         assertFalse(service.rememberWechatNotice(notice("CLOSED")));
         assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
         assertEquals(RefundState.UNKNOWN, facts.get().refund().state());
@@ -333,7 +334,7 @@ class RefundResultServiceTest {
     @Test
     void oppositeVerifiedNoticesQuarantineTheRefundEvenWhenLaterPollsMatchOneSide() {
         assertTrue(service.rememberWechatNotice(notice("SUCCESS")));
-        assertTrue(service.requiresQueryOnly(facts.get()));
+        assertTrue(transactions.writeLocal(() -> service.requiresQueryOnly(facts.get())));
         assertFalse(service.rememberWechatNotice(notice("CLOSED")));
         assertFalse(service.rememberWechatNotice(notice("CLOSED")));
         assertEquals(CONFLICT, service.record(closed("refund-transaction")).disposition());
