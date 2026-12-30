@@ -198,7 +198,9 @@ public class MerchantContractGatewayImpl implements MerchantContractGateway {
                 """, args);
         } catch (DuplicateKeyException failure) {
             if (JdbcInsert.violates(failure, "uk_merchant_contract_product")) {
-                throw new CommonException(ContractResultCodeEnum.CONFLICT, failure);
+                // PostgreSQL may report the product constraint before the request constraint.
+                // Reconcile the request key only after the transaction has rolled back.
+                throw new RequestKeyConflictException(failure);
             }
             throw failure;
         }

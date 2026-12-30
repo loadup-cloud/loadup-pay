@@ -254,6 +254,47 @@ class RolloutTest(unittest.TestCase):
                     self.assertEqual(run.call_count, len(common.PAY_APPS))
                     self.assertEqual(check.call_count, len(common.PAY_APPS))
 
+    @patch.dict(os.environ, APP_ENV="test")
+    def test_notification_ingress_allows_only_declared_gateway_and_admin_peer(self):
+        resources = render.source_manifest()
+        rendered = json.loads(render_deploy.render(
+            resources, "all", "loadup-pay", "test-01", "v1", "v1"
+        ))["items"]
+        policies = {
+            resource["metadata"]["name"]: resource["spec"]
+            for resource in rendered if resource["kind"] == "NetworkPolicy"
+        }
+        notification_peers = policies["notificationcenter-http-ingress"]["ingress"][0]["from"]
+        self.assertIn({
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "envoy-gateway-system"}},
+            "podSelector": {"matchLabels": {
+                "app.kubernetes.io/name": "envoy",
+                "gateway.envoyproxy.io/owning-gateway-namespace": "loadup-pay",
+                "gateway.envoyproxy.io/owning-gateway-name": "loadup-pay",
+            }},
+        }, notification_peers)
+        admin_peers = policies["admin-http-ingress"]["ingress"][0]["from"]
+        self.assertIn({
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "loadup-pay"}},
+            "podSelector": {"matchExpressions": [
+                {"key": "app", "operator": "In", "values": ["notificationcenter"]},
+            ]},
+        }, admin_peers)
+
+        for name, peer_index in (("notificationcenter-http-ingress", 1), ("admin-http-ingress", 0)):
+            for mutation in ("remove", "broaden"):
+                with self.subTest(policy=name, mutation=mutation):
+                    drifted = copy.deepcopy(render.source_manifest())
+                    policy = next(resource for resource in drifted if resource.get("kind") == "NetworkPolicy"
+                                  and resource["metadata"]["name"] == name)
+                    peers = policy["spec"]["ingress"][0]["from"]
+                    if mutation == "remove":
+                        del peers[peer_index]
+                    else:
+                        del peers[peer_index]["podSelector"]
+                    with self.assertRaisesRegex(SystemExit, "HTTP ingress policy must match"):
+                        render_deploy.render(drifted, "all", "loadup-pay", "test-01", "v1", "v1")
+
     def test_cashier_egress_policy_is_scoped_and_rendered(self):
         for env in ("dev", "test", "prod"):
             with self.subTest(env=env), patch.dict(os.environ, APP_ENV=env):

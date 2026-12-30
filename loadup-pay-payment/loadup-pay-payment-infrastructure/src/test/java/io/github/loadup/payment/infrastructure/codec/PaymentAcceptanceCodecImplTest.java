@@ -80,7 +80,7 @@ class PaymentAcceptanceCodecImplTest {
     final PaymentIntentSnapshotConverter snapshots = context.getBean(PaymentIntentSnapshotConverter.class);
     final PaymentAcceptanceCodecImpl codec = new PaymentAcceptanceCodecImpl(validation.getValidator(), snapshots);
 
-    static AcquiringTermsDTO terms() {
+    static AcquiringTermsDTO terms(String storeId) {
         return new AcquiringTermsDTO(
                 2,
                 "scope",
@@ -101,11 +101,11 @@ class PaymentAcceptanceCodecImplTest {
                 List.of(new ChannelCapabilityDTO(PaymentBrand.WECHAT, AccessMode.DIRECT, Set.of(PaymentMethod.H5))),
                 "routing-v1",
                 "return-v1",
-                null,
-                null,
-                null,
-                null,
-                null);
+                storeId,
+                storeId == null ? null : "STORE-01",
+                storeId == null ? null : "Test Store",
+                storeId == null ? null : "MERCHANT-01",
+                storeId == null ? null : "Test Merchant");
     }
 
     @AfterEach
@@ -115,6 +115,10 @@ class PaymentAcceptanceCodecImplTest {
     }
 
     PaymentExecuteCommand command() {
+        return command(null);
+    }
+
+    PaymentExecuteCommand command(String storeId) {
         return new PaymentExecuteCommand(
                 "payment",
                 "order",
@@ -137,7 +141,7 @@ class PaymentAcceptanceCodecImplTest {
                         1,
                         "snapshot",
                         "b".repeat(64),
-                        terms()),
+                        terms(storeId)),
                 "Payment acceptance test subject",
                 OffsetDateTime.parse("2030-01-01T00:00:00+08:00"));
     }
@@ -168,6 +172,32 @@ class PaymentAcceptanceCodecImplTest {
         assertEquals(value, codec.decode(stored));
         assertFalse(stored.toString().contains("prepared-input"));
         assertFalse(value.toString().contains("prepared-input"));
+    }
+
+    @Test
+    void optionalStoreIdRetainsCanonicalV2AndBindsNewSnapshot() {
+        var legacy = command();
+        String withoutStore = codec.encode(legacy);
+        for (var field : List.of("storeId", "storeCode", "storeName", "merchantCode", "merchantName")) {
+            assertFalse(withoutStore.contains("\"" + field + "\""));
+        }
+
+        var scoped = command("store");
+        String withStore = codec.encode(scoped);
+        assertNotEquals(codec.checksum(withoutStore), codec.checksum(withStore));
+        assertEquals(scoped, codec.decode(stored(scoped, withStore, codec.checksum(withStore))));
+
+        String explicitNull = withStore.replace("\"storeId\":\"store\"", "\"storeId\":null");
+        assertNotEquals(withStore, explicitNull);
+        assertThrows(
+                CommonException.class, () -> codec.decode(stored(legacy, explicitNull, codec.checksum(explicitNull))));
+
+        var rate = new BigDecimal("0.003000000000000000000000000100");
+        String precise = withoutStore.replace("\"rate\":0.003", "\"rate\":" + rate);
+        assertNotEquals(withoutStore, precise);
+        var restored = codec.decode(stored(legacy, precise, codec.checksum(precise)));
+        assertEquals(rate, restored.admittedTerms().terms().fee().rate());
+        assertEquals(precise, codec.encode(restored));
     }
 
     @ParameterizedTest
@@ -290,6 +320,8 @@ class PaymentAcceptanceCodecImplTest {
                         "\"channel\":" + value.choice().channel().ordinal()),
                 payload.replace("\"allowExactRemainderBelowMin\":true", "\"allowExactRemainderBelowMin\":null"),
                 payload.replace("\"maxSuccessfulPayments\":null,", ""),
+                payload.replace(
+                        "\"contractId\":\"contract\"", "\"contractId\":\"contract\",\"contractId\":\"contract\""),
                 payload.replace("\"waitSeconds\":600", "\"waitSeconds\":600,\"futurePolicy\":true"),
                 payload + " {}");
         for (var invalid : variants) {

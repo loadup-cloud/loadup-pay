@@ -16,11 +16,14 @@
 package io.github.loadup.merchantcenter.contract.infrastructure.codec;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.loadup.merchantcenter.contract.app.converter.CommercialPolicyConverter;
 import io.github.loadup.merchantcenter.contract.app.converter.CommercialPolicyConverterImpl;
 import io.github.loadup.merchantcenter.contract.app.model.ActivatedLimitPolicy;
 import io.github.loadup.merchantcenter.contract.app.model.CompiledAcquiringTerms;
+import io.github.loadup.merchantcenter.contract.app.port.CollectionGateway.Route;
 import io.github.loadup.merchantcenter.contract.app.service.AcquiringTermsCompiler;
 import io.github.loadup.productcenter.app.support.ContractCodec;
 import io.github.loadup.productcenter.domain.model.ConfigurationLayer;
@@ -32,6 +35,7 @@ import jakarta.validation.Validation;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
@@ -53,16 +57,31 @@ class CommercialPolicyCompilationTest {
             var policy = new CommercialPolicyParser().parse(new ResolvedConfiguration(values, origins));
             var compiler = new AcquiringTermsCompiler(
                     validation.getValidator(), context.getBean(CommercialPolicyConverter.class));
-            var terms = compiler.compile(
-                    "scope",
-                    policy,
-                    new ActivatedLimitPolicy(
-                            "policy", 1, "a".repeat(64), "ACTIVE", LocalDateTime.of(2026, 10, 21, 0, 0)));
+            var activation = new ActivatedLimitPolicy(
+                    "policy", 1, "a".repeat(64), "ACTIVE", LocalDateTime.of(2026, 10, 21, 0, 0));
+            var terms = compiler.compile("scope", policy, activation);
             var codec = new CompiledTermsCodecImpl(new ContractCodec(mapper), mapper, validation.getValidator());
             var encoded = codec.encode(new CompiledAcquiringTerms(
                     2, "contract", 1, "snapshot", terms, policy.source().origins()));
             assertEquals(mapper.readTree(resource("compiled.json")), mapper.readTree(encoded.json()));
             assertEquals(resource("compiled.sha256").strip(), encoded.hash());
+
+            var oldSnapshot = mapper.readValue(resource("compiled.json"), CompiledAcquiringTerms.class);
+            assertNull(oldSnapshot.terms().storeId());
+            assertEquals(encoded.hash(), codec.encode(oldSnapshot).hash());
+
+            var storeTerms = compiler.compile(
+                    "scope",
+                    policy,
+                    activation,
+                    "store",
+                    new Route(null, List.of(), false, "STORE-01", "Test Store", "MERCHANT-01", "Test Merchant"));
+            var storeEncoded = codec.encode(new CompiledAcquiringTerms(
+                    2, "contract", 1, "snapshot", storeTerms, policy.source().origins()));
+            assertNotEquals(encoded.hash(), storeEncoded.hash());
+            var storeSnapshot = mapper.readValue(storeEncoded.json(), CompiledAcquiringTerms.class);
+            assertEquals(storeTerms, storeSnapshot.terms());
+            assertEquals(storeEncoded.hash(), codec.encode(storeSnapshot).hash());
         }
     }
 

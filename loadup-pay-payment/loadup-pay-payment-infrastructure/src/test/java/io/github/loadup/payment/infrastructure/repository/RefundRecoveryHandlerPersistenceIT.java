@@ -40,15 +40,19 @@ import io.github.loadup.components.task.TaskStatus;
 import io.github.loadup.components.task.TaskTemplate;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
+import io.github.loadup.contracts.commercial.terms.AdmittedOrderTermsDTO;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentAmounts;
 import io.github.loadup.contracts.payment.PaymentBrand;
+import io.github.loadup.contracts.payment.PaymentChoiceDTO;
+import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.payment.app.config.RecoveryPollingConfiguration;
 import io.github.loadup.payment.app.converter.RefundExecutionConverter;
 import io.github.loadup.payment.app.model.RefundResultApplication;
 import io.github.loadup.payment.app.model.UnknownRecoveryWindow;
 import io.github.loadup.payment.app.port.OutboundCallDeadline;
+import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.UnknownRecoveryReader;
 import io.github.loadup.payment.app.service.PaymentAcceptanceTransactions;
 import io.github.loadup.payment.app.service.RecoveryExecutionMetrics;
@@ -56,6 +60,7 @@ import io.github.loadup.payment.app.service.RefundExecutionEvents;
 import io.github.loadup.payment.app.service.RefundExecutionService;
 import io.github.loadup.payment.app.service.RefundRecoveryService;
 import io.github.loadup.payment.app.service.RefundResultService;
+import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 import io.github.loadup.payment.client.enums.PaymentRecoveryKind;
 import io.github.loadup.payment.domain.gateway.ChannelRefundExecutionGateway;
 import io.github.loadup.payment.domain.gateway.PaymentChannelGateway;
@@ -133,6 +138,7 @@ class RefundRecoveryHandlerPersistenceIT {
     private final TaskTemplate tasks;
     private final JdbcTaskRepository taskStore;
     private final JdbcTemplate jdbc;
+    private final PaymentAcceptanceCodec acceptanceCodec;
     private final Clock clock;
     private final RemoteChannel remote;
 
@@ -150,6 +156,7 @@ class RefundRecoveryHandlerPersistenceIT {
             TaskTemplate tasks,
             JdbcTaskRepository taskStore,
             JdbcTemplate jdbc,
+            PaymentAcceptanceCodec acceptanceCodec,
             Clock clock,
             RemoteChannel remote) {
         this.unknowns = unknowns;
@@ -164,6 +171,7 @@ class RefundRecoveryHandlerPersistenceIT {
         this.tasks = tasks;
         this.taskStore = taskStore;
         this.jdbc = jdbc;
+        this.acceptanceCodec = acceptanceCodec;
         this.clock = clock;
         this.remote = remote;
     }
@@ -405,6 +413,7 @@ class RefundRecoveryHandlerPersistenceIT {
                 null,
                 null);
         transactions.writeLocal(() -> {
+            seedSuccessfulPayment(execution);
             executions.insert(execution);
             recovery.register(execution);
             return true;
@@ -414,7 +423,96 @@ class RefundRecoveryHandlerPersistenceIT {
         return fixture;
     }
 
+    private void seedSuccessfulPayment(ChannelRefundExecution execution) {
+        // The refund worker starts from a successful original payment. Seed the durable parent that
+        // the refund insert now copies frozen trade location from, without creating unrelated tasks.
+        var original = execution.prepared().original();
+        var amount = execution.prepared().originalAmount();
+        var succeededAt = execution.originalSucceededAt();
+        var initiatedAt = succeededAt.minusMinutes(1);
+        var terms = FinancialPersistenceFixtures.terms(
+                "store", "STORE-01", "Synthetic Store", "MERCHANT-01", "Synthetic Merchant");
+        var admission = new AdmittedOrderTermsDTO(
+                id("admission"),
+                execution.orderId(),
+                execution.payeeMerchantId(),
+                amount.getCent(),
+                amount.getCurrencyValue(),
+                "contract",
+                1,
+                1,
+                "snapshot",
+                "b".repeat(64),
+                terms);
+        var payment = new PaymentExecuteCommand(
+                original.paymentId(),
+                execution.orderId(),
+                id("payment-allocation"),
+                admission.admissionId(),
+                execution.payeeMerchantId(),
+                amount.getCent(),
+                amount.getCurrencyValue(),
+                "a".repeat(64),
+                new PaymentChoiceDTO(original.channel(), PaymentMethod.H5),
+                null,
+                admission,
+                "Synthetic original payment",
+                BusinessTime.external(initiatedAt.plusMinutes(10)));
+        String payload = acceptanceCodec.encode(payment);
+        String insert = """
+            INSERT INTO payment_order (
+                id, created_at, updated_at, order_id, allocation_id, admission_id, payee_merchant_id,
+                amount_minor, currency, request_digest, caller_service_id, state, active_attempt_id,
+                successful_attempt_id, limit_operation_id, initiated_at, succeeded_at, terminal_evidence_id,
+                intent_payload, payload_hash, row_version, store_id, store_code, store_name, merchant_code,
+                merchant_name, routing_profile_ref)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'acquire', 'SUCCEEDED', ?, ?, ?, ?, ?, ?, ?, ?, 1,
+                ?, ?, ?, ?, ?, ?)
+            """;
+        int inserted = jdbc.update(
+                insert,
+                payment.paymentId(),
+                initiatedAt,
+                succeededAt,
+                payment.orderId(),
+                payment.allocationId(),
+                payment.admissionId(),
+                payment.payeeMerchantId(),
+                payment.amountMinor(),
+                payment.currency(),
+                payment.requestDigest(),
+                original.attemptId(),
+                original.attemptId(),
+                id("operation"),
+                initiatedAt,
+                succeededAt,
+                id("evidence"),
+                payload,
+                acceptanceCodec.checksum(payload),
+                terms.storeId(),
+                terms.storeCode(),
+                terms.storeName(),
+                terms.merchantCode(),
+                terms.merchantName(),
+                terms.routingProfileRef());
+        assertEquals(1, inserted);
+    }
+
     private void assertInitialSeed(Fixture fixture) {
+        String locationSql = """
+            SELECT store_id, store_code, store_name, merchant_code, merchant_name, routing_profile_ref
+            FROM payment_refund_order WHERE id=?
+            """;
+        var location = jdbc.queryForMap(locationSql, fixture.refundId());
+        assertEquals(
+                Map.of(
+                        "store_id", "store",
+                        "store_code", "STORE-01",
+                        "store_name", "Synthetic Store",
+                        "merchant_code", "MERCHANT-01",
+                        "merchant_name", "Synthetic Merchant",
+                        "routing_profile_ref", "routing-v1"),
+                location);
         transactions.readSnapshot(() -> {
             var stored = executions.find(fixture.refundId()).orElseThrow();
             assertEquals(RefundState.INIT, stored.refund().state());

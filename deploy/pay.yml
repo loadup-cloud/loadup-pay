@@ -734,6 +734,13 @@ spec:
         - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: loadup-pay }
         - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system }
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: envoy
+              gateway.envoyproxy.io/owning-gateway-namespace: loadup-pay
+              gateway.envoyproxy.io/owning-gateway-name: loadup-pay
+        - namespaceSelector:
             matchLabels: { kubernetes.io/metadata.name: observability }
           podSelector:
             matchLabels: { loadup.io/metrics-scraper: "true" }
@@ -836,6 +843,24 @@ spec:
     "ingress": [
       {
         "from": [
+          {
+            "namespaceSelector": {
+              "matchLabels": {
+                "kubernetes.io/metadata.name": "loadup-pay"
+              }
+            },
+            "podSelector": {
+              "matchExpressions": [
+                {
+                  "key": "app",
+                  "operator": "In",
+                  "values": [
+                    "notificationcenter"
+                  ]
+                }
+              ]
+            }
+          },
           {
             "namespaceSelector": {
               "matchLabels": {

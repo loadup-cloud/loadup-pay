@@ -26,7 +26,9 @@ import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
 import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
 import io.github.loadup.productcenter.client.facade.CatalogFacade;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,8 +66,9 @@ class ContractControllerSecurityTest {
     void authorizedAdminServiceDoesNotNeedTenantClaim() {
         authenticate("SERVICE", "admin", "pay:admin:contract:catalog:read");
 
-        controller.catalogDetail(new IdQuery("entry"));
+        var result = controller.catalogDetail(new IdQuery("entry"));
 
+        assertEquals("entry", result.data().id());
         assertEquals(1, facade.calls);
         assertEquals("entry", facade.lastId);
     }
@@ -131,7 +134,9 @@ class ContractControllerSecurityTest {
         public CatalogVersionDTO detail(String id) {
             calls++;
             lastId = id;
-            return null;
+            var at = LocalDateTime.of(2026, 10, 21, 0, 0);
+            return new CatalogVersionDTO(
+                    id, "product", "PRODUCT", "entry", 1, "PUBLISHED", 1, Map.of(), "operator", at, at);
         }
 
         @Override
