@@ -15,8 +15,8 @@
  */
 package io.github.loadup.acquire.app.port;
 
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
-import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
 
 /** Outbound client that obtains order admission proofs. */
 public interface OrderAdmissionClient {

@@ -17,12 +17,12 @@ package io.github.loadup.realtime.app.converter;
 
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
+import io.github.loadup.contracts.event.ProjectionAckDTO;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
-import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import io.github.loadup.realtime.client.dto.TradeLocationDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
 import io.github.loadup.realtime.client.dto.TradePaymentDTO;

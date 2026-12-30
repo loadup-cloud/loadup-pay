@@ -39,6 +39,7 @@ class AcceptancePortBoundaryTest {
             "io.github.loadup.payment.client.",
             "io.github.loadup.limitcenter.client.",
             "io.github.loadup.productcenter.client.",
+            "io.github.loadup.merchantcenter.client.",
             "io.github.loadup.realtime.client.");
 
     @Test

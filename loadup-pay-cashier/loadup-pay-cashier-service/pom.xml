@@ -86,9 +86,5 @@
             <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-pay-merchantcenter-client</artifactId>
         </dependency>
-        <dependency>
-            <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-pay-productcenter-client</artifactId>
-        </dependency>
     </dependencies>
 </project>

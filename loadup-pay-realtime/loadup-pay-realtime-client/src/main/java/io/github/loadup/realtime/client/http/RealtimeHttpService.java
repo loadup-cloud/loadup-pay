@@ -17,12 +17,12 @@ package io.github.loadup.realtime.client.http;
 
 import io.github.loadup.commons.event.EventEnvelope;
 import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.contracts.event.ProjectionAckDTO;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
-import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;

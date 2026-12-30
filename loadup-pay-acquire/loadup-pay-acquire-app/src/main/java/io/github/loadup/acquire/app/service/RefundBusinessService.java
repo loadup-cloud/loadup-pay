@@ -52,7 +52,7 @@ import io.github.loadup.contracts.event.payment.RefundMerchantEventDTO;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
 import io.github.loadup.contracts.payment.PaymentState;
-import io.github.loadup.payment.client.command.RefundExecutionCommand;
+import io.github.loadup.contracts.payment.RefundExecutionCommand;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;

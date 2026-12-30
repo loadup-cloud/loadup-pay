@@ -19,7 +19,7 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.payment.PaymentInputDTO;
 import io.github.loadup.contracts.payment.PaymentInputLookupDTO;
-import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
+import io.github.loadup.contracts.payment.PaymentInputPrepareCommand;
 import io.github.loadup.payment.domain.model.EncryptedPaymentInput;
 import io.github.loadup.payment.domain.model.PaymentInput;
 import java.time.LocalDateTime;

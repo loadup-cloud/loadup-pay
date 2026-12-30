@@ -22,7 +22,7 @@ Admin BFF 根据 UPMS 用户权限受理管理命令，再通过目标受众的 
 - 服务实现的[接入](#loadup-pay-merchantcenter-service)与[设计](ARCHITECTURE.md#loadup-pay-merchantcenter-service-实现)。
 - 启动装配的[接入](#loadup-pay-merchantcenter-bootstrap)与[设计](ARCHITECTURE.md#loadup-pay-merchantcenter-bootstrap-实现)。
 
-- [签约、额度发布与订单准入](#loadup-pay-merchantcenter-contract)
+- [签约、额度发布与订单准入](#商户合约接入)
 
 ## 多门店收款
 
@@ -69,18 +69,6 @@ Maven 坐标：`io.github.loadup-cloud:loadup-pay-merchantcenter-client:0.0.1-SN
 
 请求响应与安全约束见 [客户端契约架构](ARCHITECTURE.md#loadup-pay-merchantcenter-client-实现)、[Merchant Center 服务架构](ARCHITECTURE.md)和[Pay 总体架构](../ARCHITECTURE.md)。
 
-### loadup-pay-merchantcenter-contract
-
-工件为 io.github.loadup-cloud:loadup-pay-merchantcenter-contract，由 MerchantCenter Bootstrap 加载。配置静态码产品 ID、Task Worker、ProductCenter 和 LimitCenter 服务身份。签约读取冻结方案，订单准入读取本地商户、门店、方案分配和合约。配置示例见[门店收款](#多门店收款)。
-
-管理员通过 /api/internal/v1/merchantcenter/management/merchant-contracts/preview 预览，确认后向同前缀的 sign 提交相同结构。示例中的 ID 需替换为已发布方案、对应产品和商户。
-
-~~~json
-{"merchantId":"M1","productId":"P1","planVersionId":"V1","requestKey":"request-1","values":{"refund.enabled":"false"}}
-~~~
-
-额度发布时，`limit.policyRef` 表示销售方案中的策略模板引用。首次发布按商户和模板引用生成策略 ID，订单准入按同一规则校验。已按原引用发布的商户保留原绑定和计数器。
-
 ### loadup-pay-merchantcenter-service
 
 Maven 坐标：`io.github.loadup-cloud:loadup-pay-merchantcenter-service:0.0.1-SNAPSHOT`。
@@ -90,3 +78,15 @@ Maven 坐标：`io.github.loadup-cloud:loadup-pay-merchantcenter-service:0.0.1-S
 迁移资源位于 `src/main/resources/db/migration/pay/postgresql/merchantcenter`，由 bootstrap 配置的 Flyway 扫描。运行 HTTP 服务请依赖 `loadup-pay-merchantcenter-bootstrap` 并配置 PostgreSQL、部署 schema 与 JWT 资源服务器；本模块本身不启动 HTTP 端口。
 
 职责和事务边界见 [服务架构](ARCHITECTURE.md#loadup-pay-merchantcenter-service-实现)、[Merchant Center 总体架构](ARCHITECTURE.md)及[Pay 总体架构](../ARCHITECTURE.md)。
+
+#### 商户合约接入
+
+调用方引入 `io.github.loadup-cloud:loadup-pay-merchantcenter-client`，管理接口使用 `ContractManagementHttpService`，订单准入使用 `OrderAdmissionHttpService`。合约实现位于 service 的 `io.github.loadup.merchantcenter.contract` 包，由 bootstrap 加载。配置静态码产品 ID、Task Worker、ProductCenter 和 LimitCenter 服务身份。签约读取冻结方案，订单准入读取本地商户、门店、方案分配和合约。配置示例见[门店收款](#多门店收款)。
+
+管理员通过 /api/internal/v1/merchantcenter/management/merchant-contracts/preview 预览，确认后向同前缀的 sign 提交相同结构。示例中的 ID 需替换为已发布方案、对应产品和商户。
+
+~~~json
+{"merchantId":"M1","productId":"P1","planVersionId":"V1","requestKey":"request-1","values":{"refund.enabled":"false"}}
+~~~
+
+额度发布时，`limit.policyRef` 表示销售方案中的策略模板引用。首次发布按商户和模板引用生成策略 ID，订单准入按同一规则校验。已按原引用发布的商户保留原绑定和计数器。

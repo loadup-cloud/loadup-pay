@@ -48,7 +48,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-pay-productcenter-client</artifactId>
+            <artifactId>loadup-pay-merchantcenter-client</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
@@ -158,14 +158,9 @@
             <groupId>io.github.loadup-cloud</groupId>
             <artifactId>loadup-pay-limitcenter-client</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-pay-acquire-client</artifactId>
+        </dependency>
     </dependencies>
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-            </plugin>
-
-        </plugins>
-    </build>
 </project>

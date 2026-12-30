@@ -10,13 +10,10 @@
     <artifactId>loadup-pay-limitcenter</artifactId>
     <packaging>pom</packaging>
     <name>LoadUp Pay LimitCenter</name>
-    <description>COLA modules for limitcenter.</description>
+    <description>Client, service and bootstrap for limitcenter.</description>
     <modules>
         <module>loadup-pay-limitcenter-client</module>
-        <module>loadup-pay-limitcenter-domain</module>
-        <module>loadup-pay-limitcenter-app</module>
-        <module>loadup-pay-limitcenter-infrastructure</module>
-        <module>loadup-pay-limitcenter-adapter</module>
+        <module>loadup-pay-limitcenter-service</module>
         <module>loadup-pay-limitcenter-bootstrap</module>
     </modules>
 </project>

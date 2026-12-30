@@ -27,7 +27,7 @@ import java.util.Objects;
  * Canonical protocol v1 for limit policy digests: sorted rules, UTF-8 fields framed with a
  * four-byte big-endian byte length.
  *
- * <p>The byte layout is frozen. ProductCenter writes the digest and LimitCenter verifies it, so the
+ * <p>The byte layout is frozen. MerchantCenter writes the digest and LimitCenter verifies it, so the
  * rules, ordering, framing and output encoding must not change without a new protocol version.
  */
 public final class LimitPolicyHash {

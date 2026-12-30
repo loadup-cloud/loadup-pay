@@ -16,10 +16,10 @@
 package io.github.loadup.acquire.app.port;
 
 import io.github.loadup.contracts.payment.ParentFenceDTO;
+import io.github.loadup.contracts.payment.ParentFenceStatusQuery;
+import io.github.loadup.contracts.payment.ParentPaymentFenceCommand;
+import io.github.loadup.contracts.payment.PaymentCloseCommand;
 import io.github.loadup.contracts.payment.PaymentCloseDTO;
-import io.github.loadup.payment.client.command.ParentPaymentFenceCommand;
-import io.github.loadup.payment.client.command.PaymentCloseCommand;
-import io.github.loadup.payment.client.query.ParentFenceStatusQuery;
 
 /** Outbound client that fences and closes payments. */
 public interface PaymentClosureClient {

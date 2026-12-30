@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
--- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
+-- BEGIN loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-service/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
 -- SHA-256: 7a6f388b54e25367a3f110bcae11c1964bb878fcf1ad6bf45d7781f2ae7dfd52
 -- PostgreSQL initial schema.
 
@@ -53,4 +53,4 @@ CREATE UNIQUE INDEX uk_product_contract_catalog_version_product_version
 
 CREATE INDEX ix_product_contract_catalog_version_page
     ON product_contract_catalog_version (kind, status, updated_at);
--- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql
+-- END loadup-pay/loadup-pay-productcenter/loadup-pay-productcenter-service/src/main/resources/db/migration/pay/postgresql/productcenter/V20261009000001__create_contract_catalog.sql

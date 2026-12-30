@@ -17,6 +17,7 @@ python3 -m pip install -r scripts/requirements.txt
 | `python3 scripts/database_policy.py --help` | 生成应用账号权限检查 SQL，可显式生成带事务的授权脚本。不会连接数据库 |
 | `python3 scripts/review_payment_plans.py plans.json` | 离线汇总五类查询计划，见[采集命令](../deploy/sql/README.md#执行计划与索引) |
 | `python3 scripts/check_schema_conventions.py` | 校验 Pay 字段字典、状态契约、版本边界、索引与约束、JDBC 写入审计、冲突键及部署快照，见[规则与边界](../deploy/sql/ARCHITECTURE.md) |
+| `python3 scripts/check_module_boundaries.py` | 检查 Pay 的 Maven 模块、BOM、跨服务依赖和合并后的包边界 |
 | `python3 scripts/export_deploy_sql.py [--check]` | 按各应用的 Flyway 配置生成或校验 [部署 SQL](../deploy/sql/README.md) |
 
 `verify.py` 在原有 `rollout status` 检查之外，额外读取同名 Service 的路由、ClusterIP 与归属 UID，因此相较原 rollout 检查还需要目标命名空间的 `get services` 只读权限；缺少时会在读取 Service 阶段失败，不会跳过校验。EndpointSlice 仍按 `kubernetes.io/service-name` 选择器读取，只统计由当前 Service UID 拥有且自身未删除的 slice。`verify.py` 只检查控制面对象，不发送业务请求，也不验证真实流量、鉴权或数据一致性。

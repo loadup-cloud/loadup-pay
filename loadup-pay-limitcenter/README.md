@@ -76,15 +76,17 @@ LIMIT_PERMIT_UNAVAILABLE。不要复用JWT/商户通知密钥。
 
 ## 按工件接入
 
-[adapter](#loadup-pay-limitcenter-adapter) · [app](#loadup-pay-limitcenter-app) · [bootstrap](#loadup-pay-limitcenter-bootstrap) · [client](#loadup-pay-limitcenter-client) · [domain](#loadup-pay-limitcenter-domain) · [infrastructure](#loadup-pay-limitcenter-infrastructure)
+`io.github.loadup-cloud:loadup-pay-limitcenter-service` 是普通 JAR，保留四个内部包。client 提供接口，bootstrap 装配服务和迁移资源。
 
-### loadup-pay-limitcenter-adapter
+[adapter](#service-内的-adapter-包) · [app](#service-内的-app-包) · [bootstrap](#loadup-pay-limitcenter-bootstrap) · [client](#loadup-pay-limitcenter-client) · [domain](#service-内的-domain-包) · [infrastructure](#service-内的-infrastructure-包)
 
-[`LimitCenterController`](loadup-pay-limitcenter-adapter/src/main/java/io/github/loadup/limitcenter/adapter/web/LimitCenterController.java)、[`LimitCenterSecurityConfiguration`](loadup-pay-limitcenter-adapter/src/main/java/io/github/loadup/limitcenter/adapter/security/LimitCenterSecurityConfiguration.java) 是典型入口，路由包含 `/api/internal/v1/limitcenter/operations`。统一处理九个内部 POST，由资源端验证服务令牌，再按操作检查 scope 与可信主体。
+### service 内的 adapter 包
 
-### loadup-pay-limitcenter-app
+[`LimitCenterController`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/adapter/web/LimitCenterController.java)、[`LimitCenterSecurityConfiguration`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/adapter/security/LimitCenterSecurityConfiguration.java) 是典型入口，路由包含 `/api/internal/v1/limitcenter/operations`。统一处理九个内部 POST，由资源端验证服务令牌，再按操作检查 scope 与可信主体。
 
-查阅 [`LimitReservationService`](loadup-pay-limitcenter-app/src/main/java/io/github/loadup/limitcenter/app/service/LimitReservationService.java)、[`LimitExecutionService`](loadup-pay-limitcenter-app/src/main/java/io/github/loadup/limitcenter/app/service/LimitExecutionService.java) 对应的业务接口。
+### service 内的 app 包
+
+查阅 [`LimitReservationService`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/app/service/LimitReservationService.java)、[`LimitExecutionService`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/app/service/LimitExecutionService.java) 对应的业务接口。
 
 ### loadup-pay-limitcenter-bootstrap
 
@@ -96,13 +98,13 @@ LIMIT_PERMIT_UNAVAILABLE。不要复用JWT/商户通知密钥。
 
 通过 [`LimitReservationFacade`](loadup-pay-limitcenter-client/src/main/java/io/github/loadup/limitcenter/client/facade/LimitReservationFacade.java)、[`LimitCenterHttpService`](loadup-pay-limitcenter-client/src/main/java/io/github/loadup/limitcenter/client/http/LimitCenterHttpService.java) 查阅本地 Facade 或声明式 HTTP 契约。跨服务调用方在自己的基础设施中注册 HTTP 代理，为声明的目标提供基础地址和对应认证。服务路径与权限见 [服务接入说明](README.md)。
 
-### loadup-pay-limitcenter-domain
+### service 内的 domain 包
 
-先从 [`LimitReservation`](loadup-pay-limitcenter-domain/src/main/java/io/github/loadup/limitcenter/domain/model/LimitReservation.java)、[`LimitBucket`](loadup-pay-limitcenter-domain/src/main/java/io/github/loadup/limitcenter/domain/model/LimitBucket.java) 确认业务约束，再在应用层编排操作。在基础设施层实现需要的 Gateway，使用项目已有的持久化和远端适配。
+先从 [`LimitReservation`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/domain/model/LimitReservation.java)、[`LimitBucket`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/domain/model/LimitBucket.java) 确认业务约束，再在应用层编排操作。在基础设施层实现需要的 Gateway，使用项目已有的持久化和远端适配。
 
-### loadup-pay-limitcenter-infrastructure
+### service 内的 infrastructure 包
 
-由启动模块组装 [`LimitCenterPersistenceConfiguration`](loadup-pay-limitcenter-infrastructure/src/main/java/io/github/loadup/limitcenter/infrastructure/config/LimitCenterPersistenceConfiguration.java)、[`PaymentEvidenceHttpClient`](loadup-pay-limitcenter-infrastructure/src/main/java/io/github/loadup/limitcenter/infrastructure/client/PaymentEvidenceHttpClient.java) 等适配器。按 [服务配置](README.md) 启用该应用的 Flyway 目录，设置固定 schema，并为外部调用配置地址和身份。
+由启动模块组装 [`LimitCenterPersistenceConfiguration`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/infrastructure/config/LimitCenterPersistenceConfiguration.java)、[`PaymentEvidenceHttpClient`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/infrastructure/client/PaymentEvidenceHttpClient.java) 等适配器。按 [服务配置](README.md) 启用该应用的 Flyway 目录，设置固定 schema，并为外部调用配置地址和身份。
 
 #### 测试边界
 

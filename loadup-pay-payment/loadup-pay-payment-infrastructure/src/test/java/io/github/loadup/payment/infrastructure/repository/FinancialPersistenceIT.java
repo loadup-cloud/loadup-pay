@@ -41,16 +41,17 @@ import io.github.loadup.contracts.payment.PaymentBrand;
 import io.github.loadup.contracts.payment.PaymentChoiceDTO;
 import io.github.loadup.contracts.payment.PaymentCodeInteractionDTO;
 import io.github.loadup.contracts.payment.PaymentInputDTO;
+import io.github.loadup.contracts.payment.PaymentInputPrepareCommand;
 import io.github.loadup.contracts.payment.PaymentMethod;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationState;
-import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
-import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.payment.app.converter.PaymentSubmissionConverter;
 import io.github.loadup.payment.app.model.PaymentSubmissionTicket;
 import io.github.loadup.payment.app.port.ChannelBindingCodec;
+import io.github.loadup.payment.app.port.LimitBeginExecutionRequest;
+import io.github.loadup.payment.app.port.LimitReserveRequest;
 import io.github.loadup.payment.app.port.PaymentAcceptanceCodec;
 import io.github.loadup.payment.app.port.PaymentInputCipher;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
@@ -63,7 +64,6 @@ import io.github.loadup.payment.app.service.PaymentInputAccess;
 import io.github.loadup.payment.app.service.PaymentInputPublication;
 import io.github.loadup.payment.app.service.PaymentInputService;
 import io.github.loadup.payment.app.service.PaymentSubmissionPreparation;
-import io.github.loadup.payment.client.command.PaymentInputPrepareCommand;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import io.github.loadup.payment.domain.gateway.ChannelBindingManagementGateway;
 import io.github.loadup.payment.domain.gateway.PaymentAcceptanceGateway;
@@ -418,7 +418,7 @@ class FinancialPersistenceIT {
             });
             when(limits.reserve(any())).thenAnswer(c -> {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                LimitReserveCommand command = c.getArgument(0);
+                LimitReserveRequest command = c.getArgument(0);
                 operationPayments.put(command.operationId(), command.paymentId());
                 return new LimitReservationDTO(
                         "res-" + command.paymentId(),
@@ -432,7 +432,7 @@ class FinancialPersistenceIT {
             });
             when(limits.begin(any())).thenAnswer(c -> {
                 assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
-                LimitBeginExecutionCommand command = c.getArgument(0);
+                LimitBeginExecutionRequest command = c.getArgument(0);
                 return new LimitExecutionPermitDTO(
                         command.operationId(),
                         operationPayments.get(command.operationId()),

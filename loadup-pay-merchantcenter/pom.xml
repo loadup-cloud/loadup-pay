@@ -10,9 +10,8 @@
     <artifactId>loadup-pay-merchantcenter</artifactId>
     <packaging>pom</packaging>
     <name>LoadUp Pay Merchant Center</name>
-    <description>COLA modules for customer.</description>
+    <description>Merchant Center client, service and bootstrap.</description>
     <modules>
-        <module>loadup-pay-merchantcenter-contract</module>
         <module>loadup-pay-merchantcenter-client</module>
         <module>loadup-pay-merchantcenter-service</module>
         <module>loadup-pay-merchantcenter-bootstrap</module>

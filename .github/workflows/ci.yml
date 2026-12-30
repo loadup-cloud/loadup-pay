@@ -56,6 +56,8 @@ jobs:
             **/pom.xml
             .github/actions/setup-build/action.yml
             .github/workflows/ci.yml
+      - name: Check Pay module boundaries
+        run: python3 scripts/check_module_boundaries.py
       - name: Check Pay schema conventions and migration snapshots
         run: python3 scripts/check_schema_conventions.py
       - name: Check Java and POM formatting

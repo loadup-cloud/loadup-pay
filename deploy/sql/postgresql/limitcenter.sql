@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 );
 -- END loadup-framework/loadup-components/data/loadup-components-database/src/main/resources/db/migration/framework/postgresql/sequence/V20260101000005__create_sequence_allocation.sql
 
--- BEGIN loadup-pay/loadup-pay-limitcenter/loadup-pay-limitcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/limitcenter/V20261021180000__limitcenter_policy_and_reservation.sql
+-- BEGIN loadup-pay/loadup-pay-limitcenter/loadup-pay-limitcenter-service/src/main/resources/db/migration/pay/postgresql/limitcenter/V20261021180000__limitcenter_policy_and_reservation.sql
 -- SHA-256: e3c5757d842010e1e4b0be48f8e3106aba498a4027e5392eea65d369c84edcd2
 -- PostgreSQL initial schema; all historical changes are folded into the table definitions.
 
@@ -266,4 +266,4 @@ CREATE TABLE limit_refund_receipt
 CREATE UNIQUE INDEX uk_limit_refund_receipt_refund ON limit_refund_receipt (refund_id);
 
 CREATE INDEX ix_limit_refund_receipt_operation ON limit_refund_receipt (operation_id);
--- END loadup-pay/loadup-pay-limitcenter/loadup-pay-limitcenter-infrastructure/src/main/resources/db/migration/pay/postgresql/limitcenter/V20261021180000__limitcenter_policy_and_reservation.sql
+-- END loadup-pay/loadup-pay-limitcenter/loadup-pay-limitcenter-service/src/main/resources/db/migration/pay/postgresql/limitcenter/V20261021180000__limitcenter_policy_and_reservation.sql

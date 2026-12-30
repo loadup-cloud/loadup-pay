@@ -31,12 +31,12 @@ import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReleaseDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
-import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
-import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
-import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
-import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
-import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
+import io.github.loadup.payment.app.port.LimitBeginExecutionRequest;
+import io.github.loadup.payment.app.port.LimitConfirmRequest;
+import io.github.loadup.payment.app.port.LimitExecutionVerifyRequest;
+import io.github.loadup.payment.app.port.LimitReleaseRequest;
+import io.github.loadup.payment.app.port.LimitReserveRequest;
 import io.github.loadup.payment.app.port.PaymentLimitExecution;
 import io.github.loadup.payment.app.port.PaymentLimitSettlement;
 import java.time.Duration;
@@ -55,34 +55,38 @@ public class PaymentLimitHttpClient implements PaymentLimitExecution, PaymentLim
     private final LimitCenterHttpService limitCenterHttp;
     private final HttpTemplate http;
 
-    public PaymentLimitHttpClient(LimitCenterHttpService limitCenterHttp, HttpTemplate http) {
+    private final RemoteContractConverter converter;
+
+    public PaymentLimitHttpClient(
+            LimitCenterHttpService limitCenterHttp, HttpTemplate http, RemoteContractConverter converter) {
+        this.converter = converter;
         this.limitCenterHttp = limitCenterHttp;
         this.http = http;
     }
 
     @Override
-    public LimitReservationDTO reserve(LimitReserveCommand command) {
-        return exchange(() -> limitCenterHttp.reserve(command));
+    public LimitReservationDTO reserve(LimitReserveRequest command) {
+        return exchange(() -> limitCenterHttp.reserve(converter.reserve(command)));
     }
 
     @Override
-    public LimitExecutionPermitDTO begin(LimitBeginExecutionCommand command) {
-        return exchange(() -> limitCenterHttp.begin(command));
+    public LimitExecutionPermitDTO begin(LimitBeginExecutionRequest command) {
+        return exchange(() -> limitCenterHttp.begin(converter.begin(command)));
     }
 
     @Override
-    public LimitExecutionVerificationDTO verify(LimitExecutionVerifyCommand command) {
-        return exchange(() -> limitCenterHttp.verify(command));
+    public LimitExecutionVerificationDTO verify(LimitExecutionVerifyRequest command) {
+        return exchange(() -> limitCenterHttp.verify(converter.verify(command)));
     }
 
     @Override
-    public LimitReservationDTO confirm(LimitConfirmCommand command, Duration budget) {
-        return exchange(budget, () -> limitCenterHttp.confirm(command));
+    public LimitReservationDTO confirm(LimitConfirmRequest command, Duration budget) {
+        return exchange(budget, () -> limitCenterHttp.confirm(converter.confirm(command)));
     }
 
     @Override
-    public LimitReleaseDTO release(LimitReleaseCommand command, Duration budget) {
-        return exchange(budget, () -> limitCenterHttp.release(command));
+    public LimitReleaseDTO release(LimitReleaseRequest command, Duration budget) {
+        return exchange(budget, () -> limitCenterHttp.release(converter.release(command)));
     }
 
     private <R> R exchange(Duration budget, Supplier<ServiceResult<R>> call) {

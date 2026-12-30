@@ -17,10 +17,10 @@ package io.github.loadup.admin.config;
 
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.serviceauth.ServiceAccessTokens;
+import io.github.loadup.merchantcenter.client.contract.http.ContractManagementHttpService;
 import io.github.loadup.merchantcenter.client.http.MerchantManagementHttpService;
 import io.github.loadup.payment.client.http.PaymentRecoveryOperationsHttpService;
 import io.github.loadup.payment.client.http.RoutingManagementHttpService;
-import io.github.loadup.productcenter.client.http.ContractManagementHttpService;
 import io.github.loadup.productcenter.client.http.ProductManagementHttpService;
 import io.github.loadup.realtime.client.http.MerchantTradeQueryHttpService;
 import org.springframework.context.annotation.Bean;

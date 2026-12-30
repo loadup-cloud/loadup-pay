@@ -43,6 +43,8 @@ import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
 import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
 import io.github.loadup.limitcenter.client.error.LimitCenterResultCodeEnum;
 import io.github.loadup.limitcenter.client.http.LimitCenterHttpService;
+import io.github.loadup.payment.app.port.LimitConfirmRequest;
+import io.github.loadup.payment.app.port.LimitReleaseRequest;
 import io.github.loadup.payment.client.error.PaymentResultCodeEnum;
 import java.time.Clock;
 import java.time.Duration;
@@ -59,10 +61,10 @@ class PaymentLimitHttpClientTest {
     final Clock clock = Clock.fixed(Instant.parse("2026-10-23T04:00:00Z"), ZoneId.systemDefault());
     final LimitCenterHttpService limitCenterHttp = mock(LimitCenterHttpService.class);
     final HttpTemplate http = mock(HttpTemplate.class);
-    final LimitConfirmCommand confirm = new LimitConfirmCommand(
+    final LimitConfirmRequest confirm = new LimitConfirmRequest(
             "operation", "payment", 2, "evidence", "evidence", 1000, "CNY", OffsetDateTime.now(clock), null);
-    final LimitReleaseCommand release =
-            new LimitReleaseCommand("operation", "payment", 2, "evidence", "evidence", "PAYMENT_FAILED", null);
+    final LimitReleaseRequest release =
+            new LimitReleaseRequest("operation", "payment", 2, "evidence", "evidence", "PAYMENT_FAILED", null);
 
     PaymentLimitHttpClient client;
 
@@ -83,7 +85,7 @@ class PaymentLimitHttpClientTest {
         doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
                 .when(http)
                 .withDeadline(any(), any());
-        client = new PaymentLimitHttpClient(limitCenterHttp, http);
+        client = new PaymentLimitHttpClient(limitCenterHttp, http, new RemoteContractConverterImpl());
         doAnswer(invocation -> {
                     return ServiceResult.success(confirmed());
                 })

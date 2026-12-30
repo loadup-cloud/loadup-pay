@@ -19,9 +19,9 @@ Acquire 维护本地订单准入和付款操作表示，避免其公开响应直
 商业合约引用归 `pay-contracts-commercial` 的 `io.github.loadup.contracts.commercial.ContractReference`。
 额度策略的规范化 SHA-256 v1 摘要由 `pay-contracts-commercial` 的 `LimitPolicyHash.compute(command)` 提供；发布方与 limitcenter 服务共用同一实现，字节布局即协议，变更需同时验证固定摘要。
 支付选择、付款交互及结果、限额结果和固定 CNY 金额校验归 [共享支付契约](#loadup-pay-contracts-payment-实现)。
-Payment 的 HTTP 业务命令和应答归 `payment-client`，执行模型和渠道 SPI 归 Payment 内部。
+Payment 的 HTTP 服务声明和专属命令归 `payment-client`，Acquire 和 Payment 共用的输入、关单、围栏和退款执行报文归 `contracts-payment`，执行模型和渠道 SPI 归 Payment 内部。
 
-ProductCenter 内部的商业解析与编译共享既有公开条款、AcquiringTermsDTO、compilerVersion/schemaVersion 与规范化哈希协议。内部领域片段不进入 CompiledAcquiringTerms；消费方 acquire/payment 的 DTO 与 RemoteContractConverter 保持原结构。
+ProductCenter 与 MerchantCenter 共享方案模型、策略解析、快照编解码及既有公开条款、AcquiringTermsDTO、compilerVersion/schemaVersion 与规范化哈希协议。内部领域片段不进入 CompiledAcquiringTerms；消费方 acquire/payment 的 DTO 与 RemoteContractConverter 保持原结构。
 
 BusinessEventTypes 和 BusinessFact 定义业务事实，FrozenEventTypes 限定已冻结标签的读取范围。业务事实不含目标/deliveryId；每目标投递仍使用原 EventEnvelope 字段，data 为原不可变 DTO。新增生产只写 canonical 类型；原冻结目标标签只在指定载荷/消费入口读取，既有 digest 不归一化。名称变化不增加金融证据，也不改变 JWT、安全范围或查证要求。
 
@@ -32,17 +32,17 @@ PaymentFinancialEvidence 和 RefundFinancialEvidence 将外层 DTO 与 proof 绑
 ### loadup-pay-contracts-commercial 实现
 
 本工件定义合约引用、准入、条款快照和额度策略的数据结构。`ContractReference` 标识原始商业修订与已编译条款，
-产品中心负责发布规则和编译条款，消费服务按各自用例使用快照。
+产品中心发布目录和冻结方案，商户中心签约并编译最终条款。公共包不装配 Spring 服务、数据库或任务。
 
 条款中的 `ChannelCapabilityDTO` 复用 [共享支付契约](#loadup-pay-contracts-payment-实现) 的品牌、支付方式和接入模式。
-其余生产依赖为 Framework 的 `commons-dto`、`commons-error`、`commons-json`，以及 Jakarta Validation API 和 Swagger 注解。
+其余生产依赖为 Framework 的 `commons-dto`、`commons-error`、`commons-json`，以及 Jackson、Jakarta Validation API 和 Swagger 注解。
 服务 client 和领域层可消费本工件，HTTP 接口归提供方 client，跨服务事实事件归 [事件契约](#loadup-pay-contracts-events-实现)。
 
 [本模块接入](README.md#loadup-pay-contracts-commercial) · [Pay 契约所有权](ARCHITECTURE.md)
 
 ### loadup-pay-contracts-events 实现
 
-Maven 坐标：`io.github.loadup-cloud:loadup-pay-contracts-events:0.0.1-SNAPSHOT`。本工件只定义 acquire/payment 发布的跨服务事实 DTO、状态枚举和事件类型，不包含领域聚合、请求响应 API、传输实现或数据库访问。发布方与消费方依赖同一契约版本。
+Maven 坐标：`io.github.loadup-cloud:loadup-pay-contracts-events:0.0.1-SNAPSHOT`。本工件定义 acquire/payment 发布的跨服务事实 DTO、状态枚举、事件类型及投影回执 `ProjectionAckDTO`，不包含领域聚合、请求响应 API、传输实现或数据库访问。发布方与消费方依赖同一契约版本。
 
 #### 契约内容
 

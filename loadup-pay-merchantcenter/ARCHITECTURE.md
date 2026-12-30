@@ -1,6 +1,6 @@
 # Merchant Center 架构
 
-MerchantCenter 持有商户主档、经营状态、关系及逐项动作授权。内部接口分别提供管理、商户摘要和资格核验。[商户合约模块](#loadup-pay-merchantcenter-contract-实现) 在本地读取商户事实，签约时调用 ProductCenter。 [接入与配置](README.md)
+MerchantCenter 持有商户主档、经营状态、关系及逐项动作授权。内部接口分别提供管理、商户摘要和资格核验。[商户合约包](#商户合约实现) 在本地读取商户事实，签约时调用 ProductCenter。 [接入与配置](README.md)
 
 ## 身份与资格
 
@@ -96,19 +96,11 @@ client 持有 Facade、Command/Query/DTO、结果码和标准声明式接口 `cl
 `POST /api/internal/v1/merchantcenter/eligibility/authorize` 接收 MerchantActionAuthorizeCommand，内部 Controller 使用 `@InternalApi` 返回 `ServiceResult<MerchantEligibilityDTO>`：成功和业务拒绝 HTTP 200，系统失败 5xx，认证/授权失败 401/403。`CustomerHttpService` 返回 `ServiceResult<MerchantEligibilityDTO>`，消费方 infrastructure 通过 `ServiceInvoker` 和 `RemoteErrorMapper` 白名单解包；不能将认证、系统、传输或解码失败解释为无资格。
 
 merchantcenter bootstrap 中 的 MerchantEligibilityController 调用 MerchantEligibilityFacade；主体来自 Resource Server 校验后的 JWT，部署租户来自本地 DatabaseTenant。
-productcenter infrastructure 用现有 HttpTemplate.serviceClient 注册标准接口，按服务配置 base-url，逐次传入符合 merchantcenter audience 的 bearer。
+调用方通过 MerchantCenter client 注册标准接口，按服务配置 base-url，逐次传入符合 merchantcenter audience 的 bearer。
 
 所有资格事实校验、事务边界与授权语义保留，见 [业务架构](ARCHITECTURE.md) 和 [总体架构](../ARCHITECTURE.md)。
 
 `CustomerHttpService` 是当前代码中保留的 Java 类型名，所属应用为 merchantcenter；它不表示存在独立 customer 服务。
-
-### loadup-pay-merchantcenter-contract 实现
-
-管理请求在事务外向 ProductCenter 取得有效期最长 60 秒的方案包并核对摘要。新签和追加版本在本地检查产品身份、商户状态、有效期、选择数量及策略，写入合约和条款。重复请求先查签约回执。准入在本地事务中核验动作授权，锁定合约头并检查额度 ACK，已受理订单按原身份重放。
-
-额度准备仍由管理端显式发起。Task 调用 LimitCenter，失败按原发布身份恢复。审批会签、预排期及独立许可台账尚未接入。产品规则、映射器和商业 DTO 暂由 ProductCenter 工件提供。
-
-分配方案时，Admin 在写入前向 Payment 校验已发布的方案版本。MerchantCenter 保存能力集合，准入事务不访问 Payment。按合约头、门店顺序加锁，先检查停用，再收窄签约能力并冻结门店与路由。静态码预览不生成准入，首次创单重新校验。
 
 ### loadup-pay-merchantcenter-service 实现
 
@@ -126,6 +118,16 @@ productcenter infrastructure 用现有 HttpTemplate.serviceClient 注册标准�
 
 创建、授权、撤销和资格判断在同一数据库执行短事务；按商户主档行锁串行化授权变更与资格判断，数据库唯一约束兜底并发。资格检查同时核对有效商户关系及相应动作授权。撤销保留资源身份与版本历史，不能把授权自动迁移到新关系。
 
+#### 商户合约实现
+
+`merchantcenter-client` 的 `client.contract` 提供签约、准入和额度发布接口。合约聚合、签约、运行期解析、准入、持久化及发布任务由 service 内的 `io.github.loadup.merchantcenter.contract` 包持有。商户事实提供接口和持久化读写接口只在合约包内使用。生产代码只通过 `PlanHttpService` 访问产品目录。三个联合装配与持久化测试通过 test scope 加载 `productcenter-service`，该实现不会进入商户应用运行时。
+
+管理请求在事务外向 ProductCenter 取得有效期最长 60 秒的方案包并核对摘要。新签和追加版本在本地检查产品身份、商户状态、有效期、选择数量及策略，写入合约和条款。重复请求先查签约回执。准入在本地事务中核验动作授权，锁定合约头并检查额度 ACK，已受理订单按原身份重放。
+
+额度准备仍由管理端显式发起。Task 调用 LimitCenter，失败按原发布身份恢复。审批会签、预排期及独立许可台账尚未接入。方案模型与校验规则归 `contracts-commercial`，合约映射器由商户中心维护。
+
+分配方案时，Admin 在写入前向 Payment 校验已发布的方案版本。MerchantCenter 保存能力集合，准入事务不访问 Payment。按合约头、门店顺序加锁，先检查停用，再收窄签约能力并冻结门店与路由。静态码预览不生成准入，首次创单重新校验。
+
 #### 系统边界
 
-商户合约数据归 Product Center，本模块不复制或直接访问合约表。Merchant Center 通过受控接口提供商户摘要和资格结果；调用凭证、HTTP 路由及服务间信任配置属于应用装配，详见 [bootstrap 架构](#loadup-pay-merchantcenter-bootstrap-实现)。整体数据与身份边界见[Pay 总体架构](../ARCHITECTURE.md)。
+商户合约与准入数据归 MerchantCenter，产品目录归 ProductCenter。合约包通过本地 client 的 Facade 读取商户主档和授权事实。Merchant Center 通过受控接口提供商户摘要和资格结果；调用凭证、HTTP 路由及服务间信任配置属于应用装配，详见 [bootstrap 架构](#loadup-pay-merchantcenter-bootstrap-实现)。整体数据与身份边界见[Pay 总体架构](../ARCHITECTURE.md)。

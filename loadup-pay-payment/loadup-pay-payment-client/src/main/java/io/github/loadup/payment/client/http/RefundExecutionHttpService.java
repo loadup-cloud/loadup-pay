@@ -18,7 +18,7 @@ package io.github.loadup.payment.client.http;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.contracts.event.payment.ChannelRefundExecutionDTO;
-import io.github.loadup.payment.client.command.RefundExecutionCommand;
+import io.github.loadup.contracts.payment.RefundExecutionCommand;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;

@@ -24,9 +24,9 @@ import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.http.RemoteErrorMapper;
 import io.github.loadup.components.http.ServiceInvoker;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
-import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
-import io.github.loadup.productcenter.client.http.ProductHttpService;
+import io.github.loadup.merchantcenter.client.contract.http.OrderAdmissionHttpService;
 import java.time.Duration;
 import org.springframework.stereotype.Component;
 
@@ -35,12 +35,12 @@ import org.springframework.stereotype.Component;
 public class OrderAdmissionHttpClient implements OrderAdmissionClient {
     private static final Duration ADMISSION_CALL_BUDGET = Duration.ofSeconds(6);
     private final DelegatedCredentialResolver credentials;
-    private final ProductHttpService productHttp;
+    private final OrderAdmissionHttpService admissionHttp;
     private final HttpTemplate http;
 
     public OrderAdmissionHttpClient(
-            ProductHttpService productHttp, DelegatedCredentialResolver credentials, HttpTemplate http) {
-        this.productHttp = productHttp;
+            OrderAdmissionHttpService admissionHttp, DelegatedCredentialResolver credentials, HttpTemplate http) {
+        this.admissionHttp = admissionHttp;
         this.credentials = credentials;
         this.http = http;
     }
@@ -50,7 +50,8 @@ public class OrderAdmissionHttpClient implements OrderAdmissionClient {
         TransactionGuard.requireAbsent(INVALID_STATE);
         String token = credentials.resolve();
         return ServiceInvoker.invokeLocal(
-                () -> http.withDeadline(ADMISSION_CALL_BUDGET, () -> productHttp.authorize("Bearer " + token, command)),
+                () -> http.withDeadline(
+                        ADMISSION_CALL_BUDGET, () -> admissionHttp.authorize("Bearer " + token, command)),
                 RemoteErrorMapper.none(),
                 DEPENDENCY_UNAVAILABLE);
     }

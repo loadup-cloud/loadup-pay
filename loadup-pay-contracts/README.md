@@ -1,18 +1,19 @@
 # Pay 跨服务契约
 
-请求、响应、查询和错误码由提供方的 `*-client` 拥有。消费方在自身模型中表达所需数据，
+服务专属请求、响应、查询和错误码由提供方的 `*-client` 拥有。共享报文随对应契约发布。消费方在自身模型中表达所需数据，
 仅 infrastructure 的 HTTP 适配器依赖提供方 client，并通过 Spring 管理的 MapStruct `RemoteContractConverter` 转换。
 
 | 位置 | 所有权 |
 |---|---|
 | `loadup-pay-payment/loadup-pay-payment-client` | 付款命令、查询、响应、错误码，以及付款接受时冻结的条款快照 |
-| `loadup-pay-productcenter/loadup-pay-productcenter-client` | 产品条款与准入接口的契约 |
+| `loadup-pay-productcenter/loadup-pay-productcenter-client` | 产品目录及冻结方案读取 |
+| `loadup-pay-merchantcenter/loadup-pay-merchantcenter-client` | 商户合约管理、订单准入、额度发布接口 |
 | 各服务 `client.enums` | 需要对外暴露的状态和参数枚举；domain 可使用这些纯类型 |
 | 消费方 `client.dto.<provider>` | 消费方公开接口自身需要的表示，不向上游暴露远端 Java 类型 |
 | 消费方 `app.model.<provider>` | 应用端口、持久化快照、业务编排所需的本地模型 |
 | [loadup-pay-contracts-commercial](#loadup-pay-contracts-commercial) | 商业合约引用、准入结果、冻结条款和额度策略 |
-| [loadup-pay-contracts-payment](#loadup-pay-contracts-payment) | 支付选择、付款交互及结果、限额结果和 CNY 金额约束 |
-| [loadup-pay-contracts-events](#loadup-pay-contracts-events) | 按发布方组织的集成事件和事件生命周期枚举 |
+| [loadup-pay-contracts-payment](#loadup-pay-contracts-payment) | 付款输入、关单、父单围栏、退款执行、支付选择、付款交互及结果、限额结果和 CNY 金额约束 |
+| [loadup-pay-contracts-events](#loadup-pay-contracts-events) | 按发布方组织的集成事件、投影回执和事件生命周期枚举 |
 
 `loadup-pay-contracts-events` 在 `io.github.loadup.contracts.event.acquire` 和
 `io.github.loadup.contracts.event.payment` 维护按发布方分组的事件、状态、财务证据及投递类型。
@@ -35,7 +36,7 @@ Converter 保留金额、时间、状态和摘要字段，不承担交易决策�
 
 ### loadup-pay-contracts-commercial
 
-提供产品、收单、付款和限额流程共用的商业合约引用、下单准入结果、冻结条款和额度策略。版本由
+提供产品、收单、付款和限额流程共用的商业合约引用、方案模型与规则、下单准入请求和结果、冻结条款和额度策略。版本由
 [Pay BOM](../loadup-pay-bom/README.md) 管理，作为普通 JAR 使用，无需额外配置或独立启动。
 
 ```xml

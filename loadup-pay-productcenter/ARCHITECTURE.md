@@ -4,9 +4,13 @@
 
 目录按 kind、code、version 保存版本。CONDITION 定义标量参数，CONDITION_GROUP 引用条件版本，PRODUCT 引用组并设默认值，SALES_PLAN 只引用一个产品，PREDICATE 独立表达资格。发布时锁定引用并检查可售状态，拒绝同产品重复参数。渠道以品牌、接入模式和付款方式开关表示，数量按不同品牌计算。
 
+## Maven 边界
+
+`productcenter-client` 提供目录管理与冻结方案读取接口。`productcenter-service` 在同一个普通 JAR 中保留 adapter、app、domain 与 infrastructure 包。bootstrap 显式装配目录组件。方案编译和签约共享 `contracts-commercial` 中的类型、校验与摘要算法。目录侧不依赖商户实现。
+
 ## 商业策略编译
 
-管理端按固定版本读取。MerchantCenter 以自身身份和 pay:product:plan:read 调用 plans/frozen，获得编译结果、产品身份、摘要及截止时间。产品中心不读取商户库。条款编译、历史快照与额度回执的运行边界见[商户合约](../loadup-pay-merchantcenter/ARCHITECTURE.md#loadup-pay-merchantcenter-contract-实现)。
+管理端按固定版本读取。MerchantCenter 以自身身份和 pay:product:plan:read 调用 plans/frozen，获得编译结果、产品身份、摘要及截止时间。产品中心不读取商户库。条款编译、历史快照与额度回执的运行边界见[商户合约](../loadup-pay-merchantcenter/ARCHITECTURE.md#商户合约实现)。
 
 ## 版本引用与运行边界
 
@@ -20,7 +24,7 @@ flowchart LR
     M --> A["按生效合约准入"]
 ```
 
-箭头表示下游使用上游版本。管理请求由 adapter 进入 CatalogService，应用层通过 CatalogGateway 访问目录库。签约方使用冻结方案的摘要和有效期校验输入，后续目录变更不会重写已签合约。商户侧事务与额度准备见[合约实现](../loadup-pay-merchantcenter/ARCHITECTURE.md#loadup-pay-merchantcenter-contract-实现)。
+箭头表示下游使用上游版本。管理请求由 adapter 进入 CatalogService，应用层通过 CatalogGateway 访问目录库。签约方使用冻结方案的摘要和有效期校验输入，后续目录变更不会重写已签合约。商户侧事务与额度准备见[合约实现](../loadup-pay-merchantcenter/ARCHITECTURE.md#商户合约实现)。
 
 ## 从产品范围到商户实际开通值
 

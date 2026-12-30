@@ -19,9 +19,9 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.commercial.terms.LimitPolicyRefDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
-import io.github.loadup.limitcenter.client.command.LimitBeginExecutionCommand;
-import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
-import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
+import io.github.loadup.payment.app.port.LimitBeginExecutionRequest;
+import io.github.loadup.payment.app.port.LimitExecutionVerifyRequest;
+import io.github.loadup.payment.app.port.LimitReserveRequest;
 import io.github.loadup.payment.domain.model.RiskConsultation;
 import io.github.loadup.payment.domain.model.StoredPaymentAcceptance;
 import io.github.loadup.payment.domain.model.StoredPaymentAttempt;
@@ -47,13 +47,13 @@ public interface PaymentSubmissionConverter {
     @Mapping(target = "policyVersion", source = "policy.policyVersion")
     @Mapping(target = "policyHash", source = "policy.policyHash")
     @Mapping(target = "requestDigest", source = "value.requestDigest")
-    LimitReserveCommand toReserve(StoredPaymentAcceptance value, LimitPolicyRefDTO policy);
+    LimitReserveRequest toReserve(StoredPaymentAcceptance value, LimitPolicyRefDTO policy);
 
     @Mapping(target = "operationId", source = "limitOperationId")
     @Mapping(target = "attemptId", source = "attempt.id")
     @Mapping(target = "requestKey", source = "attempt.id", qualifiedByName = "executionKey")
     @Mapping(target = "previousAttemptEvidenceId", ignore = true)
-    LimitBeginExecutionCommand toBegin(StoredPaymentAttempt value);
+    LimitBeginExecutionRequest toBegin(StoredPaymentAttempt value);
 
     @Mapping(target = "operationId", source = "permit.operationId")
     @Mapping(target = "paymentId", source = "permit.paymentId")
@@ -62,7 +62,7 @@ public interface PaymentSubmissionConverter {
     @Mapping(target = "amountMinor", source = "value.payment.amount.cent")
     @Mapping(target = "currency", source = "value.payment.amount.currencyValue")
     @Mapping(target = "permit", source = "permit.permit")
-    LimitExecutionVerifyCommand toVerify(StoredPaymentAcceptance value, LimitExecutionPermitDTO permit);
+    LimitExecutionVerifyRequest toVerify(StoredPaymentAcceptance value, LimitExecutionPermitDTO permit);
 
     @Mapping(target = "operationId", source = "attempt.attempt.id")
     @Mapping(target = "orderId", source = "value.payment.orderId")

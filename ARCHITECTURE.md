@@ -55,7 +55,7 @@ flowchart LR
 消费方 app/domain 使用本地模型，远端 client 仅由 infrastructure 依赖，通过 Spring 管理的 MapStruct Converter 转换。
 `loadup-pay-contracts-events` 只保留按发布方分包的事件及公开事件生命周期枚举，不再承载付款请求响应或产品条款树。
 
-cashier 也采用 `client/service/bootstrap`，但无数据库、Redis 或持久化迁移，只持有请求级数据。页面工程独立为 `loadup-pay-cashier` 模块内的 `loadup-pay-cashier-ui`，使用 React、Vite 和 TypeScript，构建产物随 bootstrap JAR 发布，不单独部署前端容器。merchantcenter、realtime 等小型服务按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 承载启动类与 HTTP adapter。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
+cashier 也采用 `client/service/bootstrap`，但无数据库、Redis 或持久化迁移，只持有请求级数据。页面工程独立为 `loadup-pay-cashier` 模块内的 `loadup-pay-cashier-ui`，使用 React、Vite 和 TypeScript，构建产物随 bootstrap JAR 发布，不单独部署前端容器。merchantcenter、productcenter、limitcenter 和 realtime 按 `client/service/bootstrap` 拆分：client 保存 Facade、DTO、错误码及传输契约；service 在同一 JAR 内保留 domain/app/infrastructure 包边界，实现领域模型、用例编排和持久化；bootstrap 负责启动与装配。ProductCenter 和 LimitCenter 的 HTTP adapter 位于 service。MerchantCenter 在 service 的 contract 包中处理签约、准入和额度发布。payment、acquire 等复杂服务继续按 `client/domain/app/infrastructure/adapter/bootstrap` 分层发布。所有 client 不依赖 service 实现，service 是可复用的普通 JAR。
 
 Payment 的内部渠道 JAR 按包组织 SPI、公共策略分派、支付宝、微信和银联云闪付。Acquire 通过 Payment 的 HTTP 业务接口发起支付和查询结果。
 跨服务共用的支付类型归 [共享支付契约](loadup-pay-contracts/ARCHITECTURE.md#loadup-pay-contracts-payment-实现)。Payment 的 domain/app 使用 [内部执行模型](loadup-pay-payment/ARCHITECTURE.md#loadup-pay-payment-execution-实现) 和自己的执行端口，

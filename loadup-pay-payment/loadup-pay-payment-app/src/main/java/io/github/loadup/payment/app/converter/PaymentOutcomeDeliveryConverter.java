@@ -19,8 +19,8 @@ import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.components.runtime.mapping.LoadUpMapStructConfig;
 import io.github.loadup.contracts.event.payment.PaymentFinancialEvidence;
 import io.github.loadup.contracts.payment.PaymentState;
-import io.github.loadup.limitcenter.client.command.LimitConfirmCommand;
-import io.github.loadup.limitcenter.client.command.LimitReleaseCommand;
+import io.github.loadup.payment.app.port.LimitConfirmRequest;
+import io.github.loadup.payment.app.port.LimitReleaseRequest;
 import io.github.loadup.payment.domain.model.RiskConsultation;
 import io.github.loadup.payment.domain.model.RiskDecision;
 import io.github.loadup.payment.domain.model.RiskOutcome;
@@ -42,7 +42,7 @@ public interface PaymentOutcomeDeliveryConverter {
     @Mapping(target = "currency", source = "value.payment.amount.currencyValue")
     @Mapping(target = "succeededAt", source = "succeededAt")
     @Mapping(target = "financialEvidence", expression = "java(financialEvidence)")
-    LimitConfirmCommand toConfirm(
+    LimitConfirmRequest toConfirm(
             StoredPaymentAcceptance value,
             String businessEventId,
             LocalDateTime succeededAt,
@@ -54,7 +54,7 @@ public interface PaymentOutcomeDeliveryConverter {
     @Mapping(target = "noCollectionEvidenceId", source = "value.terminalEvidenceId")
     @Mapping(target = "reasonCode", source = "value.payment.state", qualifiedByName = "releaseReason")
     @Mapping(target = "financialEvidence", expression = "java(financialEvidence)")
-    LimitReleaseCommand toRelease(
+    LimitReleaseRequest toRelease(
             StoredPaymentAcceptance value, String businessEventId, PaymentFinancialEvidence financialEvidence);
 
     @Mapping(target = "consultation", source = "consultation")

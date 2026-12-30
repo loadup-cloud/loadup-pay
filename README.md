@@ -25,6 +25,8 @@
 
 ## 快速开始
 
+运行 `python3 scripts/check_module_boundaries.py` 可离线检查 Maven 依赖、BOM 和 Java 分层，规则见[契约架构](loadup-pay-contracts/ARCHITECTURE.md)。
+
 1. 准备 Java 25、Maven Daemon 与匹配的 Framework、Modules、Testify 制品。
 2. 为除 Cashier 外的九个数据库应用创建空 PostgreSQL 数据库，指定 JDBC 配置和固定 schema；Cashier 无数据库和 Redis。开发和测试环境首次启动由 Flyway 初始化。生产先由独立账号完成迁移和运行权限核验。 [部署 SQL](deploy/sql/README.md)
 3. 按应用 README 配置 JWT、出站服务凭证与所需渠道、KMS 或存储参数。OAuth2 Server 的客户端注册先由运维流程或开发沙箱种子准备。 [环境配置](deploy/config/README.md) · [支付宝沙箱](deploy/sql/sandbox/README.md)

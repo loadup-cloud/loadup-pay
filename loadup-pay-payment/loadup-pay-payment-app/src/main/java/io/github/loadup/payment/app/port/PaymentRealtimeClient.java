@@ -16,8 +16,8 @@
 package io.github.loadup.payment.app.port;
 
 import io.github.loadup.commons.event.EventEnvelope;
+import io.github.loadup.contracts.event.ProjectionAckDTO;
 import io.github.loadup.contracts.event.payment.PaymentSnapshotEventDTO;
-import io.github.loadup.realtime.client.dto.ProjectionAckDTO;
 import java.time.Duration;
 
 /** Port for delivering payment, refund and refund summary projections to the realtime service. */

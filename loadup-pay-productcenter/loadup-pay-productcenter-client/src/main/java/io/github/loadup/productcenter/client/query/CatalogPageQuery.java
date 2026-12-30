@@ -17,7 +17,7 @@ package io.github.loadup.productcenter.client.query;
 
 import io.github.loadup.commons.dto.PageQuery;
 import io.github.loadup.commons.json.ToStringAsJson;
-import io.github.loadup.productcenter.client.error.ContractResultCodeEnum;
+import io.github.loadup.contracts.commercial.error.ContractResultCodeEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

@@ -128,17 +128,19 @@ ID 不二次记账；改参数或成功/未收款冲突拒绝。release 同事�
 
 ## 工件边界与实现
 
-### loadup-pay-limitcenter-adapter 实现
+`io.github.loadup-cloud:loadup-pay-limitcenter-service` 是普通 JAR，保留四个内部包。client 提供接口，bootstrap 装配服务和迁移资源。
 
-[`LimitCenterController`](loadup-pay-limitcenter-adapter/src/main/java/io/github/loadup/limitcenter/adapter/web/LimitCenterController.java)、[`LimitCenterSecurityConfiguration`](loadup-pay-limitcenter-adapter/src/main/java/io/github/loadup/limitcenter/adapter/security/LimitCenterSecurityConfiguration.java) 将 HTTP 请求、可信身份和成功或失败报文映射到应用契约。统一处理九个内部 POST，由资源端验证服务令牌，再按操作检查 scope 与可信主体。 业务状态与本地事务由应用服务维护。
+### service 内的 adapter 包 实现
 
-[本层接入](README.md#loadup-pay-limitcenter-adapter) · [服务整体设计](ARCHITECTURE.md)
+[`LimitCenterController`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/adapter/web/LimitCenterController.java)、[`LimitCenterSecurityConfiguration`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/adapter/security/LimitCenterSecurityConfiguration.java) 将 HTTP 请求、可信身份和成功或失败报文映射到应用契约。统一处理九个内部 POST，由资源端验证服务令牌，再按操作检查 scope 与可信主体。 业务状态与本地事务由应用服务维护。
 
-### loadup-pay-limitcenter-app 实现
+[本层接入](README.md#service-内的-adapter-包) · [服务整体设计](ARCHITECTURE.md)
 
-[`LimitReservationService`](loadup-pay-limitcenter-app/src/main/java/io/github/loadup/limitcenter/app/service/LimitReservationService.java)、[`LimitExecutionService`](loadup-pay-limitcenter-app/src/main/java/io/github/loadup/limitcenter/app/service/LimitExecutionService.java) 组合领域规则和 Gateway。分步处理预占、执行门禁和结算。初次预占冻结原请求特征，门禁与过期争用同一规则下的锁，结算按可信付款事实推进。 HTTP 报文与具体 JDBC 适配分别由外层模块处理。
+### service 内的 app 包 实现
 
-[本层接入](README.md#loadup-pay-limitcenter-app) · [服务整体设计](ARCHITECTURE.md)
+[`LimitReservationService`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/app/service/LimitReservationService.java)、[`LimitExecutionService`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/app/service/LimitExecutionService.java) 组合领域规则和 Gateway。分步处理预占、执行门禁和结算。初次预占冻结原请求特征，门禁与过期争用同一规则下的锁，结算按可信付款事实推进。 HTTP 报文与具体 JDBC 适配分别由外层模块处理。
+
+[本层接入](README.md#service-内的-app-包) · [服务整体设计](ARCHITECTURE.md)
 
 ### loadup-pay-limitcenter-bootstrap 实现
 
@@ -165,14 +167,14 @@ limitcenter 应用的 payment 证据查证也已迁移 HTTP，出站 Dubbo 装�
 
 [客户端接入](README.md#loadup-pay-limitcenter-client)
 
-### loadup-pay-limitcenter-domain 实现
+### service 内的 domain 包 实现
 
-[`LimitReservation`](loadup-pay-limitcenter-domain/src/main/java/io/github/loadup/limitcenter/domain/model/LimitReservation.java)、[`LimitBucket`](loadup-pay-limitcenter-domain/src/main/java/io/github/loadup/limitcenter/domain/model/LimitBucket.java) 维护核心领域状态。预占和桶按原时间窗口与规则身份计量。原规则维度维持稳定，同一次预占命中的所有桶一起成功或回滚。 数据库访问由 Gateway 端口隔离，HTTP 和 JDBC 实现位于外层。
+[`LimitReservation`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/domain/model/LimitReservation.java)、[`LimitBucket`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/domain/model/LimitBucket.java) 维护核心领域状态。预占和桶按原时间窗口与规则身份计量。原规则维度维持稳定，同一次预占命中的所有桶一起成功或回滚。 数据库访问由 Gateway 端口隔离，HTTP 和 JDBC 实现位于外层。
 
-[本层接入](README.md#loadup-pay-limitcenter-domain) · [服务整体设计](ARCHITECTURE.md)
+[本层接入](README.md#service-内的-domain-包) · [服务整体设计](ARCHITECTURE.md)
 
-### loadup-pay-limitcenter-infrastructure 实现
+### service 内的 infrastructure 包 实现
 
-[`LimitCenterPersistenceConfiguration`](loadup-pay-limitcenter-infrastructure/src/main/java/io/github/loadup/limitcenter/infrastructure/config/LimitCenterPersistenceConfiguration.java)、[`PaymentEvidenceHttpClient`](loadup-pay-limitcenter-infrastructure/src/main/java/io/github/loadup/limitcenter/infrastructure/client/PaymentEvidenceHttpClient.java) 属于基础设施边界。通过本地持久化维护策略、额度桶、预占、执行门禁和回执。付款证据端口通过标准内部 HTTP 实现。 本地持久化遵循固定 schema 和 Spring 事务，网络交互遵循应用层定义的接口及失败语义。
+[`LimitCenterPersistenceConfiguration`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/infrastructure/config/LimitCenterPersistenceConfiguration.java)、[`PaymentEvidenceHttpClient`](loadup-pay-limitcenter-service/src/main/java/io/github/loadup/limitcenter/infrastructure/client/PaymentEvidenceHttpClient.java) 属于基础设施边界。通过本地持久化维护策略、额度桶、预占、执行门禁和回执。付款证据端口通过标准内部 HTTP 实现。 本地持久化遵循固定 schema 和 Spring 事务，网络交互遵循应用层定义的接口及失败语义。
 
-[本层接入](README.md#loadup-pay-limitcenter-infrastructure) · [服务整体设计](ARCHITECTURE.md)
+[本层接入](README.md#service-内的-infrastructure-包) · [服务整体设计](ARCHITECTURE.md)

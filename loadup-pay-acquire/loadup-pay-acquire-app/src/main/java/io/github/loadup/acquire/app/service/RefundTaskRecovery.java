@@ -29,7 +29,7 @@ import io.github.loadup.contracts.event.payment.RefundFinancialEvidence;
 import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.RefundState;
-import io.github.loadup.payment.client.command.RefundExecutionCommand;
+import io.github.loadup.contracts.payment.RefundExecutionCommand;
 import java.util.function.Predicate;
 import tools.jackson.core.type.TypeReference;
 

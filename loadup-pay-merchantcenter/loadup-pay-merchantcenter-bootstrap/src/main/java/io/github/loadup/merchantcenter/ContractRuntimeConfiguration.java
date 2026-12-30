@@ -15,12 +15,10 @@
  */
 package io.github.loadup.merchantcenter;
 
-import io.github.loadup.productcenter.app.converter.ContractConverterImpl;
-import io.github.loadup.productcenter.app.support.ContractCodec;
-import io.github.loadup.productcenter.app.support.ContractMappingSupport;
+import io.github.loadup.contracts.commercial.plan.ContractCodec;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
 @Configuration(proxyBeanMethods = false)
-@Import({ContractConverterImpl.class, ContractCodec.class, ContractMappingSupport.class})
+@Import(ContractCodec.class)
 public class ContractRuntimeConfiguration {}

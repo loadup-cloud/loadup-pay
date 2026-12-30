@@ -41,9 +41,9 @@ import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.http.RemoteBusinessException;
 import io.github.loadup.contracts.commercial.admission.AdmissionDecision;
+import io.github.loadup.contracts.commercial.admission.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
-import io.github.loadup.productcenter.client.command.OrderAdmissionAuthorizeCommand;
-import io.github.loadup.productcenter.client.http.ProductHttpService;
+import io.github.loadup.merchantcenter.client.contract.http.OrderAdmissionHttpService;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -61,7 +61,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class OrderAdmissionHttpClientTest {
     static final String TOKEN = "aGVhZGVy.eyJzdWIiOiJhY3F1aXJlIn0.c2lnbmF0dXJl";
-    final ProductHttpService productHttp = mock(ProductHttpService.class);
+    final OrderAdmissionHttpService admissionHttp = mock(OrderAdmissionHttpService.class);
     final HttpTemplate http = mock(HttpTemplate.class);
     final AcquireActor actor = new AcquireActor("a".repeat(64), Set.of());
     final OrderAdmissionAuthorizeCommand command =
@@ -75,7 +75,7 @@ class OrderAdmissionHttpClientTest {
         doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(1)).get())
                 .when(http)
                 .withDeadline(any(), any());
-        client = new OrderAdmissionHttpClient(productHttp, new DelegatedCredentialResolver(() -> actor), http);
+        client = new OrderAdmissionHttpClient(admissionHttp, new DelegatedCredentialResolver(() -> actor), http);
     }
 
     @AfterEach
@@ -116,13 +116,13 @@ class OrderAdmissionHttpClientTest {
                             null,
                             null));
                 })
-                .when(productHttp)
+                .when(admissionHttp)
                 .authorize(anyString(), any());
         var result = client.authorize(command);
         assertEquals("order", result.orderId());
         assertEquals("PRODUCT_CONTRACT_UNAVAILABLE", result.reasonCode());
         var request = ArgumentCaptor.forClass(OrderAdmissionAuthorizeCommand.class);
-        Mockito.verify(productHttp).authorize(eq("Bearer " + TOKEN), request.capture());
+        Mockito.verify(admissionHttp).authorize(eq("Bearer " + TOKEN), request.capture());
         assertEquals("order", request.getValue().orderId());
         assertEquals("merchant", request.getValue().payeeMerchantId());
         assertEquals("scope", request.getValue().productId());
@@ -130,7 +130,7 @@ class OrderAdmissionHttpClientTest {
         expectedToken.set("synthetic-rotated-caller-token");
         authenticate(expectedToken.get());
         client.authorize(command);
-        Mockito.verify(productHttp).authorize(eq("Bearer " + expectedToken.get()), any());
+        Mockito.verify(admissionHttp).authorize(eq("Bearer " + expectedToken.get()), any());
         verify(http, Mockito.times(2)).withDeadline(eq(Duration.ofSeconds(6)), any());
     }
 
@@ -141,7 +141,7 @@ class OrderAdmissionHttpClientTest {
                 .withDeadline(any(), any());
         var failure = assertThrows(HttpCallException.class, () -> client.authorize(command));
         assertSame(HttpCallException.Kind.TIMEOUT, failure.getKind());
-        verifyNoInteractions(productHttp);
+        verifyNoInteractions(admissionHttp);
     }
 
     @Test
@@ -149,7 +149,7 @@ class OrderAdmissionHttpClientTest {
         doAnswer(invocation -> {
                     return ServiceResult.failure(CommonResultCodeEnum.UNAUTHENTICATED);
                 })
-                .when(productHttp)
+                .when(admissionHttp)
                 .authorize(anyString(), any());
         var failure = assertThrows(CommonException.class, () -> client.authorize(command));
         assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
@@ -161,7 +161,7 @@ class OrderAdmissionHttpClientTest {
         doAnswer(invocation -> {
                     throw new IllegalArgumentException("synthetic-secret payload");
                 })
-                .when(productHttp)
+                .when(admissionHttp)
                 .authorize(anyString(), any());
         var failure = assertThrows(CommonException.class, () -> client.authorize(command));
         assertSame(DEPENDENCY_UNAVAILABLE, failure.getResultCode());
@@ -176,7 +176,7 @@ class OrderAdmissionHttpClientTest {
                 ACTION_FORBIDDEN,
                 assertThrows(CommonException.class, () -> client.authorize(command))
                         .getResultCode());
-        verifyNoInteractions(productHttp);
+        verifyNoInteractions(admissionHttp);
     }
 
     @Test
@@ -191,6 +191,6 @@ class OrderAdmissionHttpClientTest {
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
         }
-        verifyNoInteractions(productHttp);
+        verifyNoInteractions(admissionHttp);
     }
 }
