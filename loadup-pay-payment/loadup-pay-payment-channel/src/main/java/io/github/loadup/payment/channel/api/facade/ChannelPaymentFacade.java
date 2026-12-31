@@ -16,7 +16,24 @@
 package io.github.loadup.payment.channel.api.facade;
 
 import io.github.loadup.commons.log.annotation.ServiceDigest;
+import io.github.loadup.payment.execution.model.ChannelExecutionContext;
+import io.github.loadup.payment.execution.model.ChannelPaymentTarget;
+import io.github.loadup.payment.execution.model.PaymentObservation;
+import java.util.function.Consumer;
 
 /** Unified channel entry point; routes the requested channel to its registered strategy. */
 @ServiceDigest(component = "channel")
-public interface ChannelPaymentFacade extends ChannelPaymentOperations {}
+public interface ChannelPaymentFacade extends ChannelPaymentOperations {
+    @Override
+    @ServiceDigest(
+            request = {"p1.identity.paymentId", "p1.identity.channel"},
+            response = {"kind"})
+    PaymentObservation query(ChannelExecutionContext context, ChannelPaymentTarget target);
+
+    @Override
+    @ServiceDigest(
+            request = {"p1.identity.paymentId", "p1.identity.channel"},
+            response = {"kind"})
+    PaymentObservation close(
+            ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose);
+}
