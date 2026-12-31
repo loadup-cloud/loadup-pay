@@ -4,7 +4,7 @@ Admin 是操作员控制台和后端代理（BFF），负责 UPMS 登录、权�
 
 ## Admin 前端部署
 
-Pay Admin 使用一个镜像提供页面和 API。发布脚本在并列的 `loadup-admin` 仓库安装锁定依赖并执行 `pnpm run build`，再通过 Maven 把 `dist/` 放入 Admin JAR。前端位于其他路径时设置 `ADMIN_FRONTEND_DIR`。同一镜像可用于不同环境，浏览器通过 `/admin-config.json` 取得服务器的 `DEPLOYMENT_CODE`。
+Pay Admin 使用一个镜像提供页面和 API。发布脚本先安装同级 `loadup-admin` 工作区的共享依赖，再在 `loadup-pay-admin/loadup-pay-admin-ui` 安装锁定依赖并执行 `pnpm run build`，再通过 Maven 把 `dist/` 放入 Admin JAR。前端位于其他路径时设置 `ADMIN_FRONTEND_DIR`。同一镜像可用于不同环境，浏览器通过 `/admin-config.json` 取得服务器的 `DEPLOYMENT_CODE`。
 
 从 Pay 仓库根目录执行发布。直接构建镜像时用 `scripts/build.py admin`。
 
@@ -16,18 +16,7 @@ APP_ENV=dev IMAGE_TAG=admin-console-dev-001 python3 scripts/up.py admin
 
 管理站点使用独立 `loadup-pay-admin` Gateway 和 HTTPS 域名，默认 ClusterIP，必须配置可信 CIDR，页面及 `/api/` 同源。OrbStack 管理域名为 `admin.k8s.orb.local`，收银台使用 `cashier.k8s.orb.local`。Spring Boot 为 `/trades` 等页面路径返回前端页面，API 保留自身的业务响应契约。 [管理域名与本地证书](../deploy/gateway/README.md#orbstack-本地域名)
 
-Pay 只开放匿名登录。发布脚本为前端设置 `VITE_LOADUP_PASSWORD_RESET=false`，隐藏找回密码入口并将重置页直达请求转回登录页。独立构建和本地联调时也需设置此变量。
-
-修改前端时可通过 Vite 获取热更新。在一个终端转发 K8s 后端，在第二个终端从 `loadup-admin` 启动开发服务器。
-
-```sh
-kubectl --context orbstack -n loadup-pay port-forward svc/admin 18080:8080
-```
-
-```sh
-LOADUP_API_TARGET=http://127.0.0.1:18080 VITE_LOADUP_TENANT_CODE=local \
-  VITE_LOADUP_PASSWORD_RESET=false pnpm run dev --port 15173 --strictPort
-```
+Pay 只开放匿名登录。前端关闭找回密码入口，将重置页直达请求转回登录页。开发时从 `loadup-pay-admin-ui` 运行 `pnpm dev`，默认端口 5174，代理到 OrbStack 管理域名。详见本目录下的 `loadup-pay-admin-ui/README.md`。
 
 ## OAuth 客户端管理
 

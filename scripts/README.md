@@ -41,7 +41,7 @@ APP_ENV=dev python3 scripts/configmap.py check payment
 APP_ENV=dev IMAGE_TAG=pay-dev-001 python3 scripts/up.py payment
 ```
 
-构建 Admin 需要同级 `loadup-admin` 前端工程，构建 Cashier 需要 `loadup-pay-cashier/loadup-pay-cashier-ui`；可用 `ADMIN_FRONTEND_DIR`、`CASHIER_FRONTEND_DIR` 覆盖位置。单独构建时可指定 `IMAGE_TAG`。发布已有镜像时使用 `SKIP_BUILD=1`，并指定已创建的配置版本。
+构建 Admin 需要`loadup-pay-admin/loadup-pay-admin-ui` 和同级 `loadup-admin` 工作区提供的公共包，构建 Cashier 需要 `loadup-pay-cashier/loadup-pay-cashier-ui`；可用 `ADMIN_FRONTEND_DIR`、`CASHIER_FRONTEND_DIR` 覆盖位置。单独构建时可指定 `IMAGE_TAG`。发布已有镜像时使用 `SKIP_BUILD=1`，并指定已创建的配置版本。
 
 ```bash
 IMAGE_TAG=pay-dev-002 python3 scripts/build.py payment

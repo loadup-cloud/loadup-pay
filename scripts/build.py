@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -64,16 +65,22 @@ def build_cashier_ui() -> Path:
 
 
 def build_admin_ui() -> Path:
-    frontend = Path(os.environ.get("ADMIN_FRONTEND_DIR", common.PAY_ROOT.parent / "loadup-admin")).resolve()
+    default_ui = common.PAY_ROOT / "loadup-pay-admin" / "loadup-pay-admin-ui"
+    frontend = Path(os.environ.get("ADMIN_FRONTEND_DIR", default_ui)).resolve()
     if not (frontend / "pnpm-lock.yaml").is_file():
         common.fail(f"Admin frontend checkout is missing: {frontend}. Set ADMIN_FRONTEND_DIR.")
+    manifest = json.loads((frontend / "package.json").read_text(encoding="utf-8"))
+    if manifest.get("name") != "loadup-pay-admin-ui":
+        common.fail(f"Expected loadup-pay-admin-ui at {frontend}.")
     common.require_command("pnpm")
+    core = manifest["dependencies"]["@loadup-cloud/admin-core"]
+    if core.startswith("link:"):
+        workspace = (frontend / core.removeprefix("link:")).resolve().parents[1]
+        if not (workspace / "pnpm-workspace.yaml").is_file():
+            common.fail(f"Missing loadup-admin workspace at {workspace}.")
+        common.run(["pnpm", "install", "--frozen-lockfile"], cwd=workspace)
     common.run(["pnpm", "install", "--frozen-lockfile"], cwd=frontend)
-    common.run(
-        ["pnpm", "run", "build"],
-        cwd=frontend,
-        env={**os.environ, "VITE_LOADUP_PASSWORD_RESET": "false"},
-    )
+    common.run(["pnpm", "run", "build"], cwd=frontend)
     dist = frontend / "dist"
     if not (dist / "index.html").is_file():
         common.fail(f"Admin frontend build did not produce {dist / 'index.html'}.")
