@@ -4,21 +4,28 @@
 
 ## 排查 Pay 调用
 
-新发布的 Pod 使用 Spring Boot 默认控制台日志，关闭 Tomcat 访问日志。Actuator 探针和指标采集仍然运行。通过 Spring 代理调用 Facade 时搜索 `service_digest`，按 `traceId` 关联日志。返回值和入参不写入摘要。
+Pay 的 10 个应用与 Boot 共用 Framework 的 JSON 日志配置。部署渲染给每个 Pay Pod 挂载独立的 2 GiB 磁盘型 emptyDir，设置临时存储请求 256 MiB、上限 3 GiB。容器重启可保留文件，删除 Pod 后依靠 Loki。原 dev PVC 不再挂载，历史卷需单独核对后处理。Tomcat 访问日志关闭，Web 入口由 Framework 记录。
 
 ```sh
-kubectl -n loadup-pay logs deployment/cashier --tail=100 -f
-kubectl -n loadup-pay exec deploy/cashier -- sh -c 'tail -100 "$LOGGING_FILE_NAME"'
-kubectl -n loadup-pay exec deploy/cashier -- ls -lhR /var/log/loadup
+kubectl -n loadup-pay logs deployment/acquire --tail=100 -f
+kubectl -n loadup-pay exec deploy/acquire -- ls -lhR /var/log/loadup
+kubectl -n loadup-pay exec deploy/acquire -- tail -100 /var/log/loadup/service/service-digest.log
+kubectl -n loadup-pay exec deploy/payment -- tail -100 /var/log/loadup/task/task-digest.log
 ```
 
-在 Grafana Explore 选择 Loki。以下查询只显示抛出异常的调用，去掉最后一个条件即可查看全部摘要。
+目录按事件创建。常规运行日志见 `application/app.log` 和 `<组件>/<组件>.log`。全局错误见 `application/error.log`。普通路由 10 MB 分卷、归档 3 天，按用途每路 30、50 或 100 MB，错误集合 20 MB 分卷、7 天且最多 100 MB。归档在 `archive/<组件>/`。同一事件只从 stdout 采集一次。
+
+在 Grafana 打开 **LoadUp Component Logs**，按命名空间、应用、组件、用途和级别筛选。搜索框可填订单号、任务 ID 或 traceId。未标记的原始启动输出可通过 Explore 按 namespace 和 container 查询。
 
 ```logql
-{namespace="loadup-pay", container="cashier"} |= "service_digest " |= "outcome=failure"
+{namespace="loadup-pay", component="service", log_type="digest"} | json | outcome="BIZ_FAILURE"
+{namespace="loadup-pay", component="task"} | json | originTraceId="替换为原链路ID"
+{namespace="loadup-pay", component="scheduler"} | json | code="OVERLAP_SKIPPED"
+{namespace="loadup-pay", component="channel"} |= "替换为支付单号"
+{namespace="loadup-pay", log_type="slow"}
 ```
 
-渲染脚本为每个容器设置 `LOGGING_FILE_NAME=/var/log/loadup/$(POD_NAME)/application.log`。Logback 按天和 20 MB 分卷压缩，每个 Pod 的归档最多保留 7 天、总计 200 MB。dev 使用与应用同名的 1 GiB PVC，滚动时新旧 Pod 分目录。旧 Pod 退出后旧目录不再参与新进程的轮转，需另行检查卷用量和归档。test/prod 使用每 Pod 512 MiB 的 emptyDir，容器重启可读，删除 Pod 后通过 Loki 回查。
+部署验收时用一次可识别的请求核对本地文件、stdout 和 Loki 中的同一条摘要，检查请求字段为 JSON 对象、敏感字段缺失、TraceID 跳转成功。另检查重叠跳过、租约丢失、滚动压缩和 Pod 重建后查询。日志不作为资金终态或审计凭证。
 
 ## 组件
 
@@ -66,6 +73,19 @@ helm upgrade --install alloy grafana/alloy --version 1.16.0 -n "$NS" \
 
 Alloy 依赖 Loki、Tempo、Prometheus 和 kube-state-metrics 的 Service，安装顺序见上方命令。
 
+## 渲染与配置校验
+
+本次以表中 Chart 版本进行本地 `helm template` 渲染。配置来自渲染产物而非运行中集群。Grafana 10.5.15 Chart 的元数据标记为 deprecated，仍沿用当前版本，升级时需复核数据源和看板 provisioning。
+
+| 检查项 | 结果 |
+| --- | --- |
+| Pay 的 dev、test、prod 清单 | 各 10 个 Deployment 均设置日志路径、2 GiB emptyDir 与临时存储限制，不生成日志 PVC |
+| Alloy 1.22.0 | 挂载渲染的 config.alloy，执行 `alloy validate` 通过 |
+| Loki 3.6.20 | 挂载渲染的 config.yaml，执行 `-verify-config=true` 通过，保留期 168h |
+| Grafana | 两份看板 JSON 可解析，组件日志看板包含 5 个面板 |
+
+尚未实测应用启动、滚动清理、日志写入 Loki、Grafana 查询或 Tempo 跳转。以下步骤用于部署后验收。
+
 ## 验证
 
 ```bash
@@ -110,8 +130,8 @@ kubectl -n observability port-forward svc/grafana 3000:80
 ```
 
 Grafana 地址 `http://localhost:3000`，默认 `admin` / `loadup-local`。Prometheus、Loki、Tempo
-三个数据源与业务看板均由 [values-grafana.yaml](values-grafana.yaml) provisioning 预置，Grafana Pod 重建时重新加载这些预置配置。Loki 日志中的 `[traceId,spanId]` 可通过日志详情的 TraceID 链接跳到 Tempo；
-Tempo 的 `Logs for this span` 按 trace ID 查询 `loadup-pay` 命名空间日志。实际链路应在产生一条应用请求后通过 Grafana Explore 核对。
+三个数据源与业务看板均由 [values-grafana.yaml](values-grafana.yaml) provisioning 预置，Grafana Pod 重建时重新加载这些预置配置。Loki 日志中的 JSON 字段 `traceId` 可通过日志详情的 TraceID 链接跳到 Tempo；
+Tempo 的 `Logs for this span` 按 trace ID 查询 `loadup-pay` 和 `loadup-boot` 命名空间日志。实际链路应在产生一条应用请求后通过 Grafana Explore 核对。
 
 ## 应用配置
 

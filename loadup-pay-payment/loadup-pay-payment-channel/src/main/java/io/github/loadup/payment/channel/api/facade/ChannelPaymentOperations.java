@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.channel.api.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelPaymentRecovery;
 import io.github.loadup.payment.execution.model.ChannelPaymentRequest;
@@ -35,6 +36,9 @@ public interface ChannelPaymentOperations {
 
     ChannelPaymentSubmission submit(ChannelExecutionContext context, ChannelPaymentRequest request);
 
+    @ServiceDigest(
+            request = {"p1.identity.paymentId", "p1.identity.channel"},
+            response = {"kind"})
     PaymentObservation query(ChannelExecutionContext context, ChannelPaymentTarget target);
 
     /**
@@ -45,6 +49,9 @@ public interface ChannelPaymentOperations {
 
     /** Alipay must synchronously checkpoint the verified unpaid query before sending close.
      * A checkpoint exception aborts the request. No remote IO inside the checkpoint transaction. */
+    @ServiceDigest(
+            request = {"p1.identity.paymentId", "p1.identity.channel"},
+            response = {"kind"})
     PaymentObservation close(
             ChannelExecutionContext context, ChannelPaymentTarget target, Consumer<PaymentObservation> beforeClose);
 

@@ -1,4 +1,10 @@
+logging:
+  config: classpath:logging/loadup-logback-spring.xml
+  file:
+    path: ${LOADUP_LOG_PATH:./logs/${spring.application.name}}
 spring:
+  main:
+    banner-mode: "off"
   flyway:
     enabled: true
     locations:

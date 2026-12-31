@@ -5,7 +5,7 @@
 //   logs    -> Loki
 //   traces  -> Tempo
 //
-// Scope is deliberately reduced to the business namespace `loadup-pay` plus the
+// Metrics are scoped to the business namespace `loadup-pay` plus the
 // `kube-system` core endpoints (kubelet, cAdvisor, kube-state-metrics). No
 // cluster-wide pod scraping and no cluster-wide container metrics.
 
@@ -185,7 +185,7 @@ prometheus.remote_write "prometheus" {
 }
 
 // ---------------------------------------------------------------------------
-// Logs: pod logs from loadup-pay and kube-system only
+// Logs: application stdout and kube-system. Never tail the application file copies.
 // ---------------------------------------------------------------------------
 local.file_match "pod_logs" {
   path_targets = [{
@@ -198,7 +198,7 @@ discovery.relabel "pod_logs_scope" {
 
   rule {
     source_labels = ["__path__"]
-    regex         = `/var/log/pods/(loadup-pay|kube-system)_[^/]+/[^/]+/[0-9]+\.log`
+    regex         = `/var/log/pods/(loadup-pay|loadup-boot|kube-system)_[^/]+/[^/]+/[0-9]+\.log`
     action        = "keep"
   }
 }
@@ -223,6 +223,43 @@ loki.process "pod_logs" {
       pod       = "",
       container = "",
     }
+  }
+  // Select by the outer runtime envelope before extracting application fields.
+  stage.match {
+    selector = `{namespace=~".+"} |~ "^\\{"`
+    stage.docker {}
+  }
+  stage.match {
+    selector = `{namespace=~".+"} |~ "^[0-9]+-.* (stdout|stderr) [FP] "`
+    stage.cri {}
+  }
+  stage.match {
+    selector = `{namespace=~"loadup-pay|loadup-boot"}`
+    stage.static_labels {
+      values = {
+        cluster     = "local",
+        environment = "local",
+      }
+    }
+    stage.json {
+      expressions = {
+        application = "application",
+        component   = "component",
+        log_type    = "logType",
+        level       = "level",
+      }
+    }
+    stage.labels {
+      values = {
+        application = "",
+        component   = "",
+        log_type    = "",
+        level       = "",
+      }
+    }
+  }
+  stage.label_drop {
+    values = ["filename"]
   }
 }
 

@@ -111,3 +111,7 @@ loadup:
 ## Database 编译期处理器
 
 持久化入口使用 Spring Data JDBC 或业务 SQL。普通 Spring Data JDBC 聚合 CRUD 复用 Framework 自动审计；交易手写 SQL、条件更新和业务时间字段显式维护。MapStruct 处理器版本通过 Framework BOM 管理。
+
+## 组件日志
+
+应用共用 `classpath:logging/loadup-logback-spring.xml`，本机默认目录 `./logs/<应用名>`，Pod 内使用 `/var/log/loadup`。组件、摘要、链路和故障查询见[日志排查](deploy/observability/README.md#排查-pay-调用)。

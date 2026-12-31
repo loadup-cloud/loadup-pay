@@ -22,5 +22,8 @@ import io.github.loadup.commons.log.annotation.ServiceDigest;
 /** Start one fixed merchant payment action. An accepted INIT is not proof of collection. */
 @ServiceDigest
 public interface PaymentInitiationFacade {
+    @ServiceDigest(
+            request = {"p0.orderId", "p0.amountMinor"},
+            response = {"orderId", "paymentId", "state"})
     PaymentStartDTO startPayment(PaymentStartCommand command);
 }

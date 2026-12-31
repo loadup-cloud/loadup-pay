@@ -29,10 +29,13 @@ import io.github.loadup.payment.client.query.PaymentCaptureLinesQuery;
  */
 @ServiceDigest
 public interface PaymentCaptureFacade {
+    @ServiceDigest(response = {"captureId", "nativeStatus"})
     PaymentCaptureDTO create(PaymentCaptureCreateCommand command);
 
+    @ServiceDigest(response = {"captureId", "nativeStatus"})
     PaymentCaptureDTO retry(PaymentCaptureRetryCommand command);
 
+    @ServiceDigest(response = {"captureId", "nativeStatus"})
     PaymentCaptureDTO detail(IdQuery query);
 
     PageDTO<PaymentLedgerLineDTO> lines(PaymentCaptureLinesQuery query);

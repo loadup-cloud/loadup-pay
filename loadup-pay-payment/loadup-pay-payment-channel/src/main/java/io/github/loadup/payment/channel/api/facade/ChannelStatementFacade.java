@@ -21,7 +21,7 @@ import io.github.loadup.payment.execution.model.ChannelStatementRequest;
 import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 
 /** Official statement retrieval is separate from payment and notification strategies. */
-@ServiceDigest
+@ServiceDigest(component = "channel")
 public interface ChannelStatementFacade {
     VerifiedChannelStatement download(ChannelExecutionContext context, ChannelStatementRequest request);
 }

@@ -24,6 +24,9 @@ import io.github.loadup.commons.request.query.IdQuery;
 /** Independently implemented creation/read slice of the full order lifecycle. */
 @ServiceDigest
 public interface AcquireOrderCreationFacade {
+    @ServiceDigest(
+            request = {"p0.amountMinor", "p0.currency"},
+            response = {"orderId", "state"})
     AcquireOrderDTO create(AcquireOrderCreateCommand command);
 
     AcquireOrderDTO createDirectPay(DirectPayRecoverCommand command);

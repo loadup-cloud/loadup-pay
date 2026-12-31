@@ -23,6 +23,9 @@ import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 /** Durable acceptance only; accepted INIT does not imply a channel submission. */
 @ServiceDigest
 public interface PaymentAcceptanceFacade {
+    @ServiceDigest(
+            request = {"p0.orderId", "p0.paymentId", "p0.amountMinor"},
+            response = {"paymentId", "state"})
     PaymentExecutionDTO accept(PaymentExecuteCommand command);
 
     PaymentExecutionDTO detail(IdQuery query);

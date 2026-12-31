@@ -220,30 +220,17 @@ def validate_service_spec(app: str, spec) -> None:
         raise SystemExit(f"{app}: Service must expose http 8080 targeting http over TCP")
 
 
-def configure_logging(name, pod, container):
-    # Keep Boot's console appender. Alloy reads stdout, never the file copy.
+def configure_logging(pod, container):
+    # Only stdout is shipped. Local files belong to this Pod, including across container restarts.
     container.setdefault("env", []).extend([
         {"name": "SERVER_TOMCAT_ACCESSLOG_ENABLED", "value": "false"},
-        {"name": "POD_NAME", "valueFrom": {"fieldRef": {"fieldPath": "metadata.name"}}},
-        {"name": "LOGGING_FILE_NAME", "value": "/var/log/loadup/$(POD_NAME)/application.log"},
-        {"name": "LOGGING_LOGBACK_ROLLINGPOLICY_MAXFILESIZE", "value": "20MB"},
-        {"name": "LOGGING_LOGBACK_ROLLINGPOLICY_MAXHISTORY", "value": "7"},
-        {"name": "LOGGING_LOGBACK_ROLLINGPOLICY_TOTALSIZECAP", "value": "200MB"},
+        {"name": "LOADUP_LOG_PATH", "value": "/var/log/loadup"},
     ])
-    volume = {"name": "application-logs"}
-    pod.setdefault("volumes", []).append(volume)
-    container.setdefault("volumeMounts", []).append({"name": volume["name"], "mountPath": "/var/log/loadup"})
+    pod.setdefault("volumes", []).append({"name": "application-logs", "emptyDir": {"sizeLimit": "2Gi"}})
+    container.setdefault("volumeMounts", []).append({"name": "application-logs", "mountPath": "/var/log/loadup"})
     pod.setdefault("securityContext", {})["fsGroup"] = 10001
-    if os.environ.get("APP_ENV", "dev") != "dev":
-        # Multi-node replicas must not share a ReadWriteOnce claim.
-        volume["emptyDir"] = {"sizeLimit": "512Mi"}
-        return None
-    volume["persistentVolumeClaim"] = {"claimName": name}
-    return {
-        "apiVersion": "v1", "kind": "PersistentVolumeClaim",
-        "metadata": {"name": name, "namespace": "loadup-pay"},
-        "spec": {"accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": "1Gi"}}},
-    }
+    container["resources"]["requests"]["ephemeral-storage"] = "256Mi"
+    container["resources"]["limits"]["ephemeral-storage"] = "3Gi"
 
 
 def render(resources, scope, prefix, tag, config_version, secret_version):
@@ -362,9 +349,7 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
                     raise SystemExit(
                         "Business applications must not mount private signing keys or legacy service JWT files"
                     )
-                claim = configure_logging(name, pod, container)
-                if claim:
-                    output.append(claim)
+                configure_logging(pod, container)
                 container["envFrom"][0]["configMapRef"]["name"] = f"{name}-config-{config_version}"
                 container["envFrom"][1]["secretRef"]["name"] = f"{name}-secret-{secret_version}"
                 annotations = template.setdefault("metadata", {}).setdefault("annotations", {})

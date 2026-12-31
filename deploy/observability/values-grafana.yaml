@@ -38,10 +38,10 @@ datasources:
         url: http://loki.observability.svc.cluster.local:3100
         jsonData:
           derivedFields:
-            # Log lines carry [traceId,spanId] from the Logback MDC pattern.
+            # LoadUp JSON trace correlation.
             - name: TraceID
               datasourceUid: tempo
-              matcherRegex: '\[([a-f0-9]{16,32}),[a-f0-9]{16}\]'
+              matcherRegex: '"traceId"\s*:\s*"([a-f0-9]{16,32})"'
               # $$ escapes provisioning's $VAR interpolation so Grafana receives ${__value.raw}.
               url: "$${__value.raw}"
       - name: Tempo
@@ -57,7 +57,7 @@ datasources:
             filterByTraceID: false
             spanStartTimeShift: "-5m"
             spanEndTimeShift: "5m"
-            query: '{namespace="loadup-pay"} |= "$${__span.traceId}"'
+            query: '{namespace=~"loadup-pay|loadup-boot"} |= "$${__span.traceId}"'
           serviceMap:
             datasourceUid: prometheus
 
@@ -71,6 +71,285 @@ sidecar:
 
 dashboards:
   default:
+    loadup-component-logs:
+      json: |-
+        {
+          "uid": "loadup-component-logs",
+          "title": "LoadUp Component Logs",
+          "schemaVersion": 39,
+          "version": 1,
+          "timezone": "browser",
+          "time": {
+            "from": "now-1h",
+            "to": "now"
+          },
+          "templating": {
+            "list": [
+              {
+                "type": "query",
+                "name": "namespace",
+                "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+                },
+                "query": "label_values({namespace=~\"loadup-pay|loadup-boot\"}, namespace)",
+                "includeAll": true,
+                "allValue": ".+",
+                "multi": true,
+                "refresh": 1,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              },
+              {
+                "type": "query",
+                "name": "application",
+                "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+                },
+                "query": "label_values({namespace=~\"loadup-pay|loadup-boot\"}, application)",
+                "includeAll": true,
+                "allValue": ".+",
+                "multi": true,
+                "refresh": 1,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              },
+              {
+                "type": "query",
+                "name": "component",
+                "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+                },
+                "query": "label_values({namespace=~\"loadup-pay|loadup-boot\"}, component)",
+                "includeAll": true,
+                "allValue": ".+",
+                "multi": true,
+                "refresh": 1,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              },
+              {
+                "type": "query",
+                "name": "log_type",
+                "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+                },
+                "query": "label_values({namespace=~\"loadup-pay|loadup-boot\"}, log_type)",
+                "includeAll": true,
+                "allValue": ".+",
+                "multi": true,
+                "refresh": 1,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              },
+              {
+                "type": "query",
+                "name": "level",
+                "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+                },
+                "query": "label_values({namespace=~\"loadup-pay|loadup-boot\"}, level)",
+                "includeAll": true,
+                "allValue": ".+",
+                "multi": true,
+                "refresh": 1,
+                "current": {
+                  "text": "All",
+                  "value": "$__all"
+                }
+              },
+              {
+                "type": "textbox",
+                "name": "search",
+                "label": "Trace / Order / Event ID",
+                "query": "",
+                "current": {
+                  "value": "",
+                  "text": ""
+                }
+              }
+            ]
+          },
+          "panels": [
+            {
+              "id": 1,
+              "type": "logs",
+              "title": "全部组件",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 24,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=~\"$namespace\", application=~\"$application\", component=~\"$component\", log_type=~\"$log_type\", level=~\"$level\"} |= \"${search}\"",
+                  "queryType": "range",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "maxLines": 500
+                }
+              ],
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": true,
+                "enableLogDetails": true
+              }
+            },
+            {
+              "id": 2,
+              "type": "logs",
+              "title": "异常与跳过",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 10,
+                "w": 24,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=~\"$namespace\", application=~\"$application\", component=~\"$component\", log_type=~\"$log_type\", level=~\"$level\"} |= \"${search}\" | json | outcome=~\"BIZ_FAILURE|SYS_FAILURE|UNKNOWN|SKIPPED\" or level=\"ERROR\"",
+                  "queryType": "range",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "maxLines": 500
+                }
+              ],
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": true,
+                "enableLogDetails": true
+              }
+            },
+            {
+              "id": 3,
+              "type": "logs",
+              "title": "慢调用 ≥ 1 s",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 20,
+                "w": 24,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=~\"$namespace\", application=~\"$application\", component=~\"$component\", log_type=~\"$log_type\", level=~\"$level\"} |= \"${search}\" | json | elapsedMs >= 1000 | __error__=\"\"",
+                  "queryType": "range",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "maxLines": 500
+                }
+              ],
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": true,
+                "enableLogDetails": true
+              }
+            },
+            {
+              "id": 4,
+              "type": "logs",
+              "title": "Task 与 Scheduler",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 30,
+                "w": 24,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=~\"$namespace\", application=~\"$application\", component=~\"$component\", log_type=~\"$log_type\", level=~\"$level\"} |= \"${search}\" | json | component=~\"task|scheduler\"",
+                  "queryType": "range",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "maxLines": 500
+                }
+              ],
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": true,
+                "enableLogDetails": true
+              }
+            },
+            {
+              "id": 5,
+              "type": "logs",
+              "title": "支付与渠道",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "gridPos": {
+                "x": 0,
+                "y": 40,
+                "w": 24,
+                "h": 10
+              },
+              "targets": [
+                {
+                  "refId": "A",
+                  "expr": "{namespace=~\"$namespace\", application=~\"$application\", component=~\"$component\", log_type=~\"$log_type\", level=~\"$level\"} |= \"${search}\" | json | component=~\"service|channel|http|rpc\"",
+                  "queryType": "range",
+                  "datasource": {
+                    "type": "loki",
+                    "uid": "loki"
+                  },
+                  "maxLines": 500
+                }
+              ],
+              "options": {
+                "showTime": true,
+                "wrapLogMessage": true,
+                "prettifyLogMessage": true,
+                "enableLogDetails": true
+              }
+            }
+          ]
+        }
     loadup-pay-metrics:
       json: |-
         {

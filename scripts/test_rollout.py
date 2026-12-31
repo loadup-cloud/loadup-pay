@@ -241,21 +241,17 @@ class RolloutTest(unittest.TestCase):
                 budgets = {r["metadata"]["name"]: r["spec"] for r in resources if r["kind"] == "PodDisruptionBudget"}
                 self.assertEqual(set(workloads), set(common.PAY_APPS))
                 claims = {r["metadata"]["name"] for r in resources if r["kind"] == "PersistentVolumeClaim"}
-                self.assertEqual(claims, set(workloads) if env == "dev" else set())
+                self.assertEqual(claims, set())
                 self.assertEqual(set(budgets), set() if env == "dev" else set(workloads))
                 for app, spec in workloads.items():
                     pod = spec["template"]["spec"]
                     container = pod["containers"][0]
                     variables = {entry["name"]: entry for entry in container["env"]}
                     self.assertEqual(variables["SERVER_TOMCAT_ACCESSLOG_ENABLED"]["value"], "false")
-                    self.assertEqual(variables["POD_NAME"]["valueFrom"]["fieldRef"]["fieldPath"], "metadata.name")
-                    self.assertEqual(variables["LOGGING_FILE_NAME"]["value"], "/var/log/loadup/$(POD_NAME)/application.log")
-                    self.assertEqual(variables["LOGGING_LOGBACK_ROLLINGPOLICY_MAXHISTORY"]["value"], "7")
+                    self.assertEqual(variables["LOADUP_LOG_PATH"]["value"], "/var/log/loadup")
                     logs = next(v for v in pod["volumes"] if v["name"] == "application-logs")
-                    if env == "dev":
-                        self.assertEqual(logs["persistentVolumeClaim"]["claimName"], app)
-                    else:
-                        self.assertIn("emptyDir", logs)
+                    self.assertEqual(logs["emptyDir"]["sizeLimit"], "2Gi")
+                    self.assertEqual(container["resources"]["limits"]["ephemeral-storage"], "3Gi")
                     core = app in {"payment", "acquire", "limitcenter"}
                     self.assertEqual(spec["replicas"], 1 if env == "dev" else 3 if env == "prod" and core else 2)
                     if env != "dev":

@@ -25,5 +25,8 @@ import io.github.loadup.payment.client.command.PaymentAttemptStartCommand;
  */
 @ServiceDigest
 public interface PaymentAttemptFacade {
+    @ServiceDigest(
+            request = {"p0.paymentId"},
+            response = {"paymentId", "activeAttemptId", "state"})
     PaymentExecutionDTO startAttempt(PaymentAttemptStartCommand command);
 }
