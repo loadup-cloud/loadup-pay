@@ -20,6 +20,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskLeaseGuard;
@@ -114,6 +115,8 @@ public class PaymentRecoveryService {
         var leaseUntil = requireCurrentClaim(task);
         boolean active = transactions.writeLocal(() -> {
             var request = lockPayment(key.paymentId());
+            DigestLog.request("orderId", request.payment().orderId());
+            DigestLog.request("paymentId", key.paymentId());
             var cursor = cursor(key);
             if (!RecoveryTaskProtocol.current(identity, cursor.position(), task.nextExecuteAt())) {
                 return false;

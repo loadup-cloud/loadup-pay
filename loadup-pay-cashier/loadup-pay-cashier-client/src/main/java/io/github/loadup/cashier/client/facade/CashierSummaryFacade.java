@@ -22,5 +22,6 @@ import io.github.loadup.commons.request.query.IdQuery;
 /** Requires a verified checkout capability, never a merchant identity or a raw order id alone. */
 @ServiceDigest
 public interface CashierSummaryFacade {
+    @ServiceDigest(response = {"orderId", "state"})
     CashierOrderDTO summary(IdQuery query);
 }

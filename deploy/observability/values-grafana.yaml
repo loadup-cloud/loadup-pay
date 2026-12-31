@@ -39,6 +39,14 @@ datasources:
         jsonData:
           derivedFields:
             # LoadUp JSON trace correlation.
+            - name: TraceLogs
+              matcherRegex: '"traceId"\s*:\s*"([a-f0-9]{16,32})"'
+              url: '/d/loadup-component-logs/loadup-component-logs?from=$${__from}&to=$${__to}&var-search=$${__value.raw}'
+              urlDisplayLabel: '查看整条 Trace'
+            - name: OriginTraceLogs
+              matcherRegex: '"originTraceId"\s*:\s*"([a-f0-9]{16,32})"'
+              url: '/d/loadup-component-logs/loadup-component-logs?from=$${__from}&to=$${__to}&var-search=$${__value.raw}'
+              urlDisplayLabel: '查看发布方 Trace'
             - name: TraceID
               datasourceUid: tempo
               matcherRegex: '"traceId"\s*:\s*"([a-f0-9]{16,32})"'
@@ -173,7 +181,7 @@ dashboards:
               {
                 "type": "textbox",
                 "name": "search",
-                "label": "Trace / Order / Event ID",
+                "label": "Trace ID / Order ID / Payment ID / Event ID",
                 "query": "",
                 "current": {
                   "value": "",

@@ -35,6 +35,7 @@ import io.github.loadup.acquire.domain.model.PaymentEventReceipt;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.event.EventEnvelope;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.database.id.IdGenerator;
@@ -103,6 +104,8 @@ public class PaymentOutcomeEventService implements PaymentOutcomeFacade {
         }
         TransactionGuard.requireAbsent(INVALID_STATE);
         validate(event);
+        DigestLog.request("orderId", event.data().orderId());
+        DigestLog.request("paymentId", event.data().paymentId());
         return transactions.guarded(() -> {
             String digest = codec.digest(actor.serviceId(), event);
             var prior = receipts.find(event.deliveryId());

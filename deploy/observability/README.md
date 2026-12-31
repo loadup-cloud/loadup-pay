@@ -19,11 +19,13 @@ kubectl -n loadup-pay exec deploy/payment -- tail -100 /var/log/loadup/task/task
 
 ```logql
 {namespace="loadup-pay", component="service", log_type="digest"} | json | outcome="BIZ_FAILURE"
-{namespace="loadup-pay", component="task"} | json | originTraceId="替换为原链路ID"
+{namespace="loadup-pay"} |= "替换为TraceId" | json | traceId="替换为TraceId"
 {namespace="loadup-pay", component="scheduler"} | json | code="OVERLAP_SKIPPED"
 {namespace="loadup-pay", component="channel"} |= "替换为支付单号"
 {namespace="loadup-pay", log_type="slow"}
 ```
+
+一笔支付可能有多次独立请求。先用订单号定位创建、发起或查询摘要，再从日志详情选择 **查看整条 Trace**，移除应用和组件筛选，查看该请求的 HTTP、服务和渠道事件。搜索原始 traceId 也会匹配 Task 日志中的 originTraceId。每次消费和重试都有自己的 traceId，可逐次展开查看渠道调用，并在 Tempo 查看指向任务发布 Span 的链接。时间范围要覆盖延迟执行或重试。响应头 traceId 应与入口日志及所有子调用一致，spanId 可以不同。旧任务仅保存原始 ID 时可补查 originTraceId。历史日志不会自动补字段。
 
 部署验收时用一次可识别的请求核对本地文件、stdout 和 Loki 中的同一条摘要，检查请求字段为 JSON 对象、敏感字段缺失、TraceID 跳转成功。另检查重叠跳过、租约丢失、滚动压缩和 Pod 重建后查询。日志不作为资金终态或审计凭证。
 

@@ -41,3 +41,7 @@ Loki 数据源从应用日志的 JSON `traceId` 正文提取 trace ID 并链接 
 Prometheus、Loki、Tempo 和 Grafana 使用本地临时存储。Prometheus 配置 24 小时保留及 5 GiB `emptyDir`，Loki 配置 168 小时保留，Tempo 使用本地 block/WAL。Pod 重建丢失这些数据，Grafana 的配置随 provisioning 恢复。Alloy 的位置记录和 WAL 同样位于 Pod 临时卷。
 
 应用指标通过集群内部 HTTP 提供。Pay 的 NetworkPolicy 通过 `observability` 命名空间和 `loadup.io/metrics-scraper=true` 标签允许采集。Alloy 使用 ServiceAccount 凭证访问 kubelet，本地抓取配置跳过 kubelet 证书校验，日志读取依赖宿主日志目录和容器运行时的文件路径。当前部署面向本地环境，外部告警通知需另行接入。 [Loki 存储](values-loki.yaml) · [Tempo 存储](values-tempo.yaml) · [Pay 入站策略](../ARCHITECTURE.md#http-入站网络策略)
+
+## 请求与订单关联
+
+TraceId 标识一次请求，Micrometer 在每个服务和执行边界建立子 Span。异步执行从任务保存的 traceparent 恢复上下文。订单号和支付单号用于跨独立请求的业务检索，不作为 Loki 标签或分布式追踪父标识。支付恢复任务从已锁定的支付记录恢复订单与支付标识，渠道回调在验签和身份核对后补充标识。

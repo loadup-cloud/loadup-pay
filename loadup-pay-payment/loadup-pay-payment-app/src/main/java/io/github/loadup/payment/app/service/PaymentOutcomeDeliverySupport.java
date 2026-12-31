@@ -19,6 +19,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.INVALI
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.time.BusinessTime;
 import io.github.loadup.commons.validation.DomainChecks;
 import io.github.loadup.components.database.TransactionGuard;
@@ -124,6 +125,8 @@ public class PaymentOutcomeDeliverySupport {
             return transactions.writeLocal(() -> {
                 var locked = locks.lock(data.paymentId(), original.callerServiceId());
                 var current = locked.payment();
+                DigestLog.request("orderId", current.payment().orderId());
+                DigestLog.request("paymentId", data.paymentId());
                 var accepted = intents.decode(current);
                 boolean fenced = locked.gate().gate().state() == GateState.FENCED;
                 boolean succeeded = current.payment().state() == PaymentState.SUCCEEDED;

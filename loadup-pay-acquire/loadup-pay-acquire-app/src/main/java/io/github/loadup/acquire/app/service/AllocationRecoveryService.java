@@ -34,6 +34,7 @@ import io.github.loadup.acquire.domain.model.StoredPaymentAllocation;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
@@ -99,6 +100,8 @@ public class AllocationRecoveryService implements TaskHandler {
         var claim = validateTask(task);
         var key = claim.key();
         var located = cursors.find(key.paymentId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));
+        DigestLog.request("orderId", located.orderId());
+        DigestLog.request("paymentId", key.paymentId());
         var pending = transactions.writeLocal(() -> {
             var locked = lock(key, located.orderId());
             if (!current(locked.cursor(), key, task)) {

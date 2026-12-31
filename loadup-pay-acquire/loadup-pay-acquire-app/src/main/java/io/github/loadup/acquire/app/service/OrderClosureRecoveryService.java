@@ -26,6 +26,7 @@ import io.github.loadup.acquire.domain.model.OrderCloseIntent;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
@@ -79,6 +80,7 @@ public class OrderClosureRecoveryService implements TaskHandler {
     public void handle(TaskExecution task) {
         var claim = validate(task);
         var key = claim.key();
+        DigestLog.request("orderId", key.orderId());
         var pending = transactions.writeLocal(() -> {
             var order = orders.lockOrder(key.orderId());
             var intent = closes.findIntent(key.orderId()).orElseThrow(() -> new CommonException(SNAPSHOT_INVALID));

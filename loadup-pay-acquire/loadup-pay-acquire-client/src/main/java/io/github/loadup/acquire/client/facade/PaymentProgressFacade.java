@@ -23,5 +23,6 @@ import io.github.loadup.commons.log.annotation.ServiceDigest;
 @ServiceDigest
 public interface PaymentProgressFacade {
     /** Pull trusted payment facts and apply a terminal outcome to the original amount hold. */
+    @ServiceDigest(request = {"p0.orderId", "p0.paymentId"})
     PaymentProgressDTO refresh(PaymentProgressRefreshCommand query);
 }

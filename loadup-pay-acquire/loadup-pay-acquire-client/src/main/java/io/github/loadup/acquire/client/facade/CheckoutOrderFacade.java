@@ -22,7 +22,9 @@ import io.github.loadup.commons.log.annotation.ServiceDigest;
 /** Atomically materialize an order and its original hosted checkout session. */
 @ServiceDigest
 public interface CheckoutOrderFacade {
+    @ServiceDigest(response = {"order.orderId", "order.state"})
     CheckoutDTO staticCheckout(CheckoutCreateCommand command);
 
+    @ServiceDigest(response = {"order.orderId", "order.state"})
     CheckoutDTO checkout(CheckoutCreateCommand command);
 }

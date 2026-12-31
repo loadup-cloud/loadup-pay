@@ -25,13 +25,22 @@ import io.github.loadup.commons.request.query.IdQuery;
 /** Business use cases; identity and authorization come from a trusted invocation context. */
 @ServiceDigest
 public interface CashierFacade extends CashierSummaryFacade {
+    @ServiceDigest(
+            request = {"p0.orderId", "p0.amountMinor"},
+            response = {"orderId", "paymentId", "state"})
     CashierPaymentDTO startPayment(CashierPaymentStartCommand command);
 
+    @ServiceDigest(
+            request = {"paymentId=p0.id"},
+            response = {"orderId", "paymentId", "state"})
     CashierPaymentDTO paymentProgress(IdQuery query);
 
     /**
      * Resolve only an existing original action; never allocates another payment or replaces its
      * input.
      */
+    @ServiceDigest(
+            request = {"p0.orderId"},
+            response = {"orderId", "payment.paymentId", "state"})
     CashierPaymentRecoveryDTO recoverPayment(CashierPaymentRecoverCommand command);
 }

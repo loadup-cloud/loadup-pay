@@ -21,6 +21,7 @@ import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.OUTCOM
 import static io.github.loadup.payment.client.error.PaymentResultCodeEnum.SNAPSHOT_INVALID;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.util.DigestUtils;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.contracts.payment.PaymentBrand;
@@ -113,6 +114,8 @@ public class PaymentChannelCallbackService implements PaymentChannelCallbackFaca
                         || !verified.amount().equals(target.amount())) {
                     throw new CommonException(SNAPSHOT_INVALID);
                 }
+                DigestLog.request("orderId", payment.payment().orderId());
+                DigestLog.request("paymentId", attempt.paymentId());
                 boolean codepay =
                         endpoint.channel() == PaymentBrand.WECHAT && attempt.method() == PaymentMethod.PAYMENT_CODE;
                 if (codepay) {

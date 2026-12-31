@@ -22,6 +22,7 @@ import static io.github.loadup.acquire.client.error.AcquireResultCodeEnum.SNAPSH
 import io.github.loadup.acquire.app.port.AcquireRealtimeClient;
 import io.github.loadup.acquire.app.port.OrderSnapshotEnvelopeCodec;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskStatus;
@@ -69,6 +70,7 @@ public class OrderSnapshotDelivery {
         if (!envelope.deliveryId().equals(row.bizId())) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
+        DigestLog.request("orderId", envelope.aggregateId());
         var ack = client.apply(envelope, leaseBudget(event));
         if (ack == null
                 || !ack.accepted()

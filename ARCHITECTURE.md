@@ -235,3 +235,7 @@ Pay parent 只导入本仓库同版本的 Pay BOM 和内部测试所需的 Testi
 ## 组件日志边界
 
 Pay 的 Facade 只声明获准记录的标量，渠道门面通过 `@ServiceDigest(component = "channel")` 归类。订单创建、支付发起、受理和尝试用 orderId 或 paymentId 关联，渠道查单和关闭可记录 kind。调用成功与资金终态分别判断。密钥、付款码、渠道原始报文和凭证不进入摘要。[采集与保留](deploy/observability/ARCHITECTURE.md)
+
+## 请求追踪
+
+Cashier、Acquire、Payment 和同步渠道调用在一次请求内共享 traceId。Task 每次执行使用独立 traceId，通过 Span Link 和 originTraceId 关联发布方。静态创单从响应 order.orderId 取值；收银台启动和进度查询记录 orderId、paymentId 和状态。异步恢复和投递从持久化记录及已校验事件恢复标识，不解析任意报文。独立的外部回调与轮询可用订单号定位各自 Trace。

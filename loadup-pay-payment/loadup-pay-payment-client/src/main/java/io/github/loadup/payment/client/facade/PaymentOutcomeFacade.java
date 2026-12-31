@@ -22,5 +22,8 @@ import io.github.loadup.contracts.payment.PaymentOutcomeDTO;
 /** Authoritative terminal outcome read for one payment. */
 @ServiceDigest
 public interface PaymentOutcomeFacade {
+    @ServiceDigest(
+            request = {"paymentId=p0.id"},
+            response = {"payment.orderId", "payment.paymentId", "payment.state"})
     PaymentOutcomeDTO outcome(IdQuery query);
 }

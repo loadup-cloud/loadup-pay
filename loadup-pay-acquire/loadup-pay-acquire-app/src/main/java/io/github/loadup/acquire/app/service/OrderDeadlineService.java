@@ -25,6 +25,7 @@ import io.github.loadup.acquire.domain.gateway.OrderExtensionGateway;
 import io.github.loadup.acquire.domain.model.OrderTaskKey;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.error.DomainViolation;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.database.TransactionGuard;
 import io.github.loadup.components.task.TaskExecution;
 import io.github.loadup.components.task.TaskHandler;
@@ -76,6 +77,7 @@ public class OrderDeadlineService implements TaskHandler {
     @Override
     public void handle(TaskExecution task) {
         var key = validate(task);
+        DigestLog.request("orderId", key.orderId());
         if (key.generation() < 1) {
             throw new CommonException(SNAPSHOT_INVALID);
         }
