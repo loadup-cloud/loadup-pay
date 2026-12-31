@@ -54,6 +54,10 @@ def check_source(path, module, dependencies, owners):
     package = re.search(r"^package ([\w.]+);", text, re.M)
     if not package:
         return
+    if re.search(r"^public interface \w+Facade\b", text, re.M) and not re.search(
+        r"^@ServiceDigest\s+public interface \w+Facade\b", text, re.M
+    ):
+        errors.append(f"{path.name}: missing @ServiceDigest on Facade interface")
     layers = package[1].split(".")[4:]
     for target in re.findall(r"^import (?:static )?io\.github\.loadup\.([\w.*]+);", text, re.M):
         provider, _, suffix = target.partition(".")

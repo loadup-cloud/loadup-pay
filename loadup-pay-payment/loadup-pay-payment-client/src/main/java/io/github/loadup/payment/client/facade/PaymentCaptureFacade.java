@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.payment.client.command.PaymentCaptureCreateCommand;
@@ -26,6 +27,7 @@ import io.github.loadup.payment.client.query.PaymentCaptureLinesQuery;
 /**
  * Reconciliation source capture operations; a capture is frozen once sealed or blocked.
  */
+@ServiceDigest
 public interface PaymentCaptureFacade {
     PaymentCaptureDTO create(PaymentCaptureCreateCommand command);
 

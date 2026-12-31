@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.CheckoutCreateCommand;
 import io.github.loadup.acquire.client.dto.CheckoutDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** Atomically materialize an order and its original hosted checkout session. */
+@ServiceDigest
 public interface CheckoutOrderFacade {
     CheckoutDTO staticCheckout(CheckoutCreateCommand command);
 

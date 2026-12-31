@@ -15,6 +15,9 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
+
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface PaymentExecutionFacade
         extends PaymentAcceptanceFacade, PaymentControlFacade, PaymentOutcomeFacade, PaymentAttemptFacade {}

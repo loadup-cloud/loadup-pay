@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.PaymentProgressRefreshCommand;
 import io.github.loadup.acquire.client.dto.PaymentProgressDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** On-demand convergence of an order's payment progress from trusted payment facts. */
+@ServiceDigest
 public interface PaymentProgressFacade {
     /** Pull trusted payment facts and apply a terminal outcome to the original amount hold. */
     PaymentProgressDTO refresh(PaymentProgressRefreshCommand query);

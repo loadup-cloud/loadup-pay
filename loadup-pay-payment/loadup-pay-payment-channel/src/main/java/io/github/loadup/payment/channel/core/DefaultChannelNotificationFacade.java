@@ -40,7 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Notification strategies are selected independently of payment orchestration and never apply
  * financial state.
  */
-public final class DefaultChannelNotificationFacade implements ChannelNotificationFacade {
+public class DefaultChannelNotificationFacade implements ChannelNotificationFacade {
     private final ChannelStrategyRegistry<ChannelNotificationProvider> providers;
 
     public DefaultChannelNotificationFacade(Collection<ChannelNotificationProvider> candidates) {

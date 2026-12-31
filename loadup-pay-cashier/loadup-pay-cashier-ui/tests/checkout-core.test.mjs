@@ -6,6 +6,7 @@ import {
     finalPayment,
     forget,
     formatAmount,
+    fullPaymentAmount,
     MAX_MINOR,
     newOperation,
     order,
@@ -234,4 +235,15 @@ test("lost-response recovery binds the exact action and never turns lookup absen
     assert.equal(finalPayment(recovery({...resolved, payment: absent}, original).payment), true);
     assert.throws(() => recovery({...resolved, payment: {...absent, accepted: undefined}}, original));
     assert.throws(() => recovery(base, attachPayment(original, "payment")));
+});
+
+test("default full payment respects available funds and per-payment rules", () => {
+    assert.equal(fullPaymentAmount(summary()), "80.00");
+    assert.equal(fullPaymentAmount(summary({paymentReservedMinor: 3000n, availableToPayMinor: 5000n})), "50.00");
+    assert.equal(fullPaymentAmount(summary({maximumPaymentMinor: 5000n})), "");
+    assert.equal(fullPaymentAmount(summary({remainingPaymentCount: 0n})), "");
+    assert.equal(fullPaymentAmount(summary({state: "CLOSED"})), "");
+    const tail = summary({paidAmountMinor: 9950n, availableToPayMinor: 50n});
+    assert.equal(fullPaymentAmount(tail), "0.50");
+    assert.equal(fullPaymentAmount({...tail, allowExactRemainderBelowMin: false}), "");
 });

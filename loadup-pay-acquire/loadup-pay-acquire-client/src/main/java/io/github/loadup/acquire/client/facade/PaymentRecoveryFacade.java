@@ -17,11 +17,13 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.PaymentRecoverCommand;
 import io.github.loadup.acquire.client.dto.PaymentRecoveryDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /**
  * Recover only an original merchant action; never reserves another amount or substitutes payment
  * input.
  */
+@ServiceDigest
 public interface PaymentRecoveryFacade {
     PaymentRecoveryDTO recover(PaymentRecoverCommand command);
 }

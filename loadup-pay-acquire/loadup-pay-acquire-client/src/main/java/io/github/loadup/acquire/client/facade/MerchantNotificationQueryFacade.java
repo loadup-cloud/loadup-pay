@@ -17,12 +17,14 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.dto.MerchantNotificationDTO;
 import io.github.loadup.acquire.client.query.MerchantNotificationPageQuery;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageDTO;
 
 /**
  * Read-only merchant notification delivery queries; payload content is never exposed.
  */
+@ServiceDigest
 public interface MerchantNotificationQueryFacade {
     MerchantNotificationDTO detail(IdQuery query);
 

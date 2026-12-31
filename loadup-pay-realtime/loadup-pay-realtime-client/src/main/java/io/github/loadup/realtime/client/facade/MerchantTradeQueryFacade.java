@@ -15,6 +15,7 @@
  */
 package io.github.loadup.realtime.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.realtime.client.dto.TradeDetailDTO;
 import io.github.loadup.realtime.client.dto.TradeOrderDTO;
@@ -28,6 +29,7 @@ import io.github.loadup.realtime.client.query.TradeRefundPageQuery;
 import io.github.loadup.realtime.client.query.TradeRefundRequestDetailQuery;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface MerchantTradeQueryFacade {
     TradeDetailDTO detail(TradeDetailQuery query);
 

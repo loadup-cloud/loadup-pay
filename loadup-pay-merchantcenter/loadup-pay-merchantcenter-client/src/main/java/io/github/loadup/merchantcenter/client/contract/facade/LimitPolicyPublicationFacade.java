@@ -15,12 +15,14 @@
  */
 package io.github.loadup.merchantcenter.client.contract.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.merchantcenter.client.contract.command.LimitPolicyPublishCommand;
 import io.github.loadup.merchantcenter.client.contract.command.LimitPolicyReplayCommand;
 import io.github.loadup.merchantcenter.client.contract.dto.LimitPolicyPublicationDTO;
 
 /** Publication of contract limit policies to the limit center, including replay of failed deliveries. */
+@ServiceDigest
 public interface LimitPolicyPublicationFacade {
     LimitPolicyPublicationDTO publish(LimitPolicyPublishCommand command);
 

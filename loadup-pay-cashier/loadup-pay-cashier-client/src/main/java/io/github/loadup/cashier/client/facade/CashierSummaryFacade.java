@@ -16,9 +16,11 @@
 package io.github.loadup.cashier.client.facade;
 
 import io.github.loadup.cashier.client.dto.CashierOrderDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 
 /** Requires a verified checkout capability, never a merchant identity or a raw order id alone. */
+@ServiceDigest
 public interface CashierSummaryFacade {
     CashierOrderDTO summary(IdQuery query);
 }

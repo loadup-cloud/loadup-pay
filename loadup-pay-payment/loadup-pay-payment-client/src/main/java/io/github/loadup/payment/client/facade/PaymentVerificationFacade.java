@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.client.dto.PaymentVerificationDTO;
 import io.github.loadup.payment.client.query.PaymentVerificationQuery;
 
@@ -22,6 +23,7 @@ import io.github.loadup.payment.client.query.PaymentVerificationQuery;
  * Authorized read-only owner lookup and original-account channel query. Replays may observe later
  * provider facts.
  */
+@ServiceDigest
 public interface PaymentVerificationFacade {
     PaymentVerificationDTO verify(PaymentVerificationQuery query);
 }

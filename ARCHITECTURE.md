@@ -4,6 +4,10 @@ Acquire 受理交易，Payment 执行渠道付款和退款，LimitCenter 管理�
 
 [收银台选约与恢复](loadup-pay-cashier/ARCHITECTURE.md) 说明按商户和产品选约、创单冻结合约版本及 Cashier 无库方案。Cashier 已作为无状态请求编排服务接入交易域名。
 
+## Facade 调用日志
+
+Pay 的 Facade 接口统一标注 `@ServiceDigest`，由 Framework Observability 的 Spring AOP 拦截器记录公开调用的方法签名、耗时、异常类型和结果码。代理外的直接调用和同实例内部调用不会生成独立摘要。正常返回代表方法没有抛异常，交易结果以业务状态为准。日志同时写入控制台和 Pod 文件，Alloy 只采集容器输出，避免重复入库。查看[查询和轮转说明](deploy/observability/README.md#排查-pay-调用)。
+
 ## 应用与事实归属
 
 | 应用 | 权威事实与职责 |

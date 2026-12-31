@@ -15,5 +15,8 @@
  */
 package io.github.loadup.payment.channel.api.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
+
 /** Unified independent notification entry point. */
+@ServiceDigest
 public interface ChannelNotificationFacade extends ChannelNotificationOperations {}

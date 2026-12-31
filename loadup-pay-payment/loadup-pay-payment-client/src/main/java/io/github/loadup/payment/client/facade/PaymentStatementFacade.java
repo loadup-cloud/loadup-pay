@@ -15,10 +15,12 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.client.dto.PaymentStatementDTO;
 import io.github.loadup.payment.client.query.PaymentStatementQuery;
 
 /** Read-only official statement source; repeat reads may yield independent signed grants. */
+@ServiceDigest
 public interface PaymentStatementFacade {
     PaymentStatementDTO download(PaymentStatementQuery query);
 }

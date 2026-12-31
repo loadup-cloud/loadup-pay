@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.app.port;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
 import io.github.loadup.payment.execution.model.ChannelNotificationInput;
 
@@ -22,6 +23,7 @@ import io.github.loadup.payment.execution.model.ChannelNotificationInput;
  * Native external refund notification protocol; authenticated channel facts are never accepted from
  * a merchant DTO.
  */
+@ServiceDigest
 public interface RefundChannelCallbackFacade {
     ChannelNotificationAcknowledgement receive(String endpointRef, ChannelNotificationInput input);
 }

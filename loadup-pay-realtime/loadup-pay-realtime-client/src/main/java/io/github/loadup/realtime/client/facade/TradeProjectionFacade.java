@@ -16,6 +16,7 @@
 package io.github.loadup.realtime.client.facade;
 
 import io.github.loadup.commons.event.EventEnvelope;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.event.ProjectionAckDTO;
 import io.github.loadup.contracts.event.acquire.OrderSnapshotEventDTO;
 import io.github.loadup.contracts.event.payment.OrderRefundSummaryEventDTO;
@@ -24,6 +25,7 @@ import io.github.loadup.contracts.event.payment.RefundRequestSnapshotDTO;
 import io.github.loadup.contracts.event.payment.RefundSnapshotEventDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface TradeProjectionFacade {
     ProjectionAckDTO applyOrder(EventEnvelope<OrderSnapshotEventDTO> event);
 

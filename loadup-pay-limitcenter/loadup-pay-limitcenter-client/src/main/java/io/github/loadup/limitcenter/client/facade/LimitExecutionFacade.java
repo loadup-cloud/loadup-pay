@@ -15,6 +15,7 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.payment.limit.LimitExecutionPermitDTO;
 import io.github.loadup.contracts.payment.limit.LimitExecutionVerificationDTO;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
@@ -23,6 +24,7 @@ import io.github.loadup.limitcenter.client.command.LimitExecutionVerifyCommand;
 import io.github.loadup.limitcenter.client.command.LimitExpireCommand;
 
 /** Execution permission is separate from channel payment outcome evidence. */
+@ServiceDigest
 public interface LimitExecutionFacade {
     LimitExecutionPermitDTO beginExecution(LimitBeginExecutionCommand command);
 

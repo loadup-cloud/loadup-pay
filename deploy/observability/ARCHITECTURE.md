@@ -6,7 +6,9 @@ Grafana Alloy 以 DaemonSet 运行并采集指标、日志和链路。Prometheus
 flowchart LR
     Actuator["Pay Actuator 指标"] --> Alloy
     K8s["kubelet / cAdvisor / kube-state-metrics"] --> Alloy
-    PodLogs["Pay 与 kube-system Pod 日志"] --> Alloy
+    App["Pay 默认控制台与 ServiceDigest"] --> PodLogs["容器标准输出"]
+    App --> Files["Pod 独立目录下的滚动日志"]
+    PodLogs --> Alloy
     OTLP["应用 OTLP 链路"] --> Alloy
     Alloy -->|remote_write| Prometheus
     Alloy -->|Loki push| Loki

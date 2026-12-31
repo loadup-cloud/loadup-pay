@@ -10,6 +10,7 @@ import {
   finalPayment,
   forget,
   formatAmount,
+  fullPaymentAmount,
   id,
   invocation,
   newOperation,
@@ -50,6 +51,7 @@ export interface CheckoutView {
   readonly stateText: string
   readonly amountRules: string
   readonly formHidden: boolean
+  readonly fullAmount: string
   readonly amountValue: string
   readonly amountReadOnly: boolean
   readonly amountDisabled: boolean
@@ -122,6 +124,7 @@ export function initialCheckoutView(): CheckoutView {
     stateText: '',
     amountRules: '',
     formHidden: true,
+    fullAmount: '',
     amountValue: '',
     amountReadOnly: false,
     amountDisabled: false,
@@ -266,6 +269,7 @@ export class CheckoutController {
             : ` 还可发起 ${summary.remainingPaymentCount} 笔付款。`)
         : '',
       formHidden: !summary || (!operation && !payable),
+      fullAmount: summary && !operation ? fullPaymentAmount(summary) : '',
       amountValue: this.amount,
       amountReadOnly: !!operation,
       amountDisabled: this.busy || this.unavailable || this.recoveryBlocked,
@@ -303,16 +307,11 @@ export class CheckoutController {
 
   private paintOrder(value: unknown) {
     const summary = readOrder(value, this.orderId)
+    if (!this.operation && !this.summary) {
+      this.amount = fullPaymentAmount(summary)
+    }
     this.summary = summary
     document.body.dataset.theme = summary.themeCode
-    if (
-      this.params.get('collect') === '1' &&
-      !this.operation &&
-      !this.amount &&
-      summary.availableToPayMinor > 0n
-    ) {
-      this.amount = formatAmount(summary.availableToPayMinor)
-    }
     this.paintControls()
   }
 
@@ -485,7 +484,7 @@ export class CheckoutController {
       this.operation = null
       this.paintAction(null)
       this.stopPoll()
-      this.amount = ''
+      this.amount = this.summary ? fullPaymentAmount(this.summary) : ''
       this.notice(
         result.state == null
           ? '本次付款未被受理，请以当前订单状态为准。'
@@ -493,7 +492,9 @@ export class CheckoutController {
             ? '订单已付清。'
             : result.state === 'SUCCEEDED'
               ? '本次付款成功，可按剩余金额继续付款。'
-              : '本次付款已结束，请核对订单后再操作。',
+              : result.state === 'FAILED'
+                ? '本次付款未成功，请联系商户核对支付渠道配置。'
+                : '本次付款已关闭，请核对订单后再操作。',
       )
     } else {
       persist(this.storage, this.storageKey as string, this.operation)
@@ -624,6 +625,7 @@ export class CheckoutController {
         this.operation = candidate
         this.pollCount = 0
       }
+      this.notice('正在提交付款，请稍候…')
       this.paymentStatus = '正在提交本次固定金额…'
       this.paintControls()
       const summary = this.summary as OrderSummary

@@ -19,9 +19,11 @@ import io.github.loadup.acquire.client.command.CashierPaymentRecoverCommand;
 import io.github.loadup.acquire.client.command.CashierPaymentStartCommand;
 import io.github.loadup.acquire.client.dto.CashierPaymentDTO;
 import io.github.loadup.acquire.client.dto.CashierPaymentRecoveryDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface CashierFacade extends CashierSummaryFacade {
     CashierPaymentDTO startPayment(CashierPaymentStartCommand command);
 

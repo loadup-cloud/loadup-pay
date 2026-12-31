@@ -15,11 +15,13 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.payment.limit.LimitReservationDTO;
 import io.github.loadup.limitcenter.client.command.LimitReserveCommand;
 import io.github.loadup.limitcenter.client.query.LimitOperationQuery;
 
 /** Durable reservation slice; execution and outcome processing are separate use cases. */
+@ServiceDigest
 public interface LimitReservationFacade {
     LimitReservationDTO reserve(LimitReserveCommand command);
 

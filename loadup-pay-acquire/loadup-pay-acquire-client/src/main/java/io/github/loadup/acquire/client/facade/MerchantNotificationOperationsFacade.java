@@ -18,12 +18,14 @@ package io.github.loadup.acquire.client.facade;
 import io.github.loadup.acquire.client.command.MerchantNotificationWakeCommand;
 import io.github.loadup.acquire.client.dto.MerchantNotificationWakeDTO;
 import io.github.loadup.acquire.client.query.MerchantNotificationWakePageQuery;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.result.PageDTO;
 
 /**
  * Audited merchant notification delivery operations; the returned records are receipts, not the
  * current delivery state.
  */
+@ServiceDigest
 public interface MerchantNotificationOperationsFacade {
     MerchantNotificationWakeDTO wake(MerchantNotificationWakeCommand command);
 

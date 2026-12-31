@@ -15,11 +15,13 @@
  */
 package io.github.loadup.merchantcenter.client.contract.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionAuthorizeCommand;
 import io.github.loadup.contracts.commercial.admission.OrderAdmissionDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface OrderAdmissionFacade {
     OrderAdmissionDTO authorize(OrderAdmissionAuthorizeCommand command);
 

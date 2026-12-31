@@ -32,9 +32,6 @@ export function CheckoutApp() {
     <main>
       <p className="eyebrow">收银台 · 人民币</p>
       <h1>确认本次付款</h1>
-      <p aria-live="polite" id="message" role="status">
-        {view.message}
-      </p>
       <section aria-label="订单金额与状态" hidden={!view.orderVisible} id="order">
         <h2 id="subject">{view.subject}</h2>
         <dl>
@@ -76,7 +73,18 @@ export function CheckoutApp() {
         }}
       >
         <h2>本次付款</h2>
-        <label htmlFor="payment-amount">本次金额（元）</label>
+        <div className="amount-heading">
+          <label htmlFor="payment-amount">本次金额（元）</label>
+          {view.fullAmount && (
+            <button
+              type="button"
+              disabled={view.amountDisabled || view.amountValue === view.fullAmount}
+              onClick={() => controllerRef.current?.setAmount(view.fullAmount)}
+            >
+              全额支付 ¥{view.fullAmount}
+            </button>
+          )}
+        </div>
         <input
           aria-describedby="amount-rules"
           autoComplete="off"
@@ -114,6 +122,9 @@ export function CheckoutApp() {
           {view.payLabel}
         </button>
       </form>
+      <p aria-live="polite" id="message" role="status">
+        {view.message}
+      </p>
       <section aria-label="本次付款进度" hidden={!view.operationVisible} id="payment-operation">
         <h2>本次操作</h2>
         <dl>

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.contract.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.merchantcenter.client.contract.command.ContractActivateCommand;
 import io.github.loadup.merchantcenter.client.contract.command.ContractAppendCommand;
@@ -27,6 +28,7 @@ import io.github.loadup.merchantcenter.client.contract.query.ContractHistoryQuer
 import io.github.loadup.merchantcenter.client.contract.query.MerchantContractPageQuery;
 
 /** Merchant contract lifecycle: preview, sign, inspect and change status. */
+@ServiceDigest
 public interface MerchantContractFacade {
     MerchantContractDTO preview(ContractSignCommand command, String actor);
 

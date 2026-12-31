@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantActionGrantRevokeCommand;
@@ -25,6 +26,7 @@ import io.github.loadup.merchantcenter.client.dto.MerchantRelationshipDTO;
 import java.util.List;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface MerchantAuthorizationFacade {
     MerchantRelationshipDTO createRelationship(MerchantRelationshipCreateCommand command);
 

@@ -15,12 +15,14 @@
  */
 package io.github.loadup.merchantcenter.client.contract.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.merchantcenter.client.contract.dto.ContractDecisionDTO;
 import io.github.loadup.merchantcenter.client.contract.query.ContractResolveQuery;
 
 /**
  * Resolves one item's effective configuration and admission decision for a merchant.
  */
+@ServiceDigest
 public interface ContractResolveFacade {
     ContractDecisionDTO resolve(ContractResolveQuery query);
 }

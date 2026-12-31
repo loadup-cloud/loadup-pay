@@ -15,10 +15,12 @@
  */
 package io.github.loadup.merchantcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.merchantcenter.client.dto.MerchantProfileDTO;
 import java.util.Optional;
 
 /** Read-only access to non-sensitive merchant profile facts. */
+@ServiceDigest
 public interface MerchantQueryFacade {
     Optional<MerchantProfileDTO> find(String merchantId);
 }

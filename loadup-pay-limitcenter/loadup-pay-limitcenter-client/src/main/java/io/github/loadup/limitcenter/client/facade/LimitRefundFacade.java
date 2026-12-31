@@ -15,10 +15,12 @@
  */
 package io.github.loadup.limitcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.payment.limit.LimitRestoreDTO;
 import io.github.loadup.limitcenter.client.command.LimitRefundRestoreCommand;
 
 /** Restores refund capacity to a settled payment's reservation. */
+@ServiceDigest
 public interface LimitRefundFacade {
     LimitRestoreDTO restoreRefund(LimitRefundRestoreCommand command);
 }

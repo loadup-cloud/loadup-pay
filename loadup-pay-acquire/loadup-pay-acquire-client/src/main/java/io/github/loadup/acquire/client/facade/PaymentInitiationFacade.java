@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.PaymentStartCommand;
 import io.github.loadup.acquire.client.dto.PaymentStartDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** Start one fixed merchant payment action. An accepted INIT is not proof of collection. */
+@ServiceDigest
 public interface PaymentInitiationFacade {
     PaymentStartDTO startPayment(PaymentStartCommand command);
 }

@@ -15,11 +15,13 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.contracts.payment.PaymentExecutionDTO;
 import io.github.loadup.payment.client.command.PaymentExecuteCommand;
 
 /** Durable acceptance only; accepted INIT does not imply a channel submission. */
+@ServiceDigest
 public interface PaymentAcceptanceFacade {
     PaymentExecutionDTO accept(PaymentExecuteCommand command);
 

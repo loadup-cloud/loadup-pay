@@ -15,11 +15,13 @@
  */
 package io.github.loadup.merchantcenter.contract.app.port;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.merchantcenter.contract.app.model.ContractPersistenceHeader;
 import io.github.loadup.merchantcenter.contract.app.model.ContractPersistenceRevision;
 import java.util.Optional;
 
 /** Internal persistence checks for dependent modules; {@code lockByProduct} takes a row lock. */
+@ServiceDigest
 public interface ContractPersistenceFacade {
     Optional<ContractPersistenceHeader> lockByProduct(String merchantId, String productId);
 

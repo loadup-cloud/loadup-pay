@@ -268,6 +268,18 @@ export function order(value: unknown, orderId: unknown): OrderSummary {
   })
 }
 
+export function fullPaymentAmount(summary: OrderSummary): string {
+  if (summary.availableToPayMinor <= 0n) return ''
+  const text = formatAmount(summary.availableToPayMinor)
+  try {
+    validateAmount(text, summary)
+    return text
+  } catch (error) {
+    if (error instanceof CheckoutError) return ''
+    throw error
+  }
+}
+
 export function validateAmount(text: unknown, current: OrderSummary): bigint {
   const value = parseAmount(text)
   require(current.state === 'INIT' || current.state === 'PENDING', 'ORDER_NOT_PAYABLE')

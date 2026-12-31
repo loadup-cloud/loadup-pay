@@ -15,11 +15,13 @@
  */
 package io.github.loadup.payment.channel.api.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.execution.model.ChannelExecutionContext;
 import io.github.loadup.payment.execution.model.ChannelStatementRequest;
 import io.github.loadup.payment.execution.model.VerifiedChannelStatement;
 
 /** Official statement retrieval is separate from payment and notification strategies. */
+@ServiceDigest
 public interface ChannelStatementFacade {
     VerifiedChannelStatement download(ChannelExecutionContext context, ChannelStatementRequest request);
 }

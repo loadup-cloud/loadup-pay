@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.app.port;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.execution.model.ChannelNotificationAcknowledgement;
 import io.github.loadup.payment.execution.model.ChannelNotificationInput;
 
@@ -22,6 +23,7 @@ import io.github.loadup.payment.execution.model.ChannelNotificationInput;
  * Public channel protocol ingress; request headers cannot supply the trusted tenant or a financial
  * outcome.
  */
+@ServiceDigest
 public interface PaymentChannelCallbackFacade {
     ChannelNotificationAcknowledgement receive(String endpointRef, ChannelNotificationInput input);
 }

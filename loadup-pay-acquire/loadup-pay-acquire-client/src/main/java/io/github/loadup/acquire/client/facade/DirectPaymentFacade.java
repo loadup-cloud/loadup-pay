@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.DirectPayCommand;
 import io.github.loadup.acquire.client.dto.DirectPayDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** Merchant API creation followed by one idempotent payment action, without a hosted session. */
+@ServiceDigest
 public interface DirectPaymentFacade {
     DirectPayDTO directPay(DirectPayCommand command);
 }

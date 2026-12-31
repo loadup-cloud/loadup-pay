@@ -18,9 +18,11 @@ package io.github.loadup.acquire.client.facade;
 import io.github.loadup.acquire.client.command.AcquireOrderCreateCommand;
 import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 
 /** Independently implemented creation/read slice of the full order lifecycle. */
+@ServiceDigest
 public interface AcquireOrderCreationFacade {
     AcquireOrderDTO create(AcquireOrderCreateCommand command);
 

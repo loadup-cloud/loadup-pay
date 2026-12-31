@@ -17,10 +17,12 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.DirectPayRecoverCommand;
 import io.github.loadup.acquire.client.dto.DirectPayRecoveryDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /**
  * Resume only a persisted original DirectPay intent; never creates a replacement order or payment.
  */
+@ServiceDigest
 public interface DirectPaymentRecoveryFacade {
     DirectPayRecoveryDTO recover(DirectPayRecoverCommand command);
 }

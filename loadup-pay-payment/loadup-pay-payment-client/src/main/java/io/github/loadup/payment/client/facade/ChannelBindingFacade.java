@@ -15,6 +15,7 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.payment.client.command.ChannelBindingPublishCommand;
 import io.github.loadup.payment.client.command.ChannelBindingRevokeCommand;
 import io.github.loadup.payment.client.command.ChannelBindingSuspendCommand;
@@ -27,6 +28,7 @@ import java.util.List;
 /**
  * Merchant channel account binding operations; each mutation returns the revision it applied.
  */
+@ServiceDigest
 public interface ChannelBindingFacade {
     ChannelBindingChangeDTO publish(ChannelBindingPublishCommand command);
 

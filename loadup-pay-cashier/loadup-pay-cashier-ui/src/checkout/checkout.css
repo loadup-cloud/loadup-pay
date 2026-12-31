@@ -152,3 +152,19 @@ button, .primary-link {
 }
 body[data-theme="COMPACT"] main { max-width: 26rem; margin: 1rem auto; padding: 1rem; }
 body[data-theme="COMPACT"] h1 { font-size: 1.25rem; }
+
+.amount-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.amount-heading button {
+    width: auto;
+    margin: 0;
+    padding: 8px 0;
+    background: transparent;
+    color: #075bb6;
+    font-size: 14px;
+}

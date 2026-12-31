@@ -19,12 +19,14 @@ import io.github.loadup.acquire.client.command.CheckoutSessionRevokeCommand;
 import io.github.loadup.acquire.client.dto.CheckoutSessionRevocationDTO;
 import io.github.loadup.acquire.client.dto.CheckoutSessionStatusDTO;
 import io.github.loadup.acquire.client.query.CheckoutSessionRevocationPageQuery;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.request.query.IdQuery;
 import io.github.loadup.commons.result.PageDTO;
 
 /**
  * Checkout session inspection and security revocation; revocation never alters payment state.
  */
+@ServiceDigest
 public interface CheckoutSessionManagementFacade {
     CheckoutSessionStatusDTO detail(IdQuery query);
 

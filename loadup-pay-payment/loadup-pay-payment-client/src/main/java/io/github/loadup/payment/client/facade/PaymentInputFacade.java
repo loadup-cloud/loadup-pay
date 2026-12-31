@@ -15,12 +15,14 @@
  */
 package io.github.loadup.payment.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.payment.PaymentInputDTO;
 import io.github.loadup.contracts.payment.PaymentInputLookupDTO;
 import io.github.loadup.contracts.payment.PaymentInputLookupQuery;
 import io.github.loadup.contracts.payment.PaymentInputPrepareCommand;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface PaymentInputFacade {
     PaymentInputDTO prepare(PaymentInputPrepareCommand command);
 

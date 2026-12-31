@@ -2,6 +2,26 @@
 
 观测栈用于本地 Kubernetes 排障，统一部署在 `observability` 命名空间。Alloy 以 DaemonSet 运行，存储和查询组件使用单副本。 [信号链路与运行边界](ARCHITECTURE.md)
 
+## 排查 Pay 调用
+
+新发布的 Pod 使用 Spring Boot 默认控制台日志，关闭 Tomcat 访问日志。Actuator 探针和指标采集仍然运行。通过 Spring 代理调用 Facade 时搜索 `service_digest`，按 `traceId` 关联日志。返回值和入参不写入摘要。
+
+```sh
+kubectl -n loadup-pay logs deployment/cashier --tail=100 -f
+kubectl -n loadup-pay exec deploy/cashier -- sh -c 'tail -100 "$LOGGING_FILE_NAME"'
+kubectl -n loadup-pay exec deploy/cashier -- ls -lhR /var/log/loadup
+```
+
+在 Grafana Explore 选择 Loki。以下查询只显示抛出异常的调用，去掉最后一个条件即可查看全部摘要。
+
+```logql
+{namespace="loadup-pay", container="cashier"} |= "service_digest " |= "outcome=failure"
+```
+
+渲染脚本为每个容器设置 `LOGGING_FILE_NAME=/var/log/loadup/$(POD_NAME)/application.log`。Logback 按天和 20 MB 分卷压缩，每个 Pod 的归档最多保留 7 天、总计 200 MB。dev 使用与应用同名的 1 GiB PVC，滚动时新旧 Pod 分目录。旧 Pod 退出后旧目录不再参与新进程的轮转，需另行检查卷用量和归档。test/prod 使用每 Pod 512 MiB 的 emptyDir，容器重启可读，删除 Pod 后通过 Loki 回查。
+
+## 组件
+
 | 组件 | Chart | 版本 | 作用 | 本地存储 |
 | --- | --- | --- | --- | --- |
 | Grafana Alloy | `grafana/alloy` | 1.16.0 | 唯一采集器：抓取指标、读取日志、接收 OTLP | 位置文件用 `emptyDir` |
@@ -240,3 +260,9 @@ python3 scripts/recovery_rules.py http://receiver.observability.svc.cluster.loca
 LoadUpPaymentRecoveryPodMissing 以 kube-state-metrics 的 Ready Pod 为基准，按 `cluster`、`namespace`、`pod` 比对 Payment 的 `up` 序列；两侧标签需一致，`cluster` 缺失会按空值匹配，多集群场景必须在 `kube_pod_status_ready` 与 `up` 上实际附加。目标存在且抓取失败由 TargetDown 处理。独立采集源不可用时检查 DiscoveryUnavailable。上线前核对实际标签与 Deployment 名称。在隔离环境移除一个就绪副本的抓取目标，保留另一副本，持续超过五分钟后恢复，核对触发和恢复消息。
 
 启用 Prometheus 导出后，Acquire 每 30 秒采集当前代次失败、超过 30 分钟的 HELD 和 CLOSING、逾期 5 分钟仍待执行的到期任务及通知耗尽数量。loadup_acquire_recovery_count 的 notification_unsent 仅统计许可次数为零的过期记录。LoadUpAcquireRecoveryBlocked 触发后按 kind 核实原任务及业务状态，按 Acquire 手册审计重试。LoadUpAcquireRecoveryUnavailable 表示采样超过 120 秒未刷新或缺失。LoadUpAcquireDeliveryBacklog 提示快照失败或投递积压超过 300 秒。
+
+## OrbStack 本机访问 Grafana
+
+安装 [OrbStack Edge](../gateway/README.md#orbstack-本地域名) 和 Grafana 后，从 Pay 根目录执行 `sh deploy/observability/grafana-orbstack.sh`。打开 [Grafana](https://grafana.k8s.orb.local/) 使用原账号登录。仅提供 HTTPS，浏览器使用 OrbStack 证书。上游证书有效期一年，续期时给脚本加 `--renew`。
+
+Edge 按域名透传 TLS，独立的 Grafana Gateway 通过 PROXY v2 获取来源，仅允许本机出口 `192.168.194.1/32`。本机可用 `curl --noproxy '*' https://grafana.k8s.orb.local/api/health` 检查数据库状态。若返回 403，核对 OrbStack 本机出口与 [SecurityPolicy](grafana-orbstack.yaml) 的地址。

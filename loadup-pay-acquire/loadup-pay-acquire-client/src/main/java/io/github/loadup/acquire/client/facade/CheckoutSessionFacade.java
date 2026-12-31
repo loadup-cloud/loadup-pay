@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.CheckoutSessionCreateCommand;
 import io.github.loadup.acquire.client.dto.CheckoutDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface CheckoutSessionFacade {
     CheckoutDTO create(CheckoutSessionCreateCommand command);
 }

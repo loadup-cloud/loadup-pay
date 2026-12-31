@@ -19,6 +19,8 @@ interface EnvelopeResult {
   data?: unknown
 }
 
+class CheckoutRejected extends Error {}
+
 const wechatPattern = /micromessenger/i
 
 function validProfile(value: unknown): value is Profile {
@@ -85,6 +87,14 @@ async function post(action: string, body: unknown, headers: Record<string, strin
     })
     if (!response.ok) throw new Error()
     const result = (await response.json()) as EnvelopeResult
+    if (
+      action === 'checkout' &&
+      result.result?.status === 'F' &&
+      result.result.code === 'ACQUIRE_CONTRACT_NOT_ADMITTING' &&
+      result.data == null
+    ) {
+      throw new CheckoutRejected()
+    }
     if (
       result.result?.status !== 'S' ||
       result.result.code !== 'SUCCESS' ||
@@ -303,9 +313,22 @@ export function CollectApp() {
       target.hash += `${separator}collect=1`
       sessionStorage.removeItem(key)
       location.replace(target.href)
-    } catch {
+    } catch (error) {
       wxCode.current = null
       wxState.current = null
+      if (error instanceof CheckoutRejected) {
+        setMessage('订单未创建，请联系商户检查收款授权和签约状态，恢复后重新提交。')
+        try {
+          sessionStorage.removeItem(key)
+        } catch {
+          setMessage('订单未创建，请联系商户核对收款授权，并检查浏览器存储权限后重新打开收款码。')
+          return
+        }
+        setPending(null)
+        setNextLabel('重新提交')
+        setNextDisabled(false)
+        return
+      }
       setMessage('暂未确认订单，请继续原订单或联系商户核对。')
       setNextDisabled(false)
     }

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.merchantcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.merchantcenter.client.command.MerchantCreateCommand;
 import io.github.loadup.merchantcenter.client.command.MerchantStatusCommand;
@@ -23,6 +24,7 @@ import io.github.loadup.merchantcenter.client.dto.MerchantDTO;
 import io.github.loadup.merchantcenter.client.query.MerchantPageQuery;
 
 /** Merchant resource management; mutations record the authenticated actor. */
+@ServiceDigest
 public interface MerchantFacade {
     MerchantDTO create(MerchantCreateCommand command, String actor);
 

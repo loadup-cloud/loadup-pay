@@ -16,10 +16,12 @@
 package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.commons.event.EventEnvelope;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.contracts.event.payment.PaymentOutcomeEventDTO;
 import io.github.loadup.contracts.payment.PaymentOutcomeAckDTO;
 
 /** Business use cases; identity and authorization come from a trusted invocation context. */
+@ServiceDigest
 public interface PaymentOutcomeFacade {
     PaymentOutcomeAckDTO accept(EventEnvelope<PaymentOutcomeEventDTO> event);
 }

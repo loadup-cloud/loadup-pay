@@ -15,7 +15,10 @@
  */
 package io.github.loadup.cashier.client;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
+
 /** Public static QR collection entry points. */
+@ServiceDigest
 public interface CollectionFacade {
     record Profile(String name, String logoUrl, String wechatAuthorizeUrl, String themeCode) {}
 

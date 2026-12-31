@@ -17,8 +17,10 @@ package io.github.loadup.acquire.client.facade;
 
 import io.github.loadup.acquire.client.command.AcquireOrderCloseCommand;
 import io.github.loadup.acquire.client.dto.AcquireOrderDTO;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /** Durable order closure; native tasks keep converging in the background. */
+@ServiceDigest
 public interface AcquireOrderClosureFacade {
     /**
      * Persist closure and drive a bounded batch; native tasks continue CLOSING in the background. A

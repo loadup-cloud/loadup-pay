@@ -15,6 +15,7 @@
  */
 package io.github.loadup.productcenter.client.facade;
 
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.productcenter.client.command.CatalogActionCommand;
 import io.github.loadup.productcenter.client.command.CatalogSaveCommand;
@@ -22,6 +23,7 @@ import io.github.loadup.productcenter.client.dto.CatalogVersionDTO;
 import io.github.loadup.productcenter.client.query.CatalogPageQuery;
 
 /** Catalog definition authoring and lifecycle; mutations record the authenticated actor. */
+@ServiceDigest
 public interface CatalogFacade {
     CatalogVersionDTO save(CatalogSaveCommand command, String actor);
 

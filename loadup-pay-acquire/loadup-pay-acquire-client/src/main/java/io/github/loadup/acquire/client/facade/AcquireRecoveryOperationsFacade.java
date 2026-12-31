@@ -19,11 +19,13 @@ import io.github.loadup.acquire.client.command.AcquireRecoveryRetryCommand;
 import io.github.loadup.acquire.client.dto.AcquireRecoveryRetryDTO;
 import io.github.loadup.acquire.client.dto.AcquireRecoveryTaskDTO;
 import io.github.loadup.acquire.client.query.AcquireRecoveryTaskQuery;
+import io.github.loadup.commons.log.annotation.ServiceDigest;
 
 /**
  * Audited acquiring task operations; never changes original financial or business attempt
  * identities.
  */
+@ServiceDigest
 public interface AcquireRecoveryOperationsFacade {
     AcquireRecoveryTaskDTO detail(AcquireRecoveryTaskQuery query);
 
