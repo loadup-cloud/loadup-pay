@@ -100,8 +100,7 @@ def apply_all(manifest: str, release_dir: Path, apps: list[str]) -> None:
             or (item["kind"] != "NetworkPolicy" and item["metadata"]["name"] == app)
         ]
         required = {"NetworkPolicy", "Deployment", "Service"}
-        if os.environ.get("APP_ENV", "dev") == "dev":
-            required.add("PersistentVolumeClaim")
+
         if render_deploy.replica_count(app) > 1:
             required.add("PodDisruptionBudget")
         selected_policies = {

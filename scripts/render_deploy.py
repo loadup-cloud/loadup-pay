@@ -377,6 +377,6 @@ def render(resources, scope, prefix, tag, config_version, secret_version):
         raise SystemExit("Incomplete application manifest")
     # Install ingress boundaries before starting or replacing application pods.
     output.sort(
-        key=lambda resource: {"Namespace": 0, "NetworkPolicy": 1, "PodDisruptionBudget": 2, "PersistentVolumeClaim": 2, "Deployment": 3, "Service": 4}[resource["kind"]]
+        key=lambda resource: {"Namespace": 0, "NetworkPolicy": 1, "PodDisruptionBudget": 2, "Deployment": 3, "Service": 4}[resource["kind"]]
     )
     return json.dumps({"apiVersion": "v1", "kind": "List", "items": output}) + "\n"
