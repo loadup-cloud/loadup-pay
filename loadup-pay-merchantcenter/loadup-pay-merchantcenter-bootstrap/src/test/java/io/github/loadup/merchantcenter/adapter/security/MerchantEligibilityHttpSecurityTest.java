@@ -25,7 +25,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.loadup.components.observability.ApiResultMetrics;
-import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
+import io.github.loadup.components.resourceserver.autoconfigure.ResourceServerAutoConfiguration;
 import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.github.loadup.merchantcenter.adapter.web.MerchantEligibilityController;
 import io.github.loadup.merchantcenter.client.dto.MerchantEligibilityDTO;

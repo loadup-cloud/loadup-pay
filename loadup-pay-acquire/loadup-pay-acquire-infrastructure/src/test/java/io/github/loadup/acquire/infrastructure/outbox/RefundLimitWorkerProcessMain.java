@@ -20,7 +20,7 @@ import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.http.HttpProperties;
 import io.github.loadup.components.http.HttpTemplate;
-import io.github.loadup.components.serviceauth.ServiceAuthAutoConfiguration;
+import io.github.loadup.components.serviceauth.autoconfigure.ServiceAuthAutoConfiguration;
 import io.github.loadup.components.task.JdbcTaskRepository;
 import io.github.loadup.components.task.TaskDispatcher;
 import io.github.loadup.components.task.TaskHandler;
